@@ -34,9 +34,7 @@ class EpisodeStatusMapping(Base):
     color = Column(String(50), nullable=True)
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
         TIMESTAMP(timezone=True),
         nullable=False,

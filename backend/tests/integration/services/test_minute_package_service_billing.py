@@ -114,9 +114,7 @@ class TestMinutePackageServiceListPackages:
         assert "test_standard" in pkg_names
         assert "test_bulk" in pkg_names
 
-    async def test_list_active_packages_ordered_by_sort_order(
-        self, db_session, minute_packages
-    ):
+    async def test_list_active_packages_ordered_by_sort_order(self, db_session, minute_packages):
         """Test that packages are ordered by sort_order."""
         service = MinutePackageService()
 
@@ -128,9 +126,7 @@ class TestMinutePackageServiceListPackages:
         sort_orders = [p.sort_order for p in test_packages]
         assert sort_orders == sorted(sort_orders)
 
-    async def test_list_active_packages_excludes_inactive(
-        self, db_session, minute_packages
-    ):
+    async def test_list_active_packages_excludes_inactive(self, db_session, minute_packages):
         """Test that inactive packages are excluded."""
         # Create inactive package
         inactive = MinutePackage(
@@ -207,9 +203,7 @@ class TestMinutePackageServicePurchase:
         assert usage_record.minutes == pkg.minutes
         assert usage_record.record_type == "purchase"
 
-    async def test_purchase_package_sets_expiration(
-        self, db_session, test_user, minute_packages
-    ):
+    async def test_purchase_package_sets_expiration(self, db_session, test_user, minute_packages):
         """Test that purchased minutes have correct expiration."""
         service = MinutePackageService()
         pkg = minute_packages["starter"]
@@ -226,9 +220,7 @@ class TestMinutePackageServicePurchase:
         assert usage_record.expires_at is not None
         assert abs((usage_record.expires_at - expected_expiry).days) <= 1
 
-    async def test_purchase_multiple_packages(
-        self, db_session, test_user, minute_packages
-    ):
+    async def test_purchase_multiple_packages(self, db_session, test_user, minute_packages):
         """Test purchasing multiple packages."""
         service = MinutePackageService()
 
@@ -279,9 +271,7 @@ class TestMinutePackageServiceBalance:
 
         assert balance == 0
 
-    async def test_get_balance_after_consumption(
-        self, db_session, test_user, minute_packages
-    ):
+    async def test_get_balance_after_consumption(self, db_session, test_user, minute_packages):
         """Test balance after consuming minutes."""
         service = MinutePackageService()
 
@@ -307,9 +297,7 @@ class TestMinutePackageServiceBalance:
 
         assert balance == 70  # 100 - 30
 
-    async def test_get_package_balance_only(
-        self, db_session, test_user, minute_packages
-    ):
+    async def test_get_package_balance_only(self, db_session, test_user, minute_packages):
         """Test getting only package balance (excluding subscription quota)."""
         service = MinutePackageService()
 
@@ -331,9 +319,7 @@ class TestMinutePackageServiceBalance:
         db_session.add(quota)
         await db_session.commit()
 
-        package_balance = await service.get_package_balance(
-            db_session, test_user.user_id
-        )
+        package_balance = await service.get_package_balance(db_session, test_user.user_id)
 
         # Should only include purchased minutes, not quota
         assert package_balance == 30

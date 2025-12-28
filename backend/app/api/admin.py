@@ -12,11 +12,7 @@ from app.auth.permissions import require_admin
 from app.core.database import get_db
 from app.models.user import User
 
-router = APIRouter(
-    prefix="/admin",
-    tags=["admin"],
-    dependencies=[Depends(require_admin)]
-)
+router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(require_admin)])
 
 
 @router.get("/users")

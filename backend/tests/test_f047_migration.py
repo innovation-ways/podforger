@@ -29,7 +29,7 @@ class TestF047SubscriptionPlansTable:
                 WHERE schemaname = 'public' AND tablename = 'subscription_plans'
             """)
         )
-        assert result.scalar() == 'subscription_plans'
+        assert result.scalar() == "subscription_plans"
 
     async def test_seed_data_inserted(self, db_session: AsyncSession):
         """Verify Free and Pro plans are seeded"""
@@ -44,14 +44,14 @@ class TestF047SubscriptionPlansTable:
         assert len(plans) == 2
 
         # Verify Free tier
-        assert plans[0][0] == 'free'
-        assert plans[0][1] == 'Free Tier'
+        assert plans[0][0] == "free"
+        assert plans[0][1] == "Free Tier"
         assert plans[0][2] == 0
         assert plans[0][3] == 10
 
         # Verify Pro tier
-        assert plans[1][0] == 'pro'
-        assert plans[1][1] == 'Pro Tier'
+        assert plans[1][0] == "pro"
+        assert plans[1][1] == "Pro Tier"
         assert plans[1][2] == 2000  # $20.00
         assert plans[1][3] == 60
 
@@ -87,8 +87,8 @@ class TestF047SubscriptionPlansTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_subscription_plans_name' in indexes
-        assert 'idx_subscription_plans_active' in indexes
+        assert "idx_subscription_plans_name" in indexes
+        assert "idx_subscription_plans_active" in indexes
 
 
 class TestF047SubscriptionsTable:
@@ -102,7 +102,7 @@ class TestF047SubscriptionsTable:
                 WHERE schemaname = 'public' AND tablename = 'subscriptions'
             """)
         )
-        assert result.scalar() == 'subscriptions'
+        assert result.scalar() == "subscriptions"
 
     async def test_foreign_key_to_users(self, db_session: AsyncSession):
         """Verify foreign key constraint to users table"""
@@ -149,10 +149,10 @@ class TestF047SubscriptionsTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_subscriptions_user' in indexes
-        assert 'idx_subscriptions_stripe_customer' in indexes
-        assert 'idx_subscriptions_status' in indexes
-        assert 'idx_subscriptions_period_end' in indexes
+        assert "idx_subscriptions_user" in indexes
+        assert "idx_subscriptions_stripe_customer" in indexes
+        assert "idx_subscriptions_status" in indexes
+        assert "idx_subscriptions_period_end" in indexes
 
 
 class TestF047PaymentMethodsTable:
@@ -166,7 +166,7 @@ class TestF047PaymentMethodsTable:
                 WHERE schemaname = 'public' AND tablename = 'payment_methods'
             """)
         )
-        assert result.scalar() == 'payment_methods'
+        assert result.scalar() == "payment_methods"
 
     async def test_card_last4_format_constraint(self, db_session: AsyncSession):
         """Verify card_last4 must be 4 digits"""
@@ -209,9 +209,9 @@ class TestF047PaymentMethodsTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_payment_methods_user' in indexes
-        assert 'idx_payment_methods_default' in indexes
-        assert 'idx_payment_methods_expiring' in indexes
+        assert "idx_payment_methods_user" in indexes
+        assert "idx_payment_methods_default" in indexes
+        assert "idx_payment_methods_expiring" in indexes
 
 
 class TestF047InvoicesTable:
@@ -225,7 +225,7 @@ class TestF047InvoicesTable:
                 WHERE schemaname = 'public' AND tablename = 'invoices'
             """)
         )
-        assert result.scalar() == 'invoices'
+        assert result.scalar() == "invoices"
 
     async def test_amount_non_negative_constraint(self, db_session: AsyncSession):
         """Verify amount_total_cents cannot be negative"""
@@ -252,11 +252,11 @@ class TestF047InvoicesTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_invoices_user' in indexes
-        assert 'idx_invoices_subscription' in indexes
-        assert 'idx_invoices_status' in indexes
-        assert 'idx_invoices_created' in indexes
-        assert 'idx_invoices_paid' in indexes
+        assert "idx_invoices_user" in indexes
+        assert "idx_invoices_subscription" in indexes
+        assert "idx_invoices_status" in indexes
+        assert "idx_invoices_created" in indexes
+        assert "idx_invoices_paid" in indexes
 
 
 class TestF047UsageRecordsTable:
@@ -270,7 +270,7 @@ class TestF047UsageRecordsTable:
                 WHERE schemaname = 'public' AND tablename = 'usage_records'
             """)
         )
-        assert result.scalar() == 'usage_records'
+        assert result.scalar() == "usage_records"
 
     async def test_consumption_negative_constraint(self, db_session: AsyncSession):
         """Verify consumption records must have negative minutes"""
@@ -308,10 +308,10 @@ class TestF047UsageRecordsTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_usage_records_user' in indexes
-        assert 'idx_usage_records_type' in indexes
-        assert 'idx_usage_records_expires' in indexes
-        assert 'idx_usage_records_created' in indexes
+        assert "idx_usage_records_user" in indexes
+        assert "idx_usage_records_type" in indexes
+        assert "idx_usage_records_expires" in indexes
+        assert "idx_usage_records_created" in indexes
 
 
 class TestF047StripeWebhookEventsTable:
@@ -325,7 +325,7 @@ class TestF047StripeWebhookEventsTable:
                 WHERE schemaname = 'public' AND tablename = 'stripe_webhook_events'
             """)
         )
-        assert result.scalar() == 'stripe_webhook_events'
+        assert result.scalar() == "stripe_webhook_events"
 
     async def test_processing_logic_constraint(self, db_session: AsyncSession):
         """Verify processed=true requires processed_at to be set"""
@@ -371,11 +371,11 @@ class TestF047StripeWebhookEventsTable:
             """)
         )
         indexes = [row[0] for row in result.fetchall()]
-        assert 'idx_webhook_events_stripe_id' in indexes
-        assert 'idx_webhook_events_type' in indexes
-        assert 'idx_webhook_events_processed' in indexes
-        assert 'idx_webhook_events_received' in indexes
-        assert 'idx_webhook_events_error' in indexes
+        assert "idx_webhook_events_stripe_id" in indexes
+        assert "idx_webhook_events_type" in indexes
+        assert "idx_webhook_events_processed" in indexes
+        assert "idx_webhook_events_received" in indexes
+        assert "idx_webhook_events_error" in indexes
 
 
 class TestF047SampleQueries:

@@ -17,7 +17,9 @@ from app.core.exceptions import InsufficientArticlesError
 
 
 # Patch storage factory before importing EpisodeService to avoid /output permission errors
-_storage_patcher = patch('app.services.storage_factory.create_storage_service', return_value=MagicMock())
+_storage_patcher = patch(
+    "app.services.storage_factory.create_storage_service", return_value=MagicMock()
+)
 _storage_patcher.start()
 
 from app.services.episode_service import EpisodeService
@@ -29,7 +31,7 @@ _storage_patcher.stop()
 @pytest.fixture(autouse=True)
 def mock_storage_factory():
     """Mock storage factory to avoid creating /output directory."""
-    with patch('app.services.episode_service.create_storage_service') as mock:
+    with patch("app.services.episode_service.create_storage_service") as mock:
         mock.return_value = MagicMock()
         yield mock
 
@@ -40,9 +42,7 @@ def create_mock_session():
 
 
 def create_mock_podcast(
-    podcast_id: int = 1,
-    include_news: bool = True,
-    has_content_areas: bool = True
+    podcast_id: int = 1, include_news: bool = True, has_content_areas: bool = True
 ) -> Mock:
     """Create a mock podcast for testing."""
     mock_podcast = Mock()
@@ -77,7 +77,9 @@ class TestEnsureClassifiedArticles:
         service = EpisodeService(mock_session)
 
         # Patch where the import happens (inside the method)
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
@@ -88,24 +90,21 @@ class TestEnsureClassifiedArticles:
 
             # Mock classification runs successfully
             mock_class_service.classify_unclassified_for_podcast = AsyncMock(
-                return_value={
-                    "status": "completed",
-                    "relevant_count": 5,
-                    "total_classified": 5
-                }
+                return_value={"status": "completed", "relevant_count": 5, "total_classified": 5}
             )
 
             # Mock enough relevant articles after classification
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=5)
 
             # Patch get_config_value to return defaults
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 mock_config.return_value = 3  # Default min_relevant_articles
 
                 # Act
                 result = await service.ensure_classified_articles(
-                    podcast=mock_podcast,
-                    llm_config_id=1
+                    podcast=mock_podcast, llm_config_id=1
                 )
 
             # Assert
@@ -123,10 +122,7 @@ class TestEnsureClassifiedArticles:
         service = EpisodeService(mock_session)
 
         # Act
-        result = await service.ensure_classified_articles(
-            podcast=mock_podcast,
-            llm_config_id=1
-        )
+        result = await service.ensure_classified_articles(podcast=mock_podcast, llm_config_id=1)
 
         # Assert
         assert result["status"] == "skipped"
@@ -143,10 +139,7 @@ class TestEnsureClassifiedArticles:
         service = EpisodeService(mock_session)
 
         # Act
-        result = await service.ensure_classified_articles(
-            podcast=mock_podcast,
-            llm_config_id=1
-        )
+        result = await service.ensure_classified_articles(podcast=mock_podcast, llm_config_id=1)
 
         # Assert
         assert result["status"] == "skipped"
@@ -161,25 +154,26 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
             # No unclassified articles
-            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(
-                return_value=[]
-            )
+            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(return_value=[])
 
             # Enough relevant articles already exist
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=10)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 mock_config.return_value = 3
 
                 # Act
                 result = await service.ensure_classified_articles(
-                    podcast=mock_podcast,
-                    llm_config_id=1
+                    podcast=mock_podcast, llm_config_id=1
                 )
 
             # Assert
@@ -196,7 +190,9 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
@@ -207,25 +203,21 @@ class TestEnsureClassifiedArticles:
 
             # Classification runs but only 1 relevant
             mock_class_service.classify_unclassified_for_podcast = AsyncMock(
-                return_value={
-                    "status": "completed",
-                    "relevant_count": 1,
-                    "total_classified": 2
-                }
+                return_value={"status": "completed", "relevant_count": 1, "total_classified": 2}
             )
 
             # Only 1 relevant article total (below minimum of 3)
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=1)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 mock_config.return_value = 50  # Classification limit
 
                 # Act & Assert
                 with pytest.raises(InsufficientArticlesError) as exc_info:
                     await service.ensure_classified_articles(
-                        podcast=mock_podcast,
-                        llm_config_id=1,
-                        min_relevant_articles=3
+                        podcast=mock_podcast, llm_config_id=1, min_relevant_articles=3
                     )
 
                 assert exc_info.value.required_count == 3
@@ -240,7 +232,9 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
@@ -252,21 +246,21 @@ class TestEnsureClassifiedArticles:
             )
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=3)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 # Return different values for different config keys
                 def config_side_effect(db, module, key, default=None):
-                    if key == 'default_classification_limit':
+                    if key == "default_classification_limit":
                         return 25  # Custom limit from config
-                    elif key == 'min_relevant_articles_for_news':
+                    elif key == "min_relevant_articles_for_news":
                         return 3  # Matches the relevant_count
                     return default
+
                 mock_config.side_effect = config_side_effect
 
                 # Act
-                await service.ensure_classified_articles(
-                    podcast=mock_podcast,
-                    llm_config_id=1
-                )
+                await service.ensure_classified_articles(podcast=mock_podcast, llm_config_id=1)
 
                 # Assert - verify config was called
                 mock_config.assert_called()
@@ -280,25 +274,26 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
-            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(
-                return_value=[]
-            )
+            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(return_value=[])
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=5)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 # Config returns 5 as minimum
                 mock_config.side_effect = lambda db, module, key, default=None: (
-                    5 if key == 'min_relevant_articles_for_news' else default
+                    5 if key == "min_relevant_articles_for_news" else default
                 )
 
                 # Act
                 result = await service.ensure_classified_articles(
-                    podcast=mock_podcast,
-                    llm_config_id=1
+                    podcast=mock_podcast, llm_config_id=1
                 )
 
                 # Assert
@@ -314,22 +309,23 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
-            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(
-                return_value=[]
-            )
+            mock_class_service.get_unclassified_articles_for_podcast = AsyncMock(return_value=[])
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=10)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 mock_config.return_value = 3
 
                 # Act
                 result = await service.ensure_classified_articles(
-                    podcast=mock_podcast,
-                    llm_config_id=1
+                    podcast=mock_podcast, llm_config_id=1
                 )
 
                 # Assert - should default to include_news=True and proceed
@@ -344,7 +340,9 @@ class TestEnsureClassifiedArticles:
 
         service = EpisodeService(mock_session)
 
-        with patch('app.services.classification_job_service.ClassificationJobService') as MockClassService:
+        with patch(
+            "app.services.classification_job_service.ClassificationJobService"
+        ) as MockClassService:
             mock_class_service = AsyncMock()
             MockClassService.return_value = mock_class_service
 
@@ -354,24 +352,21 @@ class TestEnsureClassifiedArticles:
 
             # Classification fails
             mock_class_service.classify_unclassified_for_podcast = AsyncMock(
-                return_value={
-                    "status": "failed",
-                    "error": "LLM service unavailable"
-                }
+                return_value={"status": "failed", "error": "LLM service unavailable"}
             )
 
             # Still check relevant count
             mock_class_service.get_relevant_article_count = AsyncMock(return_value=0)
 
-            with patch('app.services.episode_service.get_config_value', new_callable=AsyncMock) as mock_config:
+            with patch(
+                "app.services.episode_service.get_config_value", new_callable=AsyncMock
+            ) as mock_config:
                 mock_config.return_value = 50
 
                 # Act & Assert
                 with pytest.raises(InsufficientArticlesError):
                     await service.ensure_classified_articles(
-                        podcast=mock_podcast,
-                        llm_config_id=1,
-                        min_relevant_articles=3
+                        podcast=mock_podcast, llm_config_id=1, min_relevant_articles=3
                     )
 
 

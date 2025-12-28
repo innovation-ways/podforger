@@ -28,7 +28,7 @@ async def test_user(session: AsyncSession) -> User:
         is_verified=True,
         is_superuser=False,
         first_name="Test",
-        last_name="User"
+        last_name="User",
     )
     session.add(user)
     await session.commit()
@@ -46,7 +46,7 @@ async def creator_user(session: AsyncSession) -> User:
         is_verified=True,
         is_superuser=False,
         first_name="John",
-        last_name="Doe"
+        last_name="Doe",
     )
     session.add(user)
     await session.commit()
@@ -57,11 +57,7 @@ async def creator_user(session: AsyncSession) -> User:
 @pytest.fixture
 async def technology_content_area(session: AsyncSession) -> ContentArea:
     """Create Technology content area."""
-    content_area = ContentArea(
-        name="Technology",
-        slug="technology",
-        description="Tech content"
-    )
+    content_area = ContentArea(name="Technology", slug="technology", description="Tech content")
     session.add(content_area)
     await session.commit()
     await session.refresh(content_area)
@@ -71,11 +67,7 @@ async def technology_content_area(session: AsyncSession) -> ContentArea:
 @pytest.fixture
 async def business_content_area(session: AsyncSession) -> ContentArea:
     """Create Business content area."""
-    content_area = ContentArea(
-        name="Business",
-        slug="business",
-        description="Business content"
-    )
+    content_area = ContentArea(name="Business", slug="business", description="Business content")
     session.add(content_area)
     await session.commit()
     await session.refresh(content_area)
@@ -93,7 +85,7 @@ class TestPublicEpisodesIntegration:
         test_user: User,
         creator_user: User,
         technology_content_area: ContentArea,
-        auth_headers: dict
+        auth_headers: dict,
     ):
         """
         GREEN: Full public library workflow with real database.
@@ -110,7 +102,7 @@ class TestPublicEpisodesIntegration:
             description="Technology discussions",
             is_active=True,
             language_code="en",
-            target_duration_minutes=20
+            target_duration_minutes=20,
         )
         session.add(podcast)
         await session.commit()
@@ -118,8 +110,7 @@ class TestPublicEpisodesIntegration:
 
         # Link podcast to content area
         pca = PodcastContentArea(
-            podcast_id=podcast.podcast_id,
-            content_area_id=technology_content_area.content_area_id
+            podcast_id=podcast.podcast_id, content_area_id=technology_content_area.content_area_id
         )
         session.add(pca)
         await session.commit()
@@ -139,17 +130,16 @@ class TestPublicEpisodesIntegration:
                 published_at=datetime.utcnow(),
                 audio_file_path=f"https://storage.podforger.com/{i}.mp3",
                 audio_duration_seconds=1800,
-                published_date=datetime(2025, 11, 17 + i, 10, 0, 0)  # i=1→Nov 18, i=2→Nov 19, i=3→Nov 20
+                published_date=datetime(
+                    2025, 11, 17 + i, 10, 0, 0
+                ),  # i=1→Nov 18, i=2→Nov 19, i=3→Nov 20
             )
             session.add(episode)
 
         await session.commit()
 
         # Fetch public episodes
-        response = await client.get(
-            "/api/v1/episodes/public",
-            headers=auth_headers
-        )
+        response = await client.get("/api/v1/episodes/public", headers=auth_headers)
 
         # Assert
         assert response.status_code == 200
@@ -181,7 +171,7 @@ class TestPublicEpisodesIntegration:
         creator_user: User,
         technology_content_area: ContentArea,
         business_content_area: ContentArea,
-        auth_headers: dict
+        auth_headers: dict,
     ):
         """
         GREEN: Verify content area filtering with real database.
@@ -198,7 +188,7 @@ class TestPublicEpisodesIntegration:
             description="Technology discussions",
             is_active=True,
             language_code="en",
-            target_duration_minutes=20
+            target_duration_minutes=20,
         )
         session.add(tech_podcast)
         await session.commit()
@@ -207,7 +197,7 @@ class TestPublicEpisodesIntegration:
         # Link tech podcast to technology content area
         pca_tech = PodcastContentArea(
             podcast_id=tech_podcast.podcast_id,
-            content_area_id=technology_content_area.content_area_id
+            content_area_id=technology_content_area.content_area_id,
         )
         session.add(pca_tech)
 
@@ -218,7 +208,7 @@ class TestPublicEpisodesIntegration:
             description="Business discussions",
             is_active=True,
             language_code="en",
-            target_duration_minutes=20
+            target_duration_minutes=20,
         )
         session.add(business_podcast)
         await session.commit()
@@ -227,7 +217,7 @@ class TestPublicEpisodesIntegration:
         # Link business podcast to business content area
         pca_business = PodcastContentArea(
             podcast_id=business_podcast.podcast_id,
-            content_area_id=business_content_area.content_area_id
+            content_area_id=business_content_area.content_area_id,
         )
         session.add(pca_business)
         await session.commit()
@@ -243,7 +233,7 @@ class TestPublicEpisodesIntegration:
                 is_active=True,
                 is_public=True,
                 published_at=datetime.utcnow(),
-                published_date=datetime(2025, 11, 20 - i, 10, 0, 0)
+                published_date=datetime(2025, 11, 20 - i, 10, 0, 0),
             )
             session.add(episode)
 
@@ -258,24 +248,20 @@ class TestPublicEpisodesIntegration:
                 is_active=True,
                 is_public=True,
                 published_at=datetime.utcnow(),
-                published_date=datetime(2025, 11, 20 - i, 10, 0, 0)
+                published_date=datetime(2025, 11, 20 - i, 10, 0, 0),
             )
             session.add(episode)
 
         await session.commit()
 
         # Fetch all public episodes (should return 4)
-        response_all = await client.get(
-            "/api/v1/episodes/public",
-            headers=auth_headers
-        )
+        response_all = await client.get("/api/v1/episodes/public", headers=auth_headers)
         assert response_all.status_code == 200
         assert response_all.json()["total"] == 4
 
         # Fetch only technology episodes (should return 2)
         response_tech = await client.get(
-            "/api/v1/episodes/public?content_area=technology",
-            headers=auth_headers
+            "/api/v1/episodes/public?content_area=technology", headers=auth_headers
         )
         assert response_tech.status_code == 200
         data_tech = response_tech.json()
@@ -285,8 +271,7 @@ class TestPublicEpisodesIntegration:
 
         # Fetch only business episodes (should return 2)
         response_business = await client.get(
-            "/api/v1/episodes/public?content_area=business",
-            headers=auth_headers
+            "/api/v1/episodes/public?content_area=business", headers=auth_headers
         )
         assert response_business.status_code == 200
         data_business = response_business.json()
@@ -295,10 +280,7 @@ class TestPublicEpisodesIntegration:
         assert all("Business" in item["title"] for item in data_business["items"])
 
     @pytest.mark.asyncio
-    async def test_list_public_episodes_authentication_required(
-        self,
-        client: AsyncClient
-    ):
+    async def test_list_public_episodes_authentication_required(self, client: AsyncClient):
         """
         GREEN: Verify authentication is required.
 
@@ -310,10 +292,7 @@ class TestPublicEpisodesIntegration:
 
     @pytest.mark.asyncio
     async def test_list_public_episodes_content_area_not_found(
-        self,
-        client: AsyncClient,
-        test_user: User,
-        auth_headers: dict
+        self, client: AsyncClient, test_user: User, auth_headers: dict
     ):
         """
         GREEN: Verify 404 for invalid content area slug.
@@ -322,8 +301,7 @@ class TestPublicEpisodesIntegration:
         Then: 404 Not Found
         """
         response = await client.get(
-            "/api/v1/episodes/public?content_area=invalid-slug",
-            headers=auth_headers
+            "/api/v1/episodes/public?content_area=invalid-slug", headers=auth_headers
         )
         assert response.status_code == 404
         assert "invalid-slug" in response.json()["detail"]
@@ -336,7 +314,7 @@ class TestPublicEpisodesIntegration:
         test_user: User,
         creator_user: User,
         technology_content_area: ContentArea,
-        auth_headers: dict
+        auth_headers: dict,
     ):
         """
         GREEN: Verify pagination works correctly.
@@ -354,7 +332,7 @@ class TestPublicEpisodesIntegration:
             description="Test",
             is_active=True,
             language_code="en",
-            target_duration_minutes=20
+            target_duration_minutes=20,
         )
         session.add(podcast)
         await session.commit()
@@ -370,7 +348,7 @@ class TestPublicEpisodesIntegration:
                 is_active=True,
                 is_public=True,
                 published_at=datetime.utcnow(),
-                published_date=datetime(2025, 11, 1, 10, 0, 0)  # Same date for simplicity
+                published_date=datetime(2025, 11, 1, 10, 0, 0),  # Same date for simplicity
             )
             session.add(episode)
 
@@ -378,8 +356,7 @@ class TestPublicEpisodesIntegration:
 
         # Request page 1
         response_page1 = await client.get(
-            "/api/v1/episodes/public?page=1&per_page=20",
-            headers=auth_headers
+            "/api/v1/episodes/public?page=1&per_page=20", headers=auth_headers
         )
         assert response_page1.status_code == 200
         data_page1 = response_page1.json()
@@ -392,8 +369,7 @@ class TestPublicEpisodesIntegration:
 
         # Request page 2
         response_page2 = await client.get(
-            "/api/v1/episodes/public?page=2&per_page=20",
-            headers=auth_headers
+            "/api/v1/episodes/public?page=2&per_page=20", headers=auth_headers
         )
         assert response_page2.status_code == 200
         data_page2 = response_page2.json()

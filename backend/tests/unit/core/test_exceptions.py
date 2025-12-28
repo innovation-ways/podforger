@@ -34,16 +34,13 @@ class TestQuotaExceededException:
             quota_type="alacarte",
             remaining=5,
             upgrade_url="https://example.com/upgrade",
-            tier="free"
+            tier="free",
         )
 
         assert exc.message == "Monthly quota exhausted"
         assert exc.quota_type == "alacarte"
         assert exc.remaining == 5
-        assert exc.extra_context == {
-            "upgrade_url": "https://example.com/upgrade",
-            "tier": "free"
-        }
+        assert exc.extra_context == {"upgrade_url": "https://example.com/upgrade", "tier": "free"}
 
     def test_to_dict_basic(self):
         """Test to_dict with basic initialization."""
@@ -62,7 +59,7 @@ class TestQuotaExceededException:
             quota_type="episode_limit",
             remaining=0,
             upgrade_url="https://podforger.com/upgrade",
-            current_tier="free"
+            current_tier="free",
         )
         result = exc.to_dict()
 
@@ -82,9 +79,7 @@ class TestQuotaExceededException:
         """Test exception can be raised and caught properly."""
         with pytest.raises(QuotaExceededException) as exc_info:
             raise QuotaExceededException(
-                message="Monthly quota exceeded",
-                quota_type="monthly",
-                remaining=0
+                message="Monthly quota exceeded", quota_type="monthly", remaining=0
             )
 
         assert exc_info.value.message == "Monthly quota exceeded"
@@ -153,18 +148,11 @@ class TestInsufficientQuotaError:
     def test_init_with_context(self):
         """Test initialization with context."""
         exc = InsufficientQuotaError(
-            message="Insufficient minutes",
-            requested=60,
-            available=30,
-            user_id=123
+            message="Insufficient minutes", requested=60, available=30, user_id=123
         )
 
         assert exc.message == "Insufficient minutes"
-        assert exc.context == {
-            "requested": 60,
-            "available": 30,
-            "user_id": 123
-        }
+        assert exc.context == {"requested": 60, "available": 30, "user_id": 123}
 
     def test_exception_inheritance(self):
         """Test that InsufficientQuotaError is an Exception."""
@@ -174,10 +162,7 @@ class TestInsufficientQuotaError:
     def test_can_be_raised_and_caught(self):
         """Test exception can be raised and caught properly."""
         with pytest.raises(InsufficientQuotaError) as exc_info:
-            raise InsufficientQuotaError(
-                message="Not enough quota",
-                remaining=10
-            )
+            raise InsufficientQuotaError(message="Not enough quota", remaining=10)
 
         assert exc_info.value.message == "Not enough quota"
         assert exc_info.value.context["remaining"] == 10
@@ -196,10 +181,7 @@ class TestTooManyRequestsError:
 
     def test_init_with_retry_after(self):
         """Test initialization with retry_after."""
-        exc = TooManyRequestsError(
-            message="Rate limit exceeded",
-            retry_after=60
-        )
+        exc = TooManyRequestsError(message="Rate limit exceeded", retry_after=60)
 
         assert exc.message == "Rate limit exceeded"
         assert exc.retry_after == 60
@@ -217,10 +199,7 @@ class TestTooManyRequestsError:
     def test_can_be_raised_and_caught(self):
         """Test exception can be raised and caught properly."""
         with pytest.raises(TooManyRequestsError) as exc_info:
-            raise TooManyRequestsError(
-                message="Rate limited",
-                retry_after=30
-            )
+            raise TooManyRequestsError(message="Rate limited", retry_after=30)
 
         assert exc_info.value.message == "Rate limited"
         assert exc_info.value.retry_after == 30

@@ -54,7 +54,9 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
                 with pytest.raises(ValueError, match="No LLM config found"):
                     await classify_article_task(payload)
 
@@ -81,8 +83,13 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     await classify_article_task(payload)
 
         # Verify classification was called
@@ -109,8 +116,13 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     await classify_article_task(payload)
 
         # Verify correct usage context
@@ -139,7 +151,9 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
                 with pytest.raises(ValueError, match="No LLM config found"):
                     await classify_batch_task(payload)
 
@@ -160,8 +174,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     await classify_batch_task(payload)
 
         # Verify create_and_run_job was NOT called
@@ -195,8 +214,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     await classify_batch_task(payload)
 
         # Verify job service calls
@@ -228,8 +252,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     await classify_batch_task(payload)
 
         # Verify default limit

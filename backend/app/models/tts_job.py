@@ -7,6 +7,7 @@ and polled by worker until status='completed' or 'failed'.
 """
 
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import (
     BigInteger,
@@ -69,7 +70,7 @@ class TTSJob(Base):
         nullable=False,
         default="vibevoice",
         server_default="vibevoice",
-        comment="F085: TTS provider to process this job (denormalized from podcast)"
+        comment="F085: TTS provider to process this job (denormalized from podcast)",
     )
 
     # Output (set when status='completed')
@@ -83,27 +84,27 @@ class TTSJob(Base):
         nullable=False,
         default=0,
         server_default="0",
-        comment="DD-F007 Phase 2: Progress tracking (0-100)"
+        comment="DD-F007 Phase 2: Progress tracking (0-100)",
     )
     priority = Column(
         Integer,
         nullable=False,
         default=5,
         server_default="5",
-        comment="DD-F007 Phase 2: Job priority (1=highest, 10=lowest)"
+        comment="DD-F007 Phase 2: Job priority (1=highest, 10=lowest)",
     )
     validation_attempts = Column(
         Integer,
         nullable=False,
         default=0,
         server_default="0",
-        comment="DD-F007 Phase 2: Audio validation retry count"
+        comment="DD-F007 Phase 2: Audio validation retry count",
     )
     worker_id = Column(
         String(100),
         ForeignKey("tts_workers.worker_id", ondelete="SET NULL"),
         nullable=True,
-        comment="DD-F007 Phase 2: Assigned worker ID"
+        comment="DD-F007 Phase 2: Assigned worker ID",
     )
 
     # Error Handling (set when status='failed')
@@ -119,9 +120,7 @@ class TTSJob(Base):
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     completed_at = Column(TIMESTAMP(timezone=True), nullable=True)
     processing_time_seconds = Column(Float, nullable=True)
-    created_at = Column(
-        TIMESTAMP(timezone=True), nullable=False, default=datetime.utcnow
-    )
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, default=datetime.utcnow)
     updated_at = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
@@ -187,14 +186,16 @@ class TTSJob(Base):
     @property
     def is_terminal(self) -> bool:
         """Check if job is in terminal state (completed or failed beyond retries)."""
-        return self.status == "completed" or (
-            self.status == "failed" and self.retry_count >= self.max_retries
+        return cast(
+            bool,
+            self.status == "completed"
+            or (self.status == "failed" and self.retry_count >= self.max_retries),
         )
 
     @property
     def can_retry(self) -> bool:
         """Check if failed job can be retried."""
-        return self.status == "failed" and self.retry_count < self.max_retries
+        return cast(bool, self.status == "failed" and self.retry_count < self.max_retries)
 
     def mark_as_processing(self) -> None:
         """Transition job to processing status."""

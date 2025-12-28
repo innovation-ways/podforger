@@ -3,11 +3,12 @@ TDD Tests for Episode State Machine
 
 These tests MUST fail initially - they define the expected behavior before implementation.
 """
+
 import pytest
 from app.services.episode_state_machine import (
     EpisodeStateMachine,
     EpisodeStatus,
-    InvalidTransitionError
+    InvalidTransitionError,
 )
 
 
@@ -40,11 +41,12 @@ class TestEpisodeStateMachine:
             "writing_script",
             "generating_audio",
             "processing_audio",
-            "concatenating_audio"
+            "concatenating_audio",
         ]
         for state in states:
-            assert state_machine.can_transition(state, "failed") is True, \
+            assert state_machine.can_transition(state, "failed") is True, (
                 f"Should allow transition from {state} to failed"
+            )
 
     def test_invalid_transition_pending_to_completed(self, state_machine):
         """Test invalid transition: pending → completed (skips required states)"""
@@ -107,15 +109,11 @@ class TestEpisodeStateMachine:
 
     def test_is_not_terminal_state(self, state_machine):
         """Test that non-terminal states are identified correctly"""
-        non_terminal = [
-            "pending",
-            "generating_content",
-            "generating_topics",
-            "writing_script"
-        ]
+        non_terminal = ["pending", "generating_content", "generating_topics", "writing_script"]
         for state in non_terminal:
-            assert state_machine.is_terminal_state(state) is False, \
+            assert state_machine.is_terminal_state(state) is False, (
                 f"{state} should not be terminal"
+            )
 
     def test_invalid_state_string(self, state_machine):
         """Test handling of invalid state strings"""
@@ -135,7 +133,8 @@ class TestEpisodeStateMachine:
         ]
 
         for current, next_state in workflow:
-            assert state_machine.can_transition(current, next_state), \
+            assert state_machine.can_transition(current, next_state), (
                 f"Should allow {current} → {next_state}"
+            )
             result = state_machine.transition(current, next_state)
             assert result == next_state

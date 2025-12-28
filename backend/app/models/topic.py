@@ -4,6 +4,8 @@ Topic models.
 Represents topics discovered from articles and assigned to episodes.
 """
 
+from typing import cast
+
 from sqlalchemy import (
     TIMESTAMP,
     Boolean,
@@ -35,15 +37,10 @@ class Topic(Base):
 
     # Foreign Keys
     podcast_id = Column(
-        Integer,
-        ForeignKey("podcasts.podcast_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True
+        Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=False, index=True
     )
     used_in_episode_id = Column(
-        Integer,
-        ForeignKey("episodes.episode_id", ondelete="SET NULL"),
-        nullable=True
+        Integer, ForeignKey("episodes.episode_id", ondelete="SET NULL"), nullable=True
     )
 
     # Core Fields
@@ -52,27 +49,15 @@ class Topic(Base):
     relevance_score = Column(Integer, nullable=True)
 
     # Source and Status Tracking
-    topic_source = Column(
-        String(20),
-        nullable=False,
-        server_default="llm",
-        index=True
-    )
+    topic_source = Column(String(20), nullable=False, server_default="llm", index=True)
     is_used = Column(Boolean, nullable=False, server_default="false")
-    status = Column(
-        String(20),
-        nullable=False,
-        server_default="active",
-        index=True
-    )
+    status = Column(String(20), nullable=False, server_default="active", index=True)
 
     # Source Tracking
     source_article_count = Column(Integer, nullable=False, server_default="0")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Relationships
     podcast = relationship("Podcast", back_populates="topics")
@@ -81,19 +66,15 @@ class Topic(Base):
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            "topic_source IN ('manual', 'llm', 'search')",
-            name="ck_topics_topic_source"
+            "topic_source IN ('manual', 'llm', 'search')", name="ck_topics_topic_source"
         ),
-        CheckConstraint(
-            "status IN ('active', 'used', 'archived')",
-            name="ck_topics_status"
-        ),
+        CheckConstraint("status IN ('active', 'used', 'archived')", name="ck_topics_status"),
     )
 
     @property
     def title(self) -> str:
         """Alias for topic_title for backward compatibility."""
-        return self.topic_title
+        return cast(str, self.topic_title)
 
     @property
     def description(self) -> str:
@@ -116,23 +97,17 @@ class EpisodeTopic(Base):
     episode_id = Column(
         Integer, ForeignKey("episodes.episode_id", ondelete="CASCADE"), nullable=False
     )
-    topic_id = Column(
-        Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False
-    )
+    topic_id = Column(Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False)
 
     # Configuration
     topic_order = Column(Integer, nullable=False)
     time_allocated_minutes = Column(Integer, nullable=True)
 
     # Timestamps
-    assigned_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    assigned_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("episode_id", "topic_id", name="uq_episode_topic"),
-    )
+    __table_args__ = (UniqueConstraint("episode_id", "topic_id", name="uq_episode_topic"),)
 
     def __repr__(self) -> str:
         return f"<EpisodeTopic(episode_id={self.episode_id}, topic_id={self.topic_id})>"
@@ -164,14 +139,10 @@ class PodcastTopic(Base):
     topic_priority = Column(Integer, nullable=False, server_default="0")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("podcast_id", "topic_name", name="uq_podcast_topic_name"),
-    )
+    __table_args__ = (UniqueConstraint("podcast_id", "topic_name", name="uq_podcast_topic_name"),)
 
     def __repr__(self) -> str:
         return f"<PodcastTopic(id={self.podcast_topic_id}, name='{self.topic_name}')>"
@@ -197,14 +168,10 @@ class EpisodeArticle(Base):
     used_in_segment = Column(String(50), nullable=True)
 
     # Timestamps
-    assigned_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    assigned_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("episode_id", "article_id", name="uq_episode_article"),
-    )
+    __table_args__ = (UniqueConstraint("episode_id", "article_id", name="uq_episode_article"),)
 
     def __repr__(self) -> str:
         return f"<EpisodeArticle(episode_id={self.episode_id}, article_id={self.article_id})>"

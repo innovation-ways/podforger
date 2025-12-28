@@ -10,7 +10,7 @@ This file provides essential context and guidance for Claude Code when working w
 **Architecture**: Hybrid cloud (Cloud VPS for API/Frontend, Home GPU server for TTS via Tailscale VPN)
 **Key Constraint**: Cost optimization through self-hosted GPU workloads (~$300-500/month savings)
 
-**Phase Completion Status** (as of 2025-12-16):
+**Phase Completion Status** (as of 2025-12-28):
 - Phase 1 (Backend Core): ✅ 100% (40/40 tasks)
 - Phase 2 (Frontend): 🔄 90% (27/30 tasks)
 - Phase 3 (Distribution): 🔄 53% (10/19 tasks)
@@ -33,7 +33,7 @@ This file provides essential context and guidance for Claude Code when working w
 - NEVER modify schema without Alembic migration first
 - ALWAYS update `db_datamodel.md` in the SAME commit as migration
 - Update table count in header when adding/removing tables
-- 57 Alembic migrations in `backend/alembic/versions/`
+- 67 Alembic migrations in `backend/alembic/versions/`
 
 ### Contract-First API Development
 - ALL APIs require OpenAPI contracts BEFORE implementation
@@ -73,7 +73,7 @@ This file provides essential context and guidance for Claude Code when working w
   - Google OAuth support
 - API client: `frontend/lib/api/client.ts`
 - **Remaining 10%**: Settings refinements, production polish
-- **Stats**: 187 UI components, 44 page files, 69 E2E tests, 32 custom hooks
+- **Stats**: 208 UI components, 46 page files, 87 E2E tests, 34 custom hooks
 
 ### Prompt Injection Detection
 - REQUIRED for all user-facing text inputs
@@ -298,14 +298,14 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 
 ## Codebase Statistics
 
-- **Backend**: 51 API files (~11.6K lines in v1), 84 services (~26.8K lines), 34 models
-- **Frontend**: 44 pages, 187 components, 69 E2E tests, 52 unit tests
-- **Database**: 59 tables, 57 migrations
-- **Tests**: 378 backend test files, 121 frontend test files
+- **Backend**: 52 API files (~12.3K lines in v1), 88 services (~30.1K lines), 34 models
+- **Frontend**: 46 pages, 208 components, 87 E2E tests, 89 unit tests
+- **Database**: 59 tables, 67 migrations
+- **Tests**: 412 backend test files, 176 frontend test files
 - **TTS Services**: 4 directories (tts_common, tts_vibevoice, tts_chatterbox, tts_service)
 
 ---
 
-**Version**: 3.1
-**Last Updated**: 2025-12-16
+**Version**: 3.2
+**Last Updated**: 2025-12-28
 **For AI Development Strategy Details**: See `docs/AI_DEVELOPMENT_STRATEGY.md`

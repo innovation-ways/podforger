@@ -6,6 +6,7 @@ Note: The minute_packages table is seeded via Alembic migration and is NOT
 truncated between tests (like prompt_templates). Tests rely on migration data
 and only add test-specific packages when needed.
 """
+
 import pytest
 import pytest_asyncio
 from httpx import AsyncClient
@@ -196,9 +197,7 @@ class TestPackageCheckoutEndpoint:
     """Tests for POST /api/v1/billing/packages/{package_id}/checkout endpoint."""
 
     @pytest.mark.asyncio
-    async def test_checkout_requires_authentication(
-        self, async_client: AsyncClient, db_session
-    ):
+    async def test_checkout_requires_authentication(self, async_client: AsyncClient, db_session):
         """Test checkout endpoint requires authentication."""
         response = await async_client.post(
             "/api/v1/billing/packages/1/checkout",
@@ -307,9 +306,14 @@ class TestPackagePurchaseFlow:
         packages = ensure_packages
         pkg = packages[0]  # starter package
 
-        with patch("app.services.stripe_service.StripeService.get_or_create_customer") as mock_customer, \
-             patch("app.services.stripe_service.StripeService.create_checkout_session") as mock_session:
-
+        with (
+            patch(
+                "app.services.stripe_service.StripeService.get_or_create_customer"
+            ) as mock_customer,
+            patch(
+                "app.services.stripe_service.StripeService.create_checkout_session"
+            ) as mock_session,
+        ):
             mock_customer.return_value = MagicMock(id="cus_test_checkout")
             mock_session.return_value = MagicMock(
                 id="cs_test_session",
@@ -342,7 +346,9 @@ class TestPackagePurchaseFlow:
         packages = ensure_packages
         pkg = packages[0]
 
-        with patch("app.services.stripe_service.StripeService.get_or_create_customer") as mock_customer:
+        with patch(
+            "app.services.stripe_service.StripeService.get_or_create_customer"
+        ) as mock_customer:
             mock_customer.side_effect = stripe.error.StripeError("Test error")
 
             response = await async_client.post(
@@ -367,9 +373,14 @@ class TestPackagePurchaseFlow:
         packages = ensure_packages
         pkg = packages[1]  # standard package
 
-        with patch("app.services.stripe_service.StripeService.get_or_create_customer") as mock_customer, \
-             patch("app.services.stripe_service.StripeService.create_checkout_session") as mock_session:
-
+        with (
+            patch(
+                "app.services.stripe_service.StripeService.get_or_create_customer"
+            ) as mock_customer,
+            patch(
+                "app.services.stripe_service.StripeService.create_checkout_session"
+            ) as mock_session,
+        ):
             mock_customer.return_value = MagicMock(id="cus_test")
             mock_session.return_value = MagicMock(
                 id="cs_test",
@@ -425,9 +436,7 @@ class TestPackageBalanceEndpoint:
             assert "balance" in data or "minutes" in data
 
     @pytest.mark.asyncio
-    async def test_get_package_balance_requires_auth(
-        self, async_client: AsyncClient, db_session
-    ):
+    async def test_get_package_balance_requires_auth(self, async_client: AsyncClient, db_session):
         """Test that balance endpoint requires authentication."""
         response = await async_client.get("/api/v1/billing/packages/balance")
 

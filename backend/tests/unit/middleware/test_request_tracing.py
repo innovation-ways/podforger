@@ -45,8 +45,10 @@ class TestRequestIdGeneration:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     @pytest.fixture
@@ -153,8 +155,10 @@ class TestLogging:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(
@@ -287,8 +291,10 @@ class TestContextManagement:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(self) -> Request:
@@ -375,8 +381,10 @@ class TestDurationTracking:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(self) -> Request:
@@ -443,8 +451,10 @@ class TestExceptionHandling:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(self) -> Request:
@@ -508,8 +518,10 @@ class TestDifferentHttpMethods:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(self, method: str, path: str = "/test") -> Request:

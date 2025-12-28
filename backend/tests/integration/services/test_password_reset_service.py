@@ -78,9 +78,7 @@ class TestCreateResetToken:
         """Test creating a password reset token."""
         service = PasswordResetService(session)
 
-        token = await service.create_reset_token(
-            user_id=test_user.user_id
-        )
+        token = await service.create_reset_token(user_id=test_user.user_id)
 
         assert token.token_id is not None
         assert token.user_id == test_user.user_id
@@ -93,10 +91,7 @@ class TestCreateResetToken:
         """Test creating token with custom expiry."""
         service = PasswordResetService(session)
 
-        token = await service.create_reset_token(
-            user_id=test_user.user_id,
-            expires_in_hours=2
-        )
+        token = await service.create_reset_token(user_id=test_user.user_id, expires_in_hours=2)
 
         # Should expire in approximately 2 hours
         expected_expiry = datetime.now(timezone.utc) + timedelta(hours=2)
@@ -160,7 +155,7 @@ class TestValidateResetToken:
             user_id=test_user.user_id,
             token=generate_reset_token(),
             expires_at=datetime.now(timezone.utc) - timedelta(hours=1),
-            used_at=None
+            used_at=None,
         )
         session.add(token)
         await session.commit()
@@ -223,10 +218,7 @@ class TestResetPassword:
         original_hash = test_user.hashed_password
 
         # Reset password
-        await service.reset_password(
-            token=created.token,
-            new_password="NewSecurePassword123!"
-        )
+        await service.reset_password(token=created.token, new_password="NewSecurePassword123!")
 
         # Verify password changed
         await session.refresh(test_user)
@@ -241,10 +233,7 @@ class TestResetPassword:
         service = PasswordResetService(session)
 
         with pytest.raises(HTTPException) as exc_info:
-            await service.reset_password(
-                token="invalid_token",
-                new_password="NewPassword123!"
-            )
+            await service.reset_password(token="invalid_token", new_password="NewPassword123!")
 
         assert exc_info.value.status_code == 400
 
@@ -255,17 +244,11 @@ class TestResetPassword:
         created = await service.create_reset_token(user_id=test_user.user_id)
 
         # First reset should work
-        await service.reset_password(
-            token=created.token,
-            new_password="FirstNewPassword123!"
-        )
+        await service.reset_password(token=created.token, new_password="FirstNewPassword123!")
 
         # Second reset with same token should fail
         with pytest.raises(HTTPException) as exc_info:
-            await service.reset_password(
-                token=created.token,
-                new_password="SecondNewPassword123!"
-            )
+            await service.reset_password(token=created.token, new_password="SecondNewPassword123!")
 
         assert exc_info.value.status_code == 400
 
@@ -282,7 +265,7 @@ class TestCleanupExpiredTokens:
             user_id=test_user.user_id,
             token=generate_reset_token(),
             expires_at=datetime.now(timezone.utc) - timedelta(hours=2),
-            used_at=None
+            used_at=None,
         )
         session.add(expired_token)
         await session.commit()

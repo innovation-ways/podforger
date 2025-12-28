@@ -3,6 +3,7 @@ Episode Generation Tasks
 
 Background tasks for episode lifecycle automation using task queue.
 """
+
 from datetime import UTC, datetime
 from typing import Any
 
@@ -31,6 +32,7 @@ email_alerting = EmailAlertingService()
 
 
 # ==================== DD-F060: Scheduled Episode Creation ====================
+
 
 @register_task("scheduled_episode_creation")
 async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
@@ -75,9 +77,13 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
             if not podcast:
                 logger.error("scheduled_episode_podcast_not_found", podcast_id=podcast_id)
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_FAILED,
-                    start_time, "Podcast not found"
+                    start_time,
+                    "Podcast not found",
                 )
                 return {"status": "error", "message": "Podcast not found"}
 
@@ -85,32 +91,36 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                 logger.warning(
                     "scheduled_episode_podcast_inactive",
                     podcast_id=podcast_id,
-                    status=podcast.status
+                    status=podcast.status,
                 )
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_SKIPPED_PAUSED,
-                    start_time, f"Podcast is {podcast.status}"
+                    start_time,
+                    f"Podcast is {podcast.status}",
                 )
                 return {"status": "skipped", "message": f"Podcast is {podcast.status}"}
 
             if podcast.read_only:
-                logger.warning(
-                    "scheduled_episode_podcast_readonly",
-                    podcast_id=podcast_id
-                )
+                logger.warning("scheduled_episode_podcast_readonly", podcast_id=podcast_id)
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_SKIPPED_PAUSED,
-                    start_time, "Podcast is read-only (tier downgrade)"
+                    start_time,
+                    "Podcast is read-only (tier downgrade)",
                 )
                 return {"status": "skipped", "message": "Podcast is read-only"}
 
             # ========== 2. GET PODCAST OWNER ==========
             result = await session.execute(
                 select(UserPodcast).where(
-                    UserPodcast.podcast_id == podcast_id,
-                    UserPodcast.role == "owner"
+                    UserPodcast.podcast_id == podcast_id, UserPodcast.role == "owner"
                 )
             )
             user_podcast = result.scalar_one_or_none()
@@ -118,9 +128,13 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
             if not user_podcast:
                 logger.error("scheduled_episode_no_owner", podcast_id=podcast_id)
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_FAILED,
-                    start_time, "Podcast has no owner"
+                    start_time,
+                    "Podcast has no owner",
                 )
                 return {"status": "error", "message": "Podcast has no owner"}
 
@@ -135,9 +149,10 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
 
             # Use calculated duration from segment_mix, not stale target_duration_minutes
             target_duration = podcast.get_calculated_duration_minutes()
+            # user_id is guaranteed to be set by this point (we checked user_podcast above)
+            assert user_id is not None
             quota_check = await quota_service.can_generate_episode(
-                user_id=user_id,
-                requested_duration_minutes=target_duration
+                user_id=user_id, requested_duration_minutes=target_duration
             )
 
             if not quota_check["allowed"]:
@@ -147,18 +162,22 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     user_id=user_id,
                     required_minutes=target_duration,
                     available_minutes=quota_check.get("available_minutes", 0),
-                    reason=quota_check.get("reason")
+                    reason=quota_check.get("reason"),
                 )
 
                 # Log to run history with quota info
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
-                    start_time, quota_check.get("reason", "Insufficient quota"),
+                    start_time,
+                    quota_check.get("reason", "Insufficient quota"),
                     quota_info={
                         "required_minutes": target_duration,
-                        "available_minutes": quota_check.get("available_minutes", 0)
-                    }
+                        "available_minutes": quota_check.get("available_minutes", 0),
+                    },
                 )
 
                 # Create in-app notification
@@ -167,14 +186,17 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     podcast_id=podcast_id,
                     podcast_title=podcast.title,
                     required_minutes=target_duration,
-                    available_minutes=quota_check.get("available_minutes", 0)
+                    available_minutes=quota_check.get("available_minutes", 0),
                 )
                 session.add(notification)
 
                 # Send email notification
                 await _send_quota_insufficient_email(
-                    session, user_id, podcast.title,
-                    target_duration, quota_check.get("available_minutes", 0)
+                    session,
+                    user_id,
+                    podcast.title,
+                    target_duration,
+                    quota_check.get("available_minutes", 0),
                 )
 
                 await session.commit()
@@ -183,7 +205,7 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     "status": "skipped",
                     "reason": "insufficient_quota",
                     "required_minutes": target_duration,
-                    "available_minutes": quota_check.get("available_minutes", 0)
+                    "available_minutes": quota_check.get("available_minutes", 0),
                 }
 
             # ========== 4. CREATE EPISODE ==========
@@ -196,19 +218,19 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     "scheduled_episode_skipped_duplicate",
                     podcast_id=podcast_id,
                     schedule_id=schedule_id,
-                    reason=str(e)
+                    reason=str(e),
                 )
                 await _log_run_history(
-                    session, schedule_id, podcast_id, None,
+                    session,
+                    schedule_id,
+                    podcast_id,
+                    None,
                     ScheduleRunHistory.STATUS_SKIPPED_DUPLICATE,
-                    start_time, str(e)
+                    start_time,
+                    str(e),
                 )
                 await session.commit()
-                return {
-                    "status": "skipped",
-                    "reason": "duplicate_generation",
-                    "message": str(e)
-                }
+                return {"status": "skipped", "reason": "duplicate_generation", "message": str(e)}
 
             episode_id = result["episode_id"]
 
@@ -216,7 +238,7 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                 "scheduled_episode_created",
                 podcast_id=podcast_id,
                 episode_id=episode_id,
-                schedule_id=schedule_id
+                schedule_id=schedule_id,
             )
 
             # ========== 5. ENQUEUE EPISODE_GENERATION TASK ==========
@@ -226,21 +248,24 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
             task_id = await task_queue_service.enqueue(
                 task_type="episode_generation",
                 payload={"episode_id": episode_id},
-                priority=5  # Same priority as manual trigger
+                priority=5,  # Same priority as manual trigger
             )
 
             logger.info(
                 "scheduled_episode_generation_queued",
                 podcast_id=podcast_id,
                 episode_id=episode_id,
-                task_id=task_id
+                task_id=task_id,
             )
 
             # ========== 6. LOG SUCCESS TO RUN HISTORY ==========
             await _log_run_history(
-                session, schedule_id, podcast_id, episode_id,
+                session,
+                schedule_id,
+                podcast_id,
+                episode_id,
                 ScheduleRunHistory.STATUS_SUCCESS,
-                start_time
+                start_time,
             )
 
             # Update schedule's success tracking
@@ -255,7 +280,7 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                 "status": "success",
                 "episode_id": episode_id,
                 "task_id": task_id,
-                "podcast_id": podcast_id
+                "podcast_id": podcast_id,
             }
 
         except Exception as e:
@@ -263,14 +288,18 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                 "scheduled_episode_creation_failed",
                 podcast_id=podcast_id,
                 schedule_id=schedule_id,
-                error=str(e)
+                error=str(e),
             )
 
             # Log failure to run history
             await _log_run_history(
-                session, schedule_id, podcast_id, None,
+                session,
+                schedule_id,
+                podcast_id,
+                None,
                 ScheduleRunHistory.STATUS_FAILED,
-                start_time, str(e)
+                start_time,
+                str(e),
             )
 
             # Check if we should auto-pause the schedule
@@ -281,30 +310,29 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     if should_pause:
                         schedule.pause(
                             ScheduledTask.PAUSE_FAILURE,
-                            f"Auto-paused after 3 consecutive failures: {str(e)[:200]}"
+                            f"Auto-paused after 3 consecutive failures: {str(e)[:200]}",
                         )
 
                         # Create notification for schedule pause
-                        if podcast:
+                        if podcast and user_id is not None:
                             notification = UserNotification.create_schedule_paused(
                                 user_id=user_id,
                                 podcast_id=podcast_id,
                                 podcast_title=podcast.title,
-                                error_message=str(e)[:200]
+                                error_message=str(e)[:200],
                             )
                             if notification.user_id:
                                 session.add(notification)
 
                             # Send email for schedule pause
                             await _send_schedule_paused_email(
-                                session, user_id,
-                                podcast.title, str(e)[:200], podcast_id
+                                session, user_id, podcast.title, str(e)[:200], podcast_id
                             )
 
                         logger.warning(
                             "schedule_auto_paused",
                             schedule_id=schedule_id,
-                            consecutive_failures=schedule.consecutive_failures
+                            consecutive_failures=schedule.consecutive_failures,
                         )
 
             await session.commit()
@@ -320,8 +348,8 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                     failed_stage="scheduled_episode_creation",
                     additional_context={
                         "schedule_id": schedule_id,
-                        "scheduled_time": scheduled_time
-                    }
+                        "scheduled_time": scheduled_time,
+                    },
                 ),
             )
 
@@ -336,7 +364,7 @@ async def _log_run_history(
     status: str,
     started_at: datetime,
     error_message: str | None = None,
-    quota_info: dict | None = None
+    quota_info: dict | None = None,
 ) -> None:
     """Log execution to schedule_run_history table."""
     if not schedule_id:
@@ -354,7 +382,7 @@ async def _log_run_history(
         completed_at=completed_at,
         duration_ms=duration_ms,
         error_message=error_message,
-        quota_info=quota_info
+        quota_info=quota_info,
     )
     session.add(run_history)
 
@@ -364,7 +392,7 @@ async def _send_quota_insufficient_email(
     user_id: int,
     podcast_title: str,
     required_minutes: int,
-    available_minutes: int
+    available_minutes: int,
 ) -> None:
     """Send email notification for insufficient quota."""
     from app.models import User
@@ -397,8 +425,8 @@ async def _send_quota_insufficient_email(
             additional_context={
                 "required_minutes": required_minutes,
                 "available_minutes": available_minutes,
-                "action_url": "/dashboard/usage"
-            }
+                "action_url": "/dashboard/usage",
+            },
         ),
     )
 
@@ -408,7 +436,7 @@ async def _send_schedule_paused_email(
     user_id: int | None,
     podcast_title: str,
     error_message: str,
-    podcast_id: int
+    podcast_id: int,
 ) -> None:
     """Send email notification when schedule is auto-paused."""
     if not user_id:
@@ -442,8 +470,8 @@ async def _send_schedule_paused_email(
             ),
             additional_context={
                 "podcast_id": podcast_id,
-                "action_url": f"/podcasts/{podcast_id}/settings?tab=schedules"
-            }
+                "action_url": f"/podcasts/{podcast_id}/settings?tab=schedules",
+            },
         ),
     )
 
@@ -452,7 +480,7 @@ async def _send_schedule_paused_email(
 
 
 @register_task("episode_generation")
-async def generate_episode_content_task(payload: dict) -> None:
+async def generate_episode_content_task(payload: dict) -> dict[str, Any] | None:
     """
     Background task: Generate episode content
 
@@ -481,9 +509,7 @@ async def generate_episode_content_task(payload: dict) -> None:
         result = await session.execute(
             select(Episode)
             .where(Episode.episode_id == episode_id)
-            .options(
-                selectinload(Episode.podcast).selectinload(Podcast.content_areas)
-            )
+            .options(selectinload(Episode.podcast).selectinload(Podcast.content_areas))
         )
         episode = result.scalar_one_or_none()
         if not episode:
@@ -501,8 +527,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                 # Stage 1: Transition to generating_content
                 async with track_stage(stage_name="transition_generating_content"):
                     episode = await service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.GENERATING_CONTENT.value
+                        episode_id=episode_id, new_state=EpisodeStatus.GENERATING_CONTENT.value
                     )
 
                 # Stage 2 (F088): Ensure classified articles before selection
@@ -512,8 +537,7 @@ async def generate_episode_content_task(payload: dict) -> None:
 
                     if llm_config_id:
                         classification_result = await service.ensure_classified_articles(
-                            podcast=podcast,
-                            llm_config_id=llm_config_id
+                            podcast=podcast, llm_config_id=llm_config_id
                         )
 
                         logger.info(
@@ -522,70 +546,58 @@ async def generate_episode_content_task(payload: dict) -> None:
                             podcast_id=podcast_id,
                             classification_status=classification_result.get("status"),
                             classification_ran=classification_result.get("classification_ran"),
-                            relevant_count=classification_result.get("relevant_count")
+                            relevant_count=classification_result.get("relevant_count"),
                         )
                     else:
                         logger.warning(
                             "episode_classification_skipped_no_config",
                             episode_id=episode_id,
                             podcast_id=podcast_id,
-                            reason="No LLM config for article_classification"
+                            reason="No LLM config for article_classification",
                         )
 
                 # Stage 3: Select and associate articles
                 async with track_stage(stage_name="select_articles"):
-                    result = await service.select_and_associate_articles(
-                        episode_id=episode_id
-                    )
+                    result = await service.select_and_associate_articles(episode_id=episode_id)
 
-                    logger.info(
-                        "episode_articles_selected",
-                        article_count=result["selected_count"]
-                    )
+                    logger.info("episode_articles_selected", article_count=result["selected_count"])
 
                 # Stage 4: Transition to generating_topics
                 async with track_stage(stage_name="transition_generating_topics"):
                     episode = await service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.GENERATING_TOPICS.value
+                        episode_id=episode_id, new_state=EpisodeStatus.GENERATING_TOPICS.value
                     )
 
                 # Stage 5: Queue topic discovery task
                 async with track_stage(stage_name="queue_topic_discovery"):
                     from app.services.task_queue_service import TaskQueueService
+
                     task_service = TaskQueueService(session)
                     await task_service.enqueue(
                         task_type="topic_discovery",
                         payload={
                             "podcast_id": podcast_id,
                             "episode_id": episode_id,
-                            "target_count": 3
+                            "target_count": 3,
                         },
-                        priority=1
+                        priority=1,
                     )
 
-                    logger.info(
-                        "topic_discovery_task_queued",
-                        podcast_id=podcast_id
-                    )
+                    logger.info("topic_discovery_task_queued", podcast_id=podcast_id)
 
                 return {
                     "status": "success",
                     "episode_id": episode_id,
                     "article_count": result["selected_count"],
-                    "current_state": episode.status
+                    "current_state": episode.status,
                 }
 
             except InvalidTransitionError as e:
-                logger.error(
-                    "invalid_state_transition",
-                    error=str(e)
-                )
+                logger.error("invalid_state_transition", error=str(e))
                 # Transition to failed state
                 try:
                     await service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception:
                     pass  # Already in failed or completed state
@@ -600,7 +612,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                     podcast_id=podcast_id,
                     required_count=e.required_count,
                     available_count=e.available_count,
-                    error=str(e)
+                    error=str(e),
                 )
 
                 # Send warning alert for insufficient articles
@@ -619,8 +631,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                 # Transition to failed state
                 try:
                     await service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception:
                     pass
@@ -630,14 +641,11 @@ async def generate_episode_content_task(payload: dict) -> None:
                     "error_type": "INSUFFICIENT_ARTICLES",
                     "message": str(e),
                     "required_count": e.required_count,
-                    "available_count": e.available_count
+                    "available_count": e.available_count,
                 }
 
             except Exception as e:
-                logger.exception(
-                    "episode_content_generation_failed",
-                    error=str(e)
-                )
+                logger.exception("episode_content_generation_failed", error=str(e))
 
                 # Send critical failure alert (uses pre-extracted values to avoid lazy loading)
                 await email_alerting.send_alert(
@@ -655,8 +663,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                 # Transition to failed state
                 try:
                     await service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception:
                     pass
@@ -664,10 +671,7 @@ async def generate_episode_content_task(payload: dict) -> None:
                 return {"status": "error", "message": str(e)}
 
 
-async def transition_episode_state_task(
-    episode_id: int,
-    new_state: str
-) -> dict:
+async def transition_episode_state_task(episode_id: int, new_state: str) -> dict:
     """
     Background task: Transition episode state
 
@@ -684,29 +688,20 @@ async def transition_episode_state_task(
         service = EpisodeService(session)
 
         try:
-            episode = await service.transition_state(
-                episode_id=episode_id,
-                new_state=new_state
-            )
+            episode = await service.transition_state(episode_id=episode_id, new_state=new_state)
 
             logger.info(
-                "episode_state_transitioned_via_task",
-                episode_id=episode_id,
-                new_state=new_state
+                "episode_state_transitioned_via_task", episode_id=episode_id, new_state=new_state
             )
 
-            return {
-                "status": "success",
-                "episode_id": episode_id,
-                "current_state": episode.status
-            }
+            return {"status": "success", "episode_id": episode_id, "current_state": episode.status}
 
         except InvalidTransitionError as e:
             logger.error(
                 "invalid_state_transition_task",
                 episode_id=episode_id,
                 new_state=new_state,
-                error=str(e)
+                error=str(e),
             )
             return {"status": "error", "message": str(e)}
 
@@ -715,15 +710,16 @@ async def transition_episode_state_task(
                 "state_transition_task_failed",
                 episode_id=episode_id,
                 new_state=new_state,
-                error=str(e)
+                error=str(e),
             )
             return {"status": "error", "message": str(e)}
 
 
 # DD-07: Topic Discovery and Script Generation Tasks
 
+
 @register_task("topic_discovery")
-async def discover_topics_task(payload: dict) -> None:
+async def discover_topics_task(payload: dict) -> dict[str, Any] | None:
     """
     Background task: Discover topics for an episode
 
@@ -812,6 +808,7 @@ async def discover_topics_task(payload: dict) -> None:
                     # Generate title based on news content only (no topics)
                     async with track_stage(stage_name="generate_news_only_title"):
                         from datetime import datetime
+
                         episode.title = f"{datetime.now().strftime('%b %d')}: News Update"
                         await session.commit()
 
@@ -819,22 +816,22 @@ async def discover_topics_task(payload: dict) -> None:
                     async with track_stage(stage_name="transition_writing_script"):
                         episode_service = EpisodeService(session)
                         await episode_service.transition_state(
-                            episode_id=episode_id,
-                            new_state=EpisodeStatus.WRITING_SCRIPT.value
+                            episode_id=episode_id, new_state=EpisodeStatus.WRITING_SCRIPT.value
                         )
 
                     # Queue script generation task (which will skip topic segments)
                     async with track_stage(stage_name="queue_script_generation"):
                         from app.services.task_queue_service import TaskQueueService
+
                         task_service = TaskQueueService(session)
                         await task_service.enqueue(
                             task_type="generate_episode_scripts",
                             payload={"episode_id": episode_id},
-                            priority=1
+                            priority=1,
                         )
                         logger.info("script_generation_task_queued_no_topics")
 
-                    return
+                    return None
 
                 topic_service = TopicDiscoveryService(session)
 
@@ -877,13 +874,16 @@ async def discover_topics_task(payload: dict) -> None:
                         article_service = ArticleSelectionService(session)
                         article_classifications = await article_service.select_articles(
                             podcast_id=podcast_id,
-                            target_date=episode.created_date.strftime("%Y-%m-%d") if episode.created_date else None,
+                            target_date=episode.created_date.strftime("%Y-%m-%d")
+                            if episode.created_date
+                            else None,
                             min_articles=5,
                             max_articles=20,
                         )
 
                     async with track_stage(stage_name="fetch_article_details"):
                         from app.models.rss import RSSArticle
+
                         articles_with_classifications = []
                         for classification in article_classifications:
                             article = await session.get(RSSArticle, classification.article_id)
@@ -929,12 +929,11 @@ async def discover_topics_task(payload: dict) -> None:
                 # Stage 4: Assign topics to episode and mark as used
                 async with track_stage(stage_name="assign_topics_to_episode"):
                     from app.models.topic import EpisodeTopic
+
                     for order, topic in enumerate(topics, 1):
                         # Create episode-topic association
                         episode_topic = EpisodeTopic(
-                            episode_id=episode_id,
-                            topic_id=topic.topic_id,
-                            topic_order=order
+                            episode_id=episode_id, topic_id=topic.topic_id, topic_order=order
                         )
                         session.add(episode_topic)
 
@@ -985,21 +984,23 @@ async def discover_topics_task(payload: dict) -> None:
                 async with track_stage(stage_name="transition_writing_script"):
                     episode_service = EpisodeService(session)
                     await episode_service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.WRITING_SCRIPT.value
+                        episode_id=episode_id, new_state=EpisodeStatus.WRITING_SCRIPT.value
                     )
 
                 # Stage 6: Queue script generation task
                 async with track_stage(stage_name="queue_script_generation"):
                     from app.services.task_queue_service import TaskQueueService
+
                     task_service = TaskQueueService(session)
                     await task_service.enqueue(
                         task_type="generate_episode_scripts",
                         payload={"episode_id": episode_id},
-                        priority=1
+                        priority=1,
                     )
 
                     logger.info("script_generation_task_queued")
+
+                return None
 
             except Exception as e:
                 logger.exception(
@@ -1025,8 +1026,7 @@ async def discover_topics_task(payload: dict) -> None:
                 try:
                     episode_service = EpisodeService(session)
                     await episode_service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception:
                     pass
@@ -1034,7 +1034,7 @@ async def discover_topics_task(payload: dict) -> None:
 
 
 @register_task("generate_episode_scripts")
-async def generate_episode_scripts_task(payload: dict) -> None:
+async def generate_episode_scripts_task(payload: dict) -> dict[str, Any] | None:
     """
     Background task: Generate all episode segment scripts
 
@@ -1086,14 +1086,17 @@ async def generate_episode_scripts_task(payload: dict) -> None:
                 # Stage 2: Queue audio generation task
                 async with track_stage(stage_name="queue_audio_generation"):
                     from app.services.task_queue_service import TaskQueueService
+
                     task_service = TaskQueueService(session)
                     await task_service.enqueue(
                         task_type="generate_episode_audio",
                         payload={"episode_id": episode_id},
-                        priority=1
+                        priority=1,
                     )
 
                     logger.info("audio_generation_task_queued")
+
+                return None
 
             except Exception as e:
                 logger.exception(
@@ -1119,8 +1122,7 @@ async def generate_episode_scripts_task(payload: dict) -> None:
                 try:
                     episode_service = EpisodeService(session)
                     await episode_service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception:
                     pass

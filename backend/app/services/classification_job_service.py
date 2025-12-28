@@ -8,7 +8,7 @@ during episode generation workflow.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from langfuse import Langfuse
@@ -150,9 +150,7 @@ class ClassificationJobService:
 
         return job
 
-    async def get_unclassified_articles(
-        self, podcast_id: int, limit: int = 100
-    ) -> list[int]:
+    async def get_unclassified_articles(self, podcast_id: int, limit: int = 100) -> list[int]:
         """
         Get article IDs that haven't been classified for this podcast.
 
@@ -223,7 +221,7 @@ class ClassificationJobService:
             select(ContentAreaRSSSource.rss_source_id)
             .join(
                 PodcastContentArea,
-                PodcastContentArea.content_area_id == ContentAreaRSSSource.content_area_id
+                PodcastContentArea.content_area_id == ContentAreaRSSSource.content_area_id,
             )
             .where(PodcastContentArea.podcast_id == podcast_id)
             .distinct()
@@ -249,9 +247,8 @@ class ClassificationJobService:
             return []
 
         # Get already classified article IDs for this podcast
-        classified_query = (
-            select(RSSArticleClassification.article_id)
-            .where(RSSArticleClassification.podcast_id == podcast_id)
+        classified_query = select(RSSArticleClassification.article_id).where(
+            RSSArticleClassification.podcast_id == podcast_id
         )
         classified_result = await self.session.execute(classified_query)
         classified_ids = {row[0] for row in classified_result}
@@ -290,19 +287,16 @@ class ClassificationJobService:
         """
         cutoff_date = datetime.now(UTC) - timedelta(days=max_age_days)
 
-        count_query = (
-            select(func.count(RSSArticleClassification.classification_id))
-            .where(
-                RSSArticleClassification.podcast_id == podcast_id,
-                RSSArticleClassification.is_relevant == True,  # noqa: E712
-                RSSArticleClassification.classified_date >= cutoff_date,
-            )
+        count_query = select(func.count(RSSArticleClassification.classification_id)).where(
+            RSSArticleClassification.podcast_id == podcast_id,
+            RSSArticleClassification.is_relevant == True,  # noqa: E712
+            RSSArticleClassification.classified_date >= cutoff_date,
         )
 
         result = await self.session.execute(count_query)
         count = result.scalar_one()
 
-        return count
+        return cast(int, count)
 
     async def ensure_minimum_relevant_articles(
         self,

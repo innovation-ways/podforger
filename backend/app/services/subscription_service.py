@@ -11,9 +11,9 @@ Handles subscription management including:
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from typing import cast
 
-import stripe
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -64,7 +64,7 @@ class SubscriptionService:
             .options(selectinload(Subscription.plan))
         )
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(Subscription | None, result.scalar_one_or_none())
 
     async def get_subscription_by_stripe_id(
         self,
@@ -87,7 +87,7 @@ class SubscriptionService:
             .options(selectinload(Subscription.plan))
         )
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(Subscription | None, result.scalar_one_or_none())
 
     async def get_subscription_by_customer_id(
         self,
@@ -113,7 +113,7 @@ class SubscriptionService:
             .options(selectinload(Subscription.plan))
         )
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(Subscription | None, result.scalar_one_or_none())
 
     async def get_plan_by_id(
         self,
@@ -130,7 +130,7 @@ class SubscriptionService:
         Returns:
             SubscriptionPlan object or None if not found
         """
-        return await db.get(SubscriptionPlan, plan_id)
+        return cast(SubscriptionPlan | None, await db.get(SubscriptionPlan, plan_id))
 
     async def get_plan_by_name(
         self,
@@ -149,7 +149,7 @@ class SubscriptionService:
         """
         stmt = select(SubscriptionPlan).where(SubscriptionPlan.name == name)
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(SubscriptionPlan | None, result.scalar_one_or_none())
 
     async def get_plan_by_stripe_price_id(
         self,
@@ -166,11 +166,9 @@ class SubscriptionService:
         Returns:
             SubscriptionPlan object or None if not found
         """
-        stmt = select(SubscriptionPlan).where(
-            SubscriptionPlan.stripe_price_id == stripe_price_id
-        )
+        stmt = select(SubscriptionPlan).where(SubscriptionPlan.stripe_price_id == stripe_price_id)
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(SubscriptionPlan | None, result.scalar_one_or_none())
 
     async def list_active_plans(
         self,
@@ -185,7 +183,7 @@ class SubscriptionService:
         Returns:
             List of SubscriptionPlan objects
         """
-        stmt = select(SubscriptionPlan).where(SubscriptionPlan.is_active == True)
+        stmt = select(SubscriptionPlan).where(SubscriptionPlan.is_active)
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
@@ -299,11 +297,11 @@ class SubscriptionService:
         subscription.plan_id = free_plan.plan_id
         subscription.tier = "free"
         subscription.status = "active"
-        subscription.canceled_at = datetime.now(timezone.utc)
+        subscription.canceled_at = datetime.now(UTC)
 
         # Reset period for Free tier (monthly quota resets immediately)
-        subscription.current_period_start = datetime.now(timezone.utc)
-        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=30)
+        subscription.current_period_start = datetime.now(UTC)
+        subscription.current_period_end = datetime.now(UTC) + timedelta(days=30)
 
         await db.flush()
         await db.refresh(subscription)
@@ -366,7 +364,7 @@ class SubscriptionService:
         Returns:
             Updated Subscription object
         """
-        subscription.canceled_at = datetime.now(timezone.utc)
+        subscription.canceled_at = datetime.now(UTC)
         subscription.cancel_at_period_end = cancel_at_period_end
 
         # If cancel_at_period_end is True, keep status as active until period ends
@@ -404,11 +402,11 @@ class SubscriptionService:
             ValueError: If subscription cannot be reactivated
         """
         # Check if subscription is still within billing period
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         # Ensure current_period_end is timezone-aware
         period_end = subscription.current_period_end
         if period_end.tzinfo is None:
-            period_end = period_end.replace(tzinfo=timezone.utc)
+            period_end = period_end.replace(tzinfo=UTC)
 
         if now > period_end:
             raise ValueError("Cannot reactivate subscription after billing period has ended")
@@ -443,17 +441,21 @@ class SubscriptionService:
         Returns:
             Prorated amount in cents
         """
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         # Ensure current_period_end is timezone-aware (assume UTC if naive)
         if current_period_end.tzinfo is None:
-            current_period_end = current_period_end.replace(tzinfo=timezone.utc)
-        total_seconds = (current_period_end - (current_period_end - timedelta(days=30))).total_seconds()
+            current_period_end = current_period_end.replace(tzinfo=UTC)
+        total_seconds = (
+            current_period_end - (current_period_end - timedelta(days=30))
+        ).total_seconds()
         remaining_seconds = (current_period_end - now).total_seconds()
 
         proration_factor = remaining_seconds / total_seconds
         prorated_amount = int(new_plan_price_cents * proration_factor)
 
-        logger.info(f"Calculated proration: ${prorated_amount/100:.2f} (factor: {proration_factor:.2%})")
+        logger.info(
+            f"Calculated proration: ${prorated_amount / 100:.2f} (factor: {proration_factor:.2%})"
+        )
         return prorated_amount
 
     async def apply_grandfathered_pricing(
@@ -472,13 +474,13 @@ class SubscriptionService:
             Effective price in cents
         """
         if subscription.locked_price_cents:
-            logger.info(f"Using grandfathered price: ${subscription.locked_price_cents/100:.2f}")
-            return subscription.locked_price_cents
+            logger.info(f"Using grandfathered price: ${subscription.locked_price_cents / 100:.2f}")
+            return cast(int, subscription.locked_price_cents)
         else:
             # Load plan if not already loaded
             if not subscription.plan:
                 raise ValueError("Subscription plan not loaded")
-            return subscription.plan.price_cents
+            return cast(int, subscription.plan.price_cents)
 
     async def get_user_available_minutes(
         self,
@@ -508,12 +510,12 @@ class SubscriptionService:
             UsageRecord.user_id == user_id,
             # Include current period quota and all active purchases
             (
-                (UsageRecord.record_type == "monthly_quota") |
-                (
-                    (UsageRecord.record_type == "purchase") &
-                    (UsageRecord.expires_at > datetime.now(timezone.utc))
-                ) |
-                (UsageRecord.record_type == "consumption")
+                (UsageRecord.record_type == "monthly_quota")
+                | (
+                    (UsageRecord.record_type == "purchase")
+                    & (UsageRecord.expires_at > datetime.now(UTC))
+                )
+                | (UsageRecord.record_type == "consumption")
             ),
         )
 
@@ -541,7 +543,7 @@ class SubscriptionService:
         if not subscription.plan:
             raise ValueError("Subscription plan not loaded")
 
-        return subscription.plan.monthly_minutes
+        return cast(int, subscription.plan.monthly_minutes)
 
     async def get_remaining_minutes(
         self,
@@ -577,8 +579,10 @@ class SubscriptionService:
         consumed = abs(result.scalar() or 0)  # Consumption is negative, make positive
 
         remaining = quota - consumed
-        logger.info(f"User {user_id} has {remaining} minutes remaining (quota: {quota}, consumed: {consumed})")
-        return remaining
+        logger.info(
+            f"User {user_id} has {remaining} minutes remaining (quota: {quota}, consumed: {consumed})"
+        )
+        return cast(int, remaining)
 
     async def grant_monthly_quota(
         self,
@@ -676,7 +680,7 @@ class SubscriptionService:
             SubscriptionPlan.is_active == True,  # noqa: E712
         )
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(SubscriptionPlan | None, result.scalar_one_or_none())
 
     async def get_plan_variants(
         self,
@@ -773,19 +777,15 @@ class SubscriptionService:
             raise ValueError(f"No {target_interval}ly plan variant available")
 
         if not target_plan.stripe_price_id:
-            raise ValueError(f"Target plan has no Stripe price ID configured")
+            raise ValueError("Target plan has no Stripe price ID configured")
 
         # Determine switch behavior based on direction
         if target_interval == "year":
             # Monthly → Annual: Immediate switch via Stripe with proration
-            return await self._switch_to_annual_via_stripe(
-                subscription, target_plan
-            )
+            return await self._switch_to_annual_via_stripe(subscription, target_plan)
         else:
             # Annual → Monthly: Schedule for period end via Stripe
-            return await self._schedule_switch_to_monthly_via_stripe(
-                subscription, target_plan
-            )
+            return await self._schedule_switch_to_monthly_via_stripe(subscription, target_plan)
 
     async def _switch_to_annual_via_stripe(
         self,
@@ -827,10 +827,10 @@ class SubscriptionService:
 
         if stripe_sub.latest_invoice:
             invoice = stripe_sub.latest_invoice
-            invoice_id = invoice.id if hasattr(invoice, 'id') else str(invoice)
-            if hasattr(invoice, 'status'):
+            invoice_id = invoice.id if hasattr(invoice, "id") else str(invoice)
+            if hasattr(invoice, "status"):
                 payment_status = invoice.status
-            if hasattr(invoice, 'amount_due'):
+            if hasattr(invoice, "amount_due"):
                 amount_due = invoice.amount_due
 
         logger.info(
@@ -891,8 +891,7 @@ class SubscriptionService:
         effective_date = subscription.current_period_end
 
         logger.info(
-            f"Stripe subscription schedule created: {schedule.id}, "
-            f"effective_date={effective_date}"
+            f"Stripe subscription schedule created: {schedule.id}, effective_date={effective_date}"
         )
 
         # NOTE: Database is NOT updated here.

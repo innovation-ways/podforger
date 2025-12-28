@@ -18,6 +18,7 @@ class TestLangfuseClientInitialization:
 
             # Re-import to reinitialize
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             assert client.enabled is False
@@ -25,9 +26,10 @@ class TestLangfuseClientInitialization:
 
     def test_client_enabled_with_credentials(self):
         """Test client is enabled when credentials are provided."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -36,15 +38,17 @@ class TestLangfuseClientInitialization:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             assert client._enabled is True
 
     def test_client_disabled_on_initialization_error(self):
         """Test client is disabled when initialization fails."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -52,6 +56,7 @@ class TestLangfuseClientInitialization:
             MockLangfuse.side_effect = Exception("Connection failed")
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             assert client._enabled is False
@@ -67,15 +72,17 @@ class TestLangfuseClientEnabled:
             mock_settings.LANGFUSE_SECRET_KEY = None
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             assert client.enabled is False
 
     def test_enabled_returns_true_when_enabled(self):
         """Test enabled returns True when client is properly initialized."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -84,6 +91,7 @@ class TestLangfuseClientEnabled:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             assert client.enabled is True
@@ -99,6 +107,7 @@ class TestCreateTrace:
             mock_settings.LANGFUSE_SECRET_KEY = None
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.create_trace(name="test_trace")
@@ -106,9 +115,10 @@ class TestCreateTrace:
 
     def test_create_trace_calls_langfuse(self):
         """Test create_trace calls Langfuse trace method."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -120,13 +130,14 @@ class TestCreateTrace:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.create_trace(
                 name="test_trace",
                 user_id="user-123",
                 metadata={"key": "value"},
-                tags=["tag1", "tag2"]
+                tags=["tag1", "tag2"],
             )
 
             assert result is mock_trace
@@ -134,14 +145,15 @@ class TestCreateTrace:
                 name="test_trace",
                 user_id="user-123",
                 metadata={"key": "value"},
-                tags=["tag1", "tag2"]
+                tags=["tag1", "tag2"],
             )
 
     def test_create_trace_handles_exception(self):
         """Test create_trace handles exceptions gracefully."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -151,6 +163,7 @@ class TestCreateTrace:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.create_trace(name="test_trace")
@@ -167,6 +180,7 @@ class TestLogArticleSelection:
             mock_settings.LANGFUSE_SECRET_KEY = None
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.log_article_selection(
@@ -174,15 +188,16 @@ class TestLogArticleSelection:
                 selected_count=5,
                 candidate_count=20,
                 selection_criteria={"min_confidence": 0.7},
-                selected_articles=[]
+                selected_articles=[],
             )
             assert result is None
 
     def test_log_article_selection_returns_trace_id(self):
         """Test log_article_selection returns trace ID on success."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -194,6 +209,7 @@ class TestLogArticleSelection:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.log_article_selection(
@@ -201,7 +217,7 @@ class TestLogArticleSelection:
                 selected_count=5,
                 candidate_count=20,
                 selection_criteria={"min_confidence": 0.7},
-                selected_articles=[{"id": 1, "title": "Test"}]
+                selected_articles=[{"id": 1, "title": "Test"}],
             )
 
             assert result == "trace-456"
@@ -217,6 +233,7 @@ class TestLogStateTransition:
             mock_settings.LANGFUSE_SECRET_KEY = None
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.log_state_transition(
@@ -224,15 +241,16 @@ class TestLogStateTransition:
                 from_state="pending",
                 to_state="processing",
                 podcast_id=1,
-                success=True
+                success=True,
             )
             assert result is None
 
     def test_log_state_transition_returns_trace_id(self):
         """Test log_state_transition returns trace ID on success."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -244,6 +262,7 @@ class TestLogStateTransition:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.log_state_transition(
@@ -251,16 +270,17 @@ class TestLogStateTransition:
                 from_state="pending",
                 to_state="processing",
                 podcast_id=1,
-                success=True
+                success=True,
             )
 
             assert result == "trace-789"
 
     def test_log_state_transition_with_error(self):
         """Test log_state_transition with error message."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -272,6 +292,7 @@ class TestLogStateTransition:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             result = client.log_state_transition(
@@ -280,7 +301,7 @@ class TestLogStateTransition:
                 to_state="failed",
                 podcast_id=1,
                 success=False,
-                error="Script generation failed"
+                error="Script generation failed",
             )
 
             assert result == "trace-error"
@@ -296,6 +317,7 @@ class TestFlush:
             mock_settings.LANGFUSE_SECRET_KEY = None
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             # Should not raise
@@ -303,9 +325,10 @@ class TestFlush:
 
     def test_flush_calls_langfuse_flush(self):
         """Test flush calls Langfuse flush method."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -314,6 +337,7 @@ class TestFlush:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             client.flush()
@@ -321,9 +345,10 @@ class TestFlush:
 
     def test_flush_handles_exception(self):
         """Test flush handles exceptions gracefully."""
-        with patch("app.core.langfuse_client.settings") as mock_settings, \
-             patch("app.core.langfuse_client.Langfuse") as MockLangfuse:
-
+        with (
+            patch("app.core.langfuse_client.settings") as mock_settings,
+            patch("app.core.langfuse_client.Langfuse") as MockLangfuse,
+        ):
             mock_settings.LANGFUSE_PUBLIC_KEY = "pk-test"
             mock_settings.LANGFUSE_SECRET_KEY = "sk-test"
             mock_settings.LANGFUSE_URL = "http://localhost:3000"
@@ -333,6 +358,7 @@ class TestFlush:
             MockLangfuse.return_value = mock_langfuse_instance
 
             from app.core.langfuse_client import LangfuseClient
+
             client = LangfuseClient()
 
             # Should not raise

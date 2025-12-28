@@ -6,7 +6,6 @@ Uses CamelCase serialization for frontend compatibility.
 """
 
 from datetime import datetime
-from typing import Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -41,7 +40,7 @@ class SubscriptionCreate(SubscriptionBase):
 class SubscriptionUpdate(SubscriptionBase):
     """Request schema for updating subscription settings."""
 
-    notification_enabled: Optional[bool] = Field(
+    notification_enabled: bool | None = Field(
         None, description="Whether to receive notifications for new episodes"
     )
 
@@ -59,10 +58,8 @@ class SubscriptionResponse(SubscriptionBase):
     podcast_id: int = Field(..., description="Podcast ID")
     subscribed_at: datetime = Field(..., description="When the subscription was created")
     is_active: bool = Field(..., description="Whether the subscription is active")
-    notification_enabled: bool = Field(
-        ..., description="Whether notifications are enabled"
-    )
-    last_viewed_at: Optional[datetime] = Field(
+    notification_enabled: bool = Field(..., description="Whether notifications are enabled")
+    last_viewed_at: datetime | None = Field(
         None, description="When user last viewed the subscription feed"
     )
 
@@ -73,18 +70,14 @@ class SubscribedPodcast(SubscriptionBase):
     subscription_id: int = Field(..., description="Subscription ID")
     podcast_id: int = Field(..., description="Podcast ID")
     title: str = Field(..., description="Podcast title")
-    description: Optional[str] = Field(None, description="Podcast description")
-    cover_image_url: Optional[str] = Field(None, description="Cover image URL")
+    description: str | None = Field(None, description="Podcast description")
+    cover_image_url: str | None = Field(None, description="Cover image URL")
     subscriber_count: int = Field(..., description="Total subscriber count")
     episode_count: int = Field(..., description="Number of published episodes")
-    latest_episode_date: Optional[datetime] = Field(
-        None, description="Date of most recent episode"
-    )
+    latest_episode_date: datetime | None = Field(None, description="Date of most recent episode")
     subscribed_at: datetime = Field(..., description="When user subscribed")
     is_active: bool = Field(..., description="Whether subscription is active")
-    notification_enabled: bool = Field(
-        ..., description="Whether notifications are enabled"
-    )
+    notification_enabled: bool = Field(..., description="Whether notifications are enabled")
 
 
 class SubscriptionListResponse(SubscriptionBase):
@@ -107,14 +100,12 @@ class SubscriptionFeedItem(SubscriptionBase):
     episode_id: int = Field(..., description="Episode ID")
     podcast_id: int = Field(..., description="Podcast ID")
     podcast_title: str = Field(..., description="Title of the podcast")
-    podcast_cover_url: Optional[str] = Field(None, description="Podcast cover image URL")
+    podcast_cover_url: str | None = Field(None, description="Podcast cover image URL")
     episode_number: int = Field(..., description="Episode number")
-    title: Optional[str] = Field(None, description="Episode title")
-    description: Optional[str] = Field(None, description="Episode description")
-    audio_duration_seconds: Optional[int] = Field(
-        None, description="Episode duration in seconds"
-    )
-    published_at: Optional[datetime] = Field(None, description="When episode was published")
+    title: str | None = Field(None, description="Episode title")
+    description: str | None = Field(None, description="Episode description")
+    audio_duration_seconds: int | None = Field(None, description="Episode duration in seconds")
+    published_at: datetime | None = Field(None, description="When episode was published")
     play_count: int = Field(0, description="Total play count for this episode")
 
 
@@ -147,12 +138,10 @@ class EpisodeViewCreate(SubscriptionBase):
 class EpisodeViewUpdate(SubscriptionBase):
     """Request schema for updating episode playback progress."""
 
-    playback_position_seconds: Optional[int] = Field(
+    playback_position_seconds: int | None = Field(
         None, description="Current playback position in seconds"
     )
-    completed: Optional[bool] = Field(
-        None, description="Whether the episode has been completed"
-    )
+    completed: bool | None = Field(None, description="Whether the episode has been completed")
 
 
 class EpisodeViewResponse(SubscriptionBase):
@@ -164,9 +153,7 @@ class EpisodeViewResponse(SubscriptionBase):
     first_viewed_at: datetime = Field(..., description="When first viewed")
     last_viewed_at: datetime = Field(..., description="When last viewed")
     view_count: int = Field(..., description="Number of times viewed")
-    playback_position_seconds: Optional[int] = Field(
-        None, description="Last playback position"
-    )
+    playback_position_seconds: int | None = Field(None, description="Last playback position")
     completed: bool = Field(..., description="Whether episode is completed")
 
 
@@ -182,9 +169,7 @@ class PodcastStatsResponse(SubscriptionBase):
     subscriber_count: int = Field(..., description="Number of subscribers")
     total_play_count: int = Field(..., description="Total plays across all episodes")
     episode_count: int = Field(..., description="Number of episodes")
-    average_plays_per_episode: float = Field(
-        ..., description="Average plays per episode"
-    )
+    average_plays_per_episode: float = Field(..., description="Average plays per episode")
 
 
 class PodcastStatsItem(SubscriptionBase):
@@ -200,15 +185,9 @@ class PodcastStatsItem(SubscriptionBase):
 class MyPublicPodcastStats(SubscriptionBase):
     """Response schema for user's public podcast stats (Pro tier)."""
 
-    items: list[PodcastStatsItem] = Field(
-        ..., description="List of public podcasts with stats"
-    )
-    total_subscribers: int = Field(
-        ..., description="Total subscribers across all public podcasts"
-    )
-    total_plays: int = Field(
-        ..., description="Total plays across all public podcasts"
-    )
+    items: list[PodcastStatsItem] = Field(..., description="List of public podcasts with stats")
+    total_subscribers: int = Field(..., description="Total subscribers across all public podcasts")
+    total_plays: int = Field(..., description="Total plays across all public podcasts")
 
 
 # ============================================================================

@@ -203,6 +203,7 @@ class TestFromPodcast:
 
         # Mock getattr to return None for tts_provider
         with patch("app.services.tts_providers.factory.getattr") as mock_getattr:
+
             def getattr_side_effect(obj, attr, default=None):
                 if attr == "tts_provider":
                     return default  # Return default (None or "vibevoice")
@@ -340,13 +341,16 @@ class TestRegisterProvider:
 
     def test_register_provider_adds_new_provider(self):
         """Should register new provider successfully."""
+
         # Arrange
         class CustomProvider(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "custom"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -368,13 +372,16 @@ class TestRegisterProvider:
 
     def test_register_provider_case_insensitive(self):
         """Should normalize provider name to lowercase."""
+
         # Arrange
         class TestProvider(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "test"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -393,13 +400,16 @@ class TestRegisterProvider:
 
     def test_register_provider_strips_whitespace(self):
         """Should strip whitespace from provider name."""
+
         # Arrange
         class WhitespaceProvider(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "whitespace"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -417,6 +427,7 @@ class TestRegisterProvider:
 
     def test_register_provider_rejects_non_ttsprovider_class(self):
         """Should raise TypeError if class doesn't inherit from TTSProvider."""
+
         # Arrange
         class NotATTSProvider:
             pass
@@ -430,13 +441,16 @@ class TestRegisterProvider:
 
     def test_register_provider_prevents_duplicate_registration(self):
         """Should raise ValueError for duplicate provider name."""
+
         # Arrange
         class DuplicateProvider(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "duplicate"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -457,13 +471,16 @@ class TestRegisterProvider:
 
     def test_register_provider_prevents_overwriting_builtin(self):
         """Should prevent overwriting built-in providers like vibevoice."""
+
         # Arrange
         class FakeVibeVoice(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "vibevoice"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -480,13 +497,16 @@ class TestRegisterProvider:
 
     def test_register_provider_logs_registration(self):
         """Should log provider registration."""
+
         # Arrange
         class LoggedProvider(TTSProvider):
             @property
             def provider_name(self) -> str:
                 return "logged"
 
-            async def generate_audio(self, text, voice_files, language="en", num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 pass
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):

@@ -17,60 +17,53 @@ class TestValidateTransition:
     def test_valid_transition_pending_to_generating_content(self):
         """Test valid transition from pending to generating_content."""
         EpisodeStateService.validate_transition(
-            current_state="pending",
-            new_state="generating_content"
+            current_state="pending", new_state="generating_content"
         )
         # Should not raise
 
     def test_valid_transition_generating_content_to_generating_topics(self):
         """Test valid transition generating_content -> generating_topics."""
         EpisodeStateService.validate_transition(
-            current_state="generating_content",
-            new_state="generating_topics"
+            current_state="generating_content", new_state="generating_topics"
         )
 
     def test_valid_transition_to_failed(self):
         """Test any state can transition to failed."""
         for state in [
-            "generating_content", "generating_topics", "writing_script",
-            "generating_audio", "processing_audio", "concatenating_audio"
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
         ]:
-            EpisodeStateService.validate_transition(
-                current_state=state,
-                new_state="failed"
-            )
+            EpisodeStateService.validate_transition(current_state=state, new_state="failed")
 
     def test_valid_transition_to_cancelled(self):
         """Test intermediate states can transition to cancelled."""
         for state in [
-            "pending", "generating_content", "generating_topics",
-            "writing_script", "generating_audio", "processing_audio"
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
         ]:
-            EpisodeStateService.validate_transition(
-                current_state=state,
-                new_state="cancelled"
-            )
+            EpisodeStateService.validate_transition(current_state=state, new_state="cancelled")
 
     def test_valid_transition_failed_to_pending(self):
         """Test failed can retry to pending."""
-        EpisodeStateService.validate_transition(
-            current_state="failed",
-            new_state="pending"
-        )
+        EpisodeStateService.validate_transition(current_state="failed", new_state="pending")
 
     def test_valid_transition_completed_to_archived(self):
         """Test completed can transition to archived."""
-        EpisodeStateService.validate_transition(
-            current_state="completed",
-            new_state="archived"
-        )
+        EpisodeStateService.validate_transition(current_state="completed", new_state="archived")
 
     def test_invalid_transition_backwards(self):
         """Test invalid backward transition."""
         with pytest.raises(ValueError) as exc_info:
             EpisodeStateService.validate_transition(
-                current_state="generating_topics",
-                new_state="generating_content"
+                current_state="generating_topics", new_state="generating_content"
             )
 
         assert "Invalid transition" in str(exc_info.value)
@@ -79,8 +72,7 @@ class TestValidateTransition:
         """Test with invalid current state."""
         with pytest.raises(ValueError) as exc_info:
             EpisodeStateService.validate_transition(
-                current_state="invalid_state",
-                new_state="completed"
+                current_state="invalid_state", new_state="completed"
             )
 
         assert "Invalid current state" in str(exc_info.value)
@@ -89,8 +81,7 @@ class TestValidateTransition:
         """Test with invalid target state."""
         with pytest.raises(ValueError) as exc_info:
             EpisodeStateService.validate_transition(
-                current_state="pending",
-                new_state="invalid_state"
+                current_state="pending", new_state="invalid_state"
             )
 
         assert "Invalid target state" in str(exc_info.value)
@@ -99,10 +90,7 @@ class TestValidateTransition:
         """Test transition from terminal state is invalid."""
         # Cancelled is terminal
         with pytest.raises(ValueError) as exc_info:
-            EpisodeStateService.validate_transition(
-                current_state="cancelled",
-                new_state="pending"
-            )
+            EpisodeStateService.validate_transition(current_state="cancelled", new_state="pending")
 
         assert "Invalid transition" in str(exc_info.value)
 
@@ -110,15 +98,16 @@ class TestValidateTransition:
         """Test admin can skip steps from pending."""
         # Admin skip to any processing state
         valid_skips = [
-            "generating_topics", "writing_script", "generating_audio",
-            "processing_audio", "concatenating_audio", "completed"
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+            "completed",
         ]
 
         for target in valid_skips:
-            EpisodeStateService.validate_transition(
-                current_state="pending",
-                new_state=target
-            )
+            EpisodeStateService.validate_transition(current_state="pending", new_state=target)
 
 
 class TestIsTerminalState:
@@ -240,9 +229,17 @@ class TestValidStates:
     def test_all_expected_states_present(self):
         """Test all expected states are in VALID_STATES."""
         expected_states = {
-            "pending", "generating_content", "generating_topics",
-            "writing_script", "generating_audio", "processing_audio",
-            "concatenating_audio", "completed", "failed", "cancelled", "archived"
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+            "completed",
+            "failed",
+            "cancelled",
+            "archived",
         }
 
         assert EpisodeStateService.VALID_STATES == expected_states
@@ -264,8 +261,7 @@ class TestValidTransitions:
         """Test all transition targets are valid states."""
         for current_state, targets in EpisodeStateService.VALID_TRANSITIONS.items():
             for target in targets:
-                assert target in EpisodeStateService.VALID_STATES, \
-                    f"Invalid target state: {target}"
+                assert target in EpisodeStateService.VALID_STATES, f"Invalid target state: {target}"
 
 
 class TestStateTransitionFlow:
@@ -281,7 +277,7 @@ class TestStateTransitionFlow:
             "generating_audio",
             "processing_audio",
             "concatenating_audio",
-            "completed"
+            "completed",
         ]
 
         for i in range(len(states) - 1):

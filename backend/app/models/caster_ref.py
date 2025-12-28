@@ -55,9 +55,7 @@ class CasterRef(Base):
 
     # Foreign Key
     content_area_slug = Column(
-        String(50),
-        ForeignKey("content_areas.slug", ondelete="CASCADE"),
-        nullable=False
+        String(50), ForeignKey("content_areas.slug", ondelete="CASCADE"), nullable=False
     )
 
     # Core Fields
@@ -82,39 +80,27 @@ class CasterRef(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-        onupdate=func.now()
+        TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
     content_area = relationship("ContentArea", back_populates="caster_refs")
     casters = relationship(
-        "Caster",
-        back_populates="caster_ref",
-        foreign_keys="Caster.caster_ref_id"
+        "Caster", back_populates="caster_ref", foreign_keys="Caster.caster_ref_id"
     )
 
     # Constraints
     __table_args__ = (
-        UniqueConstraint(
-            "content_area_slug", "caster_name",
-            name="uq_casters_ref_area_name"
-        ),
+        UniqueConstraint("content_area_slug", "caster_name", name="uq_casters_ref_area_name"),
         CheckConstraint(
             "avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL",
-            name="ck_casters_ref_avatar_content_type"
+            name="ck_casters_ref_avatar_content_type",
         ),
         CheckConstraint(
             "voice_sample_content_type IN ('audio/mpeg', 'audio/wav', 'audio/ogg') OR voice_sample_content_type IS NULL",
-            name="ck_casters_ref_voice_sample_content_type"
+            name="ck_casters_ref_voice_sample_content_type",
         ),
     )
 

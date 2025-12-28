@@ -9,7 +9,9 @@ retry logic, deletion, and statistics calculation.
 import pytest
 
 # Skip entire module - EpisodeService creates /output directory during import
-pytestmark = pytest.mark.skip(reason="Requires /output directory - EpisodeService creates filesystem paths during init")
+pytestmark = pytest.mark.skip(
+    reason="Requires /output directory - EpisodeService creates filesystem paths during init"
+)
 
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -32,10 +34,7 @@ async def episode_service(session: AsyncSession) -> EpisodeService:
 async def test_user(session: AsyncSession, factory):
     """Create a test user for podcast ownership."""
     return await factory.create_user(
-        session,
-        email="test@example.com",
-        first_name="Test",
-        last_name="User"
+        session, email="test@example.com", first_name="Test", last_name="User"
     )
 
 
@@ -49,7 +48,7 @@ async def test_podcast(session: AsyncSession, test_user, factory) -> Podcast:
         description="Test podcast description",
         language_code="en",
         target_duration_minutes=15,
-        topic_focus="Technology"
+        topic_focus="Technology",
     )
 
 
@@ -197,9 +196,7 @@ async def test_trigger_episode_generation(
 ) -> None:
     """Should create episode and trigger async generation."""
     # Trigger generation
-    result = await episode_service.trigger_episode_generation(
-        podcast_id=test_podcast.podcast_id
-    )
+    result = await episode_service.trigger_episode_generation(podcast_id=test_podcast.podcast_id)
 
     assert "episode_id" in result
     assert result["status"] == "pending"
@@ -402,7 +399,10 @@ async def test_get_next_episode_number(
     # Create episodes
     for i in range(3):
         episode = Episode(
-            podcast_id=test_podcast.podcast_id, episode_number=i + 1, status="completed", title=f"E{i+1}"
+            podcast_id=test_podcast.podcast_id,
+            episode_number=i + 1,
+            status="completed",
+            title=f"E{i + 1}",
         )
         session.add(episode)
     await session.commit()

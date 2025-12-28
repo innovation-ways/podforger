@@ -20,8 +20,7 @@ class TestChangePasswordRequestSchema:
         from app.api.routes.users import ChangePasswordRequest
 
         request = ChangePasswordRequest(
-            current_password="CurrentPass123!",
-            new_password="NewSecurePass456!"
+            current_password="CurrentPass123!", new_password="NewSecurePass456!"
         )
 
         assert request.current_password == "CurrentPass123!"
@@ -32,10 +31,7 @@ class TestChangePasswordRequestSchema:
         from app.api.routes.users import ChangePasswordRequest
 
         with pytest.raises(ValidationError) as exc_info:
-            ChangePasswordRequest(
-                current_password="",
-                new_password="NewSecurePass456!"
-            )
+            ChangePasswordRequest(current_password="", new_password="NewSecurePass456!")
 
         assert "current_password" in str(exc_info.value).lower()
 
@@ -46,7 +42,7 @@ class TestChangePasswordRequestSchema:
         with pytest.raises(ValidationError) as exc_info:
             ChangePasswordRequest(
                 current_password="CurrentPass123!",
-                new_password="Short1!"  # Less than 12 chars
+                new_password="Short1!",  # Less than 12 chars
             )
 
         assert "new_password" in str(exc_info.value).lower()
@@ -57,7 +53,7 @@ class TestChangePasswordRequestSchema:
 
         request = ChangePasswordRequest(
             current_password="CurrentPass123!",
-            new_password="Exactly12Cha"  # Exactly 12 chars
+            new_password="Exactly12Cha",  # Exactly 12 chars
         )
 
         assert len(request.new_password) == 12
@@ -69,10 +65,7 @@ class TestChangePasswordRequestSchema:
         long_password = "A" * 129  # 129 characters
 
         with pytest.raises(ValidationError) as exc_info:
-            ChangePasswordRequest(
-                current_password="CurrentPass123!",
-                new_password=long_password
-            )
+            ChangePasswordRequest(current_password="CurrentPass123!", new_password=long_password)
 
         assert "new_password" in str(exc_info.value).lower()
 
@@ -83,8 +76,7 @@ class TestChangePasswordRequestSchema:
         long_password = "A" * 128  # Exactly 128 characters
 
         request = ChangePasswordRequest(
-            current_password="CurrentPass123!",
-            new_password=long_password
+            current_password="CurrentPass123!", new_password=long_password
         )
 
         assert len(request.new_password) == 128
@@ -97,10 +89,7 @@ class TestChangePasswordResponseSchema:
         """Should create success response correctly."""
         from app.api.routes.users import ChangePasswordResponse
 
-        response = ChangePasswordResponse(
-            success=True,
-            message="Password changed successfully"
-        )
+        response = ChangePasswordResponse(success=True, message="Password changed successfully")
 
         assert response.success is True
         assert response.message == "Password changed successfully"
@@ -109,10 +98,7 @@ class TestChangePasswordResponseSchema:
         """Should create failure response correctly."""
         from app.api.routes.users import ChangePasswordResponse
 
-        response = ChangePasswordResponse(
-            success=False,
-            message="Current password is incorrect"
-        )
+        response = ChangePasswordResponse(success=False, message="Current password is incorrect")
 
         assert response.success is False
         assert response.message == "Current password is incorrect"

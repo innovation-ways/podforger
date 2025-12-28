@@ -104,7 +104,11 @@ async def test_get_monthly_usage_pro_user_billing_period(mock_db_session, mock_t
     mock_legacy_result.scalar_one.return_value = 20
 
     # Pro user: subscription query, then consumption query, then legacy query
-    mock_db_session.execute.side_effect = [mock_sub_result, mock_consumption_result, mock_legacy_result]
+    mock_db_session.execute.side_effect = [
+        mock_sub_result,
+        mock_consumption_result,
+        mock_legacy_result,
+    ]
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -376,9 +380,7 @@ async def test_track_consumption_idempotent(mock_db_session, mock_tier_service):
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
-    usage_record = await usage_service.track_consumption(
-        user_id=1, episode_id=123, minutes=10
-    )
+    usage_record = await usage_service.track_consumption(user_id=1, episode_id=123, minutes=10)
 
     # Assert: Should return existing record, not create new
     assert usage_record.usage_record_id == 999
@@ -424,10 +426,7 @@ async def test_grant_manual_minutes(mock_db_session, mock_tier_service):
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
     usage_record = await usage_service.grant_manual_minutes(
-        user_id=1,
-        minutes=100,
-        reason="Compensation for downtime",
-        expires_at=None
+        user_id=1, minutes=100, reason="Compensation for downtime", expires_at=None
     )
 
     # Assert
@@ -445,10 +444,7 @@ async def test_grant_manual_minutes_with_expiration(mock_db_session, mock_tier_s
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
     usage_record = await usage_service.grant_manual_minutes(
-        user_id=1,
-        minutes=60,
-        reason="A la carte purchase",
-        expires_at=expires_at
+        user_id=1, minutes=60, reason="A la carte purchase", expires_at=expires_at
     )
 
     # Assert
@@ -491,7 +487,7 @@ async def test_get_expiring_minutes_with_expiring_records(mock_db_session, mock_
     mock_db_session.execute.return_value = mock_result
 
     # Act - patch datetime.utcnow to return fixed time
-    with patch('app.services.usage_service.datetime') as mock_datetime:
+    with patch("app.services.usage_service.datetime") as mock_datetime:
         mock_datetime.utcnow.return_value = now
         # timedelta needs to work too
         mock_datetime.side_effect = lambda *args, **kwargs: datetime(*args, **kwargs)

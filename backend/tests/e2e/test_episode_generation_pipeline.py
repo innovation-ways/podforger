@@ -3,6 +3,7 @@ E2E test for complete episode generation pipeline.
 
 Tests the full workflow from RSS fetch to final audio file.
 """
+
 import pytest
 
 
@@ -11,7 +12,7 @@ import pytest
 async def test_full_episode_generation_pipeline(e2e_system):
     """
     Test complete episode generation from start to finish.
-    
+
     Workflow:
     1. Create podcast
     2. Add RSS sources
@@ -36,7 +37,7 @@ async def test_rss_fetch_to_classification_workflow(e2e_system):
 
 
 @pytest.mark.e2e
-@pytest.mark.asyncio  
+@pytest.mark.asyncio
 async def test_user_podcast_creation_workflow(e2e_system):
     """Test user creating podcast through wizard."""
     # TODO: Implement

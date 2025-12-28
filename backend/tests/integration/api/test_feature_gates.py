@@ -23,7 +23,7 @@ async def content_area(session: AsyncSession) -> ContentArea:
         slug="technology",
         description="Tech news and updates",
         is_active=True,
-        display_order=1
+        display_order=1,
     )
     session.add(area)
     await session.commit()
@@ -42,7 +42,7 @@ async def caster_ref(session: AsyncSession, content_area: ContentArea) -> Caster
         voice_filename="test_voice.wav",
         language_code="en",
         content_area_slug=content_area.slug,
-        is_active=True
+        is_active=True,
     )
     session.add(caster)
     await session.commit()
@@ -51,15 +51,13 @@ async def caster_ref(session: AsyncSession, content_area: ContentArea) -> Caster
 
 
 @pytest.mark.asyncio
-async def test_podcast_creation_quota_free_tier(client, session, regular_user, user_token, free_tier_config):
+async def test_podcast_creation_quota_free_tier(
+    client, session, regular_user, user_token, free_tier_config
+):
     """Test podcast creation quota for Free tier (max 3 podcasts)."""
     # Create 3 podcasts (at limit)
     for i in range(3):
-        podcast = Podcast(
-            podcast_id=i+1,
-            user_id=regular_user.id,
-            title=f"Podcast {i}"
-        )
+        podcast = Podcast(podcast_id=i + 1, user_id=regular_user.id, title=f"Podcast {i}")
         session.add(podcast)
     await session.commit()
 
@@ -71,8 +69,8 @@ async def test_podcast_creation_quota_free_tier(client, session, regular_user, u
             "title": "Fourth Podcast",
             "description": "Should fail",
             "language_code": "en",
-            "target_duration_minutes": 15
-        }
+            "target_duration_minutes": 15,
+        },
     )
 
     assert response.status_code == 403
@@ -86,14 +84,13 @@ async def test_podcast_creation_quota_free_tier(client, session, regular_user, u
 
 
 @pytest.mark.asyncio
-async def test_podcast_creation_quota_pro_tier(client, session, regular_user, user_token, pro_tier_config, content_area, caster_ref):
+async def test_podcast_creation_quota_pro_tier(
+    client, session, regular_user, user_token, pro_tier_config, content_area, caster_ref
+):
     """Test podcast creation quota for Pro tier (unlimited)."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -106,16 +103,13 @@ async def test_podcast_creation_quota_pro_tier(client, session, regular_user, us
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30)
+        current_period_end=datetime.utcnow() + timedelta(days=30),
     )
     session.add(subscription)
 
     # Create 10 podcasts (Pro has unlimited) - let podcast_id auto-generate
     for i in range(10):
-        podcast = Podcast(
-            user_id=regular_user.id,
-            title=f"Podcast {i}"
-        )
+        podcast = Podcast(user_id=regular_user.id, title=f"Podcast {i}")
         session.add(podcast)
     await session.commit()
     await session.flush()  # Ensure all podcasts are created before API call
@@ -138,11 +132,11 @@ async def test_podcast_creation_quota_pro_tier(client, session, regular_user, us
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 10},
                     "topics": {"included": True, "targetMinutes": 12},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             },
-            "episodeFrequency": "manual"
-        }
+            "episodeFrequency": "manual",
+        },
     )
 
     assert response.status_code == 201
@@ -151,24 +145,22 @@ async def test_podcast_creation_quota_pro_tier(client, session, regular_user, us
 
 
 @pytest.mark.asyncio
-async def test_readonly_podcast_update_blocked(client, session, regular_user, user_token, free_tier_config):
+async def test_readonly_podcast_update_blocked(
+    client, session, regular_user, user_token, free_tier_config
+):
     """Test that read-only podcasts cannot be updated."""
     # Create read-only podcast
     podcast = Podcast(
         podcast_id=1,
         user_id=regular_user.id,
         title="Readonly Podcast",
-        read_only=True  # F048: marked as readonly
+        read_only=True,  # F048: marked as readonly
     )
     session.add(podcast)
     await session.flush()
 
     # Grant user access to the podcast
-    user_podcast = UserPodcast(
-        user_id=regular_user.id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.commit()
 
@@ -176,9 +168,7 @@ async def test_readonly_podcast_update_blocked(client, session, regular_user, us
     response = await client.patch(
         "/api/v1/podcasts/1",
         headers={"Authorization": f"Bearer {user_token}"},
-        json={
-            "title": "Updated Title"
-        }
+        json={"title": "Updated Title"},
     )
 
     assert response.status_code == 403
@@ -192,7 +182,9 @@ async def test_readonly_podcast_update_blocked(client, session, regular_user, us
 
 
 @pytest.mark.asyncio
-async def test_readonly_podcast_episode_generation_blocked(client, session, regular_user, user_token, free_tier_config):
+async def test_readonly_podcast_episode_generation_blocked(
+    client, session, regular_user, user_token, free_tier_config
+):
     """Test that episodes cannot be generated for read-only podcasts."""
     # Create read-only podcast
     podcast = Podcast(
@@ -200,16 +192,14 @@ async def test_readonly_podcast_episode_generation_blocked(client, session, regu
         user_id=regular_user.id,
         title="Readonly Podcast",
         target_duration_minutes=15,
-        read_only=True  # F048: marked as readonly
+        read_only=True,  # F048: marked as readonly
     )
     session.add(podcast)
     await session.flush()
 
     # Grant user access to the podcast
     user_podcast = UserPodcast(
-        user_id=regular_user.id,
-        podcast_id=podcast.podcast_id,
-        role="editor"
+        user_id=regular_user.id, podcast_id=podcast.podcast_id, role="editor"
     )
     session.add(user_podcast)
     await session.commit()
@@ -218,9 +208,7 @@ async def test_readonly_podcast_episode_generation_blocked(client, session, regu
     response = await client.post(
         "/api/v1/episodes/generate",
         headers={"Authorization": f"Bearer {user_token}"},
-        json={
-            "podcast_id": 1
-        }
+        json={"podcast_id": 1},
     )
 
     assert response.status_code == 403

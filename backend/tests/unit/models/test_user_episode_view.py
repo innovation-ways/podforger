@@ -29,9 +29,7 @@ class TestUserEpisodeViewModel:
 
     def test_view_id_is_primary_key(self):
         """Test that view_id is the primary key."""
-        pk_columns = [
-            col.name for col in UserEpisodeView.__table__.primary_key.columns
-        ]
+        pk_columns = [col.name for col in UserEpisodeView.__table__.primary_key.columns]
         assert "view_id" in pk_columns
 
     def test_user_id_column_exists(self):
@@ -90,10 +88,7 @@ class TestUserEpisodeViewModel:
         """Test that there's a unique constraint on user_id + episode_id."""
         constraints = UserEpisodeView.__table__.constraints
         unique_constraints = [c for c in constraints if hasattr(c, "columns")]
-        column_sets = [
-            tuple(sorted(col.name for col in c.columns))
-            for c in unique_constraints
-        ]
+        column_sets = [tuple(sorted(col.name for col in c.columns)) for c in unique_constraints]
         assert ("episode_id", "user_id") in column_sets
 
     def test_user_foreign_key(self):
@@ -261,9 +256,7 @@ class TestUserEpisodeViewDatabaseOperations:
         assert view.playback_position_seconds == 300
 
     @pytest.mark.asyncio
-    async def test_mark_as_completed(
-        self, db_session, test_user, test_episode, test_podcast
-    ):
+    async def test_mark_as_completed(self, db_session, test_user, test_episode, test_podcast):
         """Test marking an episode as completed."""
         view = UserEpisodeView(
             user_id=test_user.user_id,

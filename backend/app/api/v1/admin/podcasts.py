@@ -67,6 +67,7 @@ def derive_frequency_from_cron(cron_expression: str) -> str:
 
     return cron_expression
 
+
 logger = structlog.get_logger()
 
 router = APIRouter(
@@ -87,7 +88,7 @@ async def list_podcasts(
     sort_field: str = Query("created_date"),
     sort_order: str = Query("DESC"),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     List all podcasts with pagination and sorting (admin-only, read-only).
 
@@ -149,12 +150,10 @@ async def list_podcasts(
 
     # Collect all podcast IDs and user IDs for batch queries
     podcast_ids = [p.podcast_id for p in podcasts]
-    user_ids = list(set(p.user_id for p in podcasts))
+    user_ids = list({p.user_id for p in podcasts})
 
     # Batch fetch users
-    users_result = await session.execute(
-        select(User).where(User.id.in_(user_ids))
-    )
+    users_result = await session.execute(select(User).where(User.id.in_(user_ids)))
     users_by_id = {u.id: u for u in users_result.scalars().all()}
 
     # Batch fetch schedules for all podcasts
@@ -192,9 +191,7 @@ async def list_podcasts(
         elif len(active_schedules) > 1:
             schedule_frequency = "Multiple"
         else:
-            schedule_frequency = derive_frequency_from_cron(
-                active_schedules[0].cron_expression
-            )
+            schedule_frequency = derive_frequency_from_cron(active_schedules[0].cron_expression)
 
         # Build response item
         podcast_data = PodcastResponse.model_validate(podcast).model_dump(by_alias=True)
@@ -213,7 +210,7 @@ async def list_podcasts(
 async def get_podcast(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Get single podcast by ID (admin-only, read-only).
 
@@ -231,7 +228,9 @@ async def get_podcast(
     logger.info("admin_podcasts_get_request", podcast_id=podcast_id)
 
     result = await session.execute(
-        select(Podcast).options(selectinload(Podcast.content_areas)).where(Podcast.podcast_id == podcast_id)
+        select(Podcast)
+        .options(selectinload(Podcast.content_areas))
+        .where(Podcast.podcast_id == podcast_id)
     )
     podcast = result.scalar_one_or_none()
 
@@ -253,7 +252,7 @@ async def create_podcast(
     request: PodcastAdminCreateRequest,
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Create new podcast with full configuration.
 
@@ -314,10 +313,7 @@ async def create_podcast(
         # Add RSS source relations
         if request.rss_source_ids:
             for rss_id in request.rss_source_ids:
-                prs = PodcastRSSSource(
-                    podcast_id=podcast.podcast_id,
-                    rss_id=rss_id
-                )
+                prs = PodcastRSSSource(podcast_id=podcast.podcast_id, rss_id=rss_id)
                 session.add(prs)
 
         # Create scheduled tasks (if not manual)
@@ -335,10 +331,9 @@ async def create_podcast(
 
         # Grant user owner role
         from app.models.associations import UserPodcast
+
         user_podcast = UserPodcast(
-            user_id=request.user_id,
-            podcast_id=podcast.podcast_id,
-            role='owner'
+            user_id=request.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -392,7 +387,7 @@ async def bulk_update_podcasts(
     request: BulkUpdateRequest,
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> BulkOperationResponse:
     """
     Bulk update podcast status.
 
@@ -446,7 +441,7 @@ async def update_podcast(
     request: PodcastAdminUpdateRequest,
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Update existing podcast with optional relations update.
 
@@ -478,16 +473,18 @@ async def update_podcast(
 
         # Handle segment_mix serialization
         if "segment_mix" in update_data and update_data["segment_mix"] is not None:
-            update_data["segment_mix"] = request.segment_mix.model_dump(by_alias=True)
+            if request.segment_mix is not None:
+                update_data["segment_mix"] = request.segment_mix.model_dump(by_alias=True)
 
         # Handle publication_schedule serialization
         if (
             "publication_schedule" in update_data
             and update_data["publication_schedule"] is not None
         ):
-            update_data["publication_schedule"] = request.publication_schedule.model_dump(
-                by_alias=True
-            )
+            if request.publication_schedule is not None:
+                update_data["publication_schedule"] = request.publication_schedule.model_dump(
+                    by_alias=True
+                )
 
         for field, value in update_data.items():
             setattr(podcast, field, value)
@@ -507,16 +504,11 @@ async def update_podcast(
         if request.rss_source_ids is not None:
             # Delete existing
             await session.execute(
-                delete(PodcastRSSSource).where(
-                    PodcastRSSSource.podcast_id == podcast_id
-                )
+                delete(PodcastRSSSource).where(PodcastRSSSource.podcast_id == podcast_id)
             )
             # Add new
             for rss_id in request.rss_source_ids:
-                prs = PodcastRSSSource(
-                    podcast_id=podcast_id,
-                    rss_id=rss_id
-                )
+                prs = PodcastRSSSource(podcast_id=podcast_id, rss_id=rss_id)
                 session.add(prs)
 
         # Update scheduled tasks if frequency changed
@@ -532,7 +524,7 @@ async def update_podcast(
             )
 
             # Create new schedules (if not manual)
-            if request.episode_frequency != "manual":
+            if request.episode_frequency is not None and request.episode_frequency != "manual":
                 await scheduling_service.create_episode_schedules(
                     podcast_id=podcast_id,
                     episode_frequency=request.episode_frequency,
@@ -577,7 +569,7 @@ async def update_podcast(
 @router.delete("/{podcast_id}", response_model=BulkOperationResponse)
 async def delete_podcast(
     podcast_id: int, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_db)
-):
+) -> BulkOperationResponse:
     """
     Archive podcast (soft delete).
 
@@ -646,7 +638,7 @@ async def delete_podcast(
 )
 async def duplicate_podcast(
     podcast_id: int, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_db)
-):
+) -> dict:
     """
     Create duplicate podcast with all relations.
 
@@ -705,16 +697,11 @@ async def duplicate_podcast(
 
         # Copy RSS source relations
         result = await session.execute(
-            select(PodcastRSSSource).where(
-                PodcastRSSSource.podcast_id == podcast_id
-            )
+            select(PodcastRSSSource).where(PodcastRSSSource.podcast_id == podcast_id)
         )
         rss_sources = result.scalars().all()
         for prs in rss_sources:
-            new_prs = PodcastRSSSource(
-                podcast_id=duplicate.podcast_id,
-                rss_id=prs.rss_id
-            )
+            new_prs = PodcastRSSSource(podcast_id=duplicate.podcast_id, rss_id=prs.rss_id)
             session.add(new_prs)
 
         # Create scheduled tasks (if not manual)
@@ -728,10 +715,9 @@ async def duplicate_podcast(
 
         # Grant user owner role
         from app.models.associations import UserPodcast
+
         user_podcast = UserPodcast(
-            user_id=duplicate.user_id,
-            podcast_id=duplicate.podcast_id,
-            role='owner'
+            user_id=duplicate.user_id, podcast_id=duplicate.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -780,7 +766,7 @@ async def bulk_delete_podcasts(
     ids: str = Query(..., description="Comma-separated podcast IDs"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> BulkOperationResponse:
     """
     Bulk archive podcasts.
 

@@ -43,7 +43,7 @@ async def subscribe_to_podcast(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     response: Response,
-):
+) -> SubscriptionResponse:
     """
     Subscribe to a public podcast.
 
@@ -105,7 +105,7 @@ async def subscribe_to_podcast_by_id(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     response: Response,
-):
+) -> SubscriptionResponse:
     """
     Subscribe to a public podcast by ID (path parameter).
 
@@ -164,7 +164,7 @@ async def unsubscribe_from_podcast(
     podcast_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> dict:
     """
     Unsubscribe from a podcast.
 
@@ -200,7 +200,7 @@ async def get_subscriptions(
     db: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-):
+) -> SubscriptionListResponse:
     """
     Get user's podcast subscriptions.
 
@@ -249,7 +249,7 @@ async def get_subscription_feed(
     db: Annotated[AsyncSession, Depends(get_db)],
     page: Annotated[int, Query(ge=1)] = 1,
     per_page: Annotated[int, Query(ge=1, le=100, alias="perPage")] = 20,
-):
+) -> SubscriptionFeedResponse:
     """
     Get subscription feed.
 
@@ -279,7 +279,7 @@ async def get_subscription_feed(
 async def get_unread_count(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> UnreadCountResponse:
     """
     Get count of unread episodes from subscribed podcasts.
 
@@ -304,7 +304,7 @@ async def update_notification_settings(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
     notification_enabled: Annotated[bool, Query(alias="notificationEnabled")] = True,
-):
+) -> dict:
     """
     Update notification settings for a subscription.
     """
@@ -331,7 +331,7 @@ async def check_subscription_status(
     podcast_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> dict:
     """
     Check if user is subscribed to a podcast.
     """
@@ -351,7 +351,7 @@ async def check_subscription_status(
 async def mark_feed_as_viewed(
     current_user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
-):
+) -> None:
     """
     Mark subscription feed as viewed.
 

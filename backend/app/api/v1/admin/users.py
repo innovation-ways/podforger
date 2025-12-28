@@ -22,9 +22,7 @@ from app.services.user_deletion_service import UserDeletionService
 logger = structlog.get_logger()
 
 router = APIRouter(
-    prefix="/api/v1/admin/users",
-    tags=["admin-users"],
-    dependencies=[Depends(require_admin)]
+    prefix="/api/v1/admin/users", tags=["admin-users"], dependencies=[Depends(require_admin)]
 )
 
 
@@ -40,7 +38,7 @@ async def list_users(
     status: str | None = Query(None, description="Filter by status: 'active' or 'inactive'"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """List users with pagination, sorting, and filtering."""
 
     # Base query
@@ -52,7 +50,7 @@ async def list_users(
             or_(
                 User.email.ilike(f"%{q}%"),
                 User.first_name.ilike(f"%{q}%"),
-                User.last_name.ilike(f"%{q}%")
+                User.last_name.ilike(f"%{q}%"),
             )
         )
 
@@ -85,12 +83,11 @@ async def list_users(
     users = result.scalars().all()
 
     # Get podcast counts for all users
-    podcast_count_query = select(
-        Podcast.user_id,
-        func.count(Podcast.podcast_id).label('podcast_count')
-    ).where(
-        Podcast.user_id.in_([user.user_id for user in users])
-    ).group_by(Podcast.user_id)
+    podcast_count_query = (
+        select(Podcast.user_id, func.count(Podcast.podcast_id).label("podcast_count"))
+        .where(Podcast.user_id.in_([user.user_id for user in users]))
+        .group_by(Podcast.user_id)
+    )
 
     podcast_count_result = await session.execute(podcast_count_query)
     podcast_counts = {row.user_id: row.podcast_count for row in podcast_count_result}
@@ -123,17 +120,14 @@ async def get_user(
     user_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Get single user by ID."""
-    result = await session.execute(
-        select(User).where(User.id == user_id)
-    )
+    result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
         )
 
     user_summary = AdminUserSummary(
@@ -156,18 +150,15 @@ async def create_user(
     data: dict,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Create new user (admin-initiated)."""
     from app.auth.password import hash_password
 
     # Check for duplicate email
-    existing = await session.execute(
-        select(User).where(User.email == data["email"])
-    )
+    existing = await session.execute(select(User).where(User.email == data["email"]))
     if existing.scalar_one_or_none():
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User with this email already exists"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="User with this email already exists"
         )
 
     # Hash password
@@ -193,12 +184,7 @@ async def create_user(
     await session.commit()
     await session.refresh(user)
 
-    logger.info(
-        "admin_user_created",
-        user_id=user.user_id,
-        admin_id=admin.id,
-        email=user.email
-    )
+    logger.info("admin_user_created", user_id=user.user_id, admin_id=admin.id, email=user.email)
 
     user_summary = AdminUserSummary(
         id=user.user_id,
@@ -220,17 +206,14 @@ async def update_user(
     data: dict,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Update user."""
-    result = await session.execute(
-        select(User).where(User.id == user_id)
-    )
+    result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
         )
 
     # Update fields
@@ -249,11 +232,7 @@ async def update_user(
     await session.commit()
     await session.refresh(user)
 
-    logger.info(
-        "admin_user_updated",
-        user_id=user_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_user_updated", user_id=user_id, admin_id=admin.id)
 
     user_summary = AdminUserSummary(
         id=user.user_id,
@@ -274,34 +253,26 @@ async def delete_user(
     user_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> None:
     """Delete user."""
-    result = await session.execute(
-        select(User).where(User.id == user_id)
-    )
+    result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
         )
 
     # Prevent deleting yourself
     if user.user_id == admin.id:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Cannot delete your own account"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Cannot delete your own account"
         )
 
     await session.delete(user)
     await session.commit()
 
-    logger.info(
-        "admin_user_deleted",
-        user_id=user_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_user_deleted", user_id=user_id, admin_id=admin.id)
 
 
 @router.delete("", response_model=dict)
@@ -309,7 +280,7 @@ async def delete_many_users(
     ids: list[int] = Query(..., description="User IDs to delete"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Delete multiple users (bulk delete)."""
     # Filter out admin's own ID to prevent self-deletion
     user_ids_to_delete = [user_id for user_id in ids if user_id != admin.id]
@@ -318,9 +289,7 @@ async def delete_many_users(
         return {"deletedCount": 0}
 
     # Get users to delete
-    result = await session.execute(
-        select(User).where(User.id.in_(user_ids_to_delete))
-    )
+    result = await session.execute(select(User).where(User.id.in_(user_ids_to_delete)))
     users_to_delete = result.scalars().all()
 
     # Delete users
@@ -331,11 +300,7 @@ async def delete_many_users(
 
     deleted_count = len(users_to_delete)
 
-    logger.info(
-        "admin_users_bulk_deleted",
-        deleted_count=deleted_count,
-        admin_id=admin.id
-    )
+    logger.info("admin_users_bulk_deleted", deleted_count=deleted_count, admin_id=admin.id)
 
     return {"deletedCount": deleted_count}
 
@@ -346,15 +311,13 @@ async def update_many_users(
     data: dict | None = None,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Update multiple users (bulk update)."""
     if data is None:
         data = {}
 
     # Get users to update
-    result = await session.execute(
-        select(User).where(User.id.in_(ids))
-    )
+    result = await session.execute(select(User).where(User.id.in_(ids)))
     users_to_update = result.scalars().all()
 
     if not users_to_update:
@@ -373,11 +336,7 @@ async def update_many_users(
 
     updated_count = len(users_to_update)
 
-    logger.info(
-        "admin_users_bulk_updated",
-        updated_count=updated_count,
-        admin_id=admin.id
-    )
+    logger.info("admin_users_bulk_updated", updated_count=updated_count, admin_id=admin.id)
 
     return {"updatedCount": updated_count}
 
@@ -387,7 +346,7 @@ async def verify_user(
     user_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """
     Manually verify a user's email address (admin only).
 
@@ -403,15 +362,12 @@ async def verify_user(
         HTTPException: If user not found
     """
     # Find the user (note: use User.id instead of User.user_id for consistency)
-    result = await session.execute(
-        select(User).where(User.id == user_id)
-    )
+    result = await session.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
         )
 
     # Check if already verified
@@ -457,7 +413,7 @@ async def get_user_deletion_status(
     user_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> DeletionStatusResponse:
     """
     Get deletion status and recovery information for a user (F092).
 
@@ -493,7 +449,4 @@ async def get_user_deletion_status(
         return DeletionStatusResponse(**status_info)
 
     except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        ) from e
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e

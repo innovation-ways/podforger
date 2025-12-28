@@ -262,7 +262,9 @@ async def test_get_recent_episodes_handles_missing_status_mapping(
     result = await service.get_recent_episodes(user_id, limit=10)
 
     # Assert
-    unmapped_episode = next((e for e in result["items"] if e["status"] == "generating_content"), None)
+    unmapped_episode = next(
+        (e for e in result["items"] if e["status"] == "generating_content"), None
+    )
     assert unmapped_episode is not None
     # Should fallback to db_status when no mapping
     assert unmapped_episode["display_status"] == "generating_content"

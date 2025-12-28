@@ -57,8 +57,18 @@ def extract_domain_from_url(url: str) -> str:
 
         # Known two-part TLDs
         two_part_tlds = {
-            "co.uk", "com.au", "co.nz", "com.br", "co.jp", "co.kr",
-            "org.uk", "net.au", "gov.uk", "ac.uk", "edu.au", "org.au"
+            "co.uk",
+            "com.au",
+            "co.nz",
+            "com.br",
+            "co.jp",
+            "co.kr",
+            "org.uk",
+            "net.au",
+            "gov.uk",
+            "ac.uk",
+            "edu.au",
+            "org.au",
         }
 
         # Check if last two parts form a two-part TLD

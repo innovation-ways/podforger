@@ -22,9 +22,7 @@ from app.models.podcast import Podcast
 
 
 def get_valid_podcast_payload_with_llm(
-    host_caster_id: int,
-    content_area_ids: list[int],
-    description_llm: str | None = None
+    host_caster_id: int, content_area_ids: list[int], description_llm: str | None = None
 ) -> dict:
     """Get a valid podcast creation payload with optional descriptionLlm."""
     payload = {
@@ -38,13 +36,13 @@ def get_valid_podcast_payload_with_llm(
                 "intro": {"included": True, "estimatedMinutes": 1},
                 "news": {"included": True, "targetMinutes": 6},
                 "topics": {"included": True, "targetMinutes": 6},
-                "outro": {"included": True, "estimatedMinutes": 1}
-            }
+                "outro": {"included": True, "estimatedMinutes": 1},
+            },
         },
         "episodeFrequency": "manual",
         "hostCasterId": host_caster_id,
         "guestCasterIds": [],
-        "contentAreaIds": content_area_ids
+        "contentAreaIds": content_area_ids,
     }
     if description_llm is not None:
         payload["descriptionLlm"] = description_llm
@@ -85,10 +83,7 @@ async def f095_caster(session: AsyncSession, f095_content_area: ContentArea) -> 
 
 
 @pytest_asyncio.fixture
-async def f095_public_podcast(
-    session: AsyncSession,
-    regular_user
-) -> Podcast:
+async def f095_public_podcast(session: AsyncSession, regular_user) -> Podcast:
     """Create a public podcast with description_llm for F095 tests."""
     podcast = Podcast(
         user_id=regular_user.user_id,
@@ -124,13 +119,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm="Focus on practical applications. Use simple language."
+            description_llm="Focus on practical applications. Use simple language.",
         )
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 201
@@ -151,13 +144,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm=None
+            description_llm=None,
         )
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 201
@@ -179,21 +170,18 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm="AI instructions for this podcast"
+            description_llm="AI instructions for this podcast",
         )
 
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert create_response.status_code == 201
         podcast_id = create_response.json()["podcastId"]
 
         # Get podcast detail
         response = await client.get(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -216,13 +204,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm="Original AI instructions"
+            description_llm="Original AI instructions",
         )
 
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert create_response.status_code == 201
         podcast_id = create_response.json()["podcastId"]
@@ -231,7 +217,7 @@ class TestPodcastAPIWithLLMDescription:
         response = await client.patch(
             f"/api/v1/podcasts/{podcast_id}",
             json={"descriptionLlm": "Updated AI instructions"},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -253,13 +239,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm="AI instructions to be cleared"
+            description_llm="AI instructions to be cleared",
         )
 
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert create_response.status_code == 201
         podcast_id = create_response.json()["podcastId"]
@@ -268,7 +252,7 @@ class TestPodcastAPIWithLLMDescription:
         response = await client.patch(
             f"/api/v1/podcasts/{podcast_id}",
             json={"descriptionLlm": None},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -291,13 +275,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm=long_text
+            description_llm=long_text,
         )
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 422
@@ -322,9 +304,7 @@ class TestPodcastAPIWithLLMDescription:
         payload["description"] = long_description
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 422
@@ -345,13 +325,11 @@ class TestPodcastAPIWithLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm=max_text
+            description_llm=max_text,
         )
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 201
@@ -388,9 +366,7 @@ class TestPublicPodcastExcludesLLMDescription:
         f095_public_podcast: Podcast,
     ):
         """Public podcast detail should NOT return descriptionLlm."""
-        response = await client.get(
-            f"/api/v1/public/podcasts/{f095_public_podcast.podcast_id}"
-        )
+        response = await client.get(f"/api/v1/public/podcasts/{f095_public_podcast.podcast_id}")
 
         # May be 200 or 404 depending on endpoint structure
         if response.status_code == 200:
@@ -416,20 +392,17 @@ class TestUserPodcastsIncludesLLMDescription:
         payload = get_valid_podcast_payload_with_llm(
             host_caster_id=f095_caster.caster_ref_id,
             content_area_ids=[f095_content_area.content_area_id],
-            description_llm="My AI instructions"
+            description_llm="My AI instructions",
         )
 
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert create_response.status_code == 201
 
         # Get user podcasts
         response = await client.get(
-            "/api/v1/users/me/podcasts",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/podcasts", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200

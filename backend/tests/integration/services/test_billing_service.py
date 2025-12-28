@@ -288,9 +288,7 @@ class TestBillingServicePaymentMethods:
             payment_type="card",
         )
 
-        retrieved = await service.get_payment_method_by_stripe_id(
-            db_session, "pm_stripe_lookup"
-        )
+        retrieved = await service.get_payment_method_by_stripe_id(db_session, "pm_stripe_lookup")
 
         assert retrieved is not None
         assert retrieved.stripe_payment_method_id == "pm_stripe_lookup"
@@ -319,9 +317,7 @@ class TestBillingServicePaymentMethods:
             is_default=True,
         )
 
-        payment_methods = await service.list_user_payment_methods(
-            db_session, test_user.user_id
-        )
+        payment_methods = await service.list_user_payment_methods(db_session, test_user.user_id)
 
         assert len(payment_methods) == 2
         # Default should be first (ordered by is_default desc)

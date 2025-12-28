@@ -19,13 +19,10 @@ class TestUserProfileRetrieval:
     """Test user profile viewing via HTTP API."""
 
     @pytest.mark.asyncio
-    async def test_get_own_profile(
-        self, client: AsyncClient, regular_user: User, user_token: str
-    ):
+    async def test_get_own_profile(self, client: AsyncClient, regular_user: User, user_token: str):
         """Test authenticated user viewing their own profile."""
         response = await client.get(
-            "/api/v1/users/me/profile",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/profile", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -51,8 +48,7 @@ class TestUserProfileRetrieval:
     async def test_get_profile_with_invalid_token(self, client: AsyncClient):
         """Test profile endpoint with invalid token returns 401."""
         response = await client.get(
-            "/api/v1/users/me/profile",
-            headers={"Authorization": "Bearer invalid_token"}
+            "/api/v1/users/me/profile", headers={"Authorization": "Bearer invalid_token"}
         )
         assert response.status_code in [401, 403]
 
@@ -68,7 +64,7 @@ class TestUserProfileUpdate:
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"first_name": "UpdatedFirst"}
+            json={"first_name": "UpdatedFirst"},
         )
 
         assert response.status_code == 200
@@ -77,14 +73,12 @@ class TestUserProfileUpdate:
         assert data["lastName"] == regular_user.last_name  # Unchanged
 
     @pytest.mark.asyncio
-    async def test_update_last_name(
-        self, client: AsyncClient, regular_user: User, user_token: str
-    ):
+    async def test_update_last_name(self, client: AsyncClient, regular_user: User, user_token: str):
         """Test updating user last name."""
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"last_name": "UpdatedLast"}
+            json={"last_name": "UpdatedLast"},
         )
 
         assert response.status_code == 200
@@ -93,14 +87,12 @@ class TestUserProfileUpdate:
         assert data["firstName"] == regular_user.first_name  # Unchanged
 
     @pytest.mark.asyncio
-    async def test_update_email(
-        self, client: AsyncClient, regular_user: User, user_token: str
-    ):
+    async def test_update_email(self, client: AsyncClient, regular_user: User, user_token: str):
         """Test updating user email."""
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email": "newemail@example.com"}
+            json={"email": "newemail@example.com"},
         )
 
         assert response.status_code == 200
@@ -115,20 +107,18 @@ class TestUserProfileUpdate:
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email": "invalid-email"}
+            json={"email": "invalid-email"},
         )
 
         assert response.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_update_timezone(
-        self, client: AsyncClient, regular_user: User, user_token: str
-    ):
+    async def test_update_timezone(self, client: AsyncClient, regular_user: User, user_token: str):
         """Test updating user timezone."""
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"timezone": "America/New_York"}
+            json={"timezone": "America/New_York"},
         )
 
         assert response.status_code == 200
@@ -136,14 +126,12 @@ class TestUserProfileUpdate:
         assert data["timezone"] == "America/New_York"
 
     @pytest.mark.asyncio
-    async def test_update_country(
-        self, client: AsyncClient, regular_user: User, user_token: str
-    ):
+    async def test_update_country(self, client: AsyncClient, regular_user: User, user_token: str):
         """Test updating user country."""
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"country": "GB"}
+            json={"country": "GB"},
         )
 
         assert response.status_code == 200
@@ -158,7 +146,7 @@ class TestUserProfileUpdate:
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"preferred_language": "es"}
+            json={"preferred_language": "es"},
         )
 
         assert response.status_code == 200
@@ -173,11 +161,7 @@ class TestUserProfileUpdate:
         response = await client.patch(
             "/api/v1/users/me/profile",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={
-                "first_name": "Jane",
-                "last_name": "Smith",
-                "timezone": "Europe/London"
-            }
+            json={"first_name": "Jane", "last_name": "Smith", "timezone": "Europe/London"},
         )
 
         assert response.status_code == 200
@@ -189,10 +173,7 @@ class TestUserProfileUpdate:
     @pytest.mark.asyncio
     async def test_update_profile_requires_auth(self, client: AsyncClient):
         """Test profile update requires authentication."""
-        response = await client.patch(
-            "/api/v1/users/me/profile",
-            json={"first_name": "Test"}
-        )
+        response = await client.patch("/api/v1/users/me/profile", json={"first_name": "Test"})
         assert response.status_code in [401, 403]
 
 
@@ -205,8 +186,7 @@ class TestUserActivityStats:
     ):
         """Test getting user activity statistics."""
         response = await client.get(
-            "/api/v1/users/me/activity",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/activity", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -240,8 +220,7 @@ class TestUserPreferences:
     ):
         """Test getting user preferences."""
         response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -267,7 +246,7 @@ class TestUserPreferences:
             json={
                 "theme": "dark",
                 "email_on_episode_complete": False,
-            }
+            },
         )
 
         assert response.status_code == 200
@@ -290,7 +269,7 @@ class TestUserPreferences:
                 "email_on_podcast_invite": False,
                 "email_weekly_digest": True,
                 "email_marketing": False,
-            }
+            },
         )
 
         assert response.status_code == 200
@@ -303,14 +282,12 @@ class TestUserPreferences:
         assert data["emailMarketing"] is False
 
     @pytest.mark.asyncio
-    async def test_update_preferences_invalid_theme(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_update_preferences_invalid_theme(self, client: AsyncClient, user_token: str):
         """Test updating preferences with invalid theme."""
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"theme": "invalid_theme"}
+            json={"theme": "invalid_theme"},
         )
 
         assert response.status_code == 422
@@ -339,7 +316,7 @@ class TestAvatarOperations:
         response = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
+            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")},
         )
 
         assert response.status_code == 200
@@ -349,9 +326,7 @@ class TestAvatarOperations:
         assert "avatar_updated_date" in data
 
     @pytest.mark.asyncio
-    async def test_upload_avatar_invalid_format(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_upload_avatar_invalid_format(self, client: AsyncClient, user_token: str):
         """Test avatar upload with invalid file format."""
         # Create a text file
         text_file = io.BytesIO(b"not an image")
@@ -359,7 +334,7 @@ class TestAvatarOperations:
         response = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("file.txt", text_file, "text/plain")}
+            files={"file": ("file.txt", text_file, "text/plain")},
         )
 
         assert response.status_code == 400
@@ -378,14 +353,13 @@ class TestAvatarOperations:
         upload_response = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
+            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")},
         )
         assert upload_response.status_code == 200
 
         # Then retrieve the avatar
         get_response = await client.get(
-            "/api/v1/users/me/avatar",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert get_response.status_code == 200
@@ -398,8 +372,7 @@ class TestAvatarOperations:
     ):
         """Test retrieving avatar when none has been uploaded."""
         response = await client.get(
-            "/api/v1/users/me/avatar",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 404
@@ -418,13 +391,12 @@ class TestAvatarOperations:
         await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
+            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")},
         )
 
         # Get avatar info
         response = await client.get(
-            "/api/v1/users/me/avatar/info",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar/info", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -439,8 +411,7 @@ class TestAvatarOperations:
     ):
         """Test getting avatar info when no avatar exists."""
         response = await client.get(
-            "/api/v1/users/me/avatar/info",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar/info", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -462,13 +433,12 @@ class TestAvatarOperations:
         await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
+            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")},
         )
 
         # Delete the avatar
         delete_response = await client.delete(
-            "/api/v1/users/me/avatar",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert delete_response.status_code == 200
@@ -477,8 +447,7 @@ class TestAvatarOperations:
 
         # Verify avatar is deleted
         get_response = await client.get(
-            "/api/v1/users/me/avatar",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/avatar", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert get_response.status_code == 404
 
@@ -491,8 +460,7 @@ class TestAvatarOperations:
         img_bytes.seek(0)
 
         response = await client.post(
-            "/api/v1/users/me/avatar",
-            files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
+            "/api/v1/users/me/avatar", files={"file": ("avatar.jpg", img_bytes, "image/jpeg")}
         )
 
         assert response.status_code in [401, 403]
@@ -510,9 +478,7 @@ class TestAvatarOperations:
         assert response.status_code in [401, 403]
 
     @pytest.mark.asyncio
-    async def test_upload_avatar_png_format(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_upload_avatar_png_format(self, client: AsyncClient, user_token: str):
         """Test avatar upload with PNG format."""
         img = Image.new("RGB", (100, 100), color="purple")
         img_bytes = io.BytesIO()
@@ -522,7 +488,7 @@ class TestAvatarOperations:
         response = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar.png", img_bytes, "image/png")}
+            files={"file": ("avatar.png", img_bytes, "image/png")},
         )
 
         assert response.status_code == 200
@@ -530,9 +496,7 @@ class TestAvatarOperations:
         assert data["success"] is True
 
     @pytest.mark.asyncio
-    async def test_upload_avatar_replaces_existing(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_upload_avatar_replaces_existing(self, client: AsyncClient, user_token: str):
         """Test uploading a new avatar replaces the existing one."""
         # Upload first avatar
         img1 = Image.new("RGB", (100, 100), color="red")
@@ -543,7 +507,7 @@ class TestAvatarOperations:
         response1 = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar1.jpg", img1_bytes, "image/jpeg")}
+            files={"file": ("avatar1.jpg", img1_bytes, "image/jpeg")},
         )
         assert response1.status_code == 200
         first_upload_date = response1.json()["avatar_updated_date"]
@@ -557,7 +521,7 @@ class TestAvatarOperations:
         response2 = await client.post(
             "/api/v1/users/me/avatar",
             headers={"Authorization": f"Bearer {user_token}"},
-            files={"file": ("avatar2.jpg", img2_bytes, "image/jpeg")}
+            files={"file": ("avatar2.jpg", img2_bytes, "image/jpeg")},
         )
         assert response2.status_code == 200
         second_upload_date = response2.json()["avatar_updated_date"]

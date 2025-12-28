@@ -9,6 +9,7 @@ must be identical between the Next.js frontend and FastAPI backend.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import jwt
 from fastapi import HTTPException, Request
@@ -41,33 +42,25 @@ def decode_nextauth_token(token: str) -> dict:
                 "verify_signature": True,
                 "verify_exp": True,
                 "verify_iat": True,
-            }
+            },
         )
 
         # Verify required 'sub' claim (user ID)
         if "sub" not in payload:
             raise HTTPException(
-                status_code=401,
-                detail="Invalid session token: missing user identifier (sub claim)"
+                status_code=401, detail="Invalid session token: missing user identifier (sub claim)"
             )
 
-        return payload
+        return cast(dict[str, str], payload)
 
     except jwt.ExpiredSignatureError as e:
-        raise HTTPException(
-            status_code=401,
-            detail="Session expired. Please log in again."
-        ) from e
+        raise HTTPException(status_code=401, detail="Session expired. Please log in again.") from e
     except jwt.InvalidSignatureError as e:
         raise HTTPException(
-            status_code=401,
-            detail="Invalid session token: signature verification failed"
+            status_code=401, detail="Invalid session token: signature verification failed"
         ) from e
     except jwt.InvalidTokenError as e:
-        raise HTTPException(
-            status_code=401,
-            detail=f"Invalid session token: {str(e)}"
-        ) from e
+        raise HTTPException(status_code=401, detail=f"Invalid session token: {str(e)}") from e
 
 
 def get_session_cookie(request: Request) -> str | None:
@@ -112,10 +105,7 @@ def validate_session_cookie(cookie: str | None) -> dict:
         HTTPException: If cookie missing or invalid
     """
     if not cookie:
-        raise HTTPException(
-            status_code=401,
-            detail="Not authenticated. No session cookie found."
-        )
+        raise HTTPException(status_code=401, detail="Not authenticated. No session cookie found.")
 
     return decode_nextauth_token(cookie)
 
@@ -124,7 +114,7 @@ def generate_test_token(
     user_id: str,
     email: str = "test@example.com",
     name: str = "Test User",
-    expires_in_seconds: int = 3600
+    expires_in_seconds: int = 3600,
 ) -> str:
     """
     Generate a test JWT token for testing purposes.

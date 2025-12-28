@@ -78,6 +78,7 @@ class TestTTSJobCreation:
 
         # Create jobs in reverse order (to test ordering)
         import time
+
         for i, segment in enumerate(reversed(segments)):
             job = TTSJob(
                 segment_id=segment.segment_id,
@@ -92,17 +93,16 @@ class TestTTSJobCreation:
         await session.commit()
 
         # Fetch jobs ordered by submitted_at
-        result = await session.execute(
-            select(TTSJob)
-            .order_by(TTSJob.submitted_at.asc())
-        )
+        result = await session.execute(select(TTSJob).order_by(TTSJob.submitted_at.asc()))
         jobs = list(result.scalars().all())
 
         # Should be ordered chronologically
         # Note: Convert to Unix timestamps to avoid timezone comparison issues
         timestamps = [j.submitted_at.timestamp() if j.submitted_at else 0 for j in jobs]
         for i in range(len(timestamps) - 1):
-            assert timestamps[i] <= timestamps[i + 1], f"Job {i} submitted_at ({timestamps[i]}) should be <= job {i+1} submitted_at ({timestamps[i+1]})"
+            assert timestamps[i] <= timestamps[i + 1], (
+                f"Job {i} submitted_at ({timestamps[i]}) should be <= job {i + 1} submitted_at ({timestamps[i + 1]})"
+            )
 
 
 class TestTTSJobProcessing:
@@ -128,9 +128,7 @@ class TestTTSJobProcessing:
         await session.refresh(job)
         return job
 
-    async def test_mark_job_processing(
-        self, session: AsyncSession, pending_tts_job: TTSJob
-    ):
+    async def test_mark_job_processing(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test marking a job as processing."""
         pending_tts_job.status = "processing"
         pending_tts_job.started_at = datetime.utcnow()
@@ -140,9 +138,7 @@ class TestTTSJobProcessing:
         assert pending_tts_job.status == "processing"
         assert pending_tts_job.started_at is not None
 
-    async def test_job_completion_success(
-        self, session: AsyncSession, pending_tts_job: TTSJob
-    ):
+    async def test_job_completion_success(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test successful job completion."""
         pending_tts_job.status = "completed"
         pending_tts_job.completed_at = datetime.utcnow()
@@ -155,9 +151,7 @@ class TestTTSJobProcessing:
         assert pending_tts_job.audio_file_path is not None
         assert pending_tts_job.audio_duration_seconds == 15.5
 
-    async def test_job_failure_with_retry(
-        self, session: AsyncSession, pending_tts_job: TTSJob
-    ):
+    async def test_job_failure_with_retry(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test job failure with retry."""
         pending_tts_job.status = "pending"  # Reset to pending for retry
         pending_tts_job.retry_count += 1
@@ -169,9 +163,7 @@ class TestTTSJobProcessing:
         assert pending_tts_job.error_message == "VibeVoice API timeout"
         assert pending_tts_job.status == "pending"
 
-    async def test_job_max_retries_exceeded(
-        self, session: AsyncSession, pending_tts_job: TTSJob
-    ):
+    async def test_job_max_retries_exceeded(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test job marked as failed when max retries exceeded."""
         pending_tts_job.retry_count = pending_tts_job.max_retries
         pending_tts_job.status = "failed"
@@ -207,21 +199,16 @@ class TestTTSJobErrorHandling:
         await session.refresh(job)
         return job
 
-    async def test_error_message_stored(
-        self, session: AsyncSession, failed_tts_job: TTSJob
-    ):
+    async def test_error_message_stored(self, session: AsyncSession, failed_tts_job: TTSJob):
         """Test that error messages are properly stored."""
         assert failed_tts_job.error_message is not None
         assert "invalid_voice" in failed_tts_job.error_message
 
-    async def test_failed_job_not_reprocessed(
-        self, session: AsyncSession, failed_tts_job: TTSJob
-    ):
+    async def test_failed_job_not_reprocessed(self, session: AsyncSession, failed_tts_job: TTSJob):
         """Test that failed jobs are not picked up for processing."""
         result = await session.execute(
             select(TTSJob).where(
-                TTSJob.status == "pending",
-                TTSJob.segment_id == failed_tts_job.segment_id
+                TTSJob.status == "pending", TTSJob.segment_id == failed_tts_job.segment_id
             )
         )
         pending_jobs = list(result.scalars().all())
@@ -240,11 +227,7 @@ class TestTTSJobBatchProcessing:
         # Create multiple segments and TTS jobs
         jobs = []
         for i in range(5):
-            segment = await factory.create_segment(
-                session,
-                episode=episode,
-                segment_order=i
-            )
+            segment = await factory.create_segment(session, episode=episode, segment_order=i)
 
             job = TTSJob(
                 segment_id=segment.segment_id,
@@ -263,9 +246,7 @@ class TestTTSJobBatchProcessing:
 
         return episode, jobs
 
-    async def test_batch_job_creation(
-        self, session: AsyncSession, episode_with_segments
-    ):
+    async def test_batch_job_creation(self, session: AsyncSession, episode_with_segments):
         """Test creating multiple TTS jobs for an episode."""
         episode, jobs = episode_with_segments
 
@@ -279,9 +260,7 @@ class TestTTSJobBatchProcessing:
 
         assert len(all_jobs) == 5
 
-    async def test_check_episode_tts_completion(
-        self, session: AsyncSession, episode_with_segments
-    ):
+    async def test_check_episode_tts_completion(self, session: AsyncSession, episode_with_segments):
         """Test checking if all TTS jobs for an episode are complete."""
         episode, jobs = episode_with_segments
 
@@ -297,16 +276,14 @@ class TestTTSJobBatchProcessing:
             .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
             .where(
                 EpisodeSegment.episode_id == episode.episode_id,
-                TTSJob.status.in_(["pending", "processing"])
+                TTSJob.status.in_(["pending", "processing"]),
             )
         )
         incomplete_jobs = list(result.scalars().all())
 
         assert len(incomplete_jobs) == 0
 
-    async def test_partial_batch_completion(
-        self, session: AsyncSession, episode_with_segments
-    ):
+    async def test_partial_batch_completion(self, session: AsyncSession, episode_with_segments):
         """Test handling of partially completed batch."""
         episode, jobs = episode_with_segments
 
@@ -321,10 +298,7 @@ class TestTTSJobBatchProcessing:
         result = await session.execute(
             select(TTSJob)
             .join(EpisodeSegment, TTSJob.segment_id == EpisodeSegment.segment_id)
-            .where(
-                EpisodeSegment.episode_id == episode.episode_id,
-                TTSJob.status == "pending"
-            )
+            .where(EpisodeSegment.episode_id == episode.episode_id, TTSJob.status == "pending")
         )
         pending_jobs = list(result.scalars().all())
 
@@ -366,18 +340,13 @@ class TestTTSJobCleanup:
         cutoff_date = datetime.utcnow() - timedelta(days=7)
 
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.status == "completed",
-                TTSJob.completed_at < cutoff_date
-            )
+            select(TTSJob).where(TTSJob.status == "completed", TTSJob.completed_at < cutoff_date)
         )
         old_jobs = list(result.scalars().all())
 
         assert len(old_jobs) >= len(old_completed_jobs)
 
-    async def test_stale_processing_jobs_detection(
-        self, session: AsyncSession, factory
-    ):
+    async def test_stale_processing_jobs_detection(self, session: AsyncSession, factory):
         """Test detection of stale processing jobs."""
         segment = await factory.create_segment(session)
 
@@ -397,10 +366,7 @@ class TestTTSJobCleanup:
         # Find stale processing jobs (older than 1 hour)
         stale_threshold = datetime.utcnow() - timedelta(hours=1)
         result = await session.execute(
-            select(TTSJob).where(
-                TTSJob.status == "processing",
-                TTSJob.started_at < stale_threshold
-            )
+            select(TTSJob).where(TTSJob.status == "processing", TTSJob.started_at < stale_threshold)
         )
         stale_jobs = list(result.scalars().all())
 

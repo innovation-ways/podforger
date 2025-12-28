@@ -6,13 +6,15 @@ automatic timing and logging.
 """
 
 import time
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import structlog
 
 
 @asynccontextmanager
-async def track_stage(stage_name: str):
+async def track_stage(stage_name: str) -> AsyncGenerator[None, Any]:
     """
     Async context manager for tracking episode processing stages.
 

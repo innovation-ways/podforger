@@ -5,8 +5,8 @@ Handles user subscriptions to public podcasts including subscribe, unsubscribe,
 subscription feed, and notification management.
 """
 
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import and_, func, select, update
@@ -15,7 +15,6 @@ from sqlalchemy.orm import selectinload
 
 from app.models.episode import Episode
 from app.models.podcast import Podcast
-from app.models.user_episode_view import UserEpisodeView
 from app.models.user_podcast_subscription import UserPodcastSubscription
 
 logger = structlog.get_logger(__name__)
@@ -28,9 +27,7 @@ class PodcastSubscriptionService:
         """Initialize the service with a database session."""
         self.db = db
 
-    async def subscribe(
-        self, user_id: int, podcast_id: int
-    ) -> UserPodcastSubscription:
+    async def subscribe(self, user_id: int, podcast_id: int) -> UserPodcastSubscription:
         """
         Subscribe a user to a public podcast.
 
@@ -65,7 +62,7 @@ class PodcastSubscriptionService:
             else:
                 # Reactivate inactive subscription
                 existing.is_active = True
-                existing.subscribed_at = datetime.now(timezone.utc)
+                existing.subscribed_at = datetime.now(UTC)
                 await self._atomic_increment_subscriber_count(podcast_id)
                 await self.db.commit()
                 await self.db.refresh(existing)
@@ -171,7 +168,7 @@ class PodcastSubscriptionService:
             .where(
                 and_(
                     UserPodcastSubscription.user_id == user_id,
-                    UserPodcastSubscription.is_active == True,
+                    UserPodcastSubscription.is_active,
                 )
             )
         )
@@ -185,7 +182,7 @@ class PodcastSubscriptionService:
             .where(
                 and_(
                     UserPodcastSubscription.user_id == user_id,
-                    UserPodcastSubscription.is_active == True,
+                    UserPodcastSubscription.is_active,
                 )
             )
             .options(selectinload(UserPodcastSubscription.podcast))
@@ -208,7 +205,7 @@ class PodcastSubscriptionService:
                     and_(
                         Episode.podcast_id == sub.podcast_id,
                         Episode.status == "completed",
-                        Episode.is_public == True,
+                        Episode.is_public,
                     )
                 )
             )
@@ -222,7 +219,7 @@ class PodcastSubscriptionService:
                     and_(
                         Episode.podcast_id == sub.podcast_id,
                         Episode.status == "completed",
-                        Episode.is_public == True,
+                        Episode.is_public,
                     )
                 )
                 .order_by(Episode.published_at.desc())
@@ -231,19 +228,23 @@ class PodcastSubscriptionService:
             latest_result = await self.db.execute(latest_query)
             latest_episode_date = latest_result.scalar_one_or_none()
 
-            items.append({
-                "subscription_id": sub.subscription_id,
-                "podcast_id": sub.podcast_id,
-                "title": sub.podcast.title,
-                "description": sub.podcast.description,
-                "cover_image_url": f"/api/v1/podcasts/{sub.podcast_id}/cover" if sub.podcast.cover_image else None,
-                "subscriber_count": sub.podcast.subscriber_count,
-                "episode_count": episode_count,
-                "latest_episode_date": latest_episode_date,
-                "subscribed_at": sub.subscribed_at,
-                "is_active": sub.is_active,
-                "notification_enabled": sub.notification_enabled,
-            })
+            items.append(
+                {
+                    "subscription_id": sub.subscription_id,
+                    "podcast_id": sub.podcast_id,
+                    "title": sub.podcast.title,
+                    "description": sub.podcast.description,
+                    "cover_image_url": f"/api/v1/podcasts/{sub.podcast_id}/cover"
+                    if sub.podcast.cover_image
+                    else None,
+                    "subscriber_count": sub.podcast.subscriber_count,
+                    "episode_count": episode_count,
+                    "latest_episode_date": latest_episode_date,
+                    "subscribed_at": sub.subscribed_at,
+                    "is_active": sub.is_active,
+                    "notification_enabled": sub.notification_enabled,
+                }
+            )
 
         return {
             "items": items,
@@ -268,13 +269,12 @@ class PodcastSubscriptionService:
             Dict with items, total, page, per_page, pages, has_new_episodes
         """
         # Get subscribed podcast IDs
-        subscribed_podcasts_query = (
-            select(UserPodcastSubscription.podcast_id, UserPodcastSubscription.last_viewed_at)
-            .where(
-                and_(
-                    UserPodcastSubscription.user_id == user_id,
-                    UserPodcastSubscription.is_active == True,
-                )
+        subscribed_podcasts_query = select(
+            UserPodcastSubscription.podcast_id, UserPodcastSubscription.last_viewed_at
+        ).where(
+            and_(
+                UserPodcastSubscription.user_id == user_id,
+                UserPodcastSubscription.is_active,
             )
         )
         subscribed_result = await self.db.execute(subscribed_podcasts_query)
@@ -301,8 +301,8 @@ class PodcastSubscriptionService:
                 and_(
                     Episode.podcast_id.in_(podcast_ids),
                     Episode.status == "completed",
-                    Episode.is_public == True,
-                    Episode.is_active == True,
+                    Episode.is_public,
+                    Episode.is_active,
                 )
             )
         )
@@ -317,8 +317,8 @@ class PodcastSubscriptionService:
                 and_(
                     Episode.podcast_id.in_(podcast_ids),
                     Episode.status == "completed",
-                    Episode.is_public == True,
-                    Episode.is_active == True,
+                    Episode.is_public,
+                    Episode.is_active,
                 )
             )
             .options(selectinload(Episode.podcast))
@@ -341,18 +341,22 @@ class PodcastSubscriptionService:
 
         items = []
         for episode in episodes:
-            items.append({
-                "episode_id": episode.episode_id,
-                "podcast_id": episode.podcast_id,
-                "podcast_title": episode.podcast.title,
-                "podcast_cover_url": f"/api/v1/podcasts/{episode.podcast_id}/cover" if episode.podcast.cover_image else None,
-                "episode_number": episode.episode_number,
-                "title": episode.title,
-                "description": episode.description,
-                "audio_duration_seconds": episode.audio_duration_seconds,
-                "published_at": episode.published_at,
-                "play_count": episode.play_count,
-            })
+            items.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "podcast_id": episode.podcast_id,
+                    "podcast_title": episode.podcast.title,
+                    "podcast_cover_url": f"/api/v1/podcasts/{episode.podcast_id}/cover"
+                    if episode.podcast.cover_image
+                    else None,
+                    "episode_number": episode.episode_number,
+                    "title": episode.title,
+                    "description": episode.description,
+                    "audio_duration_seconds": episode.audio_duration_seconds,
+                    "published_at": episode.published_at,
+                    "play_count": episode.play_count,
+                }
+            )
 
         return {
             "items": items,
@@ -405,10 +409,10 @@ class PodcastSubscriptionService:
             .where(
                 and_(
                     UserPodcastSubscription.user_id == user_id,
-                    UserPodcastSubscription.is_active == True,
+                    UserPodcastSubscription.is_active,
                 )
             )
-            .values(last_viewed_at=datetime.now(timezone.utc))
+            .values(last_viewed_at=datetime.now(UTC))
         )
         await self.db.execute(stmt)
         await self.db.commit()
@@ -427,13 +431,12 @@ class PodcastSubscriptionService:
             Count of unread episodes
         """
         # Get subscribed podcast IDs with last_viewed_at
-        subscribed_query = (
-            select(UserPodcastSubscription.podcast_id, UserPodcastSubscription.last_viewed_at)
-            .where(
-                and_(
-                    UserPodcastSubscription.user_id == user_id,
-                    UserPodcastSubscription.is_active == True,
-                )
+        subscribed_query = select(
+            UserPodcastSubscription.podcast_id, UserPodcastSubscription.last_viewed_at
+        ).where(
+            and_(
+                UserPodcastSubscription.user_id == user_id,
+                UserPodcastSubscription.is_active,
             )
         )
         subscribed_result = await self.db.execute(subscribed_query)
@@ -451,18 +454,14 @@ class PodcastSubscriptionService:
             conditions = [
                 Episode.podcast_id == podcast_id,
                 Episode.status == "completed",
-                Episode.is_public == True,
-                Episode.is_active == True,
+                Episode.is_public,
+                Episode.is_active,
             ]
             # If last_viewed_at is None, count all episodes as unread
             if last_viewed_at is not None:
                 conditions.append(Episode.published_at > last_viewed_at)
 
-            count_query = (
-                select(func.count())
-                .select_from(Episode)
-                .where(and_(*conditions))
-            )
+            count_query = select(func.count()).select_from(Episode).where(and_(*conditions))
             count_result = await self.db.execute(count_query)
             total_unread += count_result.scalar_one()
 
@@ -472,12 +471,9 @@ class PodcastSubscriptionService:
 
     async def _get_podcast(self, podcast_id: int) -> Podcast | None:
         """Get a podcast by ID (excludes deleted podcasts)."""
-        query = select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
-        )
+        query = select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
         result = await self.db.execute(query)
-        return result.scalar_one_or_none()
+        return cast(Podcast | None, result.scalar_one_or_none())
 
     async def _get_subscription(
         self, user_id: int, podcast_id: int
@@ -490,7 +486,7 @@ class PodcastSubscriptionService:
             )
         )
         result = await self.db.execute(query)
-        return result.scalar_one_or_none()
+        return cast(UserPodcastSubscription | None, result.scalar_one_or_none())
 
     async def _atomic_increment_subscriber_count(self, podcast_id: int) -> None:
         """Atomically increment subscriber count for a podcast."""
@@ -506,8 +502,6 @@ class PodcastSubscriptionService:
         stmt = (
             update(Podcast)
             .where(Podcast.podcast_id == podcast_id)
-            .values(
-                subscriber_count=func.greatest(Podcast.subscriber_count - 1, 0)
-            )
+            .values(subscriber_count=func.greatest(Podcast.subscriber_count - 1, 0))
         )
         await self.db.execute(stmt)

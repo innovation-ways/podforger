@@ -133,7 +133,10 @@ class TestRssSourceCreateRequest:
             RssSourceCreateRequest(**data)
 
         errors = exc_info.value.errors()
-        assert any("fetchIntervalMinutes" in str(err["loc"]) or "fetch_interval_minutes" in str(err["loc"]) for err in errors)
+        assert any(
+            "fetchIntervalMinutes" in str(err["loc"]) or "fetch_interval_minutes" in str(err["loc"])
+            for err in errors
+        )
 
     def test_create_fetch_interval_too_high(self):
         """Test that fetch_interval_minutes above 1440 raises validation error."""
@@ -146,7 +149,10 @@ class TestRssSourceCreateRequest:
             RssSourceCreateRequest(**data)
 
         errors = exc_info.value.errors()
-        assert any("fetchIntervalMinutes" in str(err["loc"]) or "fetch_interval_minutes" in str(err["loc"]) for err in errors)
+        assert any(
+            "fetchIntervalMinutes" in str(err["loc"]) or "fetch_interval_minutes" in str(err["loc"])
+            for err in errors
+        )
 
     def test_create_invalid_feed_url_format(self):
         """Test that invalid URL format raises validation error."""
@@ -287,6 +293,7 @@ class TestRssSourceResponse:
 
     def test_response_from_attributes(self):
         """Test that response can be created from database model attributes."""
+
         # Simulate database model attributes
         class MockRSSSource:
             rss_id = 456

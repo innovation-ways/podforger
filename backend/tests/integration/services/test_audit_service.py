@@ -31,10 +31,7 @@ class TestAuditService:
     """Test audit service functionality"""
 
     async def test_log_action_creates_audit_entry(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession,
-        sample_user_id: int
+        self, audit_service: AuditService, session: AsyncSession, sample_user_id: int
     ):
         """Should create audit log entry with all required fields"""
         # Act
@@ -46,7 +43,7 @@ class TestAuditService:
             action_details={"ip": "192.168.1.1", "method": "POST"},
             ip_address="192.168.1.1",
             user_agent="Mozilla/5.0",
-            success=True
+            success=True,
         )
 
         # Assert
@@ -55,8 +52,7 @@ class TestAuditService:
 
         # Verify entry exists in database
         result = await session.execute(
-            text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
-            {"log_id": log_id}
+            text("SELECT * FROM audit_logs WHERE log_id = :log_id"), {"log_id": log_id}
         )
         row = result.fetchone()
 
@@ -73,10 +69,7 @@ class TestAuditService:
         assert row.created_date is not None
 
     async def test_log_action_with_failure(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession,
-        sample_user_id: int
+        self, audit_service: AuditService, session: AsyncSession, sample_user_id: int
     ):
         """Should log failed action with error message"""
         # Act
@@ -89,13 +82,12 @@ class TestAuditService:
             ip_address="192.168.1.1",
             user_agent="API Client/1.0",
             success=False,
-            error_message="Insufficient articles for topic generation"
+            error_message="Insufficient articles for topic generation",
         )
 
         # Assert
         result = await session.execute(
-            text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
-            {"log_id": log_id}
+            text("SELECT * FROM audit_logs WHERE log_id = :log_id"), {"log_id": log_id}
         )
         row = result.fetchone()
 
@@ -103,9 +95,7 @@ class TestAuditService:
         assert row.error_message == "Insufficient articles for topic generation"
 
     async def test_log_action_without_user_id(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession
+        self, audit_service: AuditService, session: AsyncSession
     ):
         """Should allow logging system actions without user_id"""
         # Act
@@ -117,13 +107,12 @@ class TestAuditService:
             action_details={"cleaned_files": 42},
             ip_address=None,
             user_agent="System/Cron",
-            success=True
+            success=True,
         )
 
         # Assert
         result = await session.execute(
-            text("SELECT * FROM audit_logs WHERE log_id = :log_id"),
-            {"log_id": log_id}
+            text("SELECT * FROM audit_logs WHERE log_id = :log_id"), {"log_id": log_id}
         )
         row = result.fetchone()
 
@@ -132,10 +121,7 @@ class TestAuditService:
         assert row.success == 1
 
     async def test_get_audit_logs_by_user_id(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession,
-        sample_user_id: int
+        self, audit_service: AuditService, session: AsyncSession, sample_user_id: int
     ):
         """Should retrieve all audit logs for a specific user"""
         # Arrange - Create multiple audit entries
@@ -148,7 +134,7 @@ class TestAuditService:
                 action_details={},
                 ip_address="192.168.1.1",
                 user_agent="Test",
-                success=True
+                success=True,
             )
 
         # Act
@@ -161,15 +147,13 @@ class TestAuditService:
         assert all("created_date" in log for log in logs)
 
     async def test_get_audit_logs_by_resource(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession,
-        sample_user_id: int
+        self, audit_service: AuditService, session: AsyncSession, sample_user_id: int
     ):
         """Should retrieve audit logs for specific resource"""
         # Arrange - Create entries for different resources
         # Use unique episode_id to avoid conflicts with other test runs
         import random
+
         episode_id = random.randint(100000, 999999)
         await audit_service.log_action(
             user_id=sample_user_id,
@@ -179,7 +163,7 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
         await audit_service.log_action(
             user_id=sample_user_id,
@@ -189,7 +173,7 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
         await audit_service.log_action(
             user_id=sample_user_id,
@@ -199,14 +183,11 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
 
         # Act
-        logs = await audit_service.get_audit_logs(
-            resource_type="episode",
-            resource_id=episode_id
-        )
+        logs = await audit_service.get_audit_logs(resource_type="episode", resource_id=episode_id)
 
         # Assert
         assert len(logs) == 2
@@ -214,10 +195,7 @@ class TestAuditService:
         assert all(log["resource_id"] == episode_id for log in logs)
 
     async def test_get_audit_logs_with_filters(
-        self,
-        audit_service: AuditService,
-        session: AsyncSession,
-        sample_user_id: int
+        self, audit_service: AuditService, session: AsyncSession, sample_user_id: int
     ):
         """Should filter audit logs by action type and date range"""
         # Arrange - Create entries with different action types
@@ -229,7 +207,7 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
         await audit_service.log_action(
             user_id=sample_user_id,
@@ -239,7 +217,7 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
         await audit_service.log_action(
             user_id=sample_user_id,
@@ -249,14 +227,11 @@ class TestAuditService:
             action_details={},
             ip_address="192.168.1.1",
             user_agent="Test",
-            success=True
+            success=True,
         )
 
         # Act - Filter by action_type
-        logs = await audit_service.get_audit_logs(
-            user_id=sample_user_id,
-            action_type="user_login"
-        )
+        logs = await audit_service.get_audit_logs(user_id=sample_user_id, action_type="user_login")
 
         # Assert
         assert len(logs) == 1

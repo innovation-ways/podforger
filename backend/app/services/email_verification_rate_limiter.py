@@ -50,9 +50,7 @@ class EmailVerificationRateLimiter:
         # Get rate limit from config (default: 5 per day)
         limit_key = "email_verification_rate_limit_per_day"
         rate_limit = await self.config_service.get_config_value(
-            module="email_verification",
-            config_key=limit_key,
-            default=5
+            module="email_verification", config_key=limit_key, default=5
         )
 
         # Calculate time window (last 24 hours)
@@ -114,9 +112,7 @@ class EmailVerificationRateLimiter:
         # Get rate limit from config (default: 3 per week)
         limit_key = "email_change_rate_limit_per_week"
         rate_limit = await self.config_service.get_config_value(
-            module="email_verification",
-            config_key=limit_key,
-            default=3
+            module="email_verification", config_key=limit_key, default=3
         )
 
         # Calculate time window (last 7 days)

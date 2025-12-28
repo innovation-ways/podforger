@@ -256,16 +256,20 @@ class TestAudioGenerationService:
         # 7. episode for segment2
         # 8. podcast for segment2
         mock_db_session.get.side_effect = [
-            segment1, caster, episode, podcast,
-            segment2, caster, episode, podcast,
+            segment1,
+            caster,
+            episode,
+            podcast,
+            segment2,
+            caster,
+            episode,
+            podcast,
             episode,  # Final episode status update
         ]
 
         # Mock TTS client to return a job ID and complete
         mock_tts_client.submit_tts_job = AsyncMock(return_value="job-123")
-        mock_tts_client.wait_for_tts_job_completion = AsyncMock(
-            return_value="/output/test.wav"
-        )
+        mock_tts_client.wait_for_tts_job_completion = AsyncMock(return_value="/output/test.wav")
 
         # Create service
         service = AudioGenerationService(

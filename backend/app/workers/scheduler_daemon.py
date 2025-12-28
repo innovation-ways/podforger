@@ -53,9 +53,7 @@ class SchedulerDaemon:
         # Database setup
         db_url = database_url or settings.DATABASE_URL
         self.engine = create_async_engine(db_url, echo=False)
-        self.async_session = sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self.async_session = sessionmaker(self.engine, class_=AsyncSession, expire_on_commit=False)
 
         logger.info(
             "scheduler_daemon_initialized",
@@ -63,7 +61,7 @@ class SchedulerDaemon:
             poll_interval=poll_interval,
         )
 
-    async def start(self):
+    async def start(self) -> None:
         """
         Start the scheduler daemon.
 
@@ -89,7 +87,7 @@ class SchedulerDaemon:
         finally:
             await self.shutdown()
 
-    async def _run_scheduler_loop(self):
+    async def _run_scheduler_loop(self) -> None:
         """
         Main scheduler polling loop.
 
@@ -130,7 +128,7 @@ class SchedulerDaemon:
 
         logger.info("scheduler_daemon_loop_stopped", daemon_id=self.daemon_id)
 
-    def _signal_handler(self, signum, frame):
+    def _signal_handler(self, signum: int, frame: object) -> None:
         """
         Handle shutdown signals.
 
@@ -146,7 +144,7 @@ class SchedulerDaemon:
         )
         self.should_stop = True
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """
         Graceful shutdown of scheduler daemon.
         """
@@ -158,7 +156,7 @@ class SchedulerDaemon:
         logger.info("scheduler_daemon_shutdown_complete", daemon_id=self.daemon_id)
 
 
-async def main():
+async def main() -> None:
     """
     Main entry point for scheduler daemon process.
 

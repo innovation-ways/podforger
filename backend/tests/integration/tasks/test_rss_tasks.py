@@ -23,6 +23,7 @@ from app.tasks.rss_tasks import (
 # Test: rss_fetch_single_task
 # =============================================================================
 
+
 class TestRssFetchSingleTask:
     """Tests for rss_fetch_single_task - single source fetching."""
 
@@ -162,6 +163,7 @@ class TestRssFetchSingleTask:
 # Test: rss_fetch_all_task
 # =============================================================================
 
+
 class TestRssFetchAllTask:
     """Tests for rss_fetch_all_task - batch source fetching."""
 
@@ -178,7 +180,9 @@ class TestRssFetchAllTask:
 
         mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [
-            mock_source1, mock_source2, mock_source3
+            mock_source1,
+            mock_source2,
+            mock_source3,
         ]
         mock_session.execute.return_value = mock_result
 
@@ -263,7 +267,9 @@ class TestRssFetchAllTask:
 
         mock_result = Mock()  # scalar_one_or_none, scalar, scalars, all are NOT async
         mock_result.scalars.return_value.all.return_value = [
-            mock_source1, mock_source2, mock_source3
+            mock_source1,
+            mock_source2,
+            mock_source3,
         ]
         mock_session.execute.return_value = mock_result
 
@@ -396,8 +402,9 @@ class TestRssFetchAllTask:
                     await rss_fetch_all_task(payload)
 
         # Assert - should log completion for each source + overall
-        source_logs = [c for c in mock_logger.info.call_args_list
-                      if "rss_fetch_source_completed" in str(c)]
+        source_logs = [
+            c for c in mock_logger.info.call_args_list if "rss_fetch_source_completed" in str(c)
+        ]
         assert len(source_logs) == 2
 
     @pytest.mark.asyncio
@@ -431,8 +438,9 @@ class TestRssFetchAllTask:
                     await rss_fetch_all_task(payload)
 
         # Assert - should log error for failed source
-        error_logs = [c for c in mock_logger.error.call_args_list
-                     if "rss_fetch_source_failed" in str(c)]
+        error_logs = [
+            c for c in mock_logger.error.call_args_list if "rss_fetch_source_failed" in str(c)
+        ]
         assert len(error_logs) == 1
 
     @pytest.mark.asyncio
@@ -484,6 +492,7 @@ class TestRssFetchAllTask:
                     await rss_fetch_all_task(payload)
 
         # Assert - should log sources found count
-        sources_log = [c for c in mock_logger.info.call_args_list
-                      if "rss_fetch_all_sources_found" in str(c)]
+        sources_log = [
+            c for c in mock_logger.info.call_args_list if "rss_fetch_all_sources_found" in str(c)
+        ]
         assert len(sources_log) == 1

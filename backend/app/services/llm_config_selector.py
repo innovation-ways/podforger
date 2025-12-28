@@ -4,6 +4,7 @@ LLM Configuration Selector.
 Selects LLM configuration based on usage context and priority.
 """
 
+from typing import cast
 
 import structlog
 from sqlalchemy import and_, select
@@ -51,7 +52,7 @@ class LLMConfigSelector:
         )
 
         result = await self.session.execute(query)
-        config = result.scalar_one_or_none()
+        config = cast(LLMConfiguration | None, result.scalar_one_or_none())
 
         if config:
             logger.info(
@@ -65,9 +66,7 @@ class LLMConfigSelector:
 
         # Fallback to default if not found
         if fallback_to_default and usage_context != "default":
-            logger.warning(
-                "llm_config_not_found_fallback_to_default", usage_context=usage_context
-            )
+            logger.warning("llm_config_not_found_fallback_to_default", usage_context=usage_context)
             return await self.select_config("default", fallback_to_default=False)
 
         logger.error("no_llm_config_found", usage_context=usage_context)

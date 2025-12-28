@@ -39,7 +39,7 @@ class TestPodcastOwnership:
             last_name="User",
             is_active=True,
             is_verified=True,
-            is_superuser=False
+            is_superuser=False,
         )
         session.add(other_user)
         await session.commit()
@@ -52,7 +52,7 @@ class TestPodcastOwnership:
             description="Not yours",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
@@ -60,9 +60,7 @@ class TestPodcastOwnership:
 
         # Link podcast to other_user
         user_podcast = UserPodcast(
-            user_id=other_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=other_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -70,7 +68,7 @@ class TestPodcastOwnership:
         # Try to access with regular_user's token (should fail)
         response = await client.get(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should return 403 or 404 (forbidden or not found)
@@ -96,7 +94,7 @@ class TestPodcastOwnership:
             last_name="User",
             is_active=True,
             is_verified=True,
-            is_superuser=False
+            is_superuser=False,
         )
         session.add(other_user)
         await session.commit()
@@ -109,16 +107,14 @@ class TestPodcastOwnership:
             description="Not yours",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=other_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=other_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -127,7 +123,7 @@ class TestPodcastOwnership:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"title": "Hacked Title"},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should return 403 or 404
@@ -153,7 +149,7 @@ class TestPodcastOwnership:
             last_name="User",
             is_active=True,
             is_verified=True,
-            is_superuser=False
+            is_superuser=False,
         )
         session.add(other_user)
         await session.commit()
@@ -166,16 +162,14 @@ class TestPodcastOwnership:
             description="Cannot delete",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=other_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=other_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -183,7 +177,7 @@ class TestPodcastOwnership:
         # Try to delete with regular_user's token (should fail)
         response = await client.delete(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should return 403 or 404
@@ -216,7 +210,7 @@ class TestContentAreaValidation:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
@@ -224,9 +218,7 @@ class TestContentAreaValidation:
 
         # Link to regular_user
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -234,11 +226,7 @@ class TestContentAreaValidation:
         # Create 5 content areas
         content_area_ids = []
         for i in range(5):
-            area = ContentArea(
-                name=f"Area {i}",
-                slug=f"area-{i}",
-                description=f"Description {i}"
-            )
+            area = ContentArea(name=f"Area {i}", slug=f"area-{i}", description=f"Description {i}")
             session.add(area)
             await session.commit()
             await session.refresh(area)
@@ -248,7 +236,7 @@ class TestContentAreaValidation:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"contentAreaIds": content_area_ids},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -269,7 +257,7 @@ class TestContentAreaValidation:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
@@ -277,9 +265,7 @@ class TestContentAreaValidation:
 
         # Link to regular_user
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -287,11 +273,7 @@ class TestContentAreaValidation:
         # Create 6 content areas
         content_area_ids = []
         for i in range(6):
-            area = ContentArea(
-                name=f"Area {i}",
-                slug=f"area-{i}",
-                description=f"Description {i}"
-            )
+            area = ContentArea(name=f"Area {i}", slug=f"area-{i}", description=f"Description {i}")
             session.add(area)
             await session.commit()
             await session.refresh(area)
@@ -301,7 +283,7 @@ class TestContentAreaValidation:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"contentAreaIds": content_area_ids},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code in [400, 422]
@@ -327,16 +309,14 @@ class TestScheduleValidation:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -344,11 +324,8 @@ class TestScheduleValidation:
         # Update with daily frequency and valid time
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            json={
-                "episodeFrequency": "daily",
-                "publicationSchedule": {"timeOfDay": "09:00"}
-            },
-            headers={"Authorization": f"Bearer {user_token}"}
+            json={"episodeFrequency": "daily", "publicationSchedule": {"timeOfDay": "09:00"}},
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -369,16 +346,14 @@ class TestScheduleValidation:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -390,10 +365,10 @@ class TestScheduleValidation:
                 "episodeFrequency": "weekly",
                 "publicationSchedule": {
                     "dayOfWeek": 1,  # Monday
-                    "timeOfDay": "09:00"
-                }
+                    "timeOfDay": "09:00",
+                },
             },
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -414,16 +389,14 @@ class TestScheduleValidation:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -431,11 +404,8 @@ class TestScheduleValidation:
         # Update with manual frequency (empty schedule)
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            json={
-                "episodeFrequency": "manual",
-                "publicationSchedule": None
-            },
-            headers={"Authorization": f"Bearer {user_token}"}
+            json={"episodeFrequency": "manual", "publicationSchedule": None},
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -460,16 +430,14 @@ class TestSoftDelete:
             description="Will be archived",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -477,7 +445,7 @@ class TestSoftDelete:
         # Delete podcast
         response = await client.delete(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 204
@@ -489,7 +457,7 @@ class TestSoftDelete:
         )
         archived_podcast = result.scalar_one()
         assert archived_podcast is not None
-        assert archived_podcast.status == 'archived'
+        assert archived_podcast.status == "archived"
         assert archived_podcast.is_public is False
         assert archived_podcast.archived_at is not None
         assert archived_podcast.title == "Podcast to Archive"
@@ -510,16 +478,14 @@ class TestSoftDelete:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -531,7 +497,7 @@ class TestSoftDelete:
             title="Episode to Archive",
             description="Will be archived",
             status="completed",
-            is_active=True
+            is_active=True,
         )
         session.add(episode)
         await session.commit()
@@ -540,7 +506,7 @@ class TestSoftDelete:
         # Delete episode
         response = await client.delete(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 204
@@ -576,16 +542,14 @@ class TestVoiceSampleFallback:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -598,7 +562,7 @@ class TestVoiceSampleFallback:
             role="host",
             language_code="en",
             voice_provider="vibevoice",
-            voice_filename="custom_voice.wav"  # Has custom voice
+            voice_filename="custom_voice.wav",  # Has custom voice
         )
         session.add(caster)
         await session.commit()
@@ -607,7 +571,7 @@ class TestVoiceSampleFallback:
         # Get voice sample
         response = await client.get(
             f"/api/v1/casters/{caster.caster_id}/voice-sample",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should attempt to stream custom voice (may fail if file doesn't exist, but shouldn't fallback)
@@ -630,16 +594,14 @@ class TestVoiceSampleFallback:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -649,9 +611,7 @@ class TestVoiceSampleFallback:
 
         # First create a content area for caster_ref
         content_area = ContentArea(
-            name="Tech Reference Area",
-            slug="tech-reference",
-            description="Tech content area"
+            name="Tech Reference Area", slug="tech-reference", description="Tech content area"
         )
         session.add(content_area)
         await session.commit()
@@ -663,7 +623,7 @@ class TestVoiceSampleFallback:
             caster_bio="Reference caster biography",
             voice_filename="ref_voice.wav",
             language_code="en",
-            voice_sample=b"dummy audio data"  # Binary voice sample
+            voice_sample=b"dummy audio data",  # Binary voice sample
         )
         session.add(caster_ref)
         await session.commit()
@@ -678,7 +638,7 @@ class TestVoiceSampleFallback:
             language_code="en",
             voice_provider="vibevoice",
             voice_filename="fallback_voice.wav",
-            caster_ref_id=caster_ref.caster_ref_id
+            caster_ref_id=caster_ref.caster_ref_id,
         )
         session.add(caster)
         await session.commit()
@@ -687,7 +647,7 @@ class TestVoiceSampleFallback:
         # Get voice sample (should use caster_ref voice)
         response = await client.get(
             f"/api/v1/casters/{caster.caster_id}/voice-sample",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should attempt to stream ref voice (may fail if file doesn't exist)
@@ -710,16 +670,14 @@ class TestVoiceSampleFallback:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -731,7 +689,7 @@ class TestVoiceSampleFallback:
         content_area = ContentArea(
             name="Tech No Voice Area",
             slug="tech-no-voice",
-            description="Tech content area without voice"
+            description="Tech content area without voice",
         )
         session.add(content_area)
         await session.commit()
@@ -743,7 +701,7 @@ class TestVoiceSampleFallback:
             caster_bio="Reference caster without voice",
             voice_filename="no_voice.wav",
             language_code="en",
-            voice_sample=None  # No reference voice
+            voice_sample=None,  # No reference voice
         )
         session.add(caster_ref)
         await session.commit()
@@ -758,7 +716,7 @@ class TestVoiceSampleFallback:
             language_code="en",
             voice_provider="vibevoice",
             voice_filename="no_custom_voice.wav",
-            caster_ref_id=caster_ref.caster_ref_id
+            caster_ref_id=caster_ref.caster_ref_id,
         )
         session.add(caster)
         await session.commit()
@@ -767,7 +725,7 @@ class TestVoiceSampleFallback:
         # Get voice sample (should fail - no voice available)
         response = await client.get(
             f"/api/v1/casters/{caster.caster_id}/voice-sample",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should return 404
@@ -793,16 +751,14 @@ class TestFileUploadSecurity:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -811,7 +767,7 @@ class TestFileUploadSecurity:
         response = await client.post(
             f"/api/v1/podcasts/{podcast.podcast_id}/cover",
             files={"file": ("test.txt", b"Not an image", "text/plain")},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 400
@@ -833,34 +789,33 @@ class TestFileUploadSecurity:
             description="Test",
             language_code="en",
             target_duration_minutes=20,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
 
         # Create a minimal 1x1 pixel PNG image
         import struct
+
         png_data = (
-            b'\x89PNG\r\n\x1a\n'  # PNG signature
-            b'\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01'
-            b'\x08\x02\x00\x00\x00\x90wS\xde'  # IHDR chunk
-            b'\x00\x00\x00\x0cIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4'  # IDAT chunk
-            b'\x00\x00\x00\x00IEND\xaeB`\x82'  # IEND chunk
+            b"\x89PNG\r\n\x1a\n"  # PNG signature
+            b"\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+            b"\x08\x02\x00\x00\x00\x90wS\xde"  # IHDR chunk
+            b"\x00\x00\x00\x0cIDATx\x9cc\x00\x01\x00\x00\x05\x00\x01\r\n-\xb4"  # IDAT chunk
+            b"\x00\x00\x00\x00IEND\xaeB`\x82"  # IEND chunk
         )
 
         response = await client.post(
             f"/api/v1/podcasts/{podcast.podcast_id}/cover",
             files={"file": ("test.png", png_data, "image/png")},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should accept or fail with specific image processing error (not content type error)
@@ -897,17 +852,15 @@ class TestSegmentMixUpdate:
                     "news": {"included": False, "targetMinutes": 0},
                     "topics": {"included": True, "targetMinutes": 15},
                     "outro": {"included": False, "targetMinutes": 0},
-                }
-            }
+                },
+            },
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -922,14 +875,18 @@ class TestSegmentMixUpdate:
                 "intro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
                 "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
                 "topics": {"included": True, "targetMinutes": 15, "estimatedMinutes": 15},
-                "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},  # Enable outro
-            }
+                "outro": {
+                    "included": True,
+                    "targetMinutes": 1,
+                    "estimatedMinutes": 1,
+                },  # Enable outro
+            },
         }
 
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"segmentMix": new_segment_mix},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -963,17 +920,15 @@ class TestSegmentMixUpdate:
                     "news": {"included": True, "targetMinutes": 5},
                     "topics": {"included": True, "targetMinutes": 10},
                     "outro": {"included": True, "targetMinutes": 1},
-                }
-            }
+                },
+            },
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -986,13 +941,13 @@ class TestSegmentMixUpdate:
                 "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
                 "topics": {"included": True, "targetMinutes": 12, "estimatedMinutes": 12},
                 "outro": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
-            }
+            },
         }
 
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"segmentMix": minimal_segment_mix},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -1021,7 +976,7 @@ class TestSegmentMixUpdate:
                 "news": {"included": True, "targetMinutes": 5, "estimatedMinutes": 5},
                 "topics": {"included": True, "targetMinutes": 12, "estimatedMinutes": 12},
                 "outro": {"included": True, "targetMinutes": 2, "estimatedMinutes": 2},
-            }
+            },
         }
 
         podcast = Podcast(
@@ -1031,16 +986,14 @@ class TestSegmentMixUpdate:
             language_code="en",
             target_duration_minutes=25,
             is_active=True,
-            segment_mix=segment_mix
+            segment_mix=segment_mix,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -1048,7 +1001,7 @@ class TestSegmentMixUpdate:
         # Read podcast via API
         response = await client.get(
             f"/api/v1/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -1076,16 +1029,14 @@ class TestSegmentMixUpdate:
             description="Test",
             language_code="en",
             target_duration_minutes=30,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -1101,12 +1052,12 @@ class TestSegmentMixUpdate:
                         "news": {"included": False, "targetMinutes": 0},
                         "topics": {"included": True, "targetMinutes": 20},
                         "outro": {"included": True, "targetMinutes": 1},
-                    }
+                    },
                 },
                 "episodeFrequency": "weekly",
                 "publicationSchedule": {"dayOfWeek": 1, "timeOfDay": "09:00"},
             },
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -1141,17 +1092,15 @@ class TestSegmentMixUpdate:
                     "news": {"included": False, "targetMinutes": 0},
                     "topics": {"included": True, "targetMinutes": 10},
                     "outro": {"included": True, "targetMinutes": 1},
-                }
-            }
+                },
+            },
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -1160,17 +1109,25 @@ class TestSegmentMixUpdate:
         float_segment_mix = {
             "totalDurationMinutes": 15,
             "segments": {
-                "intro": {"included": True, "targetMinutes": 0.5, "estimatedMinutes": 0.5},  # 30 seconds
+                "intro": {
+                    "included": True,
+                    "targetMinutes": 0.5,
+                    "estimatedMinutes": 0.5,
+                },  # 30 seconds
                 "news": {"included": False, "targetMinutes": 0, "estimatedMinutes": 0},
-                "topics": {"included": True, "targetMinutes": 12.5, "estimatedMinutes": 12.5},  # 12.5 minutes
+                "topics": {
+                    "included": True,
+                    "targetMinutes": 12.5,
+                    "estimatedMinutes": 12.5,
+                },  # 12.5 minutes
                 "outro": {"included": True, "targetMinutes": 1, "estimatedMinutes": 1},
-            }
+            },
         }
 
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"segmentMix": float_segment_mix},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should accept float values without validation error
@@ -1205,16 +1162,14 @@ class TestSegmentMixUpdate:
             description="Test for float target duration",
             language_code="en",
             target_duration_minutes=15,
-            is_active=True
+            is_active=True,
         )
         session.add(podcast)
         await session.commit()
         await session.refresh(podcast)
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -1223,7 +1178,7 @@ class TestSegmentMixUpdate:
         response = await client.put(
             f"/api/v1/podcasts/{podcast.podcast_id}",
             json={"targetDurationMinutes": 15.5},  # Float input
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should accept float value without validation error

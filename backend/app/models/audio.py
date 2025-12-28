@@ -47,9 +47,7 @@ class AudioGenerationJob(Base):
     # Timing
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     completed_at = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
@@ -97,13 +95,13 @@ class AudioFile(Base):
     processing_metadata = Column(JSON, nullable=True)
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
-        CheckConstraint("file_type IN ('segment', 'episode', 'processed')", name="ck_audio_file_type"),
+        CheckConstraint(
+            "file_type IN ('segment', 'episode', 'processed')", name="ck_audio_file_type"
+        ),
     )
 
     def __repr__(self) -> str:
@@ -138,9 +136,7 @@ class EpisodePublishingJob(Base):
     # Timing
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     completed_at = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (

@@ -46,7 +46,7 @@ class BrevoEmailService:
         logger.info(
             "brevo_email_service_initialized",
             from_email=self.from_email,
-            api_configured=bool(self.api_key)
+            api_configured=bool(self.api_key),
         )
 
     async def send_verification_email(
@@ -376,13 +376,13 @@ class BrevoEmailService:
         """
         try:
             # Prepare Brevo API request
-            headers = {
+            headers: dict[str, str] = {
                 "accept": "application/json",
-                "api-key": self.api_key,
+                "api-key": self.api_key or "",
                 "content-type": "application/json",
             }
 
-            payload = {
+            payload: dict[str, Any] = {
                 "sender": {
                     "name": self.from_name,
                     "email": self.from_email,
@@ -505,12 +505,12 @@ class BrevoEmailService:
         - clicked: Link clicked in email
         """
         try:
-            event_name = webhook_data.get("event")
-            email_address = webhook_data.get("email")
-            message_id = webhook_data.get("message-id")
+            event_name: str | None = webhook_data.get("event")
+            email_address: str | None = webhook_data.get("email")
+            message_id: str | None = webhook_data.get("message-id")
 
             # Map Brevo event to our event_status
-            status_mapping = {
+            status_mapping: dict[str, str] = {
                 "delivered": "delivered",
                 "soft_bounce": "bounced",
                 "hard_bounce": "bounced",
@@ -518,7 +518,7 @@ class BrevoEmailService:
                 "clicked": "opened",  # Treat clicked as opened
             }
 
-            event_status = status_mapping.get(event_name, "success")
+            event_status = status_mapping.get(event_name or "", "success")
 
             # Find original verification event by message_id
             result = await db.execute(

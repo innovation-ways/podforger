@@ -138,7 +138,9 @@ class TestTTSValidator:
 
         # Assert
         assert is_valid is False
-        assert any("dialogue format" in issue.lower() or "colon" in issue.lower() for issue in issues)
+        assert any(
+            "dialogue format" in issue.lower() or "colon" in issue.lower() for issue in issues
+        )
 
     def test_validate_script_detects_empty_script(self) -> None:
         """Test detection of empty script."""

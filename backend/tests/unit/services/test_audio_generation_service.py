@@ -215,9 +215,7 @@ class TestParseMultiSpeakerScript:
         # The implementation regex expects "Speaker1:" format (no space)
         script = "Speaker1: Hello everyone!\nSpeaker2: Hi there!\nSpeaker1: Welcome to the show."
 
-        result = await service._parse_multi_speaker_script(
-            script, [100, 200]
-        )
+        result = await service._parse_multi_speaker_script(script, [100, 200])
 
         # The parser joins text from same caster with spaces
         assert 100 in result
@@ -246,9 +244,7 @@ class TestParseMultiSpeakerScript:
 
         script = "CASTER_1: Hello everyone!\nCASTER_2: Hi there!"
 
-        result = await service._parse_multi_speaker_script(
-            script, [100, 200]
-        )
+        result = await service._parse_multi_speaker_script(script, [100, 200])
 
         assert 100 in result
         assert 200 in result
@@ -277,9 +273,7 @@ class TestParseMultiSpeakerScript:
         # Mix of attributed (CASTER_1:) and unattributed lines
         script = "CASTER_1: Hello!\nThis line has no attribution.\nCASTER_2: Goodbye!"
 
-        result = await service._parse_multi_speaker_script(
-            script, [100, 200]
-        )
+        result = await service._parse_multi_speaker_script(script, [100, 200])
 
         # Unattributed lines go to first caster
         assert "This line has no attribution" in result[100]
@@ -306,9 +300,7 @@ class TestParseMultiSpeakerScript:
         # Use CASTER_N format which works with the regex
         script = "CASTER_1: Hello!\n\nCASTER_2: Hi!\n\n"
 
-        result = await service._parse_multi_speaker_script(
-            script, [100, 200]
-        )
+        result = await service._parse_multi_speaker_script(script, [100, 200])
 
         assert 100 in result
         assert 200 in result
@@ -390,9 +382,7 @@ class TestMergeAudioParts:
         temp_dir.mkdir()
 
         with patch("subprocess.run") as mock_run:
-            mock_run.side_effect = subprocess.CalledProcessError(
-                1, "ffmpeg", stderr="FFmpeg error"
-            )
+            mock_run.side_effect = subprocess.CalledProcessError(1, "ffmpeg", stderr="FFmpeg error")
 
             # Patch tempfile.mkdtemp at the module level (imported inside method)
             with patch.object(
@@ -409,6 +399,7 @@ class TestMergeAudioParts:
 # Check if mutagen is available for optional tests
 try:
     import mutagen
+
     HAS_MUTAGEN = True
 except ImportError:
     HAS_MUTAGEN = False
@@ -436,6 +427,7 @@ class TestMutagenDependency:
         """
         try:
             from mutagen.mp3 import MP3
+
             assert MP3 is not None
         except ImportError as e:
             pytest.fail(
@@ -458,28 +450,38 @@ class TestMutagenDependency:
         # Create a minimal valid MP3 file (ID3v2 header + empty frame)
         # This is the smallest valid MP3 that mutagen can parse
         # MP3 header for 128kbps, 44.1kHz, stereo
-        mp3_header = bytes([
-            # ID3v2 header (optional, but helps mutagen)
-            0x49, 0x44, 0x33,  # "ID3"
-            0x04, 0x00,        # Version 2.4
-            0x00,              # Flags
-            0x00, 0x00, 0x00, 0x00,  # Size (0)
-            # MPEG Audio frame header (sync + data)
-            0xFF, 0xFB,        # Frame sync + MPEG-1 Layer 3
-            0x90, 0x00,        # 128kbps, 44.1kHz, stereo, padding
-        ])
+        mp3_header = bytes(
+            [
+                # ID3v2 header (optional, but helps mutagen)
+                0x49,
+                0x44,
+                0x33,  # "ID3"
+                0x04,
+                0x00,  # Version 2.4
+                0x00,  # Flags
+                0x00,
+                0x00,
+                0x00,
+                0x00,  # Size (0)
+                # MPEG Audio frame header (sync + data)
+                0xFF,
+                0xFB,  # Frame sync + MPEG-1 Layer 3
+                0x90,
+                0x00,  # 128kbps, 44.1kHz, stereo, padding
+            ]
+        )
 
-        with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
+        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
             f.write(mp3_header)
             # Add some padding to make it look more like a real file
-            f.write(b'\x00' * 417)  # Standard frame size for 128kbps
+            f.write(b"\x00" * 417)  # Standard frame size for 128kbps
             temp_path = f.name
 
         try:
             # Mutagen should be able to open the file, even if info is incomplete
             audio = MP3(temp_path)
             # The file exists and mutagen can process it
-            assert hasattr(audio, 'info')
+            assert hasattr(audio, "info")
         except Exception as e:
             # If it fails to read, that's expected for our minimal test file
             # But the import itself should work
@@ -523,7 +525,7 @@ class TestMP3DurationExtraction:
         assert service is not None
 
         # Verify the method that uses mutagen exists
-        assert hasattr(service, 'generate_segment_audio_async')
+        assert hasattr(service, "generate_segment_audio_async")
 
     def test_mutagen_duration_extraction_function(self):
         """
@@ -542,13 +544,14 @@ class TestMP3DurationExtraction:
         # MP3 header: FFFB90C4 (MPEG1 Layer3, 44.1kHz, 128kbps, mono)
         minimal_mp3_data = bytes.fromhex(
             # MP3 Frame Header (4 bytes) + Frame data (417 bytes total for 128kbps@44.1kHz)
-            'FFFB90C4' +  # Sync word + MPEG1 Layer3 + 44.1kHz + 128kbps
-            '00' * 413 +  # Frame data (mostly zeros for silence)
+            "FFFB90C4"  # Sync word + MPEG1 Layer3 + 44.1kHz + 128kbps
+            + "00" * 413  # Frame data (mostly zeros for silence)
+            +
             # Add multiple frames to get closer to 1 second (~38 frames)
-            ('FFFB90C4' + '00' * 413) * 37
+            ("FFFB90C4" + "00" * 413) * 37
         )
 
-        with tempfile.NamedTemporaryFile(suffix='.mp3', delete=False) as f:
+        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as f:
             temp_path = f.name
             f.write(minimal_mp3_data)
 

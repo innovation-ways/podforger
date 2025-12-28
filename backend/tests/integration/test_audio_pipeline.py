@@ -54,7 +54,7 @@ class TestAudioPipeline:
             status="pending",
             audio_file_path=None,
             audio_duration_seconds=None,
-            error_message=None
+            error_message=None,
         )
         return segment
 
@@ -64,39 +64,40 @@ class TestAudioPipeline:
         voice_file = tmp_path / "caster_voice.wav"
         voice_file.write_bytes(b"fake voice data")
 
-        caster = Mock(
-            caster_id=1,
-            voice_file=str(voice_file),
-            language_code="en"
-        )
+        caster = Mock(caster_id=1, voice_file=str(voice_file), language_code="en")
         return caster
 
     @pytest.mark.asyncio
-    async def test_full_pipeline_single_segment(self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster):
+    async def test_full_pipeline_single_segment(
+        self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster
+    ):
         """Test complete pipeline for single segment: Generate → Process → Verify"""
         # Setup database mocks
-        mock_db.get = AsyncMock(side_effect=lambda model, id: {
-            EpisodeSegment: mock_segment,
-            Caster: mock_caster
-        }.get(model))
+        mock_db.get = AsyncMock(
+            side_effect=lambda model, id: {EpisodeSegment: mock_segment, Caster: mock_caster}.get(
+                model
+            )
+        )
         mock_db.commit = AsyncMock()
 
         with patch("subprocess.run") as mock_run:
             # Mock FFmpeg validation and processing
-            mock_run.return_value = Mock(stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats", returncode=0)
+            mock_run.return_value = Mock(
+                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats",
+                returncode=0,
+            )
 
             # Step 1: Generate audio
             gen_service = AudioGenerationService(
-                db_session=mock_db,
-                tts_client=mock_tts_client,
-                storage_service=mock_storage
+                db_session=mock_db, tts_client=mock_tts_client, storage_service=mock_storage
             )
 
-            with patch("pathlib.Path.write_bytes"), \
-                 patch("pathlib.Path.read_bytes", return_value=b"merged_audio"), \
-                 patch("pathlib.Path.exists", return_value=True), \
-                 patch("shutil.rmtree"):
-
+            with (
+                patch("pathlib.Path.write_bytes"),
+                patch("pathlib.Path.read_bytes", return_value=b"merged_audio"),
+                patch("pathlib.Path.exists", return_value=True),
+                patch("shutil.rmtree"),
+            ):
                 s3_uri = await gen_service.generate_segment_audio(segment_id=1)
 
                 assert s3_uri is not None
@@ -106,22 +107,22 @@ class TestAudioPipeline:
             # Step 2: Process audio
             proc_service = AudioProcessingService(storage_service=mock_storage)
 
-            with patch("pathlib.Path.write_bytes"), \
-                 patch("pathlib.Path.read_bytes", return_value=b"processed_audio"), \
-                 patch("pathlib.Path.exists", return_value=True), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.write_bytes"),
+                patch("pathlib.Path.read_bytes", return_value=b"processed_audio"),
+                patch("pathlib.Path.exists", return_value=True),
+                patch("pathlib.Path.unlink"),
+            ):
                 processed_uri = await proc_service.process_audio(
-                    input_s3_uri=s3_uri,
-                    normalize=True,
-                    reduce_noise=True,
-                    compress=True
+                    input_s3_uri=s3_uri, normalize=True, reduce_noise=True, compress=True
                 )
 
                 assert processed_uri == "s3://bucket/audio.wav"
 
     @pytest.mark.asyncio
-    async def test_full_pipeline_multiple_segments(self, mock_db, mock_tts_client, mock_storage, mock_caster, tmp_path):
+    async def test_full_pipeline_multiple_segments(
+        self, mock_db, mock_tts_client, mock_storage, mock_caster, tmp_path
+    ):
         """Test complete pipeline for multiple segments with concatenation"""
         # Create mock segments
         segments = [
@@ -136,7 +137,7 @@ class TestAudioPipeline:
                 audio_file_path=None,
                 processed_audio_file_path=None,
                 audio_duration_seconds=None,
-                error_message=None
+                error_message=None,
             )
             for i, seg_type in enumerate([("intro", 1), ("news", 2), ("outro", 3)])
         ]
@@ -146,7 +147,7 @@ class TestAudioPipeline:
             status="pending",
             audio_file_path=None,
             audio_duration_seconds=None,
-            public_url=None
+            public_url=None,
         )
 
         # Setup database mocks
@@ -167,19 +168,21 @@ class TestAudioPipeline:
         mock_db.execute = AsyncMock(return_value=mock_result)
 
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = Mock(stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats", returncode=0)
+            mock_run.return_value = Mock(
+                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats",
+                returncode=0,
+            )
 
-            with patch("pathlib.Path.write_bytes"), \
-                 patch("pathlib.Path.read_bytes", return_value=b"audio_data"), \
-                 patch("pathlib.Path.exists", return_value=True), \
-                 patch("pathlib.Path.unlink"), \
-                 patch("shutil.rmtree"):
-
+            with (
+                patch("pathlib.Path.write_bytes"),
+                patch("pathlib.Path.read_bytes", return_value=b"audio_data"),
+                patch("pathlib.Path.exists", return_value=True),
+                patch("pathlib.Path.unlink"),
+                patch("shutil.rmtree"),
+            ):
                 # Step 1: Generate all segments
                 gen_service = AudioGenerationService(
-                    db_session=mock_db,
-                    tts_client=mock_tts_client,
-                    storage_service=mock_storage
+                    db_session=mock_db, tts_client=mock_tts_client, storage_service=mock_storage
                 )
 
                 s3_uris = await gen_service.generate_all_segments(episode_id=1)
@@ -200,8 +203,7 @@ class TestAudioPipeline:
 
                 # Step 3: Concatenate into final episode
                 concat_service = AudioConcatenationService(
-                    db_session=mock_db,
-                    storage_service=mock_storage
+                    db_session=mock_db, storage_service=mock_storage
                 )
 
                 episode_uri = await concat_service.concatenate_episode(episode_id=1)
@@ -211,21 +213,25 @@ class TestAudioPipeline:
                 assert mock_episode.public_url == "https://cdn.example.com/episode.wav"
 
     @pytest.mark.asyncio
-    async def test_pipeline_error_recovery(self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster):
+    async def test_pipeline_error_recovery(
+        self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster
+    ):
         """Test error handling and status updates throughout pipeline"""
-        mock_db.get = AsyncMock(side_effect=lambda model, id: {
-            EpisodeSegment: mock_segment,
-            Caster: mock_caster
-        }.get(model))
+        mock_db.get = AsyncMock(
+            side_effect=lambda model, id: {EpisodeSegment: mock_segment, Caster: mock_caster}.get(
+                model
+            )
+        )
         mock_db.commit = AsyncMock()
 
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = Mock(stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats", returncode=0)
+            mock_run.return_value = Mock(
+                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats",
+                returncode=0,
+            )
 
             gen_service = AudioGenerationService(
-                db_session=mock_db,
-                tts_client=mock_tts_client,
-                storage_service=mock_storage
+                db_session=mock_db, tts_client=mock_tts_client, storage_service=mock_storage
             )
 
             # Simulate TTS failure
@@ -239,7 +245,9 @@ class TestAudioPipeline:
             assert "TTS API error" in mock_segment.error_message
 
     @pytest.mark.asyncio
-    async def test_pipeline_multi_speaker_generation(self, mock_db, mock_tts_client, mock_storage, mock_caster, tmp_path):
+    async def test_pipeline_multi_speaker_generation(
+        self, mock_db, mock_tts_client, mock_storage, mock_caster, tmp_path
+    ):
         """Test pipeline with multi-speaker segments"""
         # Create segment with multiple speakers
         multi_speaker_segment = Mock(
@@ -250,17 +258,13 @@ class TestAudioPipeline:
             status="pending",
             audio_file_path=None,
             audio_duration_seconds=None,
-            error_message=None
+            error_message=None,
         )
 
         # Create second caster
         voice_file_2 = tmp_path / "caster2_voice.wav"
         voice_file_2.write_bytes(b"fake voice data 2")
-        caster_2 = Mock(
-            caster_id=2,
-            voice_file=str(voice_file_2),
-            language_code="en"
-        )
+        caster_2 = Mock(caster_id=2, voice_file=str(voice_file_2), language_code="en")
 
         def mock_get(model, id):
             if model == EpisodeSegment:
@@ -277,15 +281,14 @@ class TestAudioPipeline:
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(stdout="ffmpeg version 5.0\nacrossfade", returncode=0)
 
-            with patch("pathlib.Path.write_bytes"), \
-                 patch("pathlib.Path.read_bytes", return_value=b"merged_audio"), \
-                 patch("pathlib.Path.exists", return_value=True), \
-                 patch("shutil.rmtree"):
-
+            with (
+                patch("pathlib.Path.write_bytes"),
+                patch("pathlib.Path.read_bytes", return_value=b"merged_audio"),
+                patch("pathlib.Path.exists", return_value=True),
+                patch("shutil.rmtree"),
+            ):
                 gen_service = AudioGenerationService(
-                    db_session=mock_db,
-                    tts_client=mock_tts_client,
-                    storage_service=mock_storage
+                    db_session=mock_db, tts_client=mock_tts_client, storage_service=mock_storage
                 )
 
                 s3_uri = await gen_service.generate_segment_audio(segment_id=1)
@@ -297,12 +300,15 @@ class TestAudioPipeline:
                 assert mock_run.call_count >= 1
 
     @pytest.mark.asyncio
-    async def test_pipeline_progress_tracking(self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster):
+    async def test_pipeline_progress_tracking(
+        self, mock_db, mock_tts_client, mock_storage, mock_segment, mock_caster
+    ):
         """Test progress tracking throughout pipeline"""
-        mock_db.get = AsyncMock(side_effect=lambda model, id: {
-            EpisodeSegment: mock_segment,
-            Caster: mock_caster
-        }.get(model))
+        mock_db.get = AsyncMock(
+            side_effect=lambda model, id: {EpisodeSegment: mock_segment, Caster: mock_caster}.get(
+                model
+            )
+        )
         mock_db.commit = AsyncMock()
 
         progress_updates = []
@@ -311,22 +317,23 @@ class TestAudioPipeline:
             progress_updates.append((segment_id, progress))
 
         with patch("subprocess.run") as mock_run:
-            mock_run.return_value = Mock(stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats", returncode=0)
+            mock_run.return_value = Mock(
+                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nacrossfade\nastats",
+                returncode=0,
+            )
 
-            with patch("pathlib.Path.write_bytes"), \
-                 patch("pathlib.Path.read_bytes", return_value=b"audio_data"), \
-                 patch("pathlib.Path.exists", return_value=True), \
-                 patch("shutil.rmtree"):
-
+            with (
+                patch("pathlib.Path.write_bytes"),
+                patch("pathlib.Path.read_bytes", return_value=b"audio_data"),
+                patch("pathlib.Path.exists", return_value=True),
+                patch("shutil.rmtree"),
+            ):
                 gen_service = AudioGenerationService(
-                    db_session=mock_db,
-                    tts_client=mock_tts_client,
-                    storage_service=mock_storage
+                    db_session=mock_db, tts_client=mock_tts_client, storage_service=mock_storage
                 )
 
                 await gen_service.generate_segment_audio(
-                    segment_id=1,
-                    progress_callback=progress_callback
+                    segment_id=1, progress_callback=progress_callback
                 )
 
                 # Verify progress callbacks were made

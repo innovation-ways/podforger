@@ -16,6 +16,7 @@ class TestGetUserSubscription:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -56,6 +57,7 @@ class TestGetSubscriptionByStripeId:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -99,6 +101,7 @@ class TestGetSubscriptionByCustomerId:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -148,7 +151,7 @@ class TestGetSubscriptionByCustomerId:
         call_args = mock_db.execute.call_args
         query = call_args[0][0]
         # Verify it's a select statement (basic structure check)
-        assert "SELECT" in str(query).upper() or hasattr(query, 'element')
+        assert "SELECT" in str(query).upper() or hasattr(query, "element")
 
 
 class TestGetPlanById:
@@ -158,6 +161,7 @@ class TestGetPlanById:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -193,6 +197,7 @@ class TestGetPlanByName:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -232,6 +237,7 @@ class TestGetPlanByStripePriceId:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -271,6 +277,7 @@ class TestListActivePlans:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -314,6 +321,7 @@ class TestCreateSubscription:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -335,8 +343,8 @@ class TestCreateSubscription:
         period_start = datetime.utcnow()
         period_end = period_start + timedelta(days=30)
 
-        with patch.object(service, 'get_plan_by_id', return_value=mock_plan):
-            with patch('app.services.subscription_service.Subscription') as MockSub:
+        with patch.object(service, "get_plan_by_id", return_value=mock_plan):
+            with patch("app.services.subscription_service.Subscription") as MockSub:
                 mock_subscription = MagicMock()
                 mock_subscription.subscription_id = 1
                 MockSub.return_value = mock_subscription
@@ -354,7 +362,7 @@ class TestCreateSubscription:
 
         MockSub.assert_called_once()
         call_kwargs = MockSub.call_args.kwargs
-        assert call_kwargs['tier'] == "pro"
+        assert call_kwargs["tier"] == "pro"
         mock_db.add.assert_called_once()
         mock_db.flush.assert_awaited_once()
         assert result == mock_subscription
@@ -362,7 +370,7 @@ class TestCreateSubscription:
     @pytest.mark.asyncio
     async def test_create_subscription_plan_not_found(self, service, mock_db):
         """Verify error raised when plan not found."""
-        with patch.object(service, 'get_plan_by_id', return_value=None):
+        with patch.object(service, "get_plan_by_id", return_value=None):
             with pytest.raises(ValueError, match="Plan not found"):
                 await service.create_subscription(
                     db=mock_db,
@@ -383,6 +391,7 @@ class TestUpdateSubscriptionFromStripe:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -440,6 +449,7 @@ class TestDowngradeToFree:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -460,7 +470,7 @@ class TestDowngradeToFree:
         mock_free_plan.plan_id = 1
         mock_free_plan.name = "free"
 
-        with patch.object(service, 'get_plan_by_name', return_value=mock_free_plan):
+        with patch.object(service, "get_plan_by_name", return_value=mock_free_plan):
             result = await service.downgrade_to_free(
                 db=mock_db,
                 subscription=mock_subscription,
@@ -478,7 +488,7 @@ class TestDowngradeToFree:
         """Verify error raised when free plan not found."""
         mock_subscription = MagicMock()
 
-        with patch.object(service, 'get_plan_by_name', return_value=None):
+        with patch.object(service, "get_plan_by_name", return_value=None):
             with pytest.raises(ValueError, match="Free plan not found"):
                 await service.downgrade_to_free(
                     db=mock_db,
@@ -493,6 +503,7 @@ class TestCalculateProration:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.mark.asyncio
@@ -542,6 +553,7 @@ class TestApplyGrandfatheredPricing:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.mark.asyncio
@@ -586,6 +598,7 @@ class TestGetUserAvailableMinutes:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -602,7 +615,7 @@ class TestGetUserAvailableMinutes:
         mock_result = MagicMock()
         mock_result.scalar.return_value = 50
 
-        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+        with patch.object(service, "get_user_subscription", return_value=mock_subscription):
             mock_db.execute = AsyncMock(return_value=mock_result)
 
             result = await service.get_user_available_minutes(mock_db, user_id=1)
@@ -612,7 +625,7 @@ class TestGetUserAvailableMinutes:
     @pytest.mark.asyncio
     async def test_get_user_available_minutes_no_subscription(self, service, mock_db):
         """Verify 0 returned when user has no subscription."""
-        with patch.object(service, 'get_user_subscription', return_value=None):
+        with patch.object(service, "get_user_subscription", return_value=None):
             result = await service.get_user_available_minutes(mock_db, user_id=1)
 
         assert result == 0
@@ -624,7 +637,7 @@ class TestGetUserAvailableMinutes:
         mock_result = MagicMock()
         mock_result.scalar.return_value = None
 
-        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+        with patch.object(service, "get_user_subscription", return_value=mock_subscription):
             mock_db.execute = AsyncMock(return_value=mock_result)
 
             result = await service.get_user_available_minutes(mock_db, user_id=1)
@@ -639,6 +652,7 @@ class TestGrantMonthlyQuota:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -653,7 +667,7 @@ class TestGrantMonthlyQuota:
     @pytest.mark.asyncio
     async def test_grant_monthly_quota_success(self, service, mock_db):
         """Verify monthly quota is granted successfully."""
-        with patch('app.services.subscription_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.subscription_service.UsageRecord") as MockUsageRecord:
             mock_record = MagicMock()
             MockUsageRecord.return_value = mock_record
 
@@ -666,9 +680,9 @@ class TestGrantMonthlyQuota:
 
         MockUsageRecord.assert_called_once()
         call_kwargs = MockUsageRecord.call_args.kwargs
-        assert call_kwargs['user_id'] == 1
-        assert call_kwargs['record_type'] == "monthly_quota"
-        assert call_kwargs['minutes'] == 100
+        assert call_kwargs["user_id"] == 1
+        assert call_kwargs["record_type"] == "monthly_quota"
+        assert call_kwargs["minutes"] == 100
         mock_db.add.assert_called_once()
         assert result == mock_record
 
@@ -680,6 +694,7 @@ class TestRecordConsumption:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture
@@ -694,7 +709,7 @@ class TestRecordConsumption:
     @pytest.mark.asyncio
     async def test_record_consumption_success(self, service, mock_db):
         """Verify consumption is recorded successfully."""
-        with patch('app.services.subscription_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.subscription_service.UsageRecord") as MockUsageRecord:
             mock_record = MagicMock()
             MockUsageRecord.return_value = mock_record
 
@@ -707,16 +722,16 @@ class TestRecordConsumption:
 
         MockUsageRecord.assert_called_once()
         call_kwargs = MockUsageRecord.call_args.kwargs
-        assert call_kwargs['user_id'] == 1
-        assert call_kwargs['record_type'] == "consumption"
-        assert call_kwargs['minutes'] == -15  # Negative for consumption
+        assert call_kwargs["user_id"] == 1
+        assert call_kwargs["record_type"] == "consumption"
+        assert call_kwargs["minutes"] == -15  # Negative for consumption
         mock_db.add.assert_called_once()
         assert result == mock_record
 
     @pytest.mark.asyncio
     async def test_record_consumption_ensures_negative(self, service, mock_db):
         """Verify minutes are stored as negative even if positive passed."""
-        with patch('app.services.subscription_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.subscription_service.UsageRecord") as MockUsageRecord:
             mock_record = MagicMock()
             MockUsageRecord.return_value = mock_record
 
@@ -728,12 +743,12 @@ class TestRecordConsumption:
             )
 
         call_kwargs = MockUsageRecord.call_args.kwargs
-        assert call_kwargs['minutes'] < 0  # Should be negative
+        assert call_kwargs["minutes"] < 0  # Should be negative
 
     @pytest.mark.asyncio
     async def test_record_consumption_negative_input_stays_negative(self, service, mock_db):
         """Verify negative input stays negative."""
-        with patch('app.services.subscription_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.subscription_service.UsageRecord") as MockUsageRecord:
             mock_record = MagicMock()
             MockUsageRecord.return_value = mock_record
 
@@ -745,7 +760,7 @@ class TestRecordConsumption:
             )
 
         call_kwargs = MockUsageRecord.call_args.kwargs
-        assert call_kwargs['minutes'] == -15
+        assert call_kwargs["minutes"] == -15
 
 
 class TestSwitchBillingInterval:
@@ -770,6 +785,7 @@ class TestSwitchBillingInterval:
     def service(self, mock_stripe_service):
         """Create SubscriptionService instance with mocked StripeService."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService(stripe_service=mock_stripe_service)
 
     @pytest.fixture
@@ -855,12 +871,13 @@ class TestSwitchBillingInterval:
         mock_stripe_sub.latest_invoice.amount_due = 8991  # Annual - proration
         mock_stripe_service.modify_subscription_price.return_value = mock_stripe_sub
 
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=mock_annual_plan
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription),
+            patch.object(service, "get_linked_plan", return_value=mock_annual_plan),
         ):
-            result = await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+            result = await service.switch_billing_interval(
+                mock_db, user_id=1, target_interval="year"
+            )
 
         # Verify Stripe API was called
         mock_stripe_service.modify_subscription_price.assert_awaited_once_with(
@@ -901,12 +918,13 @@ class TestSwitchBillingInterval:
         # Track the original plan_id value
         original_plan_id = mock_monthly_subscription.plan.plan_id
 
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=mock_annual_plan
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription),
+            patch.object(service, "get_linked_plan", return_value=mock_annual_plan),
         ):
-            result = await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
+            result = await service.switch_billing_interval(
+                mock_db, user_id=1, target_interval="year"
+            )
 
         # Verify subscription.plan_id attribute was NOT assigned a new value
         # Check that no assignment was made to subscription.plan_id
@@ -932,12 +950,13 @@ class TestSwitchBillingInterval:
         mock_schedule.id = "sub_sched_789"
         mock_stripe_service.create_subscription_schedule.return_value = mock_schedule
 
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_annual_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=mock_monthly_plan
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_annual_subscription),
+            patch.object(service, "get_linked_plan", return_value=mock_monthly_plan),
         ):
-            result = await service.switch_billing_interval(mock_db, user_id=2, target_interval="month")
+            result = await service.switch_billing_interval(
+                mock_db, user_id=2, target_interval="month"
+            )
 
         # Verify Stripe schedule API was called
         mock_stripe_service.create_subscription_schedule.assert_awaited_once_with(
@@ -959,7 +978,7 @@ class TestSwitchBillingInterval:
     @pytest.mark.asyncio
     async def test_switch_no_subscription_raises(self, service, mock_db):
         """Verify ValueError raised when no subscription exists."""
-        with patch.object(service, 'get_user_subscription', return_value=None):
+        with patch.object(service, "get_user_subscription", return_value=None):
             with pytest.raises(ValueError, match="No active subscription"):
                 await service.switch_billing_interval(mock_db, user_id=999, target_interval="year")
 
@@ -969,7 +988,7 @@ class TestSwitchBillingInterval:
         mock_subscription = MagicMock()
         mock_subscription.tier = "free"
 
-        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+        with patch.object(service, "get_user_subscription", return_value=mock_subscription):
             with pytest.raises(ValueError, match="Free tier cannot switch"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
 
@@ -982,7 +1001,7 @@ class TestSwitchBillingInterval:
         mock_subscription.plan = MagicMock()
         mock_subscription.plan.billing_interval = "month"
 
-        with patch.object(service, 'get_user_subscription', return_value=mock_subscription):
+        with patch.object(service, "get_user_subscription", return_value=mock_subscription):
             with pytest.raises(ValueError, match="no Stripe subscription ID"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
 
@@ -991,21 +1010,16 @@ class TestSwitchBillingInterval:
         self, service, mock_db, mock_monthly_subscription
     ):
         """Verify ValueError raised when already on target interval."""
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ):
+        with patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription):
             with pytest.raises(ValueError, match="already on monthly billing"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="month")
 
     @pytest.mark.asyncio
-    async def test_switch_no_linked_plan_raises(
-        self, service, mock_db, mock_monthly_subscription
-    ):
+    async def test_switch_no_linked_plan_raises(self, service, mock_db, mock_monthly_subscription):
         """Verify ValueError raised when no linked plan exists."""
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=None
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription),
+            patch.object(service, "get_linked_plan", return_value=None),
         ):
             with pytest.raises(ValueError, match="No yearly plan variant available"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
@@ -1018,10 +1032,9 @@ class TestSwitchBillingInterval:
         mock_plan = MagicMock()
         mock_plan.stripe_price_id = None  # No Stripe price ID
 
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=mock_plan
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription),
+            patch.object(service, "get_linked_plan", return_value=mock_plan),
         ):
             with pytest.raises(ValueError, match="no Stripe price ID"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
@@ -1039,10 +1052,9 @@ class TestSwitchBillingInterval:
             code="card_declined",
         )
 
-        with patch.object(
-            service, 'get_user_subscription', return_value=mock_monthly_subscription
-        ), patch.object(
-            service, 'get_linked_plan', return_value=mock_annual_plan
+        with (
+            patch.object(service, "get_user_subscription", return_value=mock_monthly_subscription),
+            patch.object(service, "get_linked_plan", return_value=mock_annual_plan),
         ):
             with pytest.raises(stripe.error.CardError):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="year")
@@ -1058,6 +1070,7 @@ class TestGetLinkedPlan:
     def service(self):
         """Create SubscriptionService instance."""
         from app.services.subscription_service import SubscriptionService
+
         return SubscriptionService()
 
     @pytest.fixture

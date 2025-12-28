@@ -88,9 +88,7 @@ class UserEpisodeView(Base):
     )
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("user_id", "episode_id", name="uq_user_episode_view"),
-    )
+    __table_args__ = (UniqueConstraint("user_id", "episode_id", name="uq_user_episode_view"),)
 
     # Relationships
     user = relationship("User", back_populates="episode_views")

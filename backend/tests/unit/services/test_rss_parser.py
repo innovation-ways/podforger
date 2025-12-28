@@ -251,11 +251,7 @@ class TestRSSParser:
         assert result is not None
         assert result["title"] == "Test Feed"
         assert len(result["entries"]) == 1
-        mock_client.get.assert_called_once_with(
-            feed_url,
-            follow_redirects=True,
-            timeout=30.0
-        )
+        mock_client.get.assert_called_once_with(feed_url, follow_redirects=True, timeout=30.0)
 
     @pytest.mark.asyncio
     async def test_fetch_feed_timeout(self):

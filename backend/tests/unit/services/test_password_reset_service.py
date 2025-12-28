@@ -26,7 +26,7 @@ class TestGenerateResetToken:
         # Token should be at least 32 characters
         assert len(token) >= 32
         # Token should be URL-safe (alphanumeric, underscores, hyphens)
-        assert all(c.isalnum() or c in '_-' for c in token)
+        assert all(c.isalnum() or c in "_-" for c in token)
 
     def test_generate_reset_token_returns_unique_tokens(self):
         """Test that each generated token is unique."""
@@ -113,7 +113,7 @@ class TestValidateResetToken:
             user_id=123,
             token="valid-token-123",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
-            used_at=None
+            used_at=None,
         )
 
         mock_db = AsyncMock()
@@ -139,7 +139,7 @@ class TestValidateResetToken:
             user_id=123,
             token="expired-token-123",
             expires_at=datetime.now(timezone.utc) - timedelta(hours=1),  # Expired
-            used_at=None
+            used_at=None,
         )
 
         mock_db = AsyncMock()
@@ -167,7 +167,7 @@ class TestValidateResetToken:
             user_id=123,
             token="used-token-123",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
-            used_at=datetime.now(timezone.utc) - timedelta(minutes=30)  # Used
+            used_at=datetime.now(timezone.utc) - timedelta(minutes=30),  # Used
         )
 
         mock_db = AsyncMock()
@@ -217,7 +217,7 @@ class TestMarkTokenAsUsed:
             user_id=123,
             token="valid-token",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
-            used_at=None
+            used_at=None,
         )
 
         mock_db = AsyncMock()
@@ -248,7 +248,7 @@ class TestResetPassword:
             user_id=123,
             token="valid-token",
             expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
-            used_at=None
+            used_at=None,
         )
 
         mock_user = MagicMock(spec=User)

@@ -17,10 +17,7 @@ class TestUserModel:
         """Test creating user with required fields."""
         from app.models.user import User
 
-        user = User(
-            email="test@example.com",
-            hashed_password="hashed_password_here"
-        )
+        user = User(email="test@example.com", hashed_password="hashed_password_here")
         session.add(user)
         await session.commit()
         await session.refresh(user)
@@ -70,11 +67,7 @@ class TestUserModel:
         """Test creating admin user."""
         from app.models.user import User
 
-        admin = User(
-            email="admin@example.com",
-            hashed_password="hash",
-            role="admin"
-        )
+        admin = User(email="admin@example.com", hashed_password="hash", role="admin")
         session.add(admin)
         await session.commit()
         await session.refresh(admin)

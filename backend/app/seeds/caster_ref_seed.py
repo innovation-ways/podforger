@@ -9,8 +9,8 @@ in database/seed/.
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.content_area import ContentArea
 from app.models.caster_ref import CasterRef
+from app.models.content_area import ContentArea
 
 
 async def seed_content_areas(session: AsyncSession) -> None:
@@ -113,7 +113,7 @@ async def seed_caster_refs(session: AsyncSession) -> None:
         result = await session.execute(
             select(CasterRef).where(
                 CasterRef.caster_name == caster_data["caster_name"],
-                CasterRef.content_area_slug == caster_data["content_area_slug"]
+                CasterRef.content_area_slug == caster_data["content_area_slug"],
             )
         )
         existing = result.scalar_one_or_none()

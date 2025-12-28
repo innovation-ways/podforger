@@ -26,8 +26,7 @@ class TestScheduleHistoryRecent:
     ):
         """Test getting recent runs when none exist."""
         response = await client.get(
-            "/api/v1/schedule-history/recent",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/schedule-history/recent", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -46,25 +45,21 @@ class TestScheduleHistoryBySchedule:
     """Test history for specific schedule."""
 
     @pytest.fixture
-    async def test_podcast_with_schedule(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def test_podcast_with_schedule(self, session: AsyncSession, regular_user: User):
         """Create a podcast with schedule for testing."""
         # Create podcast with user_id
         podcast = Podcast(
             user_id=regular_user.user_id,
             title="Test Podcast",
             description="Test description",
-            status="active"
+            status="active",
         )
         session.add(podcast)
         await session.flush()
 
         # Create user-podcast association
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -75,7 +70,7 @@ class TestScheduleHistoryBySchedule:
             cron_expression="0 9 * * *",
             description="Daily episode",
             is_active=True,
-            next_run=datetime.now(timezone.utc) + timedelta(hours=1)
+            next_run=datetime.now(timezone.utc) + timedelta(hours=1),
         )
         session.add(schedule)
         await session.commit()
@@ -86,8 +81,12 @@ class TestScheduleHistoryBySchedule:
 
     @pytest.mark.asyncio
     async def test_get_schedule_history(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        session: AsyncSession, test_podcast_with_schedule
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        session: AsyncSession,
+        test_podcast_with_schedule,
     ):
         """Test getting history for a specific schedule."""
         podcast, schedule = test_podcast_with_schedule
@@ -99,14 +98,14 @@ class TestScheduleHistoryBySchedule:
             run_status="success",
             started_at=datetime.now(timezone.utc) - timedelta(hours=1),
             completed_at=datetime.now(timezone.utc),
-            duration_ms=60000
+            duration_ms=60000,
         )
         session.add(run)
         await session.commit()
 
         response = await client.get(
             f"/api/v1/schedule-history/schedule/{schedule.schedule_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -122,7 +121,7 @@ class TestScheduleHistoryBySchedule:
         """Test filtering schedule history by status."""
         response = await client.get(
             "/api/v1/schedule-history/schedule/1?status=success",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -132,25 +131,21 @@ class TestScheduleHistoryByPodcast:
     """Test history for specific podcast."""
 
     @pytest.fixture
-    async def test_podcast_with_history(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def test_podcast_with_history(self, session: AsyncSession, regular_user: User):
         """Create a podcast with run history."""
         # Create podcast with user_id
         podcast = Podcast(
             user_id=regular_user.user_id,
             title="Test Podcast with History",
             description="Test description",
-            status="active"
+            status="active",
         )
         session.add(podcast)
         await session.flush()
 
         # Create user-podcast association
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -161,7 +156,7 @@ class TestScheduleHistoryByPodcast:
             cron_expression="0 9 * * *",
             description="Daily episode",
             is_active=True,
-            next_run=datetime.now(timezone.utc) + timedelta(hours=1)
+            next_run=datetime.now(timezone.utc) + timedelta(hours=1),
         )
         session.add(schedule)
         await session.flush()
@@ -173,7 +168,7 @@ class TestScheduleHistoryByPodcast:
             run_status="success",
             started_at=datetime.now(timezone.utc) - timedelta(hours=1),
             completed_at=datetime.now(timezone.utc),
-            duration_ms=60000
+            duration_ms=60000,
         )
         session.add(run)
         await session.commit()
@@ -183,15 +178,14 @@ class TestScheduleHistoryByPodcast:
 
     @pytest.mark.asyncio
     async def test_get_podcast_history(
-        self, client: AsyncClient, user_token: str,
-        test_podcast_with_history
+        self, client: AsyncClient, user_token: str, test_podcast_with_history
     ):
         """Test getting history for a specific podcast."""
         podcast = test_podcast_with_history
 
         response = await client.get(
             f"/api/v1/schedule-history/podcast/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -201,15 +195,14 @@ class TestScheduleHistoryByPodcast:
 
     @pytest.mark.asyncio
     async def test_get_podcast_history_with_days_filter(
-        self, client: AsyncClient, user_token: str,
-        test_podcast_with_history
+        self, client: AsyncClient, user_token: str, test_podcast_with_history
     ):
         """Test filtering podcast history by days."""
         podcast = test_podcast_with_history
 
         response = await client.get(
             f"/api/v1/schedule-history/podcast/{podcast.podcast_id}?days=7",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -223,10 +216,7 @@ class TestRunDetails:
         """Create a run history record."""
         # Create podcast with user_id
         podcast = Podcast(
-            user_id=regular_user.user_id,
-            title="Test Podcast",
-            description="Test",
-            status="active"
+            user_id=regular_user.user_id, title="Test Podcast", description="Test", status="active"
         )
         session.add(podcast)
         await session.flush()
@@ -237,7 +227,7 @@ class TestRunDetails:
             payload_template={"podcast_id": podcast.podcast_id},
             cron_expression="0 9 * * *",
             is_active=True,
-            next_run=datetime.now(timezone.utc)
+            next_run=datetime.now(timezone.utc),
         )
         session.add(schedule)
         await session.flush()
@@ -249,7 +239,7 @@ class TestRunDetails:
             run_status="success",
             started_at=datetime.now(timezone.utc) - timedelta(minutes=5),
             completed_at=datetime.now(timezone.utc),
-            duration_ms=300000
+            duration_ms=300000,
         )
         session.add(run)
         await session.commit()
@@ -258,13 +248,11 @@ class TestRunDetails:
         return run
 
     @pytest.mark.asyncio
-    async def test_get_run_details(
-        self, client: AsyncClient, user_token: str, test_run
-    ):
+    async def test_get_run_details(self, client: AsyncClient, user_token: str, test_run):
         """Test getting details of a specific run."""
         response = await client.get(
             f"/api/v1/schedule-history/run/{test_run.run_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -273,13 +261,10 @@ class TestRunDetails:
         assert data["run_status"] == "success"
 
     @pytest.mark.asyncio
-    async def test_get_run_details_not_found(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_get_run_details_not_found(self, client: AsyncClient, user_token: str):
         """Test getting non-existent run."""
         response = await client.get(
-            "/api/v1/schedule-history/run/99999",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/schedule-history/run/99999", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 404
@@ -296,7 +281,7 @@ class TestScheduleStats:
             user_id=regular_user.user_id,
             title="Stats Test Podcast",
             description="Test",
-            status="active"
+            status="active",
         )
         session.add(podcast)
         await session.flush()
@@ -307,7 +292,7 @@ class TestScheduleStats:
             payload_template={"podcast_id": podcast.podcast_id},
             cron_expression="0 9 * * *",
             is_active=True,
-            next_run=datetime.now(timezone.utc)
+            next_run=datetime.now(timezone.utc),
         )
         session.add(schedule)
         await session.flush()
@@ -321,7 +306,7 @@ class TestScheduleStats:
                 run_status=status,
                 started_at=datetime.now(timezone.utc) - timedelta(hours=1),
                 completed_at=datetime.now(timezone.utc),
-                duration_ms=60000 if status == "success" else None
+                duration_ms=60000 if status == "success" else None,
             )
             session.add(run)
 
@@ -340,7 +325,7 @@ class TestScheduleStats:
 
         response = await client.get(
             f"/api/v1/schedule-history/stats/schedule/{schedule.schedule_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -361,7 +346,7 @@ class TestScheduleStats:
 
         response = await client.get(
             f"/api/v1/schedule-history/stats/schedule/{schedule.schedule_id}?days=7",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -377,7 +362,7 @@ class TestScheduleStats:
 
         response = await client.get(
             f"/api/v1/schedule-history/stats/podcast/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200

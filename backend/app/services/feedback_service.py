@@ -6,7 +6,8 @@ rate limiting integration, and statistics.
 
 See: docs/design/DD-F080-Feedback-System.md Section 5.1
 """
-from typing import Any
+
+from typing import Any, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -19,13 +20,16 @@ from app.services.feedback_rate_limiter import FeedbackRateLimiter
 # Custom Exceptions
 # =============================================================================
 
+
 class FeedbackServiceError(Exception):
     """Base exception for FeedbackService errors."""
+
     pass
 
 
 class RateLimitExceededError(FeedbackServiceError):
     """Raised when rate limit is exceeded."""
+
     def __init__(self, message: str = "Rate limit exceeded. Please try again later."):
         self.message = message
         super().__init__(self.message)
@@ -33,6 +37,7 @@ class RateLimitExceededError(FeedbackServiceError):
 
 class FeedbackNotFoundError(FeedbackServiceError):
     """Raised when feedback submission is not found."""
+
     def __init__(self, feedback_id: int):
         self.feedback_id = feedback_id
         self.message = f"Feedback submission {feedback_id} not found"
@@ -41,15 +46,19 @@ class FeedbackNotFoundError(FeedbackServiceError):
 
 class InvalidStatusError(FeedbackServiceError):
     """Raised when an invalid status is provided."""
+
     def __init__(self, status: str):
         self.status = status
-        self.message = f"Invalid status: {status}. Valid statuses: {FeedbackSubmission.VALID_STATUSES}"
+        self.message = (
+            f"Invalid status: {status}. Valid statuses: {FeedbackSubmission.VALID_STATUSES}"
+        )
         super().__init__(self.message)
 
 
 # =============================================================================
 # FeedbackService
 # =============================================================================
+
 
 class FeedbackService:
     """
@@ -74,7 +83,7 @@ class FeedbackService:
         user_id: int | None,
         ip_address: str,
         user_agent: str | None = None,
-        user_email: str | None = None
+        user_email: str | None = None,
     ) -> FeedbackSubmission:
         """
         Create a new feedback submission.
@@ -95,9 +104,7 @@ class FeedbackService:
         """
         # Check rate limit
         is_limited = await self.rate_limiter.is_rate_limited(
-            session=session,
-            user_id=user_id,
-            ip_address=ip_address
+            session=session, user_id=user_id, ip_address=ip_address
         )
         if is_limited:
             raise RateLimitExceededError()
@@ -118,7 +125,7 @@ class FeedbackService:
             user_id=user_id,
             ip_address=ip_address,
             user_agent=user_agent,
-            source_page=data.source_page
+            source_page=data.source_page,
         )
 
         session.add(submission)
@@ -128,10 +135,7 @@ class FeedbackService:
         return submission
 
     async def get_submission(
-        self,
-        session: AsyncSession,
-        feedback_id: int,
-        user_id: int | None = None
+        self, session: AsyncSession, feedback_id: int, user_id: int | None = None
     ) -> FeedbackSubmission | None:
         """
         Get a feedback submission by ID.
@@ -144,22 +148,16 @@ class FeedbackService:
         Returns:
             FeedbackSubmission if found, None otherwise
         """
-        query = select(FeedbackSubmission).where(
-            FeedbackSubmission.feedback_id == feedback_id
-        )
+        query = select(FeedbackSubmission).where(FeedbackSubmission.feedback_id == feedback_id)
 
         # If user_id provided, add filter
         if user_id is not None:
             query = query.where(FeedbackSubmission.user_id == user_id)
 
-        return await session.scalar(query)
+        return cast(FeedbackSubmission | None, await session.scalar(query))
 
     async def get_user_submissions(
-        self,
-        session: AsyncSession,
-        user_id: int,
-        limit: int = 10,
-        offset: int = 0
+        self, session: AsyncSession, user_id: int, limit: int = 10, offset: int = 0
     ) -> tuple[list[FeedbackSubmission], int]:
         """
         Get submissions for a specific user.
@@ -199,7 +197,7 @@ class FeedbackService:
         limit: int = 25,
         offset: int = 0,
         status: str | None = None,
-        feedback_type: str | None = None
+        feedback_type: str | None = None,
     ) -> tuple[list[FeedbackSubmission], int]:
         """
         Get all submissions with optional filters (admin only).
@@ -228,12 +226,7 @@ class FeedbackService:
             count_query = count_query.where(FeedbackSubmission.feedback_type == feedback_type)
 
         # Order and paginate
-        query = (
-            query
-            .order_by(FeedbackSubmission.created_date.desc())
-            .limit(limit)
-            .offset(offset)
-        )
+        query = query.order_by(FeedbackSubmission.created_date.desc()).limit(limit).offset(offset)
 
         result = await session.scalars(query)
         submissions = result.all()
@@ -248,7 +241,7 @@ class FeedbackService:
         session: AsyncSession,
         feedback_id: int,
         status: str | None = None,
-        admin_notes: str | None = None
+        admin_notes: str | None = None,
     ) -> FeedbackSubmission:
         """
         Update a feedback submission (admin only).
@@ -268,9 +261,7 @@ class FeedbackService:
         """
         # Get submission
         submission = await session.scalar(
-            select(FeedbackSubmission).where(
-                FeedbackSubmission.feedback_id == feedback_id
-            )
+            select(FeedbackSubmission).where(FeedbackSubmission.feedback_id == feedback_id)
         )
 
         if not submission:
@@ -289,12 +280,9 @@ class FeedbackService:
         await session.flush()
         await session.refresh(submission)
 
-        return submission
+        return cast(FeedbackSubmission, submission)
 
-    async def get_stats(
-        self,
-        session: AsyncSession
-    ) -> dict[str, Any]:
+    async def get_stats(self, session: AsyncSession) -> dict[str, Any]:
         """
         Get feedback statistics for admin dashboard.
 
@@ -304,28 +292,17 @@ class FeedbackService:
             - byStatus: Count per status
         """
         # Get counts by type
-        type_query = (
-            select(
-                FeedbackSubmission.feedback_type,
-                func.count(FeedbackSubmission.feedback_id)
-            )
-            .group_by(FeedbackSubmission.feedback_type)
-        )
+        type_query = select(
+            FeedbackSubmission.feedback_type, func.count(FeedbackSubmission.feedback_id)
+        ).group_by(FeedbackSubmission.feedback_type)
         type_result = await session.execute(type_query)
         type_counts = dict(type_result.all())
 
         # Get counts by status
-        status_query = (
-            select(
-                FeedbackSubmission.status,
-                func.count(FeedbackSubmission.feedback_id)
-            )
-            .group_by(FeedbackSubmission.status)
-        )
+        status_query = select(
+            FeedbackSubmission.status, func.count(FeedbackSubmission.feedback_id)
+        ).group_by(FeedbackSubmission.status)
         status_result = await session.execute(status_query)
         status_counts = dict(status_result.all())
 
-        return {
-            "byType": type_counts,
-            "byStatus": status_counts
-        }
+        return {"byType": type_counts, "byStatus": status_counts}

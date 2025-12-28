@@ -57,9 +57,7 @@ class TestUsageServiceF081:
         added_objects = []
         mock_db.add = lambda obj: added_objects.append(obj)
 
-        result = await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        result = await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         # Verify: Usage record and monthly consumption record created
         usage_records = [o for o in added_objects if isinstance(o, UsageRecord)]
@@ -89,9 +87,7 @@ class TestUsageServiceF081:
         added_objects = []
         mock_db.add = lambda obj: added_objects.append(obj)
 
-        await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         # Verify: Alacarte NOT called (all from monthly)
         usage_service._consume_from_alacarte_fifo.assert_not_called()
@@ -120,9 +116,7 @@ class TestUsageServiceF081:
         added_objects = []
         mock_db.add = lambda obj: added_objects.append(obj)
 
-        await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         # Verify: _consume_from_alacarte_fifo called with 60 minutes
         usage_service._consume_from_alacarte_fifo.assert_called_once()
@@ -131,7 +125,9 @@ class TestUsageServiceF081:
 
         # Verify: No monthly consumption record
         consumption_records = [o for o in added_objects if isinstance(o, ConsumptionRecord)]
-        assert len(consumption_records) == 0  # Alacarte records created by _consume_from_alacarte_fifo
+        assert (
+            len(consumption_records) == 0
+        )  # Alacarte records created by _consume_from_alacarte_fifo
 
     @pytest.mark.asyncio
     async def test_alacarte_used_after_monthly_exhausted(self, usage_service, mock_db):
@@ -145,9 +141,7 @@ class TestUsageServiceF081:
         mock_result.scalar_one_or_none.return_value = None
         mock_db.execute.return_value = mock_result
 
-        await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         # Verify alacarte consumption called
         usage_service._consume_from_alacarte_fifo.assert_called_once()
@@ -171,9 +165,7 @@ class TestUsageServiceF081:
         added_objects = []
         mock_db.add = lambda obj: added_objects.append(obj)
 
-        await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         # Verify: Monthly record created for 30 min
         consumption_records = [o for o in added_objects if isinstance(o, ConsumptionRecord)]
@@ -199,9 +191,7 @@ class TestUsageServiceF081:
         mock_result.scalar_one_or_none.return_value = existing_record
         mock_db.execute.return_value = mock_result
 
-        result = await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        result = await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
         assert result == existing_record
         # Verify no new records added
@@ -224,7 +214,9 @@ class TestUsageServiceF081:
 
         with pytest.raises(ValueError) as exc:
             await usage_service.track_consumption(
-                user_id=1, episode_id=100, minutes=60  # Need 60, have 50
+                user_id=1,
+                episode_id=100,
+                minutes=60,  # Need 60, have 50
             )
         assert "Insufficient credits" in str(exc.value)
         assert "60" in str(exc.value)  # Need
@@ -243,9 +235,7 @@ class TestUsageServiceF081:
         mock_db.execute.return_value = mock_result
 
         # Should not raise - exactly 60 available (30 + 30)
-        await usage_service.track_consumption(
-            user_id=1, episode_id=100, minutes=60
-        )
+        await usage_service.track_consumption(user_id=1, episode_id=100, minutes=60)
 
     # =========================================================================
     # Balance Calculation Tests (F091: Per-Package Calculation)
@@ -255,11 +245,9 @@ class TestUsageServiceF081:
     async def test_get_alacarte_balance_delegates_to_breakdown(self, usage_service, mock_db):
         """F091: get_alacarte_balance delegates to get_alacarte_breakdown."""
         # Mock get_alacarte_breakdown to return a breakdown
-        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
-            "total_purchased": 100,
-            "total_remaining": 60,
-            "packages": []
-        })
+        usage_service.get_alacarte_breakdown = AsyncMock(
+            return_value={"total_purchased": 100, "total_remaining": 60, "packages": []}
+        )
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
@@ -269,11 +257,9 @@ class TestUsageServiceF081:
     @pytest.mark.asyncio
     async def test_get_alacarte_balance_no_packages(self, usage_service, mock_db):
         """F091: get_alacarte_balance returns 0 when no packages."""
-        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
-            "total_purchased": 0,
-            "total_remaining": 0,
-            "packages": []
-        })
+        usage_service.get_alacarte_breakdown = AsyncMock(
+            return_value={"total_purchased": 0, "total_remaining": 0, "packages": []}
+        )
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
@@ -293,21 +279,23 @@ class TestUsageServiceF081:
         """
         # Mock get_alacarte_breakdown with correct per-package calculation
         # Package 10 is excluded (depleted), Package 32 has 30 remaining
-        usage_service.get_alacarte_breakdown = AsyncMock(return_value={
-            "total_purchased": 30,  # Only Package 32 (Package 10 excluded)
-            "total_remaining": 30,
-            "packages": [
-                {
-                    "usage_record_id": 32,
-                    "original_minutes": 30,
-                    "remaining_minutes": 30,
-                    "expires_at": None,
-                    "days_until_expiry": None,
-                    "description": "Package purchase: 30 Minutes",
-                    "purchased_at": datetime.utcnow()
-                }
-            ]
-        })
+        usage_service.get_alacarte_breakdown = AsyncMock(
+            return_value={
+                "total_purchased": 30,  # Only Package 32 (Package 10 excluded)
+                "total_remaining": 30,
+                "packages": [
+                    {
+                        "usage_record_id": 32,
+                        "original_minutes": 30,
+                        "remaining_minutes": 30,
+                        "expires_at": None,
+                        "days_until_expiry": None,
+                        "description": "Package purchase: 30 Minutes",
+                        "purchased_at": datetime.utcnow(),
+                    }
+                ],
+            }
+        )
 
         balance = await usage_service.get_alacarte_balance(user_id=1)
 
@@ -476,9 +464,7 @@ class TestUsageServiceF081FIFO:
         mock_db.add = lambda obj: added_objects.append(obj)
 
         records = await usage_service._consume_from_alacarte_fifo(
-            user_id=1,
-            usage_record_id=200,
-            minutes_needed=60
+            user_id=1, usage_record_id=200, minutes_needed=60
         )
 
         assert len(records) == 1
@@ -511,7 +497,7 @@ class TestUsageServiceF081FIFO:
         records = await usage_service._consume_from_alacarte_fifo(
             user_id=1,
             usage_record_id=200,
-            minutes_needed=60  # Need 60: 30 from old + 30 from new
+            minutes_needed=60,  # Need 60: 30 from old + 30 from new
         )
 
         assert len(records) == 2
@@ -544,9 +530,7 @@ class TestUsageServiceF081FIFO:
         mock_db.add = lambda obj: added_objects.append(obj)
 
         records = await usage_service._consume_from_alacarte_fifo(
-            user_id=1,
-            usage_record_id=200,
-            minutes_needed=60
+            user_id=1, usage_record_id=200, minutes_needed=60
         )
 
         # Should skip exhausted and use available

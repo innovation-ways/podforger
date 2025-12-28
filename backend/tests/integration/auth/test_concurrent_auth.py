@@ -10,6 +10,7 @@ Note: These tests verify the behavior without actual concurrent execution to avo
 session management complexities. The database constraints and application logic
 ensure concurrent safety in production.
 """
+
 import asyncio
 import uuid
 import pytest
@@ -38,7 +39,7 @@ class TestConcurrentRegistration:
                 "firstName": "First",
                 "lastName": "User",
                 "password": "TestPass123!",
-            }
+            },
         )
         assert response1.status_code == 201
 
@@ -50,15 +51,13 @@ class TestConcurrentRegistration:
                 "firstName": "Second",
                 "lastName": "User",
                 "password": "TestPass123!",
-            }
+            },
         )
         assert response2.status_code == 400
         assert "already exists" in response2.json()["detail"].lower()
 
         # Verify only one user exists in database
-        result = await session.execute(
-            select(User).where(User.email == email)
-        )
+        result = await session.execute(select(User).where(User.email == email))
         users = result.scalars().all()
         assert len(users) == 1
 
@@ -88,15 +87,19 @@ class TestConcurrentRegistration:
                     "firstName": f"User{i}",
                     "lastName": "Test",
                     "password": "TestPass123!",
-                }
+                },
             )
 
             # Store response data for debugging
-            responses_data.append({
-                "attempt": i + 1,
-                "status_code": response.status_code,
-                "response_text": response.text if response.status_code not in [201, 400] else None
-            })
+            responses_data.append(
+                {
+                    "attempt": i + 1,
+                    "status_code": response.status_code,
+                    "response_text": response.text
+                    if response.status_code not in [201, 400]
+                    else None,
+                }
+            )
 
             if response.status_code == 201:
                 successful += 1
@@ -108,18 +111,12 @@ class TestConcurrentRegistration:
 
         # Only one registration should succeed
         assert successful == 1, (
-            f"Expected 1 success, got {successful}. "
-            f"Response data: {responses_data}"
+            f"Expected 1 success, got {successful}. Response data: {responses_data}"
         )
-        assert failed == 2, (
-            f"Expected 2 failures, got {failed}. "
-            f"Response data: {responses_data}"
-        )
+        assert failed == 2, f"Expected 2 failures, got {failed}. Response data: {responses_data}"
 
         # Verify only one user exists in database
-        result = await session.execute(
-            select(User).where(User.email == email)
-        )
+        result = await session.execute(select(User).where(User.email == email))
         users = result.scalars().all()
         assert len(users) == 1, f"Expected 1 user in DB, found {len(users)}"
 
@@ -140,16 +137,14 @@ class TestConcurrentRegistration:
                     "firstName": "User",
                     "lastName": f"Number{i}",
                     "password": "TestPassword123!",
-                }
+                },
             )
             assert response.status_code == 201
 
         # Verify all users exist in database
         for i in range(1, 4):
             email = f"{base_email}_{i}@example.com"
-            result = await session.execute(
-                select(User).where(User.email == email)
-            )
+            result = await session.execute(select(User).where(User.email == email))
             user = result.scalar_one_or_none()
             assert user is not None
 
@@ -158,9 +153,7 @@ class TestConcurrentLogin:
     """Test login operations."""
 
     @pytest.mark.asyncio
-    async def test_multiple_login_same_user(
-        self, client: AsyncClient, test_user
-    ):
+    async def test_multiple_login_same_user(self, client: AsyncClient, test_user):
         """Same user can log in multiple times successfully."""
         # First login
         response1 = await client.post(
@@ -169,7 +162,7 @@ class TestConcurrentLogin:
                 "username": test_user.email,
                 "password": "UserPass123!",
             },
-            headers={"Content-Type": "application/x-www-form-urlencoded"}
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         assert response1.status_code == 200
         assert "access_token" in response1.json()
@@ -181,7 +174,7 @@ class TestConcurrentLogin:
                 "username": test_user.email,
                 "password": "UserPass123!",
             },
-            headers={"Content-Type": "application/x-www-form-urlencoded"}
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         assert response2.status_code == 200
         assert "access_token" in response2.json()
@@ -191,30 +184,22 @@ class TestPasswordResetOperations:
     """Test password reset operations."""
 
     @pytest.mark.asyncio
-    async def test_multiple_password_reset_requests(
-        self, client: AsyncClient, test_user
-    ):
+    async def test_multiple_password_reset_requests(self, client: AsyncClient, test_user):
         """Multiple password reset requests should be handled gracefully."""
         from unittest.mock import patch, AsyncMock
 
         # Mock email service to avoid actual sending
-        with patch('app.api.routes.auth.BrevoEmailService') as mock_email_service:
+        with patch("app.api.routes.auth.BrevoEmailService") as mock_email_service:
             mock_email_instance = AsyncMock()
             mock_email_service.return_value = mock_email_instance
             mock_email_instance.send_password_reset_email = AsyncMock()
 
             # First request
-            response1 = await client.post(
-                "/auth/forgot-password",
-                json={"email": test_user.email}
-            )
+            response1 = await client.post("/auth/forgot-password", json={"email": test_user.email})
             assert response1.status_code == 200
 
             # Second request (should also succeed)
-            response2 = await client.post(
-                "/auth/forgot-password",
-                json={"email": test_user.email}
-            )
+            response2 = await client.post("/auth/forgot-password", json={"email": test_user.email})
             assert response2.status_code == 200
 
 
@@ -222,9 +207,7 @@ class TestEmailVerificationOperations:
     """Test email verification operations."""
 
     @pytest.mark.asyncio
-    async def test_email_verification_idempotent(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_email_verification_idempotent(self, client: AsyncClient, session: AsyncSession):
         """Email verification should be idempotent (can be called multiple times)."""
         from app.auth.password import hash_password
 
@@ -244,9 +227,7 @@ class TestEmailVerificationOperations:
         await session.refresh(user)
 
         # First verification
-        response1 = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response1 = await client.get(f"/auth/verify-email?token={verification_token}")
         assert response1.status_code == 200
 
         # Verify user is marked as verified
@@ -254,9 +235,7 @@ class TestEmailVerificationOperations:
         assert user.is_verified is True
 
         # Second verification (should still succeed gracefully)
-        response2 = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response2 = await client.get(f"/auth/verify-email?token={verification_token}")
         assert response2.status_code == 200
         assert "already verified" in response2.json()["message"].lower()
 
@@ -301,13 +280,13 @@ class TestConcurrentPasswordReset:
                 "username": unverified_user.email,
                 "password": "TestPass123!",
             },
-            headers={"Content-Type": "application/x-www-form-urlencoded"}
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
         )
         assert login_response.status_code == 200
         token = login_response.json()["access_token"]
 
         # Mock email service to avoid actual sending
-        with patch('app.api.routes.auth.BrevoEmailService') as mock_email_service:
+        with patch("app.api.routes.auth.BrevoEmailService") as mock_email_service:
             mock_email_instance = AsyncMock()
             mock_email_service.return_value = mock_email_instance
             mock_email_instance.send_verification_resend_email = AsyncMock()
@@ -318,8 +297,7 @@ class TestConcurrentPasswordReset:
 
             for _ in range(6):  # Try 6 requests (rate limit is 5 per day)
                 response = await client.post(
-                    "/auth/resend-verification",
-                    headers={"Authorization": f"Bearer {token}"}
+                    "/auth/resend-verification", headers={"Authorization": f"Bearer {token}"}
                 )
 
                 if response.status_code == 200:

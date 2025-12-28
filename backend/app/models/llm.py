@@ -62,7 +62,7 @@ class LLMConfiguration(Base):
     # API Configuration
     api_endpoint = Column(String(500), nullable=True)
     api_key_env_var = Column(String(200), nullable=True)
-    additional_parameters = Column(JSON, nullable=True, server_default='{}')
+    additional_parameters = Column(JSON, nullable=True, server_default="{}")
 
     # Model Parameters
     temperature = Column(Float, nullable=True)
@@ -79,12 +79,8 @@ class LLMConfiguration(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
-    updated_date = Column(
-        TIMESTAMP(timezone=True), nullable=True, onupdate=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
+    updated_date = Column(TIMESTAMP(timezone=True), nullable=True, onupdate=func.now())
 
     # Constraints
     __table_args__ = (
@@ -98,10 +94,10 @@ class LLMConfiguration(Base):
         ),
         # Unique constraint: only one default per context
         Index(
-            'idx_llm_config_unique_default',
-            'usage_context',
+            "idx_llm_config_unique_default",
+            "usage_context",
             unique=True,
-            postgresql_where=(is_default_for_context == True)
+            postgresql_where=(is_default_for_context),
         ),
     )
 

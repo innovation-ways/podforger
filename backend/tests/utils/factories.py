@@ -58,11 +58,7 @@ class TestDataFactory:
     # ========================================================================
 
     @staticmethod
-    async def create_user(
-        session: AsyncSession,
-        email: Optional[str] = None,
-        **kwargs
-    ) -> User:
+    async def create_user(session: AsyncSession, email: Optional[str] = None, **kwargs) -> User:
         """
         Create a user with unique email.
 
@@ -102,9 +98,7 @@ class TestDataFactory:
 
     @staticmethod
     async def create_rss_source(
-        session: AsyncSession,
-        rss_name: Optional[str] = None,
-        **kwargs
+        session: AsyncSession, rss_name: Optional[str] = None, **kwargs
     ) -> RSSSource:
         """
         Create an RSS source with unique name.
@@ -148,7 +142,7 @@ class TestDataFactory:
         session: AsyncSession,
         user: Optional[User] = None,
         title: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> Podcast:
         """
         Create a podcast, auto-creating user if not provided.
@@ -195,11 +189,8 @@ class TestDataFactory:
         # CRITICAL: Create UserPodcast entry to establish ownership
         # UserPodcastService relies on user_podcasts table, not podcasts.user_id
         from app.models.associations import UserPodcast
-        user_podcast = UserPodcast(
-            user_id=user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
-        )
+
+        user_podcast = UserPodcast(user_id=user.id, podcast_id=podcast.podcast_id, role="owner")
         session.add(user_podcast)
 
         await session.flush()
@@ -215,7 +206,7 @@ class TestDataFactory:
         session: AsyncSession,
         podcast: Optional[Podcast] = None,
         episode_number: Optional[int] = None,
-        **kwargs
+        **kwargs,
     ) -> Episode:
         """
         Create an episode, auto-creating podcast+user if not provided.
@@ -262,7 +253,7 @@ class TestDataFactory:
         session: AsyncSession,
         podcast: Optional[Podcast] = None,
         caster_name: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> Caster:
         """
         Create a caster, auto-creating podcast+user if not provided.
@@ -313,7 +304,7 @@ class TestDataFactory:
         session: AsyncSession,
         podcast: Optional[Podcast] = None,
         topic_title: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> Topic:
         """
         Create a topic, auto-creating podcast+user if not provided.
@@ -366,7 +357,7 @@ class TestDataFactory:
         session: AsyncSession,
         episode: Optional[Episode] = None,
         segment_order: Optional[int] = None,
-        **kwargs
+        **kwargs,
     ) -> EpisodeSegment:
         """
         Create an episode segment, auto-creating episode+podcast+user if not provided.
@@ -417,7 +408,7 @@ class TestDataFactory:
         session: AsyncSession,
         source: Optional[RSSSource] = None,
         title: Optional[str] = None,
-        **kwargs
+        **kwargs,
     ) -> RSSArticle:
         """
         Create an RSS article, auto-creating source if not provided.
@@ -464,7 +455,7 @@ class TestDataFactory:
         session: AsyncSession,
         article: Optional[RSSArticle] = None,
         podcast: Optional[Podcast] = None,
-        **kwargs
+        **kwargs,
     ) -> RSSArticleClassification:
         """
         Create an article classification, auto-creating dependencies if not provided.
@@ -509,10 +500,7 @@ class TestDataFactory:
         return classification
 
     async def create_classification_job(
-        self,
-        session: AsyncSession,
-        podcast: Optional[Podcast] = None,
-        **kwargs
+        self, session: AsyncSession, podcast: Optional[Podcast] = None, **kwargs
     ) -> ClassificationJob:
         """
         Create a classification job, auto-creating podcast+user if not provided.
@@ -555,10 +543,7 @@ class TestDataFactory:
     # ========================================================================
 
     async def create_tts_job(
-        self,
-        session: AsyncSession,
-        segment: Optional[EpisodeSegment] = None,
-        **kwargs
+        self, session: AsyncSession, segment: Optional[EpisodeSegment] = None, **kwargs
     ) -> TTSJob:
         """
         Create a TTS job, auto-creating segment+episode+podcast+user if not provided.

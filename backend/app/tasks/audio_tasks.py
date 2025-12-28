@@ -5,6 +5,8 @@ Task executors for audio generation, processing, and concatenation.
 Integrated with existing task queue system.
 """
 
+from typing import Any
+
 import structlog
 
 from app.core.database import async_session_maker
@@ -265,16 +267,18 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
 
             episode_service = EpisodeService(session)
             await episode_service.transition_state(
-                episode_id=episode_id,
-                new_state=EpisodeStatus.COMPLETED.value
+                episode_id=episode_id, new_state=EpisodeStatus.COMPLETED.value
             )
 
             # Step 5: Track consumption in usage system
             # Fetch episode with podcast relationship to get user_id
             from sqlalchemy import select
-            stmt = select(Episode).options(
-                selectinload(Episode.podcast)
-            ).where(Episode.episode_id == episode_id)
+
+            stmt = (
+                select(Episode)
+                .options(selectinload(Episode.podcast))
+                .where(Episode.episode_id == episode_id)
+            )
             result = await session.execute(stmt)
             episode = result.scalar_one_or_none()
 
@@ -290,7 +294,7 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
                     episode_id=episode_id,
                     minutes=minutes,
                     description=f"Episode {episode.episode_number}: {episode.title[:50] if episode.title else 'Untitled'}",
-                    episode_number=episode.episode_number
+                    episode_number=episode.episode_number,
                 )
 
                 logger.info(
@@ -313,9 +317,11 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
                 from app.services.episode_notification_service import EpisodeNotificationService
 
                 # Re-fetch episode with podcast relationship for notification
-                stmt = select(Episode).options(
-                    selectinload(Episode.podcast)
-                ).where(Episode.episode_id == episode_id)
+                stmt = (
+                    select(Episode)
+                    .options(selectinload(Episode.podcast))
+                    .where(Episode.episode_id == episode_id)
+                )
                 result = await session.execute(stmt)
                 episode = result.scalar_one_or_none()
 
@@ -365,8 +371,7 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
 
                 episode_service = EpisodeService(session)
                 await episode_service.transition_state(
-                    episode_id=episode_id,
-                    new_state=EpisodeStatus.FAILED.value
+                    episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                 )
         except Exception:
             pass
@@ -377,7 +382,8 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
 # Task registration for Celery (if using Celery backend)
 # This integrates with the existing task queue system from DD-03
 
-def register_audio_tasks(celery_app) -> None:
+
+def register_audio_tasks(celery_app: Any) -> None:
     """
     Register audio tasks with Celery application
 

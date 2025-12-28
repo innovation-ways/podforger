@@ -4,7 +4,6 @@ Pydantic schemas for Caster API requests and responses.
 Provides validation and serialization for caster CRUD operations.
 """
 
-
 from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
@@ -19,15 +18,18 @@ class CasterBase(BaseModel):
     expertise_areas: list[str] | None = Field(None, description="Array of expertise areas")
     voice_provider: str = Field(..., min_length=1, max_length=50, description="Voice provider")
     voice_filename: str = Field(..., min_length=1, max_length=200, description="Voice filename")
-    voice_speed: int = Field(default=100, ge=50, le=200, description="Voice speed (50-200, 100=normal)")
-    voice_pitch: int = Field(default=100, ge=50, le=200, description="Voice pitch (50-200, 100=normal)")
-    language_code: str = Field(default="en", min_length=2, max_length=10, description="Language code")
+    voice_speed: int = Field(
+        default=100, ge=50, le=200, description="Voice speed (50-200, 100=normal)"
+    )
+    voice_pitch: int = Field(
+        default=100, ge=50, le=200, description="Voice pitch (50-200, 100=normal)"
+    )
+    language_code: str = Field(
+        default="en", min_length=2, max_length=10, description="Language code"
+    )
     is_active: bool = Field(default=True, description="Active status")
 
-    model_config = ConfigDict(
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(populate_by_name=True, alias_generator=to_camel)
 
 
 class CasterCreateRequest(CasterBase):
@@ -62,10 +64,5 @@ class CasterUpdateRequest(BaseModel):
     model_config = ConfigDict(
         populate_by_name=True,
         alias_generator=to_camel,
-        json_schema_extra={
-            "example": {
-                "isActive": False,
-                "voicePitch": 85
-            }
-        }
+        json_schema_extra={"example": {"isActive": False, "voicePitch": 85}},
     )

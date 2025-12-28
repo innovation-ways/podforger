@@ -7,7 +7,6 @@ All schemas use camelCase serialization for frontend compatibility.
 F082: Added AnnualPricingInfo for annual subscription variants.
 """
 
-
 from pydantic import BaseModel, ConfigDict
 from pydantic.alias_generators import to_camel
 
@@ -20,11 +19,7 @@ class PricingInfo(BaseModel):
     F082: Added plan_group_id for monthly/annual variant linking.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     price_cents: int
     currency: str = "USD"
@@ -40,11 +35,7 @@ class AnnualPricingInfo(BaseModel):
     Contains annual pricing details with calculated savings vs monthly.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     price_cents: int
     currency: str = "USD"
@@ -63,11 +54,7 @@ class TierFeatures(BaseModel):
     Boolean flags indicating which features are available for each tier.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     can_publish_publicly: bool
     has_analytics: bool
@@ -83,11 +70,7 @@ class PricingTier(BaseModel):
     F082: Added annual_pricing for annual subscription variants.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     tier_name: str
     display_name: str
@@ -111,11 +94,7 @@ class PricingResponse(BaseModel):
     Contains all active tiers with their pricing and optional user context.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     tiers: list[PricingTier]
     current_user_tier: str | None = None  # None if unauthenticated
@@ -133,11 +112,7 @@ class UpgradePricingInfo(BaseModel):
     Used in upgrade options to show monthly/annual pricing.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     plan_id: int
     price_cents: int
@@ -153,11 +128,7 @@ class UpgradeFeatures(BaseModel):
     Subset of tier configuration focused on upgrade comparison.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     monthly_minutes_quota: int
     max_podcasts: int | None = None  # None = unlimited
@@ -174,11 +145,7 @@ class EligiblePlan(BaseModel):
     Represents a tier that the user can upgrade to.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     tier_name: str
     display_name: str
@@ -195,11 +162,7 @@ class UpgradeOptionsResponse(BaseModel):
     Contains current tier info and list of eligible upgrade plans.
     """
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     current_tier: str
     current_sort_order: int

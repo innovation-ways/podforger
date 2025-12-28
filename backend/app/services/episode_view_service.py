@@ -5,8 +5,8 @@ Handles episode view and play tracking including playback position
 for resume functionality.
 """
 
-from datetime import datetime, timezone
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import and_, func, select, update
@@ -27,9 +27,7 @@ class EpisodeViewService:
         """Initialize the service with a database session."""
         self.db = db
 
-    async def record_view(
-        self, user_id: int, episode_id: int
-    ) -> UserEpisodeView:
+    async def record_view(self, user_id: int, episode_id: int) -> UserEpisodeView:
         """
         Record an episode view.
 
@@ -59,7 +57,7 @@ class EpisodeViewService:
         if existing_view:
             # Increment view count
             existing_view.view_count += 1
-            existing_view.last_viewed_at = datetime.now(timezone.utc)
+            existing_view.last_viewed_at = datetime.now(UTC)
             await self.db.commit()
             await self.db.refresh(existing_view)
             logger.info(
@@ -83,9 +81,7 @@ class EpisodeViewService:
         logger.info("view_created", user_id=user_id, episode_id=episode_id)
         return view
 
-    async def record_play(
-        self, user_id: int, episode_id: int
-    ) -> UserEpisodeView:
+    async def record_play(self, user_id: int, episode_id: int) -> UserEpisodeView:
         """
         Record an episode play.
 
@@ -150,7 +146,7 @@ class EpisodeViewService:
             return False
 
         view.playback_position_seconds = position_seconds
-        view.last_viewed_at = datetime.now(timezone.utc)
+        view.last_viewed_at = datetime.now(UTC)
         await self.db.commit()
 
         logger.info(
@@ -178,7 +174,7 @@ class EpisodeViewService:
             return False
 
         view.completed = True
-        view.last_viewed_at = datetime.now(timezone.utc)
+        view.last_viewed_at = datetime.now(UTC)
         await self.db.commit()
 
         logger.info(
@@ -231,19 +227,21 @@ class EpisodeViewService:
 
         items = []
         for view in views:
-            items.append({
-                "view_id": view.view_id,
-                "episode_id": view.episode_id,
-                "podcast_id": view.podcast_id,
-                "episode_title": view.episode.title if view.episode else None,
-                "episode_number": view.episode.episode_number if view.episode else None,
-                "podcast_title": view.podcast.title if view.podcast else None,
-                "first_viewed_at": view.first_viewed_at,
-                "last_viewed_at": view.last_viewed_at,
-                "view_count": view.view_count,
-                "playback_position_seconds": view.playback_position_seconds,
-                "completed": view.completed,
-            })
+            items.append(
+                {
+                    "view_id": view.view_id,
+                    "episode_id": view.episode_id,
+                    "podcast_id": view.podcast_id,
+                    "episode_title": view.episode.title if view.episode else None,
+                    "episode_number": view.episode.episode_number if view.episode else None,
+                    "podcast_title": view.podcast.title if view.podcast else None,
+                    "first_viewed_at": view.first_viewed_at,
+                    "last_viewed_at": view.last_viewed_at,
+                    "view_count": view.view_count,
+                    "playback_position_seconds": view.playback_position_seconds,
+                    "completed": view.completed,
+                }
+            )
 
         return {
             "items": items,
@@ -253,9 +251,7 @@ class EpisodeViewService:
             "pages": pages,
         }
 
-    async def get_view_for_episode(
-        self, user_id: int, episode_id: int
-    ) -> UserEpisodeView | None:
+    async def get_view_for_episode(self, user_id: int, episode_id: int) -> UserEpisodeView | None:
         """
         Get view record for a specific episode.
 
@@ -268,9 +264,7 @@ class EpisodeViewService:
         """
         return await self._get_view(user_id, episode_id)
 
-    async def get_continue_watching(
-        self, user_id: int, limit: int = 10
-    ) -> list[dict[str, Any]]:
+    async def get_continue_watching(self, user_id: int, limit: int = 10) -> list[dict[str, Any]]:
         """
         Get episodes the user has started but not completed.
 
@@ -286,7 +280,7 @@ class EpisodeViewService:
             .where(
                 and_(
                     UserEpisodeView.user_id == user_id,
-                    UserEpisodeView.completed == False,
+                    not UserEpisodeView.completed,
                     UserEpisodeView.playback_position_seconds.isnot(None),
                     UserEpisodeView.playback_position_seconds > 0,
                 )
@@ -310,18 +304,24 @@ class EpisodeViewService:
             else:
                 progress = 0
 
-            items.append({
-                "episode_id": view.episode_id,
-                "podcast_id": view.podcast_id,
-                "episode_title": view.episode.title if view.episode else None,
-                "episode_number": view.episode.episode_number if view.episode else None,
-                "podcast_title": view.podcast.title if view.podcast else None,
-                "podcast_cover_url": f"/api/v1/podcasts/{view.podcast_id}/cover" if view.podcast and view.podcast.cover_image else None,
-                "playback_position_seconds": view.playback_position_seconds,
-                "audio_duration_seconds": view.episode.audio_duration_seconds if view.episode else None,
-                "progress_percent": round(progress, 1),
-                "last_viewed_at": view.last_viewed_at,
-            })
+            items.append(
+                {
+                    "episode_id": view.episode_id,
+                    "podcast_id": view.podcast_id,
+                    "episode_title": view.episode.title if view.episode else None,
+                    "episode_number": view.episode.episode_number if view.episode else None,
+                    "podcast_title": view.podcast.title if view.podcast else None,
+                    "podcast_cover_url": f"/api/v1/podcasts/{view.podcast_id}/cover"
+                    if view.podcast and view.podcast.cover_image
+                    else None,
+                    "playback_position_seconds": view.playback_position_seconds,
+                    "audio_duration_seconds": view.episode.audio_duration_seconds
+                    if view.episode
+                    else None,
+                    "progress_percent": round(progress, 1),
+                    "last_viewed_at": view.last_viewed_at,
+                }
+            )
 
         return items
 
@@ -331,11 +331,9 @@ class EpisodeViewService:
         """Get an episode by ID."""
         query = select(Episode).where(Episode.episode_id == episode_id)
         result = await self.db.execute(query)
-        return result.scalar_one_or_none()
+        return cast(Episode | None, result.scalar_one_or_none())
 
-    async def _get_view(
-        self, user_id: int, episode_id: int
-    ) -> UserEpisodeView | None:
+    async def _get_view(self, user_id: int, episode_id: int) -> UserEpisodeView | None:
         """Get a view record by user and episode ID."""
         query = select(UserEpisodeView).where(
             and_(
@@ -344,11 +342,9 @@ class EpisodeViewService:
             )
         )
         result = await self.db.execute(query)
-        return result.scalar_one_or_none()
+        return cast(UserEpisodeView | None, result.scalar_one_or_none())
 
-    async def _atomic_increment_play_counts(
-        self, episode_id: int, podcast_id: int
-    ) -> None:
+    async def _atomic_increment_play_counts(self, episode_id: int, podcast_id: int) -> None:
         """Atomically increment play counts on episode and podcast."""
         # Increment episode play count
         episode_stmt = (

@@ -23,10 +23,7 @@ async def test_user(db_session: AsyncSession):
     # Use unique email per test to avoid duplicate key violations
     unique_email = f"test_{uuid.uuid4().hex[:8]}@example.com"
     user = User(
-        email=unique_email,
-        first_name="Test",
-        last_name="User",
-        hashed_password="hashed_password"
+        email=unique_email, first_name="Test", last_name="User", hashed_password="hashed_password"
     )
     db_session.add(user)
     await db_session.commit()
@@ -46,7 +43,7 @@ async def test_podcast(db_session: AsyncSession, test_user: User):
         episode_frequency="weekly",
         is_public=True,
         cover_image=b"fake-image-data",  # Mock cover image data
-        cover_image_content_type="image/png"
+        cover_image_content_type="image/png",
     )
     db_session.add(podcast)
     await db_session.commit()
@@ -68,7 +65,7 @@ async def test_episode(db_session: AsyncSession, test_podcast: Podcast):
         audio_file_size_bytes=14800000,
         total_cost_usd=2.45,
         created_date=datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc),
-        completed_date=datetime(2025, 11, 15, 10, 25, 0, tzinfo=timezone.utc)
+        completed_date=datetime(2025, 11, 15, 10, 25, 0, tzinfo=timezone.utc),
     )
     db_session.add(episode)
     await db_session.commit()
@@ -84,7 +81,7 @@ async def test_rss_source(db_session: AsyncSession):
         feed_url="https://example.com/feed",
         description="Tech news source",
         category="technology",
-        is_active=True
+        is_active=True,
     )
     db_session.add(source)
     await db_session.commit()
@@ -103,7 +100,7 @@ async def test_rss_article(db_session: AsyncSession, test_rss_source: RSSSource)
         content="Full article content here...",
         author="Jane Doe",
         published_date=datetime(2025, 11, 14, 8, 0, 0, tzinfo=timezone.utc),
-        fetched_date=datetime(2025, 11, 14, 9, 0, 0, tzinfo=timezone.utc)
+        fetched_date=datetime(2025, 11, 14, 9, 0, 0, tzinfo=timezone.utc),
     )
     db_session.add(article)
     await db_session.commit()
@@ -118,15 +115,15 @@ async def episode_with_topics(db_session: AsyncSession, test_episode: Episode):
     for i in range(3):
         topic = Topic(
             podcast_id=test_episode.podcast_id,
-            topic_title=f"AI Topic {i+1}",
-            topic_description=f"Description for topic {i+1}",
+            topic_title=f"AI Topic {i + 1}",
+            topic_description=f"Description for topic {i + 1}",
             topic_source="llm",
             relevance_score=85 + i * 5,
             source_article_count=2,
             status="used",
             is_used=True,
             used_in_episode_id=test_episode.episode_id,
-            created_date=datetime.now(timezone.utc)
+            created_date=datetime.now(timezone.utc),
         )
         db_session.add(topic)
         await db_session.flush()
@@ -137,7 +134,7 @@ async def episode_with_topics(db_session: AsyncSession, test_episode: Episode):
             topic_id=topic.topic_id,
             topic_order=i + 1,
             time_allocated_minutes=5,
-            assigned_date=datetime.now(timezone.utc)
+            assigned_date=datetime.now(timezone.utc),
         )
         db_session.add(episode_topic)
         topics.append(topic)
@@ -152,9 +149,7 @@ async def episode_with_topics(db_session: AsyncSession, test_episode: Episode):
 
 @pytest.fixture
 async def episode_with_articles(
-    db_session: AsyncSession,
-    test_episode: Episode,
-    test_rss_article: RSSArticle
+    db_session: AsyncSession, test_episode: Episode, test_rss_article: RSSArticle
 ):
     """Create episode with associated articles."""
     # Create episode article association
@@ -162,7 +157,7 @@ async def episode_with_articles(
         episode_id=test_episode.episode_id,
         article_id=test_rss_article.article_id,
         used_in_segment="topic",
-        assigned_date=datetime(2025, 11, 15, 10, 2, 0, tzinfo=timezone.utc)
+        assigned_date=datetime(2025, 11, 15, 10, 2, 0, tzinfo=timezone.utc),
     )
     db_session.add(episode_article)
     await db_session.commit()
@@ -381,7 +376,7 @@ class TestEpisodeServiceGetDetailEnhanced:
             episode_number=99,
             title="Episode Without Audio",
             status="pending",
-            audio_file_path=None  # No audio
+            audio_file_path=None,  # No audio
         )
         db_session.add(episode)
         await db_session.commit()
@@ -447,17 +442,17 @@ async def episode_with_segments(db_session: AsyncSession, test_podcast: Podcast)
         status="completed",
         audio_file_path="file:///output/episodes/ep10/final.mp3",
         audio_duration_seconds=120,
-        created_date=datetime.now(timezone.utc)
+        created_date=datetime.now(timezone.utc),
     )
     db_session.add(episode)
     await db_session.flush()
 
     # Create segments with specific durations
     segment_data = [
-        ("intro", 1, 10),       # 10 seconds
-        ("news", 2, 30),        # 30 seconds
-        ("topic", 3, 45),       # 45 seconds
-        ("outro", 4, 15),       # 15 seconds
+        ("intro", 1, 10),  # 10 seconds
+        ("news", 2, 30),  # 30 seconds
+        ("topic", 3, 45),  # 45 seconds
+        ("outro", 4, 15),  # 15 seconds
     ]
 
     for segment_type, order, duration in segment_data:
@@ -504,7 +499,7 @@ async def delay_configs(db_session: AsyncSession):
             config_key=key,
             config_value=value,
             value_type="integer",
-            description=f"Test delay config for {key}"
+            description=f"Test delay config for {key}",
         )
         db_session.add(config)
 
@@ -579,8 +574,9 @@ class TestSegmentTimingIntegration:
         expected_times = [0.5, 10.5, 40.5, 85.5]
 
         for i, segment in enumerate(segments):
-            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), \
+            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), (
                 f"Segment {i} ({segment.segment_type}) expected {expected_times[i]}, got {segment.start_time_seconds}"
+            )
 
     async def test_timing_with_zero_delays_from_missing_configs(
         self, db_session: AsyncSession, episode_with_segments: Episode
@@ -604,12 +600,13 @@ class TestSegmentTimingIntegration:
         )
         # Insert crossfade_ms=0 explicitly (default is 500ms)
         from app.models.podforger_config import PodforgerConfig
+
         crossfade_config = PodforgerConfig(
             module="tts",
             config_key="crossfade_ms",
             config_value="0",
             value_type="integer",
-            description="Test crossfade config"
+            description="Test crossfade config",
         )
         db_session.add(crossfade_config)
         await db_session.commit()
@@ -624,8 +621,9 @@ class TestSegmentTimingIntegration:
         expected_times = [0.0, 10.0, 40.0, 85.0]
 
         for i, segment in enumerate(segments):
-            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), \
+            assert segment.start_time_seconds == pytest.approx(expected_times[i], abs=0.01), (
                 f"Segment {i} expected {expected_times[i]}, got {segment.start_time_seconds}"
+            )
 
     async def test_segment_timing_preserves_float_precision(
         self, db_session: AsyncSession, episode_with_segments: Episode, delay_configs
@@ -652,4 +650,6 @@ class TestSegmentTimingIntegration:
             if segment.segment_order > 0:
                 # Non-first segments should have .5 fractional part with 500ms delays
                 fractional = start_time - int(start_time)
-                assert fractional == pytest.approx(0.5, abs=0.01) or fractional == pytest.approx(0.0, abs=0.01)
+                assert fractional == pytest.approx(0.5, abs=0.01) or fractional == pytest.approx(
+                    0.0, abs=0.01
+                )

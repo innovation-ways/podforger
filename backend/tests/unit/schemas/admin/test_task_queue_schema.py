@@ -223,11 +223,11 @@ class TestScheduledTaskBase:
     def test_valid_cron_expressions(self):
         """Test various valid cron expressions."""
         valid_expressions = [
-            "0 0 * * *",       # Daily at midnight
-            "0 */6 * * *",    # Every 6 hours
-            "30 9 * * 1",     # Monday at 9:30
-            "0 0 1 * *",      # Monthly on 1st
-            "*/15 * * * *",   # Every 15 minutes
+            "0 0 * * *",  # Daily at midnight
+            "0 */6 * * *",  # Every 6 hours
+            "30 9 * * 1",  # Monday at 9:30
+            "0 0 1 * *",  # Monthly on 1st
+            "*/15 * * * *",  # Every 15 minutes
         ]
         for expr in valid_expressions:
             base = ScheduledTaskBase(task_type="test", cron_expression=expr)

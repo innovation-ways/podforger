@@ -122,9 +122,7 @@ class TestAdminQuotaAPI:
         assert data["minutes"] == 120
         assert data["expiresAt"] is not None
 
-    async def test_grant_minutes_user_not_found(
-        self, client, session, admin_headers: dict
-    ):
+    async def test_grant_minutes_user_not_found(self, client, session, admin_headers: dict):
         """Test granting minutes to non-existent user."""
         response = await client.post(
             "/api/v1/admin/users/999999/grant-minutes",
@@ -138,9 +136,7 @@ class TestAdminQuotaAPI:
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
 
-    async def test_grant_minutes_unauthorized(
-        self, client, session, target_user: User
-    ):
+    async def test_grant_minutes_unauthorized(self, client, session, target_user: User):
         """Test granting minutes requires authentication."""
         response = await client.post(
             f"/api/v1/admin/users/{target_user.user_id}/grant-minutes",
@@ -228,9 +224,7 @@ class TestAdminQuotaAPI:
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
 
-    async def test_get_usage_analytics_non_admin(
-        self, client, session, user_headers: dict
-    ):
+    async def test_get_usage_analytics_non_admin(self, client, session, user_headers: dict):
         """Test analytics requires admin role."""
         response = await client.get(
             "/api/v1/admin/users/usage/analytics",
@@ -239,9 +233,7 @@ class TestAdminQuotaAPI:
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
-    async def test_get_usage_analytics_empty(
-        self, client, admin_headers: dict
-    ):
+    async def test_get_usage_analytics_empty(self, client, admin_headers: dict):
         """Test analytics when no usage data exists."""
         response = await client.get(
             "/api/v1/admin/users/usage/analytics",
@@ -299,10 +291,7 @@ class TestAdminQuotaAPI:
         )
 
         # Depending on validation, this could be 200 or 422
-        assert response.status_code in [
-            status.HTTP_200_OK,
-            status.HTTP_422_UNPROCESSABLE_ENTITY
-        ]
+        assert response.status_code in [status.HTTP_200_OK, status.HTTP_422_UNPROCESSABLE_ENTITY]
 
     async def test_grant_negative_minutes(
         self, client, session, admin_headers: dict, target_user: User
@@ -327,10 +316,7 @@ class TestAdminQuotaAPI:
             )
 
         # Could be valid or validation error depending on business rules
-        assert response.status_code in [
-            status.HTTP_200_OK,
-            status.HTTP_422_UNPROCESSABLE_ENTITY
-        ]
+        assert response.status_code in [status.HTTP_200_OK, status.HTTP_422_UNPROCESSABLE_ENTITY]
 
     async def test_grant_minutes_long_reason(
         self, client, session, admin_headers: dict, target_user: User
@@ -356,10 +342,7 @@ class TestAdminQuotaAPI:
             )
 
         # Should either succeed or fail validation
-        assert response.status_code in [
-            status.HTTP_200_OK,
-            status.HTTP_422_UNPROCESSABLE_ENTITY
-        ]
+        assert response.status_code in [status.HTTP_200_OK, status.HTTP_422_UNPROCESSABLE_ENTITY]
 
     async def test_analytics_with_multiple_users(
         self, client, session, admin_headers: dict, factory
@@ -430,9 +413,7 @@ class TestAdminQuotaAPI:
         assert "grantedBy" in data
         assert "reason" in data
 
-    async def test_analytics_response_schema(
-        self, client, admin_headers: dict
-    ):
+    async def test_analytics_response_schema(self, client, admin_headers: dict):
         """Test that analytics response matches expected schema."""
         response = await client.get(
             "/api/v1/admin/users/usage/analytics",
@@ -455,4 +436,3 @@ class TestAdminQuotaAPI:
         assert isinstance(data["totalTtsCostEstimateCents"], int)
         assert isinstance(data["alacartePurchaseCount"], int)
         assert isinstance(data["alacarteRevenueCents"], int)
-

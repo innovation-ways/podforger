@@ -59,11 +59,7 @@ class TestExpandPayloadTemplate:
     @freeze_time("2025-11-18 14:25:30")
     def test_expand_both_placeholders(self, scheduler):
         """Test both {date} and {timestamp} in same template."""
-        template = {
-            "report_date": "{date}",
-            "generated_at": "{timestamp}",
-            "report_type": "daily"
-        }
+        template = {"report_date": "{date}", "generated_at": "{timestamp}", "report_type": "daily"}
 
         result = scheduler._expand_payload_template(template)
 
@@ -78,11 +74,9 @@ class TestExpandPayloadTemplate:
                 "metadata": {
                     "date": "{date}",
                     "timestamp": "{timestamp}",
-                    "nested": {
-                        "report_date": "{date}"
-                    }
+                    "nested": {"report_date": "{date}"},
                 },
-                "task_id": 456
+                "task_id": 456,
             }
 
             result = scheduler._expand_payload_template(template)
@@ -95,10 +89,7 @@ class TestExpandPayloadTemplate:
     def test_expand_list_values(self, scheduler):
         """Test placeholders in list values."""
         with freeze_time("2025-04-10"):
-            template = {
-                "dates": ["{date}", "{date}", "static"],
-                "task_id": 789
-            }
+            template = {"dates": ["{date}", "{date}", "static"], "task_id": 789}
 
             result = scheduler._expand_payload_template(template)
 
@@ -112,12 +103,9 @@ class TestExpandPayloadTemplate:
             template = {
                 "tasks": [
                     {"name": "task1", "date": "{date}"},
-                    {"name": "task2", "timestamp": "{timestamp}"}
+                    {"name": "task2", "timestamp": "{timestamp}"},
                 ],
-                "metadata": {
-                    "generated": "{date}",
-                    "items": ["{date}", "static"]
-                }
+                "metadata": {"generated": "{date}", "items": ["{date}", "static"]},
             }
 
             result = scheduler._expand_payload_template(template)
@@ -129,11 +117,7 @@ class TestExpandPayloadTemplate:
 
     def test_no_placeholders(self, scheduler):
         """Test template without placeholders returns unchanged."""
-        template = {
-            "task_type": "fetch_rss",
-            "source_id": 123,
-            "options": {"retry": True}
-        }
+        template = {"task_type": "fetch_rss", "source_id": 123, "options": {"retry": True}}
 
         result = scheduler._expand_payload_template(template)
 
@@ -152,7 +136,7 @@ class TestExpandPayloadTemplate:
         with freeze_time("2025-06-15"):
             template = {
                 "text": "Today is {dat",  # Incomplete placeholder
-                "valid": "{date}"
+                "valid": "{date}",
             }
 
             result = scheduler._expand_payload_template(template)
@@ -163,10 +147,7 @@ class TestExpandPayloadTemplate:
     def test_placeholder_in_middle_of_string(self, scheduler):
         """Test placeholders within longer strings."""
         with freeze_time("2025-07-20"):
-            template = {
-                "message": "Report generated on {date} at {timestamp}",
-                "task_id": 999
-            }
+            template = {"message": "Report generated on {date} at {timestamp}", "task_id": 999}
 
             result = scheduler._expand_payload_template(template)
 
@@ -180,7 +161,7 @@ class TestExpandPayloadTemplate:
             template = {
                 "start_date": "{date}",
                 "end_date": "{date}",
-                "message": "From {date} to {date}"
+                "message": "From {date} to {date}",
             }
 
             result = scheduler._expand_payload_template(template)
@@ -191,13 +172,7 @@ class TestExpandPayloadTemplate:
 
     def test_non_string_values_preserved(self, scheduler):
         """Test non-string values (int, bool, None) are preserved."""
-        template = {
-            "count": 42,
-            "enabled": True,
-            "optional": None,
-            "ratio": 3.14,
-            "date": "{date}"
-        }
+        template = {"count": 42, "enabled": True, "optional": None, "ratio": 3.14, "date": "{date}"}
 
         with freeze_time("2025-09-10"):
             result = scheduler._expand_payload_template(template)
@@ -267,7 +242,7 @@ class TestExpandPayloadTemplate:
             "podcast_id": 9,
             "schedule_id": "{schedule_id}",
             "run_date": "{date}",
-            "created_at": "{timestamp}"
+            "created_at": "{timestamp}",
         }
 
         result = scheduler._expand_payload_template(template, schedule_id=123)
@@ -282,11 +257,9 @@ class TestExpandPayloadTemplate:
         template = {
             "metadata": {
                 "schedule_id": "{schedule_id}",
-                "nested": {
-                    "tracking_id": "{schedule_id}"
-                }
+                "nested": {"tracking_id": "{schedule_id}"},
             },
-            "podcast_id": 9
+            "podcast_id": 9,
         }
 
         result = scheduler._expand_payload_template(template, schedule_id=456)
@@ -297,10 +270,7 @@ class TestExpandPayloadTemplate:
 
     def test_expand_schedule_id_in_list(self, scheduler):
         """Test {schedule_id} in list values."""
-        template = {
-            "schedule_ids": ["{schedule_id}", "{schedule_id}"],
-            "podcast_id": 9
-        }
+        template = {"schedule_ids": ["{schedule_id}", "{schedule_id}"], "podcast_id": 9}
 
         result = scheduler._expand_payload_template(template, schedule_id=789)
 
@@ -312,7 +282,7 @@ class TestExpandPayloadTemplate:
         template = {
             "schedule_id": "{schedule_id}",
             "tracking_id": "{schedule_id}",
-            "message": "Schedule {schedule_id} executed"
+            "message": "Schedule {schedule_id} executed",
         }
 
         result = scheduler._expand_payload_template(template, schedule_id=101)
@@ -325,7 +295,7 @@ class TestExpandPayloadTemplate:
         """Test {schedule_id} within longer strings."""
         template = {
             "description": "Running schedule {schedule_id} for podcast",
-            "schedule_id": "{schedule_id}"
+            "schedule_id": "{schedule_id}",
         }
 
         result = scheduler._expand_payload_template(template, schedule_id=55)
@@ -378,8 +348,8 @@ class TestSchedulerLifecycle:
     @pytest.mark.asyncio
     async def test_start_sets_is_running_true(self, scheduler):
         """Test start() sets is_running to True."""
-        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock):
-            with patch.object(scheduler.scheduler, 'start'):
+        with patch.object(scheduler, "_load_scheduled_tasks", new_callable=AsyncMock):
+            with patch.object(scheduler.scheduler, "start"):
                 await scheduler.start()
 
                 assert scheduler.is_running is True
@@ -387,8 +357,8 @@ class TestSchedulerLifecycle:
     @pytest.mark.asyncio
     async def test_start_calls_load_scheduled_tasks(self, scheduler):
         """Test start() loads scheduled tasks from database."""
-        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock) as mock_load:
-            with patch.object(scheduler.scheduler, 'start'):
+        with patch.object(scheduler, "_load_scheduled_tasks", new_callable=AsyncMock) as mock_load:
+            with patch.object(scheduler.scheduler, "start"):
                 await scheduler.start()
 
                 mock_load.assert_called_once()
@@ -398,8 +368,8 @@ class TestSchedulerLifecycle:
         """Test start() returns early if already running."""
         scheduler._is_running = True
 
-        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock) as mock_load:
-            with patch.object(scheduler.scheduler, 'start') as mock_scheduler_start:
+        with patch.object(scheduler, "_load_scheduled_tasks", new_callable=AsyncMock) as mock_load:
+            with patch.object(scheduler.scheduler, "start") as mock_scheduler_start:
                 await scheduler.start()
 
                 mock_load.assert_not_called()
@@ -410,7 +380,7 @@ class TestSchedulerLifecycle:
         """Test stop() sets is_running to False."""
         scheduler._is_running = True
 
-        with patch.object(scheduler.scheduler, 'shutdown'):
+        with patch.object(scheduler.scheduler, "shutdown"):
             await scheduler.stop()
 
             assert scheduler.is_running is False
@@ -420,7 +390,7 @@ class TestSchedulerLifecycle:
         """Test stop() calls scheduler.shutdown()."""
         scheduler._is_running = True
 
-        with patch.object(scheduler.scheduler, 'shutdown') as mock_shutdown:
+        with patch.object(scheduler.scheduler, "shutdown") as mock_shutdown:
             await scheduler.stop()
 
             mock_shutdown.assert_called_once_with(wait=True)
@@ -430,7 +400,7 @@ class TestSchedulerLifecycle:
         """Test stop() returns early if not running."""
         scheduler._is_running = False
 
-        with patch.object(scheduler.scheduler, 'shutdown') as mock_shutdown:
+        with patch.object(scheduler.scheduler, "shutdown") as mock_shutdown:
             await scheduler.stop()
 
             mock_shutdown.assert_not_called()
@@ -444,13 +414,13 @@ class TestCreateScheduledTask:
         """Test invalid cron expression raises ValueError."""
         with pytest.raises(ValueError, match="Invalid cron expression"):
             await scheduler.create_scheduled_task(
-                task_type="test",
-                payload_template={},
-                cron_expression="invalid cron"
+                task_type="test", payload_template={}, cron_expression="invalid cron"
             )
 
     @pytest.mark.asyncio
-    async def test_create_scheduled_task_calculates_next_run_for_active_tasks(self, scheduler, mock_db_session):
+    async def test_create_scheduled_task_calculates_next_run_for_active_tasks(
+        self, scheduler, mock_db_session
+    ):
         """Test next_run is calculated for active tasks."""
         from app.models.scheduled_task import ScheduledTask
 
@@ -465,7 +435,7 @@ class TestCreateScheduledTask:
             payload_template={},
             cron_expression="0 0 * * *",
             is_active=True,
-            next_run=datetime(2025, 1, 1, tzinfo=timezone.utc)
+            next_run=datetime(2025, 1, 1, tzinfo=timezone.utc),
         )
 
         async def mock_refresh(obj):
@@ -476,16 +446,15 @@ class TestCreateScheduledTask:
 
         with freeze_time("2025-01-01"):
             schedule_id = await scheduler.create_scheduled_task(
-                task_type="test",
-                payload_template={},
-                cron_expression="0 0 * * *",
-                is_active=True
+                task_type="test", payload_template={}, cron_expression="0 0 * * *", is_active=True
             )
 
         assert schedule_id == 1
 
     @pytest.mark.asyncio
-    async def test_create_scheduled_task_no_next_run_for_inactive_tasks(self, scheduler, mock_db_session):
+    async def test_create_scheduled_task_no_next_run_for_inactive_tasks(
+        self, scheduler, mock_db_session
+    ):
         """Test next_run is None for inactive tasks."""
         from app.models.scheduled_task import ScheduledTask
 
@@ -499,10 +468,7 @@ class TestCreateScheduledTask:
         mock_db_session.refresh = AsyncMock(side_effect=mock_refresh)
 
         schedule_id = await scheduler.create_scheduled_task(
-            task_type="test",
-            payload_template={},
-            cron_expression="0 0 * * *",
-            is_active=False
+            task_type="test", payload_template={}, cron_expression="0 0 * * *", is_active=False
         )
 
         assert schedule_id == 1
@@ -528,7 +494,7 @@ class TestDeactivateScheduledTask:
         mock_db_session.execute = AsyncMock()
         mock_db_session.commit = AsyncMock()
 
-        with patch.object(scheduler.scheduler, 'remove_job') as mock_remove:
+        with patch.object(scheduler.scheduler, "remove_job") as mock_remove:
             await scheduler.deactivate_scheduled_task(1)
 
             mock_remove.assert_called_once_with("schedule_1")
@@ -539,7 +505,9 @@ class TestDeactivateScheduledTask:
         mock_db_session.execute = AsyncMock()
         mock_db_session.commit = AsyncMock()
 
-        with patch.object(scheduler.scheduler, 'remove_job', side_effect=Exception("Job not found")):
+        with patch.object(
+            scheduler.scheduler, "remove_job", side_effect=Exception("Job not found")
+        ):
             # Should not raise
             await scheduler.deactivate_scheduled_task(1)
 
@@ -564,7 +532,7 @@ class TestGetJobs:
         mock_job2.id = "schedule_2"
         mock_job2.next_run_time = None
 
-        with patch.object(scheduler.scheduler, 'get_jobs', return_value=[mock_job1, mock_job2]):
+        with patch.object(scheduler.scheduler, "get_jobs", return_value=[mock_job1, mock_job2]):
             jobs = scheduler.get_jobs()
 
         assert len(jobs) == 2
@@ -585,10 +553,10 @@ class TestAddJobToScheduler:
             task_type="test",
             payload_template={},
             cron_expression="0 0 * * *",
-            is_active=True
+            is_active=True,
         )
 
-        with patch.object(scheduler.scheduler, 'add_job') as mock_add:
+        with patch.object(scheduler.scheduler, "add_job") as mock_add:
             scheduler._add_job_to_scheduler(mock_scheduled)
 
             mock_add.assert_called_once()
@@ -603,14 +571,14 @@ class TestEnqueueTaskFromSchedule:
     @pytest.mark.asyncio
     async def test_enqueue_task_from_schedule_calls_queue_service(self, scheduler):
         """Test _enqueue_task_from_schedule delegates to queue service."""
-        with patch.object(scheduler.queue_service, 'enqueue', new_callable=AsyncMock) as mock_enqueue:
+        with patch.object(
+            scheduler.queue_service, "enqueue", new_callable=AsyncMock
+        ) as mock_enqueue:
             mock_enqueue.return_value = 456
 
             task_id = await scheduler._enqueue_task_from_schedule(1, "test_task", {"key": "value"})
 
             mock_enqueue.assert_called_once_with(
-                task_type="test_task",
-                payload={"key": "value"},
-                priority=4
+                task_type="test_task", payload={"key": "value"}, priority=4
             )
             assert task_id == 456

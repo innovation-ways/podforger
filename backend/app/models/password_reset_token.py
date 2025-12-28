@@ -6,6 +6,7 @@ Part of F070: NextAuth.js Migration.
 """
 
 from datetime import UTC
+from typing import cast
 
 from sqlalchemy import TIMESTAMP, Column, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
@@ -31,10 +32,7 @@ class PasswordResetToken(Base):
 
     # Foreign Key to users
     user_id = Column(
-        Integer,
-        ForeignKey("users.user_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
     )
 
     # Token data
@@ -43,11 +41,7 @@ class PasswordResetToken(Base):
     # Timestamps
     expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
     used_at = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_at = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now()
-    )
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Relationships
     user = relationship("User", backref="password_reset_tokens")
@@ -64,4 +58,5 @@ class PasswordResetToken(Base):
     def is_expired(self) -> bool:
         """Check if token has expired."""
         from datetime import datetime
-        return datetime.now(UTC) > self.expires_at
+
+        return cast(bool, datetime.now(UTC) > self.expires_at)

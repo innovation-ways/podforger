@@ -4,6 +4,7 @@ Topics API endpoints
 Endpoints for managing podcast topics and topic discovery.
 """
 
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -51,16 +52,13 @@ async def verify_podcast_access(
 
     # Admin users have access to all podcasts
     if current_user.is_superuser:
-        return podcast
+        return cast(Podcast, podcast)
 
     # Check if user owns the podcast
     if podcast.user_id != current_user.user_id:
-        raise HTTPException(
-            status_code=403,
-            detail="You don't have access to this podcast"
-        )
+        raise HTTPException(status_code=403, detail="You don't have access to this podcast")
 
-    return podcast
+    return cast(Podcast, podcast)
 
 
 @router.post(
@@ -75,7 +73,7 @@ async def create_manual_topic(
     topic_data: TopicCreate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> TopicResponse:
     """
     Create a manual topic (user-provided).
 
@@ -118,7 +116,7 @@ async def list_podcast_topics(
     page_size: int = Query(20, ge=1, le=100, description="Items per page"),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> TopicListResponse:
     """
     List topics for a podcast.
 
@@ -169,7 +167,7 @@ async def get_topic(
     topic_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> TopicResponse:
     """Get a specific topic by ID."""
     # Verify podcast access
     await verify_podcast_access(podcast_id, current_user, db)
@@ -194,7 +192,7 @@ async def update_topic(
     updates: TopicUpdate,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> TopicResponse:
     """
     Update a topic.
 
@@ -214,7 +212,7 @@ async def update_topic(
         if updates.status not in valid_statuses:
             raise HTTPException(
                 status_code=400,
-                detail=f"Invalid status. Must be one of: {', '.join(valid_statuses)}"
+                detail=f"Invalid status. Must be one of: {', '.join(valid_statuses)}",
             )
 
     # Apply updates
@@ -244,7 +242,7 @@ async def delete_topic(
     topic_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Delete a topic (soft delete - archives it).
 

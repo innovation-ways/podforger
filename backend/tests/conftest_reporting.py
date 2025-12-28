@@ -2,6 +2,7 @@
 Universal pytest hook for timestamped reports across ALL test types.
 Automatically generates JSON results + HTML dashboard after each run.
 """
+
 import pytest
 from datetime import datetime
 from pathlib import Path
@@ -78,7 +79,7 @@ def pytest_configure(config):
         "coverage_html": coverage_html,
         "scope": scope,
         "timestamp": timestamp,
-        "test_type": test_type
+        "test_type": test_type,
     }
 
     # Override pytest options
@@ -86,14 +87,14 @@ def pytest_configure(config):
 
     # Add timestamped coverage report paths
     # Note: config.option.cov_report can be either dict or list depending on how pytest was called
-    if hasattr(config.option, 'cov_report') and config.option.cov_report is not None:
+    if hasattr(config.option, "cov_report") and config.option.cov_report is not None:
         if isinstance(config.option.cov_report, dict):
             # It's a dict, update it
-            config.option.cov_report['html'] = str(coverage_html)
+            config.option.cov_report["html"] = str(coverage_html)
             xml_file = coverage_dir / f"coverage-{scope}-{timestamp}.xml"
-            config.option.cov_report['xml'] = str(xml_file)
+            config.option.cov_report["xml"] = str(xml_file)
             json_cov = coverage_dir / f"coverage-{scope}-{timestamp}.json"
-            config.option.cov_report['json'] = str(json_cov)
+            config.option.cov_report["json"] = str(json_cov)
         elif isinstance(config.option.cov_report, list):
             # It's a list, append to it
             config.option.cov_report.append(f"html:{coverage_html}")
@@ -103,19 +104,21 @@ def pytest_configure(config):
             config.option.cov_report.append(f"json:{json_cov}")
 
     # Create/update symlinks to latest reports
-    _create_latest_symlinks(report_dir, dashboard_dir, coverage_dir, scope, {
-        "json": json_file.name,
-        "html": html_file.name,
-        "coverage": coverage_html.name
-    })
+    _create_latest_symlinks(
+        report_dir,
+        dashboard_dir,
+        coverage_dir,
+        scope,
+        {"json": json_file.name, "html": html_file.name, "coverage": coverage_html.name},
+    )
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"📊 Test Scope: {scope}")
     print(f"📁 Reports will be saved to:")
     print(f"   JSON:      {json_file.name}")
     print(f"   Dashboard: {html_file.name}")
     print(f"   Coverage:  {coverage_html.name}/")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
 
 def _create_latest_symlinks(report_dir, dashboard_dir, coverage_dir, scope, filenames):
@@ -163,9 +166,9 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"\n⚠️  JSON report not found: {json_file}")
         return
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"📊 Generating HTML Dashboard...")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
     # Generate HTML dashboard from JSON report
     try:
@@ -175,15 +178,16 @@ def pytest_sessionfinish(session, exitstatus):
     except Exception as e:
         print(f"❌ Failed to generate dashboard: {e}")
         import traceback
+
         traceback.print_exc()
 
-    print(f"\n{'='*60}")
+    print(f"\n{'=' * 60}")
     print(f"📁 All reports saved:")
     print(f"   JSON:      {json_file}")
     print(f"   Dashboard: {html_file}")
-    if paths['coverage_html'].exists():
+    if paths["coverage_html"].exists():
         print(f"   Coverage:  {paths['coverage_html']}/index.html")
-    print(f"{'='*60}\n")
+    print(f"{'=' * 60}\n")
 
 
 def _generate_html_dashboard(json_file: Path, html_file: Path, scope: str):
@@ -373,19 +377,25 @@ def _generate_failures_html(data: dict) -> str:
             <div class="test-command">
                 <span class="command-label">Run this test:</span>
                 <code class="command-text" id="cmd-{idx}">{pytest_command}</code>
-                <button class="copy-btn" onclick="copyCommand('cmd-{idx}', this)" title="Copy command">
+                <button class="copy-btn" onclick="copyCommand('cmd-{
+            idx
+        }', this)" title="Copy command">
                     📋 Copy
                 </button>
             </div>
 
             <div class="error-container">
                 <div class="error error-preview" id="preview-{idx}">{error_preview}</div>
-                {"" if not show_expand else f'''
+                {
+            ""
+            if not show_expand
+            else f'''
                 <div class="error error-full" id="full-{idx}" style="display: none;">{error_msg}</div>
                 <button class="expand-btn" onclick="toggleError({idx})" id="btn-{idx}">
                     ▼ Show full error
                 </button>
-                '''}
+                '''
+        }
             </div>
         </div>
         """
@@ -393,5 +403,5 @@ def _generate_failures_html(data: dict) -> str:
     if len(failures) > 50:
         html += f'<p style="margin-top: 20px; color: #666;">Showing first 50 of {len(failures)} failures</p>'
 
-    html += '</div>'
+    html += "</div>"
     return html

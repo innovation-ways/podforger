@@ -39,21 +39,13 @@ async def test_podcast(session, test_user, factory):
     Uses TestDataFactory which does NOT create content_areas,
     avoiding FK constraint errors.
     """
-    return await factory.create_podcast(
-        session,
-        user=test_user,
-        title="Model Test Podcast"
-    )
+    return await factory.create_podcast(session, user=test_user, title="Model Test Podcast")
 
 
 @pytest_asyncio.fixture
 async def test_episode(session, test_podcast, factory):
     """Create test episode for model integration tests."""
-    return await factory.create_episode(
-        session,
-        podcast=test_podcast,
-        title="Model Test Episode"
-    )
+    return await factory.create_episode(session, podcast=test_podcast, title="Model Test Episode")
 
 
 @pytest_asyncio.fixture

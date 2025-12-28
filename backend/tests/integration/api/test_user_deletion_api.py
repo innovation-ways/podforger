@@ -3,6 +3,7 @@ Integration tests for User Deletion API (F092).
 
 Tests complete HTTP workflows for user account deletion.
 """
+
 import json
 import pytest
 from httpx import AsyncClient
@@ -22,7 +23,7 @@ async def delete_with_body(client: AsyncClient, url: str, headers: dict, body: d
         "DELETE",
         url,
         headers={**headers, "Content-Type": "application/json"},
-        content=json.dumps(body)
+        content=json.dumps(body),
     )
 
 
@@ -41,13 +42,12 @@ class TestUserDeletionAPI:
         from app.auth.password import hash_password
 
         user = await factory.create_user(
-            session,
-            email="deletetest@example.com",
-            hashed_password=hash_password("SecurePass123!")
+            session, email="deletetest@example.com", hashed_password=hash_password("SecurePass123!")
         )
 
         # Create a token for this user
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -55,7 +55,7 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "SecurePass123!"}
+            {"password": "SecurePass123!"},
         )
 
         assert response.status_code == 200
@@ -76,12 +76,11 @@ class TestUserDeletionAPI:
         from app.auth.password import hash_password
 
         user = await factory.create_user(
-            session,
-            email="wrongpass@example.com",
-            hashed_password=hash_password("CorrectPass123!")
+            session, email="wrongpass@example.com", hashed_password=hash_password("CorrectPass123!")
         )
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -89,7 +88,7 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "WrongPass123!"}
+            {"password": "WrongPass123!"},
         )
 
         assert response.status_code == 403
@@ -99,10 +98,7 @@ class TestUserDeletionAPI:
     async def test_delete_account_requires_auth(self, client: AsyncClient):
         """Test that account deletion requires authentication."""
         response = await delete_with_body(
-            client,
-            "/api/v1/users/me/account",
-            {},
-            {"password": "anypassword"}
+            client, "/api/v1/users/me/account", {}, {"password": "anypassword"}
         )
 
         assert response.status_code == 401
@@ -118,20 +114,16 @@ class TestUserDeletionAPI:
         from app.auth.password import hash_password
 
         user = await factory.create_user(
-            session,
-            email="cascade@example.com",
-            hashed_password=hash_password("CascadePass123!")
+            session, email="cascade@example.com", hashed_password=hash_password("CascadePass123!")
         )
 
         podcast = await factory.create_podcast(
-            session,
-            user=user,
-            title="My Podcast",
-            status="active"
+            session, user=user, title="My Podcast", status="active"
         )
         podcast_id = podcast.podcast_id
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -139,16 +131,14 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "CascadePass123!"}
+            {"password": "CascadePass123!"},
         )
 
         assert response.status_code == 200
 
         # Verify podcast is marked as deleted
         await session.refresh(podcast)
-        result = await session.execute(
-            select(Podcast).where(Podcast.podcast_id == podcast_id)
-        )
+        result = await session.execute(select(Podcast).where(Podcast.podcast_id == podcast_id))
         deleted_podcast = result.scalar_one_or_none()
         assert deleted_podcast is not None
         assert deleted_podcast.status == "deleted"
@@ -164,13 +154,12 @@ class TestUserDeletionAPI:
         from app.auth.password import hash_password
 
         user = await factory.create_user(
-            session,
-            email="emailmod@example.com",
-            hashed_password=hash_password("EmailMod123!")
+            session, email="emailmod@example.com", hashed_password=hash_password("EmailMod123!")
         )
         user_id = user.user_id
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -178,7 +167,7 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "EmailMod123!"}
+            {"password": "EmailMod123!"},
         )
 
         assert response.status_code == 200
@@ -186,9 +175,7 @@ class TestUserDeletionAPI:
         # Verify email is modified - need fresh query after commit in API
         # expire_all is synchronous in SQLAlchemy
         session.expire_all()
-        result = await session.execute(
-            select(User).where(User.id == user_id)
-        )
+        result = await session.execute(select(User).where(User.id == user_id))
         deleted_user = result.scalar_one_or_none()
         assert deleted_user is not None
         today = datetime.utcnow().strftime("%y%m%d")
@@ -206,9 +193,7 @@ class TestUserDeletionAPI:
         from app.models.billing import Subscription, SubscriptionPlan
 
         user = await factory.create_user(
-            session,
-            email="activesub@example.com",
-            hashed_password=hash_password("ActiveSub123!")
+            session, email="activesub@example.com", hashed_password=hash_password("ActiveSub123!")
         )
 
         # Create a plan first
@@ -238,6 +223,7 @@ class TestUserDeletionAPI:
         await session.commit()
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -245,7 +231,7 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "ActiveSub123!"}
+            {"password": "ActiveSub123!"},
         )
 
         assert response.status_code == 400
@@ -262,15 +248,14 @@ class TestUserDeletionAPI:
         from app.auth.password import hash_password
 
         user = await factory.create_user(
-            session,
-            email="nologin@example.com",
-            hashed_password=hash_password("NoLogin123!")
+            session, email="nologin@example.com", hashed_password=hash_password("NoLogin123!")
         )
 
         # Commit so API can see the data
         await session.commit()
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -279,13 +264,12 @@ class TestUserDeletionAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "NoLogin123!"}
+            {"password": "NoLogin123!"},
         )
 
         # Try to use the token after deletion (should fail)
         response = await client.get(
-            "/api/v1/users/me",
-            headers={"Authorization": f"Bearer {token}"}
+            "/api/v1/users/me", headers={"Authorization": f"Bearer {token}"}
         )
 
         # Token should be rejected for deleted users
@@ -312,11 +296,7 @@ class TestDeletedUserContentExclusion:
             email="active@example.com",
         )
         active_podcast = await factory.create_podcast(
-            session,
-            user=active_user,
-            title="Active Podcast",
-            is_public=True,
-            status="active"
+            session, user=active_user, title="Active Podcast", is_public=True, status="active"
         )
 
         # Commit so API can see the data
@@ -324,9 +304,7 @@ class TestDeletedUserContentExclusion:
 
         # Create a user who will be deleted with a public podcast
         deleted_user = await factory.create_user(
-            session,
-            email="willbedeleted@example.com",
-            hashed_password=hash_password("Delete123!")
+            session, email="willbedeleted@example.com", hashed_password=hash_password("Delete123!")
         )
 
         # Commit so API can see the data
@@ -336,7 +314,7 @@ class TestDeletedUserContentExclusion:
             user=deleted_user,
             title="Deleted User Podcast",
             is_public=True,
-            status="active"
+            status="active",
         )
 
         # Commit so API can see the data
@@ -344,6 +322,7 @@ class TestDeletedUserContentExclusion:
 
         # Delete the second user
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=deleted_user.user_id)
 
@@ -351,7 +330,7 @@ class TestDeletedUserContentExclusion:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "Delete123!"}
+            {"password": "Delete123!"},
         )
 
         # Fetch public podcasts
@@ -383,9 +362,7 @@ class TestAdminDeletionStatusAPI:
 
         # Create and delete a user
         user = await factory.create_user(
-            session,
-            email="statuscheck@example.com",
-            hashed_password=hash_password("Status123!")
+            session, email="statuscheck@example.com", hashed_password=hash_password("Status123!")
         )
 
         # Commit so API can see the data
@@ -393,6 +370,7 @@ class TestAdminDeletionStatusAPI:
         user_id = user.user_id
 
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.user_id)
 
@@ -401,13 +379,13 @@ class TestAdminDeletionStatusAPI:
             client,
             "/api/v1/users/me/account",
             {"Authorization": f"Bearer {token}"},
-            {"password": "Status123!"}
+            {"password": "Status123!"},
         )
 
         # Admin checks deletion status
         response = await client.get(
             f"/api/v1/admin/users/{user_id}/deletion-status",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -429,7 +407,7 @@ class TestAdminDeletionStatusAPI:
         """Test that non-admin cannot access deletion status endpoint."""
         response = await client.get(
             "/api/v1/admin/users/123/deletion-status",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 403
@@ -443,7 +421,7 @@ class TestAdminDeletionStatusAPI:
         """Test deletion status for non-existent user."""
         response = await client.get(
             "/api/v1/admin/users/99999/deletion-status",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 404

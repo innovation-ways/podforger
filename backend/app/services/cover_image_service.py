@@ -32,7 +32,7 @@ class ImageTooLargeError(Exception):
 class CoverImageService:
     """Service for cover image operations"""
 
-    def __init__(self):
+    def __init__(self) -> None:
         pass
 
     async def validate_cover_image(
@@ -69,7 +69,7 @@ class CoverImageService:
             img = Image.open(io.BytesIO(image_bytes))
             img.verify()  # Verify it's a valid image
         except Exception as e:
-            raise InvalidImageError(f"Image appears to be corrupted or invalid: {str(e)}")
+            raise InvalidImageError(f"Image appears to be corrupted or invalid: {str(e)}") from e
 
         # Check minimum dimensions
         try:
@@ -83,7 +83,7 @@ class CoverImageService:
         except InvalidImageError:
             raise
         except Exception as e:
-            raise InvalidImageError(f"Could not read image dimensions: {str(e)}")
+            raise InvalidImageError(f"Could not read image dimensions: {str(e)}") from e
 
 
 def encode_image_to_base64(image_bytes: bytes, content_type: str) -> str:
@@ -129,7 +129,7 @@ def decode_base64_image(data_url: str) -> tuple[bytes, str]:
 
         return image_bytes, content_type
     except Exception as e:
-        raise ValueError(f"Failed to decode data URL: {str(e)}")
+        raise ValueError(f"Failed to decode data URL: {str(e)}") from e
 
 
 def generate_placeholder_image() -> tuple[bytes, str]:

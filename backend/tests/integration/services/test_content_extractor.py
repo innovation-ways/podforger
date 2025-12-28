@@ -18,10 +18,7 @@ class TestContentExtractor:
     @pytest.fixture
     def extractor(self) -> ContentExtractor:
         """Create ContentExtractor instance."""
-        return ContentExtractor(
-            min_content_length=200,
-            target_word_count=1500
-        )
+        return ContentExtractor(min_content_length=200, target_word_count=1500)
 
     @pytest.fixture
     def sample_html(self) -> str:
@@ -108,6 +105,7 @@ class TestContentExtractor:
         """Test that URL is validated for SSRF protection."""
         with patch("app.services.content_extractor.validate_url_safe") as mock_validate:
             from app.services.security.url_validator import SSRFValidationError
+
             mock_validate.side_effect = SSRFValidationError("Invalid URL")
 
             with pytest.raises(SSRFValidationError):
@@ -123,6 +121,7 @@ class TestContentExtractor:
 
         # Make goto raise timeout
         from playwright.async_api import TimeoutError as PlaywrightTimeout
+
         mock_page.goto.side_effect = PlaywrightTimeout("Timeout")
 
         with patch("app.services.content_extractor.async_playwright") as mock_playwright:
@@ -192,10 +191,7 @@ class TestContentExtractor:
 
     async def test_extractor_configuration(self):
         """Test extractor accepts configuration parameters."""
-        extractor = ContentExtractor(
-            min_content_length=500,
-            target_word_count=2000
-        )
+        extractor = ContentExtractor(min_content_length=500, target_word_count=2000)
 
         assert extractor.min_content_length == 500
         assert extractor.target_word_count == 2000

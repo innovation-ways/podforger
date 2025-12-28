@@ -86,9 +86,7 @@ class TestLLMConfigAPIWorkflow:
         assert response.json()["is_active"] is False
 
     @pytest.mark.asyncio
-    async def test_get_configs_by_context(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_get_configs_by_context(self, client: AsyncClient, admin_token: str):
         """Test retrieving configs by usage context"""
         # Create configs for classification
         await client.post(
@@ -127,9 +125,7 @@ class TestLLMConfigAPIWorkflow:
         assert items[1]["priority"] == 2
 
     @pytest.mark.asyncio
-    async def test_get_default_for_context(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_get_default_for_context(self, client: AsyncClient, admin_token: str):
         """Test retrieving default config for context"""
         # Create default config
         response = await client.post(
@@ -176,9 +172,7 @@ class TestLLMConfigAPIWorkflow:
         assert response.status_code == 200
         data = response.json()
         assert all(item["provider_name"] == "openai" for item in data["items"])
-        assert all(
-            item["usage_context"] == "classification" for item in data["items"]
-        )
+        assert all(item["usage_context"] == "classification" for item in data["items"])
 
     @pytest.mark.asyncio
     async def test_pagination(self, client: AsyncClient, admin_token: str):
@@ -216,9 +210,7 @@ class TestLLMConfigAPIWorkflow:
         assert page2_data["page"] == 2
 
     @pytest.mark.asyncio
-    async def test_duplicate_default_validation(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_duplicate_default_validation(self, client: AsyncClient, admin_token: str):
         """Test that duplicate default for same context is rejected"""
         # Create first default
         await client.post(

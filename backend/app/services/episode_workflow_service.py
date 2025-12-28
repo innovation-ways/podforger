@@ -5,6 +5,7 @@ Orchestrates complete episode generation workflow from topic discovery to script
 """
 
 from datetime import datetime
+from typing import cast
 
 import structlog
 from sqlalchemy import and_, select
@@ -12,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
-from app.models.episode import Episode, EpisodeSegment
+from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.podcast import Podcast
 from app.models.rss import RSSArticle
 from app.models.topic import EpisodeTopic, Topic
@@ -73,9 +74,7 @@ class EpisodeWorkflowService:
             logger.info("Articles selected", episode_id=episode_id, count=len(articles))
 
             # Step 2: Discover topics
-            topics = await self._discover_and_assign_topics(
-                episode, articles, target_topic_count
-            )
+            topics = await self._discover_and_assign_topics(episode, articles, target_topic_count)
             logger.info("Topics discovered", episode_id=episode_id, count=len(topics))
 
             # Update status
@@ -93,24 +92,24 @@ class EpisodeWorkflowService:
 
             logger.info("Complete episode generation finished", episode_id=episode_id)
 
-            return episode
+            return cast(Episode, episode)
 
         except Exception as e:
             logger.error("Episode generation failed", episode_id=episode_id, error=str(e))
             # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
             from app.services.episode_service import EpisodeService
+
             episode_service = EpisodeService(self.db)
             try:
                 await episode_service.transition_state(
-                    episode_id=episode_id,
-                    new_state=EpisodeStatus.FAILED.value
+                    episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                 )
             except Exception as transition_error:
                 # If transition fails, fall back to direct update
                 logger.warning(
                     "transition_state_failed_fallback_to_direct",
                     episode_id=episode_id,
-                    error=str(transition_error)
+                    error=str(transition_error),
                 )
                 episode.status = "failed"
                 await self.db.commit()
@@ -208,46 +207,81 @@ class EpisodeWorkflowService:
             # Format A uses: intro, news, topics, outro with included/targetMinutes
             # Format B uses: introSegment, newsSegment, topicSegments, outroSegment with enabled/targetDuration
             is_format_a = any(key in segments for key in ["intro", "news", "topics", "outro"])
-            is_format_b = any(key in segments for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"])
+            is_format_b = any(
+                key in segments
+                for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"]
+            )
 
             if is_format_a:
                 # Format A (Database/API): {"segments": {"intro": {"included": bool, "targetMinutes": int}}}
                 config = {
                     "intro": {
-                        "enabled": segments.get("intro", {}).get("included", defaults["intro"]["enabled"]),
-                        "targetDuration": segments.get("intro", {}).get("targetMinutes", defaults["intro"]["targetDuration"]),
+                        "enabled": segments.get("intro", {}).get(
+                            "included", defaults["intro"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("intro", {}).get(
+                            "targetMinutes", defaults["intro"]["targetDuration"]
+                        ),
                     },
                     "news": {
-                        "enabled": segments.get("news", {}).get("included", defaults["news"]["enabled"]),
-                        "targetDuration": segments.get("news", {}).get("targetMinutes", defaults["news"]["targetDuration"]),
+                        "enabled": segments.get("news", {}).get(
+                            "included", defaults["news"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("news", {}).get(
+                            "targetMinutes", defaults["news"]["targetDuration"]
+                        ),
                     },
                     "topics": {
-                        "enabled": segments.get("topics", {}).get("included", True),  # Topics always required if included
-                        "targetDuration": segments.get("topics", {}).get("targetMinutes", defaults["topics"]["targetDuration"]),
+                        "enabled": segments.get("topics", {}).get(
+                            "included", True
+                        ),  # Topics always required if included
+                        "targetDuration": segments.get("topics", {}).get(
+                            "targetMinutes", defaults["topics"]["targetDuration"]
+                        ),
                     },
                     "outro": {
-                        "enabled": segments.get("outro", {}).get("included", defaults["outro"]["enabled"]),
-                        "targetDuration": segments.get("outro", {}).get("targetMinutes", defaults["outro"]["targetDuration"]),
+                        "enabled": segments.get("outro", {}).get(
+                            "included", defaults["outro"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("outro", {}).get(
+                            "targetMinutes", defaults["outro"]["targetDuration"]
+                        ),
                     },
                 }
             elif is_format_b:
                 # Format B (Frontend): {"segments": {"introSegment": {"enabled": bool, "targetDuration": int}}}
                 config = {
                     "intro": {
-                        "enabled": segments.get("introSegment", {}).get("enabled", defaults["intro"]["enabled"]),
-                        "targetDuration": segments.get("introSegment", {}).get("targetDuration", defaults["intro"]["targetDuration"]),
+                        "enabled": segments.get("introSegment", {}).get(
+                            "enabled", defaults["intro"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("introSegment", {}).get(
+                            "targetDuration", defaults["intro"]["targetDuration"]
+                        ),
                     },
                     "news": {
-                        "enabled": segments.get("newsSegment", {}).get("enabled", defaults["news"]["enabled"]),
-                        "targetDuration": segments.get("newsSegment", {}).get("targetDuration", defaults["news"]["targetDuration"]),
+                        "enabled": segments.get("newsSegment", {}).get(
+                            "enabled", defaults["news"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("newsSegment", {}).get(
+                            "targetDuration", defaults["news"]["targetDuration"]
+                        ),
                     },
                     "topics": {
                         "enabled": True,  # Topics always required
-                        "targetDuration": segments.get("topicSegments", [{}])[0].get("targetDuration", defaults["topics"]["targetDuration"]) if segments.get("topicSegments") else defaults["topics"]["targetDuration"],
+                        "targetDuration": segments.get("topicSegments", [{}])[0].get(
+                            "targetDuration", defaults["topics"]["targetDuration"]
+                        )
+                        if segments.get("topicSegments")
+                        else defaults["topics"]["targetDuration"],
                     },
                     "outro": {
-                        "enabled": segments.get("outroSegment", {}).get("enabled", defaults["outro"]["enabled"]),
-                        "targetDuration": segments.get("outroSegment", {}).get("targetDuration", defaults["outro"]["targetDuration"]),
+                        "enabled": segments.get("outroSegment", {}).get(
+                            "enabled", defaults["outro"]["enabled"]
+                        ),
+                        "targetDuration": segments.get("outroSegment", {}).get(
+                            "targetDuration", defaults["outro"]["targetDuration"]
+                        ),
                     },
                 }
             else:
@@ -262,19 +296,30 @@ class EpisodeWorkflowService:
             # Legacy structure: {"includeIntro": bool, "includeNews": bool, ...}
             config = {
                 "intro": {
-                    "enabled": segment_mix.get("includeIntro", segment_mix.get("include_intro", defaults["intro"]["enabled"])),
+                    "enabled": segment_mix.get(
+                        "includeIntro",
+                        segment_mix.get("include_intro", defaults["intro"]["enabled"]),
+                    ),
                     "targetDuration": defaults["intro"]["targetDuration"],
                 },
                 "news": {
-                    "enabled": segment_mix.get("includeNews", segment_mix.get("include_news", defaults["news"]["enabled"])),
+                    "enabled": segment_mix.get(
+                        "includeNews", segment_mix.get("include_news", defaults["news"]["enabled"])
+                    ),
                     "targetDuration": defaults["news"]["targetDuration"],
                 },
                 "topics": {
-                    "enabled": segment_mix.get("includeTopics", segment_mix.get("include_topics", defaults["topics"]["enabled"])),
+                    "enabled": segment_mix.get(
+                        "includeTopics",
+                        segment_mix.get("include_topics", defaults["topics"]["enabled"]),
+                    ),
                     "targetDuration": defaults["topics"]["targetDuration"],
                 },
                 "outro": {
-                    "enabled": segment_mix.get("includeOutro", segment_mix.get("include_outro", defaults["outro"]["enabled"])),
+                    "enabled": segment_mix.get(
+                        "includeOutro",
+                        segment_mix.get("include_outro", defaults["outro"]["enabled"]),
+                    ),
                     "targetDuration": defaults["outro"]["targetDuration"],
                 },
             }
@@ -325,7 +370,7 @@ class EpisodeWorkflowService:
         # 1. Intro (if enabled)
         if segment_config["intro"]["enabled"]:
             intro_casters = await self.caster_service.match_casters_to_segment(
-                podcast_id=episode.podcast_id, segment_type="intro"
+                podcast_id=episode.podcast_id, segment_type=SegmentType.INTRO
             )
             intro = await self.script_service.generate_intro_segment(
                 episode_id=episode.episode_id, casters=intro_casters or all_casters
@@ -335,7 +380,7 @@ class EpisodeWorkflowService:
         # 2. News segment (if enabled and enough articles)
         if segment_config["news"]["enabled"] and len(articles) >= 3:
             news_casters = await self.caster_service.match_casters_to_segment(
-                podcast_id=episode.podcast_id, segment_type="news"
+                podcast_id=episode.podcast_id, segment_type=SegmentType.NEWS
             )
             news = await self.script_service.generate_news_segment(
                 episode_id=episode.episode_id,
@@ -382,7 +427,7 @@ class EpisodeWorkflowService:
 
             for i, topic in enumerate(topics):
                 topic_casters = await self.caster_service.match_casters_to_segment(
-                    podcast_id=episode.podcast_id, segment_type="topic", topic=topic
+                    podcast_id=episode.podcast_id, segment_type=SegmentType.TOPIC, topic=topic
                 )
 
                 # Get articles related to this topic
@@ -418,7 +463,7 @@ class EpisodeWorkflowService:
         # 4. Outro (if enabled)
         if segment_config["outro"]["enabled"]:
             outro_casters = await self.caster_service.match_casters_to_segment(
-                podcast_id=episode.podcast_id, segment_type="outro"
+                podcast_id=episode.podcast_id, segment_type=SegmentType.OUTRO
             )
             outro = await self.script_service.generate_outro_segment(
                 episode_id=episode.episode_id, casters=outro_casters or all_casters
@@ -429,9 +474,7 @@ class EpisodeWorkflowService:
 
         return segments
 
-    async def generate_scripts_for_existing_episode(
-        self, episode_id: int
-    ) -> Episode:
+    async def generate_scripts_for_existing_episode(self, episode_id: int) -> Episode:
         """
         Generate scripts for episode that already has topics assigned.
 
@@ -491,27 +534,27 @@ class EpisodeWorkflowService:
             logger.info(
                 "Scripts generated for existing episode",
                 episode_id=episode_id,
-                segment_count=len(segments)
+                segment_count=len(segments),
             )
 
-            return episode
+            return cast(Episode, episode)
 
         except Exception as e:
             logger.error("Script generation failed", episode_id=episode_id, error=str(e))
             # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
             from app.services.episode_service import EpisodeService
+
             episode_service = EpisodeService(self.db)
             try:
                 await episode_service.transition_state(
-                    episode_id=episode_id,
-                    new_state=EpisodeStatus.FAILED.value
+                    episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                 )
             except Exception as transition_error:
                 # If transition fails, fall back to direct update
                 logger.warning(
                     "transition_state_failed_fallback_to_direct",
                     episode_id=episode_id,
-                    error=str(transition_error)
+                    error=str(transition_error),
                 )
                 episode.status = "failed"
                 await self.db.commit()
@@ -539,9 +582,7 @@ class EpisodeWorkflowService:
             raise ValueError(f"Episode {episode_id} not found")
 
         # Delete existing segments
-        await self.db.execute(
-            select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
-        )
+        await self.db.execute(select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id))
         # Would delete here in real implementation
 
         if regenerate_topics:
@@ -570,7 +611,7 @@ class EpisodeWorkflowService:
         episode.status = "writing_script"
         await self.db.commit()
 
-        segments = await self._generate_all_scripts(episode, list(topics), articles)
+        await self._generate_all_scripts(episode, list(topics), articles)
 
         episode.status = "generating_audio"
         episode.script_generated_at = datetime.utcnow()
@@ -578,4 +619,4 @@ class EpisodeWorkflowService:
 
         logger.info("Episode scripts regenerated", episode_id=episode_id)
 
-        return episode
+        return cast(Episode, episode)

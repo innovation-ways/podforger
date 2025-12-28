@@ -30,9 +30,7 @@ class TestVoiceFileService:
         with patch("app.services.voice_file_service.boto3") as mock_boto:
             mock_boto.client.return_value = mock_s3_client
             service = VoiceFileService(
-                s3_bucket="test-bucket",
-                s3_prefix="voices/",
-                max_file_size_mb=10.0
+                s3_bucket="test-bucket", s3_prefix="voices/", max_file_size_mb=10.0
             )
             # Replace s3_client with our mock after init
             service.s3_client = mock_s3_client
@@ -45,9 +43,7 @@ class TestVoiceFileService:
         wav_content = b"RIFF" + b"\x00" * 1020
         file_obj = BytesIO(wav_content)
         return UploadFile(
-            filename="voice.wav",
-            file=file_obj,
-            headers={"content-type": "audio/wav"}
+            filename="voice.wav", file=file_obj, headers={"content-type": "audio/wav"}
         )
 
     @pytest.fixture
@@ -57,9 +53,7 @@ class TestVoiceFileService:
         large_content = b"RIFF" + b"\x00" * (15 * 1024 * 1024)
         file_obj = BytesIO(large_content)
         return UploadFile(
-            filename="large.wav",
-            file=file_obj,
-            headers={"content-type": "audio/wav"}
+            filename="large.wav", file=file_obj, headers={"content-type": "audio/wav"}
         )
 
     @pytest.fixture
@@ -68,9 +62,7 @@ class TestVoiceFileService:
         mp3_content = b"ID3" + b"\x00" * 1000
         file_obj = BytesIO(mp3_content)
         return UploadFile(
-            filename="audio.mp3",
-            file=file_obj,
-            headers={"content-type": "audio/mpeg"}
+            filename="audio.mp3", file=file_obj, headers={"content-type": "audio/mpeg"}
         )
 
     # =========================================================================
@@ -114,8 +106,7 @@ class TestVoiceFileService:
         """Test upload handles S3 errors."""
         # Configure S3 to raise ClientError
         mock_s3_client.put_object.side_effect = ClientError(
-            {"Error": {"Code": "AccessDenied", "Message": "Access Denied"}},
-            "PutObject"
+            {"Error": {"Code": "AccessDenied", "Message": "Access Denied"}}, "PutObject"
         )
 
         with pytest.raises(ValueError, match="Failed to upload"):
@@ -154,9 +145,7 @@ class TestVoiceFileService:
             wav_content = b"RIFF" + b"\x00" * 1020
             file_obj = BytesIO(wav_content)
             upload_file = UploadFile(
-                filename="voice.wav",
-                file=file_obj,
-                headers={"content-type": "audio/wav"}
+                filename="voice.wav", file=file_obj, headers={"content-type": "audio/wav"}
             )
 
             filename = await voice_service.upload_voice_file(upload_file, "Test")
@@ -182,18 +171,14 @@ class TestVoiceFileService:
 
         await voice_service.delete_voice_file(filename)
 
-        mock_s3_client.delete_object.assert_called_once_with(
-            Bucket="test-bucket",
-            Key=filename
-        )
+        mock_s3_client.delete_object.assert_called_once_with(Bucket="test-bucket", Key=filename)
 
     async def test_delete_voice_file_s3_error(
         self, voice_service: VoiceFileService, mock_s3_client: MagicMock
     ):
         """Test delete handles S3 errors."""
         mock_s3_client.delete_object.side_effect = ClientError(
-            {"Error": {"Code": "NoSuchKey", "Message": "Key not found"}},
-            "DeleteObject"
+            {"Error": {"Code": "NoSuchKey", "Message": "Key not found"}}, "DeleteObject"
         )
 
         with pytest.raises(ValueError, match="Failed to delete"):
@@ -207,9 +192,7 @@ class TestVoiceFileService:
         """Test service initializes with correct configuration."""
         with patch("app.services.voice_file_service.boto3"):
             service = VoiceFileService(
-                s3_bucket="custom-bucket",
-                s3_prefix="custom-prefix/",
-                max_file_size_mb=5.0
+                s3_bucket="custom-bucket", s3_prefix="custom-prefix/", max_file_size_mb=5.0
             )
 
         assert service.s3_bucket == "custom-bucket"
@@ -247,9 +230,7 @@ class TestVoiceFileService:
         exact_content = b"RIFF" + b"\x00" * (10 * 1024 * 1024 - 4)
         file_obj = BytesIO(exact_content)
         upload_file = UploadFile(
-            filename="exact.wav",
-            file=file_obj,
-            headers={"content-type": "audio/wav"}
+            filename="exact.wav", file=file_obj, headers={"content-type": "audio/wav"}
         )
 
         # Should succeed (at limit, not over)

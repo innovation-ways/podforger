@@ -21,6 +21,7 @@ from app.models.user import User
 # Test Fixtures
 # ============================================================================
 
+
 @pytest.fixture
 def mock_db_session():
     """Create a mock database session for unit tests."""
@@ -71,6 +72,7 @@ def sample_user_podcast_data():
 # ============================================================================
 # Helper Functions
 # ============================================================================
+
 
 def create_mock_podcast(**kwargs):
     """Create a mock Podcast object."""
@@ -144,6 +146,7 @@ def create_mock_episode(**kwargs):
 # Test: get_user_podcasts
 # ============================================================================
 
+
 class TestGetUserPodcasts:
     """Test suite for get_user_podcasts method."""
 
@@ -171,9 +174,7 @@ class TestGetUserPodcasts:
         mock_db_session.execute.side_effect = [count_result, data_result]
 
         # Act
-        result = await user_podcast_service.get_user_podcasts(
-            user_id=1, limit=20, offset=0
-        )
+        result = await user_podcast_service.get_user_podcasts(user_id=1, limit=20, offset=0)
 
         # Assert
         assert "items" in result
@@ -202,18 +203,14 @@ class TestGetUserPodcasts:
         mock_db_session.execute.side_effect = [count_result, data_result]
 
         # Act
-        result = await user_podcast_service.get_user_podcasts(
-            user_id=1, limit=5, offset=3
-        )
+        result = await user_podcast_service.get_user_podcasts(user_id=1, limit=5, offset=3)
 
         # Assert
         assert result["total"] == 10
         assert len(result["items"]) == 1
 
     @pytest.mark.asyncio
-    async def test_get_user_podcasts_empty_result(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_get_user_podcasts_empty_result(self, user_podcast_service, mock_db_session):
         """Should return empty list when user has no podcasts."""
         # Arrange
         count_result = Mock()  # scalar_one is NOT async
@@ -236,6 +233,7 @@ class TestGetUserPodcasts:
 # Test: get_user_podcast
 # ============================================================================
 
+
 class TestGetUserPodcast:
     """Test suite for get_user_podcast method."""
 
@@ -252,9 +250,7 @@ class TestGetUserPodcast:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.get_user_podcast(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.get_user_podcast(user_id=1, podcast_id=1)
 
         # Assert
         assert result is not None
@@ -275,9 +271,7 @@ class TestGetUserPodcast:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.get_user_podcast(
-            user_id=1, podcast_id=999
-        )
+        result = await user_podcast_service.get_user_podcast(user_id=1, podcast_id=999)
 
         # Assert
         assert result is None
@@ -286,6 +280,7 @@ class TestGetUserPodcast:
 # ============================================================================
 # Test: set_podcast_privacy
 # ============================================================================
+
 
 class TestSetPodcastPrivacy:
     """Test suite for set_podcast_privacy method."""
@@ -337,9 +332,7 @@ class TestSetPodcastPrivacy:
 
         # Act & Assert
         with pytest.raises(ValueError, match="owner permission required"):
-            await user_podcast_service.set_podcast_privacy(
-                user_id=2, podcast_id=1, is_public=True
-            )
+            await user_podcast_service.set_podcast_privacy(user_id=2, podcast_id=1, is_public=True)
 
     @pytest.mark.asyncio
     async def test_set_podcast_privacy_no_access_raises_error(
@@ -362,13 +355,12 @@ class TestSetPodcastPrivacy:
 # Test: add_collaborator
 # ============================================================================
 
+
 class TestAddCollaborator:
     """Test suite for add_collaborator method."""
 
     @pytest.mark.asyncio
-    async def test_add_collaborator_owner_can_add(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_add_collaborator_owner_can_add(self, user_podcast_service, mock_db_session):
         """Should allow owner to add collaborator."""
         # Arrange
         owner_check = create_mock_user_podcast(role="owner")
@@ -429,6 +421,7 @@ class TestAddCollaborator:
 # ============================================================================
 # Test: remove_collaborator
 # ============================================================================
+
 
 class TestRemoveCollaborator:
     """Test suite for remove_collaborator method."""
@@ -506,13 +499,12 @@ class TestRemoveCollaborator:
 # Test: list_collaborators
 # ============================================================================
 
+
 class TestListCollaborators:
     """Test suite for list_collaborators method."""
 
     @pytest.mark.asyncio
-    async def test_list_collaborators_returns_all(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_list_collaborators_returns_all(self, user_podcast_service, mock_db_session):
         """Should return all collaborators for a podcast."""
         # Arrange
         user_podcast1 = create_mock_user_podcast(user_id=1, role="owner")
@@ -534,9 +526,7 @@ class TestListCollaborators:
         mock_db_session.execute.side_effect = [access_result, collab_result]
 
         # Act
-        result = await user_podcast_service.list_collaborators(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.list_collaborators(user_id=1, podcast_id=1)
 
         # Assert
         assert len(result) == 3
@@ -556,14 +546,13 @@ class TestListCollaborators:
 
         # Act & Assert
         with pytest.raises(ValueError, match="access denied"):
-            await user_podcast_service.list_collaborators(
-                user_id=999, podcast_id=1
-            )
+            await user_podcast_service.list_collaborators(user_id=999, podcast_id=1)
 
 
 # ============================================================================
 # Test: update_collaborator_role
 # ============================================================================
+
 
 class TestUpdateCollaboratorRole:
     """Test suite for update_collaborator_role method."""
@@ -637,6 +626,7 @@ class TestUpdateCollaboratorRole:
 # Test: get_podcast_stats
 # ============================================================================
 
+
 class TestGetPodcastStats:
     """Test suite for get_podcast_stats method."""
 
@@ -672,9 +662,7 @@ class TestGetPodcastStats:
         ]
 
         # Act
-        result = await user_podcast_service.get_podcast_stats(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.get_podcast_stats(user_id=1, podcast_id=1)
 
         # Assert
         assert result["episode_count"] == 10
@@ -694,14 +682,10 @@ class TestGetPodcastStats:
 
         # Act & Assert
         with pytest.raises(ValueError, match="access denied"):
-            await user_podcast_service.get_podcast_stats(
-                user_id=999, podcast_id=1
-            )
+            await user_podcast_service.get_podcast_stats(user_id=999, podcast_id=1)
 
     @pytest.mark.asyncio
-    async def test_get_podcast_stats_no_episodes(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_get_podcast_stats_no_episodes(self, user_podcast_service, mock_db_session):
         """Should handle podcast with no episodes."""
         # Arrange
         user_podcast = create_mock_user_podcast(user_id=1, role="owner")
@@ -726,9 +710,7 @@ class TestGetPodcastStats:
         ]
 
         # Act
-        result = await user_podcast_service.get_podcast_stats(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.get_podcast_stats(user_id=1, podcast_id=1)
 
         # Assert
         assert result["episode_count"] == 0
@@ -740,13 +722,12 @@ class TestGetPodcastStats:
 # Test: get_user_dashboard
 # ============================================================================
 
+
 class TestGetUserDashboard:
     """Test suite for get_user_dashboard method."""
 
     @pytest.mark.asyncio
-    async def test_get_user_dashboard_returns_summary(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_get_user_dashboard_returns_summary(self, user_podcast_service, mock_db_session):
         """Should return user dashboard summary."""
         # Arrange
         # Mock total podcasts
@@ -787,9 +768,7 @@ class TestGetUserDashboard:
         assert result["recent_episodes"][0]["title"] == "Episode 1"
 
     @pytest.mark.asyncio
-    async def test_get_user_dashboard_empty_account(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_get_user_dashboard_empty_account(self, user_podcast_service, mock_db_session):
         """Should handle user with no podcasts."""
         # Arrange
         total_result = Mock()  # scalar_one is NOT async
@@ -824,6 +803,7 @@ class TestGetUserDashboard:
 # ============================================================================
 # Test: add_user_to_podcast
 # ============================================================================
+
 
 class TestAddUserToPodcast:
     """Test suite for add_user_to_podcast method."""
@@ -889,6 +869,7 @@ class TestAddUserToPodcast:
 # Test: remove_user_from_podcast
 # ============================================================================
 
+
 class TestRemoveUserFromPodcast:
     """Test suite for remove_user_from_podcast method."""
 
@@ -905,9 +886,7 @@ class TestRemoveUserFromPodcast:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.remove_user_from_podcast(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.remove_user_from_podcast(user_id=1, podcast_id=1)
 
         # Assert
         assert result is True
@@ -925,9 +904,7 @@ class TestRemoveUserFromPodcast:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.remove_user_from_podcast(
-            user_id=999, podcast_id=1
-        )
+        result = await user_podcast_service.remove_user_from_podcast(user_id=999, podcast_id=1)
 
         # Assert
         assert result is False
@@ -938,13 +915,12 @@ class TestRemoveUserFromPodcast:
 # Test: get_user_role
 # ============================================================================
 
+
 class TestGetUserRole:
     """Test suite for get_user_role method."""
 
     @pytest.mark.asyncio
-    async def test_get_user_role_returns_role(
-        self, user_podcast_service, mock_db_session
-    ):
+    async def test_get_user_role_returns_role(self, user_podcast_service, mock_db_session):
         """Should return user's role for podcast."""
         # Arrange
         result_mock = Mock()  # one_or_none and scalar methods are NOT async
@@ -952,9 +928,7 @@ class TestGetUserRole:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.get_user_role(
-            user_id=1, podcast_id=1
-        )
+        result = await user_podcast_service.get_user_role(user_id=1, podcast_id=1)
 
         # Assert
         assert result == "owner"
@@ -970,9 +944,7 @@ class TestGetUserRole:
         mock_db_session.execute.return_value = result_mock
 
         # Act
-        result = await user_podcast_service.get_user_role(
-            user_id=999, podcast_id=1
-        )
+        result = await user_podcast_service.get_user_role(user_id=999, podcast_id=1)
 
         # Assert
         assert result is None
@@ -981,6 +953,7 @@ class TestGetUserRole:
 # ============================================================================
 # Test: Service Constants
 # ============================================================================
+
 
 class TestServiceConstants:
     """Test suite for service class constants."""

@@ -8,7 +8,6 @@ The generate_audio method raises NotImplementedError - use async job methods ins
 import io
 import wave
 from collections.abc import Callable
-from typing import Optional
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession

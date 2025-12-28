@@ -126,9 +126,7 @@ class TestGrantMonthlyQuotaIntegration:
 
         # Query to verify
         result = await db_session.execute(
-            select(UsageRecord).where(
-                UsageRecord.user_id == user.user_id
-            )
+            select(UsageRecord).where(UsageRecord.user_id == user.user_id)
         )
         records = result.scalars().all()
 

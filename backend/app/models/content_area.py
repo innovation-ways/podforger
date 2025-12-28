@@ -35,33 +35,22 @@ class ContentArea(Base):
     is_active = Column(Boolean, default=True)
 
     # Timestamps
-    created_at = Column(
-        TIMESTAMP(timezone=True),
-        server_default=func.now()
-    )
-    updated_at = Column(
-        TIMESTAMP(timezone=True),
-        server_default=func.now(),
-        onupdate=func.now()
-    )
+    created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
+    updated_at = Column(TIMESTAMP(timezone=True), server_default=func.now(), onupdate=func.now())
 
     # Relationships
     podcasts = relationship(
-        "Podcast",
-        secondary="podcast_content_areas",
-        back_populates="content_areas"
+        "Podcast", secondary="podcast_content_areas", back_populates="content_areas"
     )
     rss_sources = relationship(
-        "RSSSource",
-        secondary="content_area_rss_sources",
-        back_populates="content_areas"
+        "RSSSource", secondary="content_area_rss_sources", back_populates="content_areas"
     )
     caster_refs = relationship(
         "CasterRef",
         back_populates="content_area",
         foreign_keys="CasterRef.content_area_slug",
         primaryjoin="ContentArea.slug == foreign(CasterRef.content_area_slug)",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
 
     def __repr__(self) -> str:
@@ -74,12 +63,16 @@ class PodcastContentArea(Base):
     __tablename__ = "podcast_content_areas"
 
     podcast_content_area_id = Column(Integer, primary_key=True, autoincrement=True)
-    podcast_id = Column(Integer, sa.ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=False)
-    content_area_id = Column(Integer, sa.ForeignKey("content_areas.content_area_id", ondelete="CASCADE"), nullable=False)
+    podcast_id = Column(
+        Integer, sa.ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=False
+    )
+    content_area_id = Column(
+        Integer, sa.ForeignKey("content_areas.content_area_id", ondelete="CASCADE"), nullable=False
+    )
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     __table_args__ = (
-        sa.UniqueConstraint('podcast_id', 'content_area_id', name='uq_podcast_content_area'),
+        sa.UniqueConstraint("podcast_id", "content_area_id", name="uq_podcast_content_area"),
     )
 
 
@@ -89,10 +82,14 @@ class ContentAreaRSSSource(Base):
     __tablename__ = "content_area_rss_sources"
 
     content_area_rss_source_id = Column(Integer, primary_key=True, autoincrement=True)
-    content_area_id = Column(Integer, sa.ForeignKey("content_areas.content_area_id", ondelete="CASCADE"), nullable=False)
-    rss_source_id = Column(Integer, sa.ForeignKey("rss_sources.rss_id", ondelete="CASCADE"), nullable=False)
+    content_area_id = Column(
+        Integer, sa.ForeignKey("content_areas.content_area_id", ondelete="CASCADE"), nullable=False
+    )
+    rss_source_id = Column(
+        Integer, sa.ForeignKey("rss_sources.rss_id", ondelete="CASCADE"), nullable=False
+    )
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())
 
     __table_args__ = (
-        sa.UniqueConstraint('content_area_id', 'rss_source_id', name='uq_content_area_rss_source'),
+        sa.UniqueConstraint("content_area_id", "rss_source_id", name="uq_content_area_rss_source"),
     )

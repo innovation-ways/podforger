@@ -376,9 +376,9 @@ class TestValidateValueType:
     def test_validate_json_valid(self, service):
         """Test valid JSON values."""
         service._validate_value_type('{"key": "value"}', "json")
-        service._validate_value_type('[1, 2, 3]', "json")
+        service._validate_value_type("[1, 2, 3]", "json")
         service._validate_value_type('"string"', "json")
-        service._validate_value_type('null', "json")
+        service._validate_value_type("null", "json")
 
     def test_validate_json_invalid(self, service):
         """Test invalid JSON values."""

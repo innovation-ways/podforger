@@ -4,6 +4,7 @@ Audio Streaming Service
 Serves local audio files via HTTP with range request support for seeking.
 """
 
+from collections.abc import AsyncGenerator
 from pathlib import Path
 
 import structlog
@@ -74,9 +75,9 @@ class AudioStreamingService:
                 "path_traversal_detected",
                 file_uri=file_uri,
                 base_path=str(self.base_path),
-                error=str(e)
+                error=str(e),
             )
-            raise ValueError(f"Path traversal detected or invalid path: {file_uri}")
+            raise ValueError(f"Path traversal detected or invalid path: {file_uri}") from e
 
     def _parse_range_header(self, range_header: str, file_size: int) -> tuple[int, int]:
         """
@@ -120,9 +121,7 @@ class AudioStreamingService:
         return start, end
 
     async def stream_audio_file(
-        self,
-        file_uri: str,
-        request: Request | None = None
+        self, file_uri: str, request: Request | None = None
     ) -> StreamingResponse:
         """
         Stream audio file with range request support for seeking.
@@ -142,15 +141,13 @@ class AudioStreamingService:
         except ValueError as e:
             logger.error("invalid_file_uri", file_uri=file_uri, error=str(e))
             raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Invalid file URI: {str(e)}"
-            )
+                status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid file URI: {str(e)}"
+            ) from e
 
         if not file_path.exists():
             logger.warning("audio_file_not_found", file_path=str(file_path))
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="Audio file not found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="Audio file not found"
             )
 
         # Get file info
@@ -169,13 +166,13 @@ class AudioStreamingService:
                     "invalid_range_header",
                     file_path=str(file_path),
                     range_header=range_header,
-                    error=str(e)
+                    error=str(e),
                 )
                 raise HTTPException(
                     status_code=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE,
                     detail=f"Invalid range: {str(e)}",
-                    headers={"Content-Range": f"bytes */{file_size}"}
-                )
+                    headers={"Content-Range": f"bytes */{file_size}"},
+                ) from e
 
             content_length = end - start + 1
 
@@ -184,11 +181,11 @@ class AudioStreamingService:
                 file_path=str(file_path),
                 range=f"{start}-{end}",
                 content_length=content_length,
-                file_size=file_size
+                file_size=file_size,
             )
 
             # Generator function for streaming partial content
-            async def stream_range():
+            async def stream_range() -> AsyncGenerator[bytes, None]:
                 with open(file_path, "rb") as f:
                     f.seek(start)
                     remaining = content_length
@@ -210,8 +207,8 @@ class AudioStreamingService:
                     "Content-Range": f"bytes {start}-{end}/{file_size}",
                     "Content-Length": str(content_length),
                     "Cache-Control": "public, max-age=3600",
-                    "Content-Disposition": f'inline; filename="{file_path.name}"'
-                }
+                    "Content-Disposition": f'inline; filename="{file_path.name}"',
+                },
             )
 
         # No range header - return full file (HTTP 200)
@@ -219,10 +216,10 @@ class AudioStreamingService:
             "streaming_audio_file_full",
             file_path=str(file_path),
             size_bytes=file_size,
-            content_type=content_type
+            content_type=content_type,
         )
 
-        async def stream_full():
+        async def stream_full() -> AsyncGenerator[bytes, None]:
             chunk_size = 64 * 1024  # 64KB chunks
             with open(file_path, "rb") as f:
                 while True:
@@ -239,8 +236,8 @@ class AudioStreamingService:
                 "Accept-Ranges": "bytes",
                 "Content-Length": str(file_size),
                 "Cache-Control": "public, max-age=3600",
-                "Content-Disposition": f'inline; filename="{file_path.name}"'
-            }
+                "Content-Disposition": f'inline; filename="{file_path.name}"',
+            },
         )
 
     def _get_content_type(self, file_path: Path) -> str:
@@ -261,7 +258,7 @@ class AudioStreamingService:
             ".ogg": "audio/ogg",
             ".m4a": "audio/mp4",
             ".aac": "audio/aac",
-            ".flac": "audio/flac"
+            ".flac": "audio/flac",
         }
 
         return content_types.get(extension, "audio/mpeg")  # Default to MP3

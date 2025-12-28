@@ -6,6 +6,7 @@ including token validation, expiration, and edge cases.
 
 Part of F098: Authentication and Security Tests Enhancement
 """
+
 import uuid
 import pytest
 from unittest.mock import patch, AsyncMock
@@ -42,19 +43,19 @@ class TestResendVerificationEmail:
 
         # Create JWT token for unverified user
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.id)
 
         # Mock email service to avoid actual email sending
-        with patch('app.api.routes.auth.BrevoEmailService') as mock_email_service:
+        with patch("app.api.routes.auth.BrevoEmailService") as mock_email_service:
             mock_email_instance = AsyncMock()
             mock_email_service.return_value = mock_email_instance
             mock_email_instance.send_verification_resend_email = AsyncMock()
 
             # Make request
             response = await client.post(
-                "/auth/resend-verification",
-                headers={"Authorization": f"Bearer {token}"}
+                "/auth/resend-verification", headers={"Authorization": f"Bearer {token}"}
             )
 
         # Assert response
@@ -74,7 +75,7 @@ class TestResendVerificationEmail:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.user_id == user.id,
-                EmailVerificationEvent.event_type == "verification_email_resent"
+                EmailVerificationEvent.event_type == "verification_email_resent",
             )
         )
         event = result.scalar_one_or_none()
@@ -82,22 +83,20 @@ class TestResendVerificationEmail:
         assert event.event_status == "success"
 
     @pytest.mark.asyncio
-    async def test_resend_verification_email_already_verified(
-        self, client: AsyncClient, test_user
-    ):
+    async def test_resend_verification_email_already_verified(self, client: AsyncClient, test_user):
         """Already verified user should receive 400 error."""
         # test_user is already verified
         assert test_user.is_verified is True
 
         # Create JWT token
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=test_user.id)
 
         # Make request
         response = await client.post(
-            "/auth/resend-verification",
-            headers={"Authorization": f"Bearer {token}"}
+            "/auth/resend-verification", headers={"Authorization": f"Bearer {token}"}
         )
 
         # Assert error
@@ -126,19 +125,19 @@ class TestResendVerificationEmail:
 
         # Create JWT token
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=user.id)
 
         # Mock rate limiter to return False (rate limit exceeded)
-        with patch('app.api.routes.auth.EmailVerificationRateLimiter') as mock_limiter:
+        with patch("app.api.routes.auth.EmailVerificationRateLimiter") as mock_limiter:
             mock_limiter_instance = AsyncMock()
             mock_limiter.return_value = mock_limiter_instance
             mock_limiter_instance.check_verification_rate_limit = AsyncMock(return_value=False)
 
             # Make request
             response = await client.post(
-                "/auth/resend-verification",
-                headers={"Authorization": f"Bearer {token}"}
+                "/auth/resend-verification", headers={"Authorization": f"Bearer {token}"}
             )
 
         # Assert rate limit error
@@ -146,9 +145,7 @@ class TestResendVerificationEmail:
         assert "rate limit" in response.json()["detail"].lower()
 
     @pytest.mark.asyncio
-    async def test_resend_verification_email_unauthenticated(
-        self, client: AsyncClient
-    ):
+    async def test_resend_verification_email_unauthenticated(self, client: AsyncClient):
         """Should return 401 when user is not authenticated."""
         # Make request without token
         response = await client.post("/auth/resend-verification")
@@ -161,9 +158,7 @@ class TestVerifyEmail:
     """Test suite for verify_email endpoint."""
 
     @pytest.mark.asyncio
-    async def test_verify_email_valid_token(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_verify_email_valid_token(self, client: AsyncClient, session: AsyncSession):
         """Valid token should verify user successfully."""
         # Create unverified user with verification token
         from app.auth.password import hash_password
@@ -183,9 +178,7 @@ class TestVerifyEmail:
         await session.refresh(user)
 
         # Make request
-        response = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response = await client.get(f"/auth/verify-email?token={verification_token}")
 
         # Assert success
         assert response.status_code == 200
@@ -202,23 +195,19 @@ class TestVerifyEmail:
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.user_id == user.id,
                 EmailVerificationEvent.event_type == "verification_completed",
-                EmailVerificationEvent.event_status == "success"
+                EmailVerificationEvent.event_status == "success",
             )
         )
         event = result.scalar_one_or_none()
         assert event is not None
 
     @pytest.mark.asyncio
-    async def test_verify_email_invalid_token(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_verify_email_invalid_token(self, client: AsyncClient, session: AsyncSession):
         """Invalid token should return 400 error."""
         invalid_token = str(uuid.uuid4())
 
         # Make request
-        response = await client.get(
-            f"/auth/verify-email?token={invalid_token}"
-        )
+        response = await client.get(f"/auth/verify-email?token={invalid_token}")
 
         # Assert error - should return 400 for invalid token
         assert response.status_code == 400
@@ -229,9 +218,7 @@ class TestVerifyEmail:
         assert "invalid" in detail or "expired" in detail
 
     @pytest.mark.asyncio
-    async def test_verify_email_already_verified(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_verify_email_already_verified(self, client: AsyncClient, session: AsyncSession):
         """Already verified user should receive graceful message."""
         # Create verified user with verification token
         from app.auth.password import hash_password
@@ -251,9 +238,7 @@ class TestVerifyEmail:
         await session.refresh(user)
 
         # Make request
-        response = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response = await client.get(f"/auth/verify-email?token={verification_token}")
 
         # Assert graceful response
         assert response.status_code == 200
@@ -262,9 +247,7 @@ class TestVerifyEmail:
         assert data["email"] == user.email
 
     @pytest.mark.asyncio
-    async def test_verify_email_token_reuse(
-        self, client: AsyncClient, session: AsyncSession
-    ):
+    async def test_verify_email_token_reuse(self, client: AsyncClient, session: AsyncSession):
         """Token can be clicked multiple times gracefully."""
         # Create unverified user with verification token
         from app.auth.password import hash_password
@@ -284,23 +267,17 @@ class TestVerifyEmail:
         await session.refresh(user)
 
         # First request - should verify
-        response1 = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response1 = await client.get(f"/auth/verify-email?token={verification_token}")
         assert response1.status_code == 200
         assert "verified successfully" in response1.json()["message"].lower()
 
         # Second request - should still succeed (already verified)
-        response2 = await client.get(
-            f"/auth/verify-email?token={verification_token}"
-        )
+        response2 = await client.get(f"/auth/verify-email?token={verification_token}")
         assert response2.status_code == 200
         assert "already verified" in response2.json()["message"].lower()
 
     @pytest.mark.asyncio
-    async def test_verify_email_malformed_token(
-        self, client: AsyncClient
-    ):
+    async def test_verify_email_malformed_token(self, client: AsyncClient):
         """Malformed token should return error response.
 
         Note: The API may return 400, 422 (validation), or 500 (unhandled)
@@ -311,12 +288,11 @@ class TestVerifyEmail:
         malformed_token = "not-a-valid-uuid-format"
 
         try:
-            response = await client.get(
-                f"/auth/verify-email?token={malformed_token}"
-            )
+            response = await client.get(f"/auth/verify-email?token={malformed_token}")
             # Should return an error status (400, 422, or 500)
-            assert response.status_code >= 400, \
+            assert response.status_code >= 400, (
                 f"Expected error status for malformed token, got {response.status_code}"
+            )
         except Exception:
             # If the request itself fails due to server error, that's acceptable
             # The test passes as long as it doesn't silently succeed

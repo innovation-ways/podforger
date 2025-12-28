@@ -74,9 +74,7 @@ class TestEpisodeModel:
     async def test_episode_cost_tracking(self, session, factory):
         """Test episode cost tracking fields."""
         episode = await factory.create_episode(
-            session,
-            episode_number=1,
-            total_cost_usd=Decimal("12.5500")
+            session, episode_number=1, total_cost_usd=Decimal("12.5500")
         )
 
         assert episode.total_cost_usd == Decimal("12.5500")
@@ -88,7 +86,7 @@ class TestEpisodeModel:
             episode_number=1,
             audio_file_path="/audio/episode_1.mp3",
             audio_duration_seconds=1800,
-            audio_file_size_bytes=25000000
+            audio_file_size_bytes=25000000,
         )
 
         assert episode.audio_file_path == "/audio/episode_1.mp3"
@@ -122,10 +120,7 @@ class TestEpisodeSegmentModel:
         """Test creating episode segment."""
         # Create segment with factory (auto-creates episode + podcast + user)
         segment = await factory.create_segment(
-            session,
-            segment_type="intro",
-            segment_order=1,
-            script_text="Welcome to the show!"
+            session, segment_type="intro", segment_order=1, script_text="Welcome to the show!"
         )
 
         assert segment.segment_id is not None
@@ -148,7 +143,7 @@ class TestEpisodeSegmentModel:
                 episode=episode,
                 segment_type=seg_type,
                 segment_order=idx + 1,
-                script_text=f"Content for {seg_type}"
+                script_text=f"Content for {seg_type}",
             )
             assert segment.segment_type == seg_type
 
@@ -159,11 +154,7 @@ class TestEpisodeSegmentModel:
         # Create episode and segment with factory
         episode = await factory.create_episode(session, episode_number=1)
         segment = await factory.create_segment(
-            session,
-            episode=episode,
-            segment_type="intro",
-            segment_order=1,
-            script_text="Test"
+            session, episode=episode, segment_type="intro", segment_order=1, script_text="Test"
         )
 
         segment_id = segment.segment_id

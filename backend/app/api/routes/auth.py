@@ -3,6 +3,7 @@
 F070 Update: Added NextAuth.js endpoints for cookie-based authentication,
 Google OAuth callback, and password reset functionality.
 """
+
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
@@ -37,12 +38,13 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 # Authentication Endpoints (for NextAuth)
 # =============================================================================
 
+
 @router.post("/jwt/login")
 async def login_for_nextauth(
     username: str = Form(...),
     password: str = Form(...),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Login endpoint for NextAuth.js CredentialsProvider.
 
@@ -68,29 +70,20 @@ async def login_for_nextauth(
     from app.auth.password import verify_password
 
     # Find user by email (username field contains email per OAuth2 standard)
-    result = await db.execute(
-        select(User).where(User.email == username)
-    )
+    result = await db.execute(select(User).where(User.email == username))
     user = result.scalar_one_or_none()
 
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     # Verify password
     if not verify_password(password, user.hashed_password):
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid credentials"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     # Check if user is active
     if not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive"
+            status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive"
         )
 
     # F071 FIX: Generate access token for backend API authentication
@@ -114,7 +107,7 @@ async def register(
     user_create: UserCreate,
     request: Request,
     db: AsyncSession = Depends(get_db),
-):
+) -> UserRead:
     """
     Register a new user and send verification email.
 
@@ -122,21 +115,19 @@ async def register(
     Used by NextAuth.js for email/password registration.
     Automatically sends verification email upon successful registration.
     """
+    import structlog
+
     from app.auth.password import hash_password
 
-    import structlog
     logger = structlog.get_logger(__name__)
 
     # Check if user already exists
-    result = await db.execute(
-        select(User).where(User.email == user_create.email)
-    )
+    result = await db.execute(select(User).where(User.email == user_create.email))
     existing_user = result.scalar_one_or_none()
 
     if existing_user:
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="User with this email already exists"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="User with this email already exists"
         )
 
     # Get first_name/last_name from input (supports both snake_case and camelCase via alias)
@@ -195,21 +186,21 @@ async def register(
         # Build response dict explicitly to avoid lazy-loading preferences relationship
         # New users don't have preferences yet, so we set it to None
         return UserRead(
-            id=new_user.id,
+            user_id=new_user.id,
             email=new_user.email,
-            firstName=new_user.first_name,
-            lastName=new_user.last_name,
+            first_name=new_user.first_name,
+            last_name=new_user.last_name,
             role=new_user.role,
-            isActive=new_user.is_active,
-            isVerified=new_user.is_verified,
-            isSuperuser=new_user.is_superuser,
+            is_active=new_user.is_active,
+            is_verified=new_user.is_verified,
+            is_superuser=new_user.is_superuser,
             timezone=new_user.timezone or "UTC",
             country=new_user.country,
-            preferredLanguage=new_user.preferred_language or "en",
-            hasAvatar=False,  # New users don't have avatars
+            preferred_language=new_user.preferred_language or "en",
+            has_avatar=False,  # New users don't have avatars
             preferences=None,  # New users don't have preferences yet
-            createdDate=new_user.created_date,
-            updatedDate=new_user.updated_date,
+            created_date=new_user.created_date,
+            updated_date=new_user.updated_date,
         )
 
     except IntegrityError as e:
@@ -218,12 +209,11 @@ async def register(
         if "unique constraint" in str(e).lower() or "duplicate key" in str(e).lower():
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="User with this email already exists"
+                detail="User with this email already exists",
             ) from e
         # Other integrity errors
         raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="A database constraint was violated"
+            status_code=status.HTTP_400_BAD_REQUEST, detail="A database constraint was violated"
         ) from e
 
 
@@ -232,7 +222,7 @@ async def resend_verification_email(
     request: Request,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Resend email verification to the current user.
 
@@ -312,7 +302,7 @@ async def verify_email(
     token: str,
     request: Request,
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Verify user email with verification token.
 
@@ -331,9 +321,7 @@ async def verify_email(
     source_ip = request.client.host if request.client else None
 
     # Find user with this verification token
-    result = await db.execute(
-        select(User).where(User.verification_token == token)
-    )
+    result = await db.execute(select(User).where(User.verification_token == token))
     user = result.scalar_one_or_none()
 
     if not user:
@@ -386,11 +374,12 @@ async def verify_email(
 # NextAuth.js Integration Endpoints (F070)
 # =============================================================================
 
+
 @router.post("/oauth/google", response_model=GoogleOAuthResponse)
 async def google_oauth_callback(
     request_data: GoogleOAuthRequest,
     db: AsyncSession = Depends(get_db),
-):
+) -> GoogleOAuthResponse:
     """
     Handle Google OAuth callback from NextAuth.js.
 
@@ -410,17 +399,13 @@ async def google_oauth_callback(
     from app.auth.jwt_manager import JWTManager
 
     # First, try to find user by google_id
-    result = await db.execute(
-        select(User).where(User.google_id == request_data.sub)
-    )
+    result = await db.execute(select(User).where(User.google_id == request_data.sub))
     user = result.scalar_one_or_none()
 
     if user:
         # User found by google_id - get tier from subscription if exists
         # Query subscription separately to avoid lazy-loading issues
-        result_sub = await db.execute(
-            select(Subscription).where(Subscription.user_id == user.id)
-        )
+        result_sub = await db.execute(select(Subscription).where(Subscription.user_id == user.id))
         subscription = result_sub.scalar_one_or_none()
         tier = subscription.tier if subscription else "free"
 
@@ -440,9 +425,7 @@ async def google_oauth_callback(
         )
 
     # Try to find user by email
-    result = await db.execute(
-        select(User).where(User.email == request_data.email)
-    )
+    result = await db.execute(select(User).where(User.email == request_data.email))
     user = result.scalar_one_or_none()
 
     if user:
@@ -454,9 +437,7 @@ async def google_oauth_callback(
 
         # Get tier from subscription if exists
         # Query subscription separately to avoid lazy-loading issues
-        result_sub = await db.execute(
-            select(Subscription).where(Subscription.user_id == user.id)
-        )
+        result_sub = await db.execute(select(Subscription).where(Subscription.user_id == user.id))
         subscription = result_sub.scalar_one_or_none()
         tier = subscription.tier if subscription else "free"
 
@@ -517,7 +498,7 @@ async def google_oauth_callback(
 async def forgot_password(
     request_data: ForgotPasswordRequest,
     db: AsyncSession = Depends(get_db),
-):
+) -> ForgotPasswordResponse:
     """
     Request a password reset email.
 
@@ -533,9 +514,7 @@ async def forgot_password(
         ForgotPasswordResponse: Generic success message
     """
     # Find user by email
-    result = await db.execute(
-        select(User).where(User.email == request_data.email)
-    )
+    result = await db.execute(select(User).where(User.email == request_data.email))
     user = result.scalar_one_or_none()
 
     if user:
@@ -559,16 +538,14 @@ async def forgot_password(
             pass
 
     # Always return success to prevent email enumeration
-    return ForgotPasswordResponse(
-        message="If that email exists, a password reset link was sent."
-    )
+    return ForgotPasswordResponse(message="If that email exists, a password reset link was sent.")
 
 
 @router.post("/reset-password", response_model=ResetPasswordResponse)
 async def reset_password(
     request_data: ResetPasswordRequest,
     db: AsyncSession = Depends(get_db),
-):
+) -> ResetPasswordResponse:
     """
     Reset password using a valid reset token.
 
@@ -595,7 +572,7 @@ async def reset_password(
 async def validate_session(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> SessionResponse:
     """
     Validate session and return current user info.
 
@@ -611,9 +588,7 @@ async def validate_session(
     """
     # Get tier from subscription if exists
     # Query subscription separately to avoid lazy-loading issues
-    result = await db.execute(
-        select(Subscription).where(Subscription.user_id == user.id)
-    )
+    result = await db.execute(select(Subscription).where(Subscription.user_id == user.id))
     subscription = result.scalar_one_or_none()
     tier = subscription.tier if subscription else "free"
 

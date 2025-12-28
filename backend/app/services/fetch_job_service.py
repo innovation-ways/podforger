@@ -6,6 +6,7 @@ deduplication, and metrics tracking.
 """
 
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -31,7 +32,7 @@ class FetchJobService:
         self,
         session: AsyncSession,
         parser: RSSParser | None = None,
-        extractor: ContentExtractor | None = None
+        extractor: ContentExtractor | None = None,
     ) -> None:
         """
         Initialize fetch job service.
@@ -74,7 +75,7 @@ class FetchJobService:
             articles_fetched=0,
             articles_new=0,
             articles_duplicate=0,
-            articles_error=0
+            articles_error=0,
         )
         self.session.add(job)
         await self.session.commit()
@@ -93,7 +94,7 @@ class FetchJobService:
                     source_id=source_id,
                     article_num=idx,
                     total=len(feed_data.get("entries", [])),
-                    url=entry.get("url", "unknown")
+                    url=entry.get("url", "unknown"),
                 )
 
                 # Check if article already exists (deduplication)
@@ -105,7 +106,11 @@ class FetchJobService:
                     if idx % 5 == 0:
                         await self.session.commit()
                         await self.session.refresh(job)
-                        logger.info("progress_checkpoint", job_id=job.job_id, progress=f"{idx}/{len(feed_data.get('entries', []))}")
+                        logger.info(
+                            "progress_checkpoint",
+                            job_id=job.job_id,
+                            progress=f"{idx}/{len(feed_data.get('entries', []))}",
+                        )
                     continue
 
                 # Extract full content
@@ -118,14 +123,22 @@ class FetchJobService:
                     if idx % 5 == 0:
                         await self.session.commit()
                         await self.session.refresh(job)
-                        logger.info("progress_checkpoint", job_id=job.job_id, progress=f"{idx}/{len(feed_data.get('entries', []))}")
+                        logger.info(
+                            "progress_checkpoint",
+                            job_id=job.job_id,
+                            progress=f"{idx}/{len(feed_data.get('entries', []))}",
+                        )
                     continue
 
                 # Create article record
                 try:
                     await self._create_article(source_id, entry, content_data)
                     job.articles_new += 1
-                    logger.info("article_created", url=entry["url"], word_count=content_data.get("word_count", 0))
+                    logger.info(
+                        "article_created",
+                        url=entry["url"],
+                        word_count=content_data.get("word_count", 0),
+                    )
                 except IntegrityError:
                     # Race condition - article was created by another process
                     job.articles_duplicate += 1
@@ -135,7 +148,11 @@ class FetchJobService:
                 if idx % 5 == 0:
                     await self.session.commit()
                     await self.session.refresh(job)
-                    logger.info("progress_checkpoint", job_id=job.job_id, progress=f"{idx}/{len(feed_data.get('entries', []))}")
+                    logger.info(
+                        "progress_checkpoint",
+                        job_id=job.job_id,
+                        progress=f"{idx}/{len(feed_data.get('entries', []))}",
+                    )
 
             # Update source last_fetched_date
             source.last_fetched_date = datetime.now(UTC)
@@ -152,7 +169,7 @@ class FetchJobService:
                 job_id=job.job_id,
                 articles_new=job.articles_new,
                 articles_duplicate=job.articles_duplicate,
-                articles_error=job.articles_error
+                articles_error=job.articles_error,
             )
 
             return job
@@ -172,27 +189,17 @@ class FetchJobService:
 
     async def _get_source(self, source_id: int) -> RSSSource | None:
         """Get RSS source by ID."""
-        result = await self.session.execute(
-            select(RSSSource).where(RSSSource.rss_id == source_id)
-        )
-        return result.scalar_one_or_none()
+        result = await self.session.execute(select(RSSSource).where(RSSSource.rss_id == source_id))
+        return cast(RSSSource | None, result.scalar_one_or_none())
 
     async def _article_exists(self, source_id: int, url: str) -> bool:
         """Check if article already exists."""
         result = await self.session.execute(
-            select(RSSArticle).where(
-                RSSArticle.source_id == source_id,
-                RSSArticle.url == url
-            )
+            select(RSSArticle).where(RSSArticle.source_id == source_id, RSSArticle.url == url)
         )
         return result.scalar_one_or_none() is not None
 
-    async def _create_article(
-        self,
-        source_id: int,
-        entry: dict,
-        content_data: dict
-    ) -> RSSArticle:
+    async def _create_article(self, source_id: int, entry: dict, content_data: dict) -> RSSArticle:
         """Create new article record."""
         article = RSSArticle(
             source_id=source_id,
@@ -203,7 +210,7 @@ class FetchJobService:
             content=content_data["content"],
             author=entry.get("author", ""),
             published_date=entry["published_date"],
-            fetched_date=datetime.now(UTC)
+            fetched_date=datetime.now(UTC),
         )
 
         self.session.add(article)

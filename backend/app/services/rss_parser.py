@@ -54,18 +54,10 @@ class RSSParser:
 
         # Fetch feed content
         if self.http_client:
-            response = await self.http_client.get(
-                feed_url,
-                follow_redirects=True,
-                timeout=30.0
-            )
+            response = await self.http_client.get(feed_url, follow_redirects=True, timeout=30.0)
         else:
             async with httpx.AsyncClient() as client:
-                response = await client.get(
-                    feed_url,
-                    follow_redirects=True,
-                    timeout=30.0
-                )
+                response = await client.get(feed_url, follow_redirects=True, timeout=30.0)
 
         if response.status_code != 200:
             raise Exception(f"Feed fetch failed with status {response.status_code}")
@@ -75,11 +67,7 @@ class RSSParser:
         # Parse the feed
         result = await self.parse_feed(feed_xml)
 
-        logger.info(
-            "feed_fetched",
-            url=feed_url,
-            articles_count=len(result.get("entries", []))
-        )
+        logger.info("feed_fetched", url=feed_url, articles_count=len(result.get("entries", [])))
 
         return result
 
@@ -101,7 +89,7 @@ class RSSParser:
             "title": feed.feed.get("title", ""),
             "description": feed.feed.get("description", ""),
             "bozo": bool(feed.bozo),  # Flag for malformed feed (convert to bool)
-            "entries": []
+            "entries": [],
         }
 
         # Parse each entry
@@ -148,7 +136,7 @@ class RSSParser:
             "url": url,
             "summary": summary,
             "author": author,
-            "published_date": published_date
+            "published_date": published_date,
         }
 
     def _parse_date(self, entry: Any) -> datetime:
@@ -165,6 +153,7 @@ class RSSParser:
         if hasattr(entry, "published_parsed") and entry.published_parsed:
             try:
                 import time
+
                 timestamp = time.mktime(entry.published_parsed)
                 return datetime.fromtimestamp(timestamp, tz=UTC)
             except (ValueError, TypeError):
@@ -174,6 +163,7 @@ class RSSParser:
         if hasattr(entry, "updated_parsed") and entry.updated_parsed:
             try:
                 import time
+
                 timestamp = time.mktime(entry.updated_parsed)
                 return datetime.fromtimestamp(timestamp, tz=UTC)
             except (ValueError, TypeError):

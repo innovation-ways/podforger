@@ -44,11 +44,7 @@ async def test_end_to_end_task_execution(db_session: AsyncSession) -> None:
     queue_service = TaskQueueService(db_session)
 
     # Enqueue task
-    task_id = await queue_service.enqueue(
-        "integration_test_task",
-        {"id": "test-1"},
-        priority=1
-    )
+    task_id = await queue_service.enqueue("integration_test_task", {"id": "test-1"}, priority=1)
 
     # Execute via worker
     executor = TaskExecutor(db_session, max_concurrent=1)
@@ -145,10 +141,7 @@ async def test_concurrent_task_execution(db_session: AsyncSession) -> None:
     # Enqueue 10 tasks
     task_ids = []
     for i in range(10):
-        task_id = await queue_service.enqueue(
-            "concurrent_integration_task",
-            {"id": i}
-        )
+        task_id = await queue_service.enqueue("concurrent_integration_task", {"id": i})
         task_ids.append(task_id)
 
     # Execute with concurrency=3 and reduced poll interval
@@ -156,7 +149,9 @@ async def test_concurrent_task_execution(db_session: AsyncSession) -> None:
 
     # Start worker and wait for completion
     worker_task = asyncio.create_task(executor.start())
-    await asyncio.sleep(5)  # Wait for execution (10 tasks * 0.5s with concurrency=3 ≈ 2s + overhead)
+    await asyncio.sleep(
+        5
+    )  # Wait for execution (10 tasks * 0.5s with concurrency=3 ≈ 2s + overhead)
     await executor.stop()
     await worker_task
 
@@ -201,7 +196,7 @@ async def test_scheduled_task_execution(db_session: AsyncSession) -> None:
     schedule_id = await scheduler.create_scheduled_task(
         task_type="scheduled_integration_task",
         payload_template={"message": "executed from schedule"},
-        cron_expression="* * * * *"  # Every minute
+        cron_expression="* * * * *",  # Every minute
     )
 
     # Manually trigger (simulating cron trigger)
@@ -254,9 +249,7 @@ async def test_worker_recovery_from_crash(db_session: AsyncSession) -> None:
     # New worker starts and finds orphaned task
     # In real implementation, worker would reset RUNNING tasks on startup
     # For now, manually reset
-    result = await db_session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await db_session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     orphaned_task = result.scalar_one()
     orphaned_task.status = TaskStatus.PENDING.value
     orphaned_task.started_at = None
@@ -333,9 +326,7 @@ async def test_scheduled_task_recurring_execution(db_session: AsyncSession) -> N
     # Create task scheduled every second (for testing)
     # Note: In production, this would use cron "* * * * *" (every minute)
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="recurring_task",
-        payload_template={"counter": 1},
-        cron_expression="* * * * *"
+        task_type="recurring_task", payload_template={"counter": 1}, cron_expression="* * * * *"
     )
 
     # Manually trigger 3 times
@@ -433,9 +424,7 @@ async def test_complete_system_workflow(db_session: AsyncSession) -> None:
 
     # Create scheduled task
     schedule_id = await scheduler.create_scheduled_task(
-        task_type=unique_task_name,
-        payload_template={},
-        cron_expression="* * * * *"
+        task_type=unique_task_name, payload_template={}, cron_expression="* * * * *"
     )
 
     # Start worker

@@ -7,6 +7,9 @@ Migration from passlib to pwdlib (2025-12):
 pwdlib is the modern password hashing library used by fastapi-users 13.x.
 It provides better compatibility with Python 3.13+ and bcrypt 4.x.
 """
+
+from typing import cast
+
 from pwdlib import PasswordHash
 from pwdlib.hashers.argon2 import Argon2Hasher
 from pwdlib.hashers.bcrypt import BcryptHasher
@@ -14,10 +17,12 @@ from pwdlib.hashers.bcrypt import BcryptHasher
 # Password hash context with Argon2 (primary) and Bcrypt (legacy support)
 # Argon2 is the recommended algorithm for new passwords
 # Bcrypt hashes from existing users will continue to work
-password_hash = PasswordHash((
-    Argon2Hasher(),
-    BcryptHasher(),
-))
+password_hash = PasswordHash(
+    (
+        Argon2Hasher(),
+        BcryptHasher(),
+    )
+)
 
 
 def hash_password(password: str) -> str:
@@ -35,7 +40,7 @@ def hash_password(password: str) -> str:
         >>> hashed.startswith("$argon2")
         True
     """
-    return password_hash.hash(password)
+    return cast(str, password_hash.hash(password))
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
@@ -58,4 +63,4 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
         >>> verify_password("WrongPass", hashed)
         False
     """
-    return password_hash.verify(plain_password, hashed_password)
+    return cast(bool, password_hash.verify(plain_password, hashed_password))

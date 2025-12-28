@@ -29,6 +29,7 @@ from app.models.podcast import Podcast
 # Test: generate_episode_content_task
 # =============================================================================
 
+
 class TestGenerateEpisodeContentTask:
     """Tests for generate_episode_content_task - episode content generation."""
 
@@ -52,9 +53,7 @@ class TestGenerateEpisodeContentTask:
 
         mock_service = AsyncMock()
         mock_service.transition_state.return_value = mock_episode
-        mock_service.select_and_associate_articles.return_value = {
-            "selected_count": 10
-        }
+        mock_service.select_and_associate_articles.return_value = {"selected_count": 10}
 
         mock_task_service = AsyncMock()
         mock_task_service.enqueue = AsyncMock()
@@ -66,7 +65,10 @@ class TestGenerateEpisodeContentTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             result = await generate_episode_content_task(payload)
 
@@ -75,13 +77,9 @@ class TestGenerateEpisodeContentTask:
         assert result["episode_id"] == 123
         assert result["article_count"] == 10
         mock_service.transition_state.assert_any_call(
-            episode_id=123,
-            new_state="generating_content"
+            episode_id=123, new_state="generating_content"
         )
-        mock_service.transition_state.assert_any_call(
-            episode_id=123,
-            new_state="generating_topics"
-        )
+        mock_service.transition_state.assert_any_call(episode_id=123, new_state="generating_topics")
         mock_task_service.enqueue.assert_called_once()
 
     @pytest.mark.asyncio
@@ -212,9 +210,14 @@ class TestGenerateEpisodeContentTask:
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
-                with patch("app.tasks.episode_tasks.episode_context", return_value=mock_context) as mock_ctx:
+                with patch(
+                    "app.tasks.episode_tasks.episode_context", return_value=mock_context
+                ) as mock_ctx:
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_content_task(payload)
 
@@ -251,8 +254,13 @@ class TestGenerateEpisodeContentTask:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 with patch("app.tasks.episode_tasks.episode_context"):
-                    with patch("app.tasks.episode_tasks.track_stage", return_value=mock_track) as mock_tracker:
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                    with patch(
+                        "app.tasks.episode_tasks.track_stage", return_value=mock_track
+                    ) as mock_tracker:
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_content_task(payload)
 
@@ -293,25 +301,25 @@ class TestGenerateEpisodeContentTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_content_task(payload)
 
         # Assert
         mock_task_service.enqueue.assert_called_once_with(
             task_type="topic_discovery",
-            payload={
-                "podcast_id": 456,
-                "episode_id": 123,
-                "target_count": 3
-            },
-            priority=1
+            payload={"podcast_id": 456, "episode_id": 123, "target_count": 3},
+            priority=1,
         )
 
 
 # =============================================================================
 # Test: transition_episode_state_task
 # =============================================================================
+
 
 class TestTransitionEpisodeStateTask:
     """Tests for transition_episode_state_task - generic state transition."""
@@ -332,8 +340,7 @@ class TestTransitionEpisodeStateTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 # Act
                 result = await transition_episode_state_task(
-                    episode_id=123,
-                    new_state="generating_audio"
+                    episode_id=123, new_state="generating_audio"
                 )
 
         # Assert
@@ -341,8 +348,7 @@ class TestTransitionEpisodeStateTask:
         assert result["episode_id"] == 123
         assert result["current_state"] == "generating_audio"
         mock_service.transition_state.assert_called_once_with(
-            episode_id=123,
-            new_state="generating_audio"
+            episode_id=123, new_state="generating_audio"
         )
 
     @pytest.mark.asyncio
@@ -357,8 +363,7 @@ class TestTransitionEpisodeStateTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 # Act
                 result = await transition_episode_state_task(
-                    episode_id=123,
-                    new_state="invalid_state"
+                    episode_id=123, new_state="invalid_state"
                 )
 
         # Assert
@@ -377,8 +382,7 @@ class TestTransitionEpisodeStateTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 # Act
                 result = await transition_episode_state_task(
-                    episode_id=123,
-                    new_state="generating_audio"
+                    episode_id=123, new_state="generating_audio"
                 )
 
         # Assert
@@ -402,10 +406,7 @@ class TestTransitionEpisodeStateTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 with patch("app.tasks.episode_tasks.logger", mock_logger):
                     # Act
-                    await transition_episode_state_task(
-                        episode_id=123,
-                        new_state="completed"
-                    )
+                    await transition_episode_state_task(episode_id=123, new_state="completed")
 
         # Assert
         mock_logger.info.assert_called_once()
@@ -414,6 +415,7 @@ class TestTransitionEpisodeStateTask:
 # =============================================================================
 # Test: discover_topics_task
 # =============================================================================
+
 
 class TestDiscoverTopicsTask:
     """Tests for discover_topics_task - topic discovery from articles."""
@@ -456,12 +458,23 @@ class TestDiscoverTopicsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.article_selection_service.ArticleSelectionService", return_value=mock_article_service):
-                with patch("app.services.topic_discovery_service.TopicDiscoveryService", return_value=mock_topic_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+            with patch(
+                "app.services.article_selection_service.ArticleSelectionService",
+                return_value=mock_article_service,
+            ):
+                with patch(
+                    "app.services.topic_discovery_service.TopicDiscoveryService",
+                    return_value=mock_topic_service,
+                ):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.episode_context"):
                             with patch("app.tasks.episode_tasks.track_stage"):
-                                with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                                with patch(
+                                    "app.services.task_queue_service.TaskQueueService",
+                                    return_value=mock_task_service,
+                                ):
                                     # Act
                                     await discover_topics_task(payload)
 
@@ -513,12 +526,23 @@ class TestDiscoverTopicsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.article_selection_service.ArticleSelectionService", return_value=mock_article_service):
-                with patch("app.services.topic_discovery_service.TopicDiscoveryService", return_value=mock_topic_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+            with patch(
+                "app.services.article_selection_service.ArticleSelectionService",
+                return_value=mock_article_service,
+            ):
+                with patch(
+                    "app.services.topic_discovery_service.TopicDiscoveryService",
+                    return_value=mock_topic_service,
+                ):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.episode_context"):
                             with patch("app.tasks.episode_tasks.track_stage"):
-                                with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                                with patch(
+                                    "app.services.task_queue_service.TaskQueueService",
+                                    return_value=mock_task_service,
+                                ):
                                     # Act
                                     await discover_topics_task(payload)
 
@@ -584,20 +608,23 @@ class TestDiscoverTopicsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.article_selection_service.ArticleSelectionService", return_value=mock_article_service):
+            with patch(
+                "app.services.article_selection_service.ArticleSelectionService",
+                return_value=mock_article_service,
+            ):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
                         with patch("app.tasks.episode_tasks.email_alerting", mock_email_alerting):
-                            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                            with patch(
+                                "app.tasks.episode_tasks.EpisodeService",
+                                return_value=mock_episode_service,
+                            ):
                                 with pytest.raises(Exception, match="Selection failed"):
                                     await discover_topics_task(payload)
 
         # Assert
         mock_email_alerting.send_alert.assert_called_once()
-        mock_episode_service.transition_state.assert_called_with(
-            episode_id=123,
-            new_state="failed"
-        )
+        mock_episode_service.transition_state.assert_called_with(episode_id=123, new_state="failed")
 
     @pytest.mark.asyncio
     async def test_topics_assigned_to_episode_in_order(self):
@@ -635,12 +662,23 @@ class TestDiscoverTopicsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.article_selection_service.ArticleSelectionService", return_value=mock_article_service):
-                with patch("app.services.topic_discovery_service.TopicDiscoveryService", return_value=mock_topic_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+            with patch(
+                "app.services.article_selection_service.ArticleSelectionService",
+                return_value=mock_article_service,
+            ):
+                with patch(
+                    "app.services.topic_discovery_service.TopicDiscoveryService",
+                    return_value=mock_topic_service,
+                ):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.episode_context"):
                             with patch("app.tasks.episode_tasks.track_stage"):
-                                with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                                with patch(
+                                    "app.services.task_queue_service.TaskQueueService",
+                                    return_value=mock_task_service,
+                                ):
                                     # Act
                                     await discover_topics_task(payload)
 
@@ -681,26 +719,36 @@ class TestDiscoverTopicsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.article_selection_service.ArticleSelectionService", return_value=mock_article_service):
-                with patch("app.services.topic_discovery_service.TopicDiscoveryService", return_value=mock_topic_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+            with patch(
+                "app.services.article_selection_service.ArticleSelectionService",
+                return_value=mock_article_service,
+            ):
+                with patch(
+                    "app.services.topic_discovery_service.TopicDiscoveryService",
+                    return_value=mock_topic_service,
+                ):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.episode_context"):
                             with patch("app.tasks.episode_tasks.track_stage"):
-                                with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                                with patch(
+                                    "app.services.task_queue_service.TaskQueueService",
+                                    return_value=mock_task_service,
+                                ):
                                     # Act
                                     await discover_topics_task(payload)
 
         # Assert
         mock_task_service.enqueue.assert_called_once_with(
-            task_type="generate_episode_scripts",
-            payload={"episode_id": 123},
-            priority=1
+            task_type="generate_episode_scripts", payload={"episode_id": 123}, priority=1
         )
 
 
 # =============================================================================
 # Test: generate_episode_scripts_task
 # =============================================================================
+
 
 class TestGenerateEpisodeScriptsTask:
     """Tests for generate_episode_scripts_task - script generation."""
@@ -731,10 +779,16 @@ class TestGenerateEpisodeScriptsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.episode_workflow_service.EpisodeWorkflowService", return_value=mock_workflow_service):
+            with patch(
+                "app.services.episode_workflow_service.EpisodeWorkflowService",
+                return_value=mock_workflow_service,
+            ):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_scripts_task(payload)
 
@@ -769,7 +823,9 @@ class TestGenerateEpisodeScriptsTask:
         mock_session.execute.return_value = mock_result
 
         mock_workflow_service = AsyncMock()
-        mock_workflow_service.generate_scripts_for_existing_episode.side_effect = Exception("Script error")
+        mock_workflow_service.generate_scripts_for_existing_episode.side_effect = Exception(
+            "Script error"
+        )
 
         mock_email_alerting = AsyncMock()
         mock_episode_service = AsyncMock()
@@ -778,11 +834,17 @@ class TestGenerateEpisodeScriptsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.episode_workflow_service.EpisodeWorkflowService", return_value=mock_workflow_service):
+            with patch(
+                "app.services.episode_workflow_service.EpisodeWorkflowService",
+                return_value=mock_workflow_service,
+            ):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
                         with patch("app.tasks.episode_tasks.email_alerting", mock_email_alerting):
-                            with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                            with patch(
+                                "app.tasks.episode_tasks.EpisodeService",
+                                return_value=mock_episode_service,
+                            ):
                                 with pytest.raises(Exception, match="Script error"):
                                     await generate_episode_scripts_task(payload)
 
@@ -814,18 +876,22 @@ class TestGenerateEpisodeScriptsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.episode_workflow_service.EpisodeWorkflowService", return_value=mock_workflow_service):
+            with patch(
+                "app.services.episode_workflow_service.EpisodeWorkflowService",
+                return_value=mock_workflow_service,
+            ):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_scripts_task(payload)
 
         # Assert
         mock_task_service.enqueue.assert_called_once_with(
-            task_type="generate_episode_audio",
-            payload={"episode_id": 123},
-            priority=1
+            task_type="generate_episode_audio", payload={"episode_id": 123}, priority=1
         )
 
     @pytest.mark.asyncio
@@ -855,10 +921,20 @@ class TestGenerateEpisodeScriptsTask:
 
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.services.episode_workflow_service.EpisodeWorkflowService", return_value=mock_workflow_service):
-                with patch("app.tasks.episode_tasks.episode_context", return_value=mock_context) as mock_ctx:
-                    with patch("app.tasks.episode_tasks.track_stage", return_value=mock_track) as mock_tracker:
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+            with patch(
+                "app.services.episode_workflow_service.EpisodeWorkflowService",
+                return_value=mock_workflow_service,
+            ):
+                with patch(
+                    "app.tasks.episode_tasks.episode_context", return_value=mock_context
+                ) as mock_ctx:
+                    with patch(
+                        "app.tasks.episode_tasks.track_stage", return_value=mock_track
+                    ) as mock_tracker:
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             # Act
                             await generate_episode_scripts_task(payload)
 

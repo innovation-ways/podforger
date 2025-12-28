@@ -30,7 +30,7 @@ class TestFeedbackSubmission:
         data = FeedbackCreate(
             feedback_type="feedback",
             message="This is great feedback!",
-            email=None  # Will use user_email
+            email=None,  # Will use user_email
         )
 
         submission = await service.create_submission(
@@ -39,7 +39,7 @@ class TestFeedbackSubmission:
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
             user_agent="TestAgent/1.0",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         assert submission.feedback_id is not None
@@ -55,9 +55,7 @@ class TestFeedbackSubmission:
         """Test creating feedback submission for anonymous user."""
         service = FeedbackService()
         data = FeedbackCreate(
-            feedback_type="newsletter",
-            message="Sign me up!",
-            email="anonymous@example.com"
+            feedback_type="newsletter", message="Sign me up!", email="anonymous@example.com"
         )
 
         submission = await service.create_submission(
@@ -65,7 +63,7 @@ class TestFeedbackSubmission:
             data=data,
             user_id=None,
             ip_address="10.0.0.1",
-            user_agent="Mozilla/5.0"
+            user_agent="Mozilla/5.0",
         )
 
         assert submission.feedback_id is not None
@@ -82,7 +80,7 @@ class TestFeedbackSubmission:
             email=None,
             subject="Waitlist Request",
             product_interest="pro_tier",
-            source_page="/pricing"
+            source_page="/pricing",
         )
 
         submission = await service.create_submission(
@@ -91,7 +89,7 @@ class TestFeedbackSubmission:
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
             user_agent="TestAgent/1.0",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         assert submission.subject == "Waitlist Request"
@@ -107,14 +105,14 @@ class TestFeedbackSubmission:
             data = FeedbackCreate(
                 feedback_type=feedback_type,
                 message=f"Test message for {feedback_type}",
-                email=f"{feedback_type}@example.com"
+                email=f"{feedback_type}@example.com",
             )
 
             submission = await service.create_submission(
                 session=session,
                 data=data,
                 user_id=None,
-                ip_address=f"10.0.0.{types.index(feedback_type) + 1}"
+                ip_address=f"10.0.0.{types.index(feedback_type) + 1}",
             )
 
             assert submission.feedback_type == feedback_type
@@ -127,9 +125,7 @@ class TestFeedbackRetrieval:
         """Test retrieving a single submission by ID."""
         service = FeedbackService()
         data = FeedbackCreate(
-            feedback_type="feedback",
-            message="Test message",
-            email=test_user.email
+            feedback_type="feedback", message="Test message", email=test_user.email
         )
 
         created = await service.create_submission(
@@ -137,13 +133,10 @@ class TestFeedbackRetrieval:
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
-        retrieved = await service.get_submission(
-            session=session,
-            feedback_id=created.feedback_id
-        )
+        retrieved = await service.get_submission(session=session, feedback_id=created.feedback_id)
 
         assert retrieved is not None
         assert retrieved.feedback_id == created.feedback_id
@@ -153,10 +146,7 @@ class TestFeedbackRetrieval:
         """Test retrieving non-existent submission returns None."""
         service = FeedbackService()
 
-        result = await service.get_submission(
-            session=session,
-            feedback_id=99999
-        )
+        result = await service.get_submission(session=session, feedback_id=99999)
 
         assert result is None
 
@@ -164,9 +154,7 @@ class TestFeedbackRetrieval:
         """Test retrieving submission with user_id filter."""
         service = FeedbackService()
         data = FeedbackCreate(
-            feedback_type="feedback",
-            message="User's feedback",
-            email=test_user.email
+            feedback_type="feedback", message="User's feedback", email=test_user.email
         )
 
         created = await service.create_submission(
@@ -174,22 +162,18 @@ class TestFeedbackRetrieval:
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         # Should find when user_id matches
         found = await service.get_submission(
-            session=session,
-            feedback_id=created.feedback_id,
-            user_id=test_user.user_id
+            session=session, feedback_id=created.feedback_id, user_id=test_user.user_id
         )
         assert found is not None
 
         # Should not find when user_id doesn't match
         not_found = await service.get_submission(
-            session=session,
-            feedback_id=created.feedback_id,
-            user_id=99999
+            session=session, feedback_id=created.feedback_id, user_id=99999
         )
         assert not_found is None
 
@@ -200,24 +184,19 @@ class TestFeedbackRetrieval:
         # Create multiple submissions
         for i in range(5):
             data = FeedbackCreate(
-                feedback_type="feedback",
-                message=f"Feedback {i}",
-                email=test_user.email
+                feedback_type="feedback", message=f"Feedback {i}", email=test_user.email
             )
             await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address="192.168.1.1",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
 
         # Get first page
         submissions, total = await service.get_user_submissions(
-            session=session,
-            user_id=test_user.user_id,
-            limit=3,
-            offset=0
+            session=session, user_id=test_user.user_id, limit=3, offset=0
         )
 
         assert len(submissions) == 3
@@ -225,10 +204,7 @@ class TestFeedbackRetrieval:
 
         # Get second page
         submissions_p2, total_p2 = await service.get_user_submissions(
-            session=session,
-            user_id=test_user.user_id,
-            limit=3,
-            offset=3
+            session=session, user_id=test_user.user_id, limit=3, offset=3
         )
 
         assert len(submissions_p2) == 2
@@ -240,21 +216,18 @@ class TestFeedbackRetrieval:
 
         for i in range(3):
             data = FeedbackCreate(
-                feedback_type="feedback",
-                message=f"Feedback {i}",
-                email=test_user.email
+                feedback_type="feedback", message=f"Feedback {i}", email=test_user.email
             )
             await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address="192.168.1.1",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
 
         submissions, _ = await service.get_user_submissions(
-            session=session,
-            user_id=test_user.user_id
+            session=session, user_id=test_user.user_id
         )
 
         # Verify descending order
@@ -272,29 +245,21 @@ class TestFeedbackAdminOperations:
         # Create submissions with different statuses and types
         for status in ["new", "in_review", "resolved"]:
             data = FeedbackCreate(
-                feedback_type="feedback",
-                message=f"Status: {status}",
-                email=test_user.email
+                feedback_type="feedback", message=f"Status: {status}", email=test_user.email
             )
             submission = await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address="192.168.1.1",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
             # Update status
             await service.update_submission(
-                session=session,
-                feedback_id=submission.feedback_id,
-                status=status
+                session=session, feedback_id=submission.feedback_id, status=status
             )
 
-        submissions, total = await service.get_all_submissions(
-            session=session,
-            limit=25,
-            offset=0
-        )
+        submissions, total = await service.get_all_submissions(session=session, limit=25, offset=0)
 
         assert total == 3
         assert len(submissions) == 3
@@ -306,28 +271,23 @@ class TestFeedbackAdminOperations:
         # Create submissions and update status
         for i, status in enumerate(["new", "new", "in_review"]):
             data = FeedbackCreate(
-                feedback_type="feedback",
-                message=f"Submission {i}",
-                email=test_user.email
+                feedback_type="feedback", message=f"Submission {i}", email=test_user.email
             )
             submission = await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address=f"192.168.1.{i}",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
             if status != "new":
                 await service.update_submission(
-                    session=session,
-                    feedback_id=submission.feedback_id,
-                    status=status
+                    session=session, feedback_id=submission.feedback_id, status=status
                 )
 
         # Filter by status
         new_submissions, new_total = await service.get_all_submissions(
-            session=session,
-            status="new"
+            session=session, status="new"
         )
 
         assert new_total == 2
@@ -340,21 +300,18 @@ class TestFeedbackAdminOperations:
 
         for feedback_type in ["feedback", "feedback", "newsletter"]:
             data = FeedbackCreate(
-                feedback_type=feedback_type,
-                message="Test",
-                email=test_user.email
+                feedback_type=feedback_type, message="Test", email=test_user.email
             )
             await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address="192.168.1.1",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
 
         feedback_only, total = await service.get_all_submissions(
-            session=session,
-            feedback_type="feedback"
+            session=session, feedback_type="feedback"
         )
 
         assert total == 2
@@ -365,9 +322,7 @@ class TestFeedbackAdminOperations:
         """Test updating submission status."""
         service = FeedbackService()
         data = FeedbackCreate(
-            feedback_type="feedback",
-            message="Update test",
-            email=test_user.email
+            feedback_type="feedback", message="Update test", email=test_user.email
         )
 
         created = await service.create_submission(
@@ -375,16 +330,14 @@ class TestFeedbackAdminOperations:
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         assert created.status == "new"
 
         # Update status
         updated = await service.update_submission(
-            session=session,
-            feedback_id=created.feedback_id,
-            status="in_review"
+            session=session, feedback_id=created.feedback_id, status="in_review"
         )
 
         assert updated.status == "in_review"
@@ -392,24 +345,18 @@ class TestFeedbackAdminOperations:
     async def test_update_submission_admin_notes(self, session, test_user):
         """Test updating admin notes."""
         service = FeedbackService()
-        data = FeedbackCreate(
-            feedback_type="issue",
-            message="Bug report",
-            email=test_user.email
-        )
+        data = FeedbackCreate(feedback_type="issue", message="Bug report", email=test_user.email)
 
         created = await service.create_submission(
             session=session,
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         updated = await service.update_submission(
-            session=session,
-            feedback_id=created.feedback_id,
-            admin_notes="Investigating this issue"
+            session=session, feedback_id=created.feedback_id, admin_notes="Investigating this issue"
         )
 
         assert updated.admin_notes == "Investigating this issue"
@@ -419,36 +366,26 @@ class TestFeedbackAdminOperations:
         service = FeedbackService()
 
         with pytest.raises(FeedbackNotFoundError) as exc_info:
-            await service.update_submission(
-                session=session,
-                feedback_id=99999,
-                status="resolved"
-            )
+            await service.update_submission(session=session, feedback_id=99999, status="resolved")
 
         assert exc_info.value.feedback_id == 99999
 
     async def test_update_submission_invalid_status(self, session, test_user):
         """Test updating with invalid status raises error."""
         service = FeedbackService()
-        data = FeedbackCreate(
-            feedback_type="feedback",
-            message="Test",
-            email=test_user.email
-        )
+        data = FeedbackCreate(feedback_type="feedback", message="Test", email=test_user.email)
 
         created = await service.create_submission(
             session=session,
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.1",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         with pytest.raises(InvalidStatusError) as exc_info:
             await service.update_submission(
-                session=session,
-                feedback_id=created.feedback_id,
-                status="invalid_status"
+                session=session, feedback_id=created.feedback_id, status="invalid_status"
             )
 
         assert exc_info.value.status == "invalid_status"
@@ -481,22 +418,18 @@ class TestFeedbackStatistics:
 
         for feedback_type, status in submissions_data:
             data = FeedbackCreate(
-                feedback_type=feedback_type,
-                message="Test",
-                email=test_user.email
+                feedback_type=feedback_type, message="Test", email=test_user.email
             )
             submission = await service.create_submission(
                 session=session,
                 data=data,
                 user_id=test_user.user_id,
                 ip_address="192.168.1.1",
-                user_email=test_user.email
+                user_email=test_user.email,
             )
             if status != "new":
                 await service.update_submission(
-                    session=session,
-                    feedback_id=submission.feedback_id,
-                    status=status
+                    session=session, feedback_id=submission.feedback_id, status=status
                 )
 
         stats = await service.get_stats(session)
@@ -521,9 +454,7 @@ class TestFeedbackRateLimiting:
         service = FeedbackService(rate_limiter=rate_limiter)
 
         data = FeedbackCreate(
-            feedback_type="feedback",
-            message="First submission",
-            email=test_user.email
+            feedback_type="feedback", message="First submission", email=test_user.email
         )
 
         # Should not raise
@@ -532,7 +463,7 @@ class TestFeedbackRateLimiting:
             data=data,
             user_id=test_user.user_id,
             ip_address="192.168.1.100",
-            user_email=test_user.email
+            user_email=test_user.email,
         )
 
         assert submission is not None

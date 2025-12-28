@@ -27,22 +27,24 @@ logger = structlog.get_logger()
 router = APIRouter(
     prefix="/api/v1/admin/launch-processes",
     tags=["admin-launch-processes"],
-    dependencies=[Depends(require_admin)]
+    dependencies=[Depends(require_admin)],
 )
 
 
 # Request/Response Schemas
 class RSSFetchRequest(BaseModel):
     """Request schema for RSS feed retrieval."""
+
     source_ids: list[int] | None = Field(
         None,
         validation_alias="sourceIds",
-        description="List of RSS source IDs to fetch (None = all active sources)"
+        description="List of RSS source IDs to fetch (None = all active sources)",
     )
 
 
 class RSSFetchResponse(BaseModel):
     """Response schema for RSS feed retrieval."""
+
     message: str
     task_ids: list[int] = Field(..., serialization_alias="taskIds")
     source_count: int = Field(..., serialization_alias="sourceCount")
@@ -50,12 +52,18 @@ class RSSFetchResponse(BaseModel):
 
 class ClassificationRequest(BaseModel):
     """Request schema for article classification."""
-    podcast_id: int = Field(..., validation_alias="podcastId", description="Podcast ID to classify articles for")
-    limit: int | None = Field(100, description="Maximum number of articles to classify", ge=1, le=1000)
+
+    podcast_id: int = Field(
+        ..., validation_alias="podcastId", description="Podcast ID to classify articles for"
+    )
+    limit: int | None = Field(
+        100, description="Maximum number of articles to classify", ge=1, le=1000
+    )
 
 
 class ClassificationResponse(BaseModel):
     """Response schema for article classification."""
+
     message: str
     task_id: int = Field(..., serialization_alias="taskId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
@@ -63,12 +71,16 @@ class ClassificationResponse(BaseModel):
 
 class EpisodeGenerationRequest(BaseModel):
     """Request schema for episode generation."""
-    podcast_id: int = Field(..., validation_alias="podcastId", description="Podcast ID to generate episode for")
+
+    podcast_id: int = Field(
+        ..., validation_alias="podcastId", description="Podcast ID to generate episode for"
+    )
     date: date_type = Field(..., description="Episode date (YYYY-MM-DD)")
 
 
 class EpisodeGenerationResponse(BaseModel):
     """Response schema for episode generation."""
+
     message: str
     task_id: int = Field(..., serialization_alias="taskId")
     podcast_id: int = Field(..., serialization_alias="podcastId")
@@ -77,6 +89,7 @@ class EpisodeGenerationResponse(BaseModel):
 
 class RSSSourceInfo(BaseModel):
     """RSS source information for listing."""
+
     rss_id: int = Field(..., serialization_alias="rssId")
     rss_name: str = Field(..., serialization_alias="rssName")
     feed_url: str = Field(..., serialization_alias="feedUrl")
@@ -85,6 +98,7 @@ class RSSSourceInfo(BaseModel):
 
 class PodcastInfo(BaseModel):
     """Podcast information for listing."""
+
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     is_active: bool = Field(..., serialization_alias="isActive")
@@ -92,6 +106,7 @@ class PodcastInfo(BaseModel):
 
 class UserWithPodcastsInfo(BaseModel):
     """User information with active podcast count."""
+
     user_id: int = Field(..., serialization_alias="userId")
     first_name: str | None = Field(None, serialization_alias="firstName")
     last_name: str | None = Field(None, serialization_alias="lastName")
@@ -101,6 +116,7 @@ class UserWithPodcastsInfo(BaseModel):
 
 class PodcastWithEpisodeCount(BaseModel):
     """Podcast information with episode count for user selection."""
+
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     episode_count: int = Field(..., serialization_alias="episodeCount")
@@ -111,12 +127,10 @@ class PodcastWithEpisodeCount(BaseModel):
 async def list_active_rss_sources(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> list[RSSSourceInfo]:
     """List all active RSS sources for selection."""
     result = await session.execute(
-        select(RSSSource)
-        .where(RSSSource.is_active == True)
-        .order_by(RSSSource.rss_name)
+        select(RSSSource).where(RSSSource.is_active).order_by(RSSSource.rss_name)
     )
     sources = result.scalars().all()
 
@@ -135,13 +149,9 @@ async def list_active_rss_sources(
 async def list_active_podcasts(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> list[PodcastInfo]:
     """List all active podcasts for selection."""
-    result = await session.execute(
-        select(Podcast)
-        .where(Podcast.is_active == True)
-        .order_by(Podcast.title)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.is_active).order_by(Podcast.title))
     podcasts = result.scalars().all()
 
     return [
@@ -158,17 +168,14 @@ async def list_active_podcasts(
 async def list_users_with_active_podcasts(
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> list[UserWithPodcastsInfo]:
     """List active users who have at least one active podcast."""
     from sqlalchemy import func as sql_func
 
     # Subquery to count active podcasts per user
     podcast_count_subq = (
-        select(
-            Podcast.user_id,
-            sql_func.count(Podcast.podcast_id).label("active_podcast_count")
-        )
-        .where(Podcast.is_active == True)
+        select(Podcast.user_id, sql_func.count(Podcast.podcast_id).label("active_podcast_count"))
+        .where(Podcast.is_active)
         .group_by(Podcast.user_id)
         .subquery()
     )
@@ -180,10 +187,10 @@ async def list_users_with_active_podcasts(
             User.first_name,
             User.last_name,
             User.email,
-            podcast_count_subq.c.active_podcast_count
+            podcast_count_subq.c.active_podcast_count,
         )
         .join(podcast_count_subq, User.id == podcast_count_subq.c.user_id)
-        .where(User.is_active == True)
+        .where(User.is_active)
         .order_by(User.last_name, User.first_name, User.email)
     )
     rows = result.all()
@@ -205,30 +212,24 @@ async def list_user_podcasts_with_episode_count(
     user_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> list[PodcastWithEpisodeCount]:
     """List active podcasts for a specific user with episode counts."""
     from sqlalchemy import func as sql_func
 
     from app.models.episode import Episode
 
     # Verify user exists
-    user_result = await session.execute(
-        select(User).where(User.id == user_id)
-    )
+    user_result = await session.execute(select(User).where(User.id == user_id))
     user = user_result.scalar_one_or_none()
 
     if not user:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"User {user_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"User {user_id} not found"
         )
 
     # Get podcasts with episode counts using a subquery
     episode_count_subq = (
-        select(
-            Episode.podcast_id,
-            sql_func.count(Episode.episode_id).label("episode_count")
-        )
+        select(Episode.podcast_id, sql_func.count(Episode.episode_id).label("episode_count"))
         .group_by(Episode.podcast_id)
         .subquery()
     )
@@ -238,11 +239,11 @@ async def list_user_podcasts_with_episode_count(
             Podcast.podcast_id,
             Podcast.title,
             Podcast.is_active,
-            sql_func.coalesce(episode_count_subq.c.episode_count, 0).label("episode_count")
+            sql_func.coalesce(episode_count_subq.c.episode_count, 0).label("episode_count"),
         )
         .outerjoin(episode_count_subq, Podcast.podcast_id == episode_count_subq.c.podcast_id)
         .where(Podcast.user_id == user_id)
-        .where(Podcast.is_active == True)
+        .where(Podcast.is_active)
         .order_by(Podcast.title)
     )
     rows = result.all()
@@ -263,7 +264,7 @@ async def launch_rss_fetch(
     request: RSSFetchRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> RSSFetchResponse:
     """
     Launch RSS feed retrieval for selected sources or all active sources.
 
@@ -275,15 +276,12 @@ async def launch_rss_fetch(
 
     if request.source_ids is None or len(request.source_ids) == 0:
         # Fetch all active sources
-        result = await session.execute(
-            select(RSSSource).where(RSSSource.is_active == True)
-        )
+        result = await session.execute(select(RSSSource).where(RSSSource.is_active))
         sources = result.scalars().all()
 
         if not sources:
             raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail="No active RSS sources found"
+                status_code=status.HTTP_404_NOT_FOUND, detail="No active RSS sources found"
             )
 
         # Enqueue individual tasks for each source
@@ -318,7 +316,7 @@ async def launch_rss_fetch(
         if not sources:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
-                detail="No RSS sources found with the specified IDs"
+                detail="No RSS sources found with the specified IDs",
             )
 
         # Enqueue individual tasks for each source
@@ -345,33 +343,32 @@ async def launch_rss_fetch(
         )
 
 
-@router.post("/classify", response_model=ClassificationResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/classify", response_model=ClassificationResponse, status_code=status.HTTP_202_ACCEPTED
+)
 async def launch_classification(
     request: ClassificationRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> ClassificationResponse:
     """
     Launch article classification for a specific podcast.
 
     Classifies unclassified articles for the specified podcast.
     """
     # Verify podcast exists and is active
-    result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == request.podcast_id)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.podcast_id == request.podcast_id))
     podcast = result.scalar_one_or_none()
 
     if not podcast:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {request.podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {request.podcast_id} not found"
         )
 
     if not podcast.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Podcast {request.podcast_id} is not active"
+            detail=f"Podcast {request.podcast_id} is not active",
         )
 
     # Enqueue classification task
@@ -400,33 +397,34 @@ async def launch_classification(
     )
 
 
-@router.post("/generate-episode", response_model=EpisodeGenerationResponse, status_code=status.HTTP_202_ACCEPTED)
+@router.post(
+    "/generate-episode",
+    response_model=EpisodeGenerationResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
 async def launch_episode_generation(
     request: EpisodeGenerationRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> EpisodeGenerationResponse:
     """
     Launch episode generation for a specific podcast and date.
 
     Creates a new episode and queues it for generation.
     """
     # Verify podcast exists and is active
-    result = await session.execute(
-        select(Podcast).where(Podcast.podcast_id == request.podcast_id)
-    )
+    result = await session.execute(select(Podcast).where(Podcast.podcast_id == request.podcast_id))
     podcast = result.scalar_one_or_none()
 
     if not podcast:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {request.podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {request.podcast_id} not found"
         )
 
     if not podcast.is_active:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Podcast {request.podcast_id} is not active"
+            detail=f"Podcast {request.podcast_id} is not active",
         )
 
     # Enqueue episode generation task

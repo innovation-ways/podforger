@@ -24,7 +24,8 @@ class TestClassificationJobService:
 
     @pytest.mark.asyncio
     async def test_create_and_run_job_success(
-        self, async_session: AsyncSession, test_user, rss_source) -> None:
+        self, async_session: AsyncSession, test_user, rss_source
+    ) -> None:
         """Test batch classification job processes all articles."""
         # Arrange - Create podcast and 5 articles
         factory = TestDataFactory()
@@ -38,9 +39,9 @@ class TestClassificationJobService:
             article = await factory.create_rss_article(
                 async_session,
                 source=rss_source,
-                title=f"Article {i+1}",
-                url=f"https://example.com/article-{i+1}",
-                content=f"Content {i+1}",
+                title=f"Article {i + 1}",
+                url=f"https://example.com/article-{i + 1}",
+                content=f"Content {i + 1}",
             )
             articles.append(article)
 
@@ -97,7 +98,7 @@ class TestClassificationJobService:
         job = await service.create_and_run_job(
             podcast_id=podcast.podcast_id,
             article_ids=article_ids,
-            llm_config_id=llm_config.llm_config_id
+            llm_config_id=llm_config.llm_config_id,
         )
 
         # Assert
@@ -110,15 +111,16 @@ class TestClassificationJobService:
 
         # Verify all classifications created
         count = await async_session.scalar(
-            select(func.count()).select_from(RSSArticleClassification).where(
-                RSSArticleClassification.podcast_id == podcast.podcast_id
-            )
+            select(func.count())
+            .select_from(RSSArticleClassification)
+            .where(RSSArticleClassification.podcast_id == podcast.podcast_id)
         )
         assert count == 5
 
     @pytest.mark.asyncio
     async def test_job_handles_partial_failures(
-        self, async_session: AsyncSession, test_user, rss_source) -> None:
+        self, async_session: AsyncSession, test_user, rss_source
+    ) -> None:
         """Test job handles some article classification failures gracefully."""
         # Arrange
         factory = TestDataFactory()
@@ -131,9 +133,9 @@ class TestClassificationJobService:
             article = await factory.create_rss_article(
                 async_session,
                 source=rss_source,
-                title=f"Article {i+1}",
-                url=f"https://example.com/article-{i+1}",
-                content=f"Content {i+1}",
+                title=f"Article {i + 1}",
+                url=f"https://example.com/article-{i + 1}",
+                content=f"Content {i + 1}",
             )
             articles.append(article)
 
@@ -176,7 +178,7 @@ class TestClassificationJobService:
         job = await service.create_and_run_job(
             podcast_id=podcast.podcast_id,
             article_ids=article_ids,
-            llm_config_id=llm_config.llm_config_id
+            llm_config_id=llm_config.llm_config_id,
         )
 
         # Assert
@@ -187,7 +189,8 @@ class TestClassificationJobService:
 
     @pytest.mark.asyncio
     async def test_get_unclassified_articles(
-        self, async_session: AsyncSession, test_user, rss_source) -> None:
+        self, async_session: AsyncSession, test_user, rss_source
+    ) -> None:
         """Test retrieval of unclassified articles for podcast."""
         # Arrange - Create 10 articles, classify 6
         factory = TestDataFactory()
@@ -200,9 +203,9 @@ class TestClassificationJobService:
             article = await factory.create_rss_article(
                 async_session,
                 source=rss_source,
-                title=f"Article {i+1}",
-                url=f"https://example.com/article-{i+1}",
-                content=f"Content {i+1}",
+                title=f"Article {i + 1}",
+                url=f"https://example.com/article-{i + 1}",
+                content=f"Content {i + 1}",
             )
             articles.append(article)
 
@@ -239,7 +242,9 @@ class TestClassificationJobService:
         assert all(article_id in unclassified_ids for article_id in unclassified)
 
     @pytest.mark.asyncio
-    async def test_job_cost_tracking(self, async_session: AsyncSession, test_user, rss_source) -> None:
+    async def test_job_cost_tracking(
+        self, async_session: AsyncSession, test_user, rss_source
+    ) -> None:
         """Test that job tracks total cost accurately."""
         # Arrange
         factory = TestDataFactory()
@@ -252,9 +257,9 @@ class TestClassificationJobService:
             article = await factory.create_rss_article(
                 async_session,
                 source=rss_source,
-                title=f"Article {i+1}",
-                url=f"https://example.com/article-{i+1}",
-                content=f"Content {i+1}",
+                title=f"Article {i + 1}",
+                url=f"https://example.com/article-{i + 1}",
+                content=f"Content {i + 1}",
             )
             articles.append(article)
 
@@ -298,7 +303,7 @@ class TestClassificationJobService:
         job = await service.create_and_run_job(
             podcast_id=podcast.podcast_id,
             article_ids=article_ids,
-            llm_config_id=llm_config.llm_config_id
+            llm_config_id=llm_config.llm_config_id,
         )
 
         # Assert - Total cost should be 0.21 + 0.315 = 0.525
@@ -306,7 +311,9 @@ class TestClassificationJobService:
         assert job.total_cost_eur == pytest.approx(expected_total_cost, rel=0.001)
 
     @pytest.mark.asyncio
-    async def test_job_timing_tracking(self, async_session: AsyncSession, test_user, rss_source) -> None:
+    async def test_job_timing_tracking(
+        self, async_session: AsyncSession, test_user, rss_source
+    ) -> None:
         """Test that job tracks start and completion times."""
         # Arrange
         factory = TestDataFactory()
@@ -352,7 +359,7 @@ class TestClassificationJobService:
             podcast_id=podcast.podcast_id,
             article_ids=[article.article_id],
             llm_config_id=llm_config.llm_config_id,
-            job_type="manual"
+            job_type="manual",
         )
 
         # Assert

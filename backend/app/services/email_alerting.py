@@ -19,6 +19,7 @@ logger = structlog.get_logger(__name__)
 
 class AlertLevel(Enum):
     """Alert severity levels"""
+
     INFO = "info"
     WARNING = "warning"
     ERROR = "error"
@@ -28,6 +29,7 @@ class AlertLevel(Enum):
 @dataclass
 class AlertContext:
     """Context information for alerts"""
+
     episode_id: int | None = None
     podcast_id: int | None = None
     podcast_title: str | None = None
@@ -67,7 +69,11 @@ class EmailAlertingService:
             from_email: Sender email address (default: from ALERT_FROM_EMAIL env)
             to_email: Recipient email address (default: from ALERT_TO_EMAIL env)
         """
-        self.enabled = enabled if enabled is not None else os.getenv("ENABLE_EMAIL_ALERTS", "false").lower() == "true"
+        self.enabled = (
+            enabled
+            if enabled is not None
+            else os.getenv("ENABLE_EMAIL_ALERTS", "false").lower() == "true"
+        )
         self.smtp_host = smtp_host or os.getenv("SMTP_HOST", "localhost")
         self.smtp_port = smtp_port or int(os.getenv("SMTP_PORT", "587"))
         self.smtp_username = smtp_username or os.getenv("SMTP_USERNAME")
@@ -239,7 +245,7 @@ class EmailAlertingService:
         {context_html}
     </div>
 
-    {f'<p><a href="{dashboard_link}" style="display: inline-block; background: {color}; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">View in Dashboard</a></p>' if dashboard_link else ''}
+    {f'<p><a href="{dashboard_link}" style="display: inline-block; background: {color}; color: white; padding: 10px 20px; text-decoration: none; border-radius: 4px;">View in Dashboard</a></p>' if dashboard_link else ""}
 
     <hr style="border: none; border-top: 1px solid #ddd; margin: 30px 0;">
     <p style="color: #999; font-size: 12px;">

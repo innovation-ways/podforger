@@ -94,10 +94,7 @@ class TestEpisodeContext:
     @pytest.mark.asyncio
     async def test_preserves_existing_context(self):
         """Test that existing context is preserved and restored."""
-        structlog.contextvars.bind_contextvars(
-            request_id="req-123",
-            user_id=42
-        )
+        structlog.contextvars.bind_contextvars(request_id="req-123", user_id=42)
 
         async with episode_context(episode_id=100):
             # Inside context, episode_id should be added

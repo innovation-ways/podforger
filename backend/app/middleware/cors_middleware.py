@@ -4,11 +4,14 @@ Custom CORS middleware for PodForger.
 Provides more permissive CORS handling where OPTIONS requests always succeed
 but only authorized origins receive the allow-origin header.
 """
-from collections.abc import Callable
+
+from collections.abc import Awaitable, Callable
+from typing import Any
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
+from starlette.types import ASGIApp
 
 
 class CustomCORSMiddleware(BaseHTTPMiddleware):
@@ -24,19 +27,21 @@ class CustomCORSMiddleware(BaseHTTPMiddleware):
 
     def __init__(
         self,
-        app,
+        app: ASGIApp,
         allow_origins: list[str],
         allow_credentials: bool = True,
-        allow_methods: list[str] = None,
-        allow_headers: list[str] = None,
-    ):
+        allow_methods: list[str] | None = None,
+        allow_headers: list[str] | None = None,
+    ) -> None:
         super().__init__(app)
         self.allow_origins = allow_origins
         self.allow_credentials = allow_credentials
         self.allow_methods = allow_methods or ["*"]
         self.allow_headers = allow_headers or ["*"]
 
-    async def dispatch(self, request: Request, call_next: Callable) -> Response:
+    async def dispatch(
+        self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
         """Process request and add CORS headers for authorized origins."""
         origin = request.headers.get("origin")
 
@@ -56,7 +61,9 @@ class CustomCORSMiddleware(BaseHTTPMiddleware):
                     if "*" in self.allow_methods:
                         response.headers["Access-Control-Allow-Methods"] = requested_method
                     else:
-                        response.headers["Access-Control-Allow-Methods"] = ", ".join(self.allow_methods)
+                        response.headers["Access-Control-Allow-Methods"] = ", ".join(
+                            self.allow_methods
+                        )
 
                 # Handle requested headers
                 requested_headers = request.headers.get("access-control-request-headers")
@@ -65,7 +72,9 @@ class CustomCORSMiddleware(BaseHTTPMiddleware):
                     if "*" in self.allow_headers:
                         response.headers["Access-Control-Allow-Headers"] = requested_headers
                     else:
-                        response.headers["Access-Control-Allow-Headers"] = ", ".join(self.allow_headers)
+                        response.headers["Access-Control-Allow-Headers"] = ", ".join(
+                            self.allow_headers
+                        )
 
                 # Add max age for caching preflight
                 response.headers["Access-Control-Max-Age"] = "600"

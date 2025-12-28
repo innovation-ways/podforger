@@ -21,7 +21,9 @@ class TestPromptInjectionValidatorF095:
     @pytest.mark.asyncio
     async def test_validate_content_accepts_safe_content(self, validator):
         """Safe generation instructions should pass validation."""
-        safe_content = "Focus on practical applications. Use accessible language suitable for developers."
+        safe_content = (
+            "Focus on practical applications. Use accessible language suitable for developers."
+        )
         result = await validator.validate_content(safe_content, context="description_llm")
         assert result is True
 

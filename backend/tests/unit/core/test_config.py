@@ -27,7 +27,9 @@ class TestSettingsDefaults:
 
     def test_app_defaults(self):
         """Test application-level default settings."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.APP_NAME == "PodForger"
@@ -36,21 +38,27 @@ class TestSettingsDefaults:
 
     def test_ollama_default(self):
         """Test Ollama default URL."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.OLLAMA_URL == "http://iw-dev-01:11434"
 
     def test_audio_api_default(self):
         """Test Audio API default URL."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.AUDIO_API_URL == "http://localhost:5055"
 
     def test_langfuse_defaults(self):
         """Test Langfuse observability defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.LANGFUSE_URL == "http://localhost:3000"
@@ -59,7 +67,9 @@ class TestSettingsDefaults:
 
     def test_optional_api_keys_default_to_none(self):
         """Test optional API keys default to None."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.OPENAI_API_KEY is None
@@ -67,7 +77,9 @@ class TestSettingsDefaults:
 
     def test_celery_defaults(self):
         """Test Celery task queue defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.CELERY_BROKER_URL == "redis://localhost:6379/0"
@@ -75,7 +87,9 @@ class TestSettingsDefaults:
 
     def test_jwt_defaults(self):
         """Test JWT authentication defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.SECRET_KEY == "your-secret-key-here-change-in-production"
@@ -83,14 +97,21 @@ class TestSettingsDefaults:
 
     def test_cors_defaults(self):
         """Test CORS defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
-            assert settings.CORS_ORIGINS == "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000"
+            assert (
+                settings.CORS_ORIGINS
+                == "http://localhost:3000,http://127.0.0.1:3000,http://localhost:8000"
+            )
 
     def test_s3_defaults(self):
         """Test S3 storage defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.AWS_ACCESS_KEY_ID is None
@@ -104,7 +125,9 @@ class TestSettingsDefaults:
 
     def test_storage_defaults(self):
         """Test storage mode defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.STORAGE_MODE == "local"
@@ -113,7 +136,9 @@ class TestSettingsDefaults:
 
     def test_upload_defaults(self):
         """Test file upload defaults."""
-        with patch.dict(os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True):
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
             settings = Settings(_env_file=None)
 
             assert settings.MAX_VOICE_FILE_SIZE_MB == 10.0
@@ -143,21 +168,26 @@ class TestSettingsEnvironmentVariables:
 
     def test_debug_mode_from_env(self):
         """Test DEBUG flag override from environment."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "DEBUG": "true"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgresql://test:test@localhost/test", "DEBUG": "true"},
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.DEBUG is True
 
     def test_environment_from_env(self):
         """Test ENVIRONMENT override."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "ENVIRONMENT": "production",
-            "BREVO_API_KEY": "test-brevo-key"  # Required in production
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "ENVIRONMENT": "production",
+                "BREVO_API_KEY": "test-brevo-key",  # Required in production
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.ENVIRONMENT == "production"
@@ -166,10 +196,11 @@ class TestSettingsEnvironmentVariables:
         """Test OLLAMA_URL override."""
         custom_ollama = "http://custom-ollama:8080"
 
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "OLLAMA_URL": custom_ollama
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgresql://test:test@localhost/test", "OLLAMA_URL": custom_ollama},
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.OLLAMA_URL == custom_ollama
@@ -178,23 +209,31 @@ class TestSettingsEnvironmentVariables:
         """Test AUDIO_API_URL override."""
         custom_audio_api = "http://custom-tts:9000"
 
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "AUDIO_API_URL": custom_audio_api
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "AUDIO_API_URL": custom_audio_api,
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.AUDIO_API_URL == custom_audio_api
 
     def test_api_keys_from_env(self):
         """Test API key loading from environment."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "OPENAI_API_KEY": "sk-test-openai-key",
-            "ANTHROPIC_API_KEY": "sk-ant-test-key",
-            "LANGFUSE_PUBLIC_KEY": "pk-lf-test",
-            "LANGFUSE_SECRET_KEY": "sk-lf-test"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "OPENAI_API_KEY": "sk-test-openai-key",
+                "ANTHROPIC_API_KEY": "sk-ant-test-key",
+                "LANGFUSE_PUBLIC_KEY": "pk-lf-test",
+                "LANGFUSE_SECRET_KEY": "sk-lf-test",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.OPENAI_API_KEY == "sk-test-openai-key"
@@ -204,11 +243,15 @@ class TestSettingsEnvironmentVariables:
 
     def test_celery_urls_from_env(self):
         """Test Celery configuration override."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CELERY_BROKER_URL": "redis://redis-broker:6379/5",
-            "CELERY_RESULT_BACKEND": "redis://redis-results:6379/6"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "CELERY_BROKER_URL": "redis://redis-broker:6379/5",
+                "CELERY_RESULT_BACKEND": "redis://redis-results:6379/6",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.CELERY_BROKER_URL == "redis://redis-broker:6379/5"
@@ -218,10 +261,11 @@ class TestSettingsEnvironmentVariables:
         """Test JWT secret override (critical for production)."""
         secure_key = "super-secret-production-key-with-256-bits"
 
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "SECRET_KEY": secure_key
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgresql://test:test@localhost/test", "SECRET_KEY": secure_key},
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.SECRET_KEY == secure_key
@@ -230,26 +274,34 @@ class TestSettingsEnvironmentVariables:
         """Test CORS origins override."""
         custom_origins = "https://app.example.com,https://api.example.com"
 
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CORS_ORIGINS": custom_origins
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "CORS_ORIGINS": custom_origins,
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.CORS_ORIGINS == custom_origins
 
     def test_s3_configuration_from_env(self):
         """Test S3 storage configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
-            "AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-            "AWS_REGION": "eu-west-1",
-            "S3_BUCKET_NAME": "my-custom-bucket",
-            "S3_VOICE_PREFIX": "custom/voices/",
-            "S3_EPISODE_BUCKET": "my-episodes",
-            "S3_EPISODE_PREFIX": "audio/episodes/"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
+                "AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                "AWS_REGION": "eu-west-1",
+                "S3_BUCKET_NAME": "my-custom-bucket",
+                "S3_VOICE_PREFIX": "custom/voices/",
+                "S3_EPISODE_BUCKET": "my-episodes",
+                "S3_EPISODE_PREFIX": "audio/episodes/",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.AWS_ACCESS_KEY_ID == "AKIAIOSFODNN7EXAMPLE"
@@ -262,12 +314,16 @@ class TestSettingsEnvironmentVariables:
 
     def test_storage_mode_from_env(self):
         """Test storage mode configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "STORAGE_MODE": "s3",
-            "LOCAL_STORAGE_PATH": "/mnt/storage",
-            "LOCAL_STORAGE_BASE_URL": "https://cdn.example.com"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "STORAGE_MODE": "s3",
+                "LOCAL_STORAGE_PATH": "/mnt/storage",
+                "LOCAL_STORAGE_BASE_URL": "https://cdn.example.com",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.STORAGE_MODE == "s3"
@@ -276,11 +332,15 @@ class TestSettingsEnvironmentVariables:
 
     def test_upload_configuration_from_env(self):
         """Test file upload configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "MAX_VOICE_FILE_SIZE_MB": "25.5",
-            "UPLOAD_DIR": "/var/uploads"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "MAX_VOICE_FILE_SIZE_MB": "25.5",
+                "UPLOAD_DIR": "/var/uploads",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.MAX_VOICE_FILE_SIZE_MB == 25.5
@@ -288,10 +348,14 @@ class TestSettingsEnvironmentVariables:
 
     def test_audio_url_expiration_from_env(self):
         """Test audio URL expiration configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "AUDIO_URL_EXPIRATION_HOURS": "72"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "AUDIO_URL_EXPIRATION_HOURS": "72",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.AUDIO_URL_EXPIRATION_HOURS == 72
@@ -302,10 +366,14 @@ class TestSettingsProperties:
 
     def test_secret_key_property(self):
         """Test secret_key property alias."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "SECRET_KEY": "my-custom-secret"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "SECRET_KEY": "my-custom-secret",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             # Property should return the same value as SECRET_KEY
@@ -314,10 +382,14 @@ class TestSettingsProperties:
 
     def test_cors_origins_list_parsing(self):
         """Test CORS origins parsed into list."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CORS_ORIGINS": "http://localhost:3000,http://localhost:8000"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "CORS_ORIGINS": "http://localhost:3000,http://localhost:8000",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             origins_list = settings.cors_origins_list
@@ -329,10 +401,14 @@ class TestSettingsProperties:
 
     def test_cors_origins_list_with_whitespace(self):
         """Test CORS origins parsing handles whitespace."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CORS_ORIGINS": "http://app1.com , http://app2.com,  http://app3.com  "
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "CORS_ORIGINS": "http://app1.com , http://app2.com,  http://app3.com  ",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             origins_list = settings.cors_origins_list
@@ -347,10 +423,14 @@ class TestSettingsProperties:
 
     def test_cors_origins_list_single_origin(self):
         """Test CORS origins with single origin."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CORS_ORIGINS": "https://production.example.com"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "CORS_ORIGINS": "https://production.example.com",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             origins_list = settings.cors_origins_list
@@ -360,10 +440,11 @@ class TestSettingsProperties:
 
     def test_cors_origins_list_empty_string(self):
         """Test CORS origins with empty string."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "CORS_ORIGINS": ""
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {"DATABASE_URL": "postgresql://test:test@localhost/test", "CORS_ORIGINS": ""},
+            clear=True,
+        ):
             settings = Settings()
 
             origins_list = settings.cors_origins_list
@@ -378,10 +459,14 @@ class TestSettingsValidation:
 
     def test_int_type_validation(self):
         """Test integer fields validate correctly."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "AUDIO_URL_EXPIRATION_HOURS": "48"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "AUDIO_URL_EXPIRATION_HOURS": "48",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert isinstance(settings.AUDIO_URL_EXPIRATION_HOURS, int)
@@ -389,10 +474,14 @@ class TestSettingsValidation:
 
     def test_float_type_validation(self):
         """Test float fields validate correctly."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://test:test@localhost/test",
-            "MAX_VOICE_FILE_SIZE_MB": "15.75"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://test:test@localhost/test",
+                "MAX_VOICE_FILE_SIZE_MB": "15.75",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert isinstance(settings.MAX_VOICE_FILE_SIZE_MB, float)
@@ -401,10 +490,11 @@ class TestSettingsValidation:
     def test_bool_type_validation_true(self):
         """Test boolean fields validate correctly (true values)."""
         for true_value in ["true", "True", "TRUE", "1", "yes"]:
-            with patch.dict(os.environ, {
-                "DATABASE_URL": "postgresql://test:test@localhost/test",
-                "DEBUG": true_value
-            }, clear=True):
+            with patch.dict(
+                os.environ,
+                {"DATABASE_URL": "postgresql://test:test@localhost/test", "DEBUG": true_value},
+                clear=True,
+            ):
                 settings = Settings()
 
                 assert settings.DEBUG is True
@@ -412,10 +502,11 @@ class TestSettingsValidation:
     def test_bool_type_validation_false(self):
         """Test boolean fields validate correctly (false values)."""
         for false_value in ["false", "False", "FALSE", "0", "no"]:
-            with patch.dict(os.environ, {
-                "DATABASE_URL": "postgresql://test:test@localhost/test",
-                "DEBUG": false_value
-            }, clear=True):
+            with patch.dict(
+                os.environ,
+                {"DATABASE_URL": "postgresql://test:test@localhost/test", "DEBUG": false_value},
+                clear=True,
+            ):
                 settings = Settings()
 
                 assert settings.DEBUG is False
@@ -423,10 +514,14 @@ class TestSettingsValidation:
     def test_case_sensitive_env_vars(self):
         """Test environment variables are case sensitive."""
         # Settings uses case_sensitive=True
-        with patch.dict(os.environ, {
-            "database_url": "postgresql://lowercase:test@localhost/test",
-            "DATABASE_URL": "postgresql://uppercase:test@localhost/test"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "database_url": "postgresql://lowercase:test@localhost/test",
+                "DATABASE_URL": "postgresql://uppercase:test@localhost/test",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             # Should use uppercase version
@@ -439,15 +534,19 @@ class TestSettingsIntegrationScenarios:
 
     def test_development_configuration(self):
         """Test typical development environment configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://dev:dev@localhost:5432/podforger_dev",
-            "DEBUG": "true",
-            "ENVIRONMENT": "development",
-            "OLLAMA_URL": "http://localhost:11434",
-            "AUDIO_API_URL": "http://localhost:5055",
-            "STORAGE_MODE": "local",
-            "LOCAL_STORAGE_PATH": "./output"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://dev:dev@localhost:5432/podforger_dev",
+                "DEBUG": "true",
+                "ENVIRONMENT": "development",
+                "OLLAMA_URL": "http://localhost:11434",
+                "AUDIO_API_URL": "http://localhost:5055",
+                "STORAGE_MODE": "local",
+                "LOCAL_STORAGE_PATH": "./output",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.DEBUG is True
@@ -458,21 +557,25 @@ class TestSettingsIntegrationScenarios:
 
     def test_production_configuration(self):
         """Test typical production environment configuration."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://prod_user:secure_pass@db.prod.com:5432/podforger",
-            "DEBUG": "false",
-            "ENVIRONMENT": "production",
-            "SECRET_KEY": "production-secret-key-256-bits-minimum",
-            "BREVO_API_KEY": "prod-brevo-api-key",  # Required in production
-            "OLLAMA_URL": "http://llm-server.internal:11434",
-            "AUDIO_API_URL": "http://tts-server.internal:5055",
-            "STORAGE_MODE": "s3",
-            "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
-            "AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-            "S3_BUCKET_NAME": "podforger-production-audio",
-            "CORS_ORIGINS": "https://app.podforger.com,https://admin.podforger.com",
-            "CELERY_BROKER_URL": "redis://redis-cluster.internal:6379/0"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://prod_user:secure_pass@db.prod.com:5432/podforger",
+                "DEBUG": "false",
+                "ENVIRONMENT": "production",
+                "SECRET_KEY": "production-secret-key-256-bits-minimum",
+                "BREVO_API_KEY": "prod-brevo-api-key",  # Required in production
+                "OLLAMA_URL": "http://llm-server.internal:11434",
+                "AUDIO_API_URL": "http://tts-server.internal:5055",
+                "STORAGE_MODE": "s3",
+                "AWS_ACCESS_KEY_ID": "AKIAIOSFODNN7EXAMPLE",
+                "AWS_SECRET_ACCESS_KEY": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+                "S3_BUCKET_NAME": "podforger-production-audio",
+                "CORS_ORIGINS": "https://app.podforger.com,https://admin.podforger.com",
+                "CELERY_BROKER_URL": "redis://redis-cluster.internal:6379/0",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.DEBUG is False
@@ -484,15 +587,19 @@ class TestSettingsIntegrationScenarios:
 
     def test_staging_configuration_with_external_services(self):
         """Test staging environment with external LLM providers."""
-        with patch.dict(os.environ, {
-            "DATABASE_URL": "postgresql://staging:pass@db.staging.com:5432/podforger_staging",
-            "ENVIRONMENT": "staging",
-            "OPENAI_API_KEY": "sk-proj-staging-openai-key",
-            "ANTHROPIC_API_KEY": "sk-ant-staging-key",
-            "LANGFUSE_URL": "https://langfuse.staging.com",
-            "LANGFUSE_PUBLIC_KEY": "pk-lf-staging",
-            "LANGFUSE_SECRET_KEY": "sk-lf-staging"
-        }, clear=True):
+        with patch.dict(
+            os.environ,
+            {
+                "DATABASE_URL": "postgresql://staging:pass@db.staging.com:5432/podforger_staging",
+                "ENVIRONMENT": "staging",
+                "OPENAI_API_KEY": "sk-proj-staging-openai-key",
+                "ANTHROPIC_API_KEY": "sk-ant-staging-key",
+                "LANGFUSE_URL": "https://langfuse.staging.com",
+                "LANGFUSE_PUBLIC_KEY": "pk-lf-staging",
+                "LANGFUSE_SECRET_KEY": "sk-lf-staging",
+            },
+            clear=True,
+        ):
             settings = Settings()
 
             assert settings.ENVIRONMENT == "staging"

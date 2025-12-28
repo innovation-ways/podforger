@@ -3,6 +3,7 @@ Unit tests for Podcast Wizard Pydantic schemas (DD-F004 Phase 2).
 
 Tests camelCase conversion, segment mix validation, and all wizard schemas.
 """
+
 import pytest
 from pydantic import ValidationError
 
@@ -89,8 +90,8 @@ class TestSegmentMix:
                 "news": {"included": True, "targetMinutes": 11},
                 "intermission": {"included": True, "estimatedMinutes": 1},
                 "topics": {"included": True, "targetMinutes": 13},
-                "outro": {"included": True, "estimatedMinutes": 1}
-            }
+                "outro": {"included": True, "estimatedMinutes": 1},
+            },
         )
 
         assert segment_mix.totalDurationMinutes == 30
@@ -105,8 +106,8 @@ class TestSegmentMix:
                 segments={
                     "intro": {"included": False, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             )
 
         assert "Intro segment is required" in str(exc_info.value)
@@ -119,8 +120,8 @@ class TestSegmentMix:
                 segments={
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": False, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": False, "estimatedMinutes": 1},
+                },
             )
 
         assert "Outro segment is required" in str(exc_info.value)
@@ -134,8 +135,8 @@ class TestSegmentMix:
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": False, "targetMinutes": 0},
                     "topics": {"included": False, "targetMinutes": 0},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             )
 
         assert "At least one of news or topics must be included" in str(exc_info.value)
@@ -150,8 +151,8 @@ class TestSegmentMix:
                     "news": {"included": True, "targetMinutes": 15},
                     "intermission": {"included": True, "estimatedMinutes": 1},
                     "topics": {"included": False, "targetMinutes": 0},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             )
 
         assert "Intermission requires both news and topics" in str(exc_info.value)
@@ -166,8 +167,8 @@ class TestSegmentMix:
                     "news": {"included": True, "targetMinutes": 15},
                     "intermission": {"included": True, "estimatedMinutes": 1},
                     "topics": {"included": True, "targetMinutes": 15},  # 15 + 15 + overhead > 20
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             )
 
         assert "exceeds total duration" in str(exc_info.value)
@@ -253,14 +254,14 @@ class TestPodcastCreateRequest:
                 segments={
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             ),
             episodeFrequency="daily",
             publicationSchedule=PublicationSchedule(timeOfDay="09:00"),
             hostCasterId=1,
             guestCasterIds=[2, 3],
-            contentAreaIds=[1, 2]
+            contentAreaIds=[1, 2],
         )
 
         assert request.title == "Test Podcast"
@@ -280,13 +281,13 @@ class TestPodcastCreateRequest:
                 segments={
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             ),
             episodeFrequency="manual",
             hostCasterId=1,
             guestCasterIds=[],
-            contentAreaIds=[1]
+            contentAreaIds=[1],
         )
 
         assert request.coverImageData.startswith("data:image/")
@@ -314,14 +315,14 @@ class TestPodcastCreateRequest:
                     segments={
                         "intro": {"included": True, "estimatedMinutes": 1},
                         "news": {"included": True, "targetMinutes": 15},
-                        "outro": {"included": True, "estimatedMinutes": 1}
-                    }
+                        "outro": {"included": True, "estimatedMinutes": 1},
+                    },
                 ),
                 episodeFrequency=freq,
                 publicationSchedule=schedule,
                 hostCasterId=1,
                 guestCasterIds=[],
-                contentAreaIds=[1]
+                contentAreaIds=[1],
             )
 
         with pytest.raises(ValidationError):
@@ -335,13 +336,13 @@ class TestPodcastCreateRequest:
                     segments={
                         "intro": {"included": True, "estimatedMinutes": 1},
                         "news": {"included": True, "targetMinutes": 15},
-                        "outro": {"included": True, "estimatedMinutes": 1}
-                    }
+                        "outro": {"included": True, "estimatedMinutes": 1},
+                    },
                 ),
                 episodeFrequency="invalid",
                 hostCasterId=1,
                 guestCasterIds=[],
-                contentAreaIds=[1]
+                contentAreaIds=[1],
             )
 
     def test_podcast_create_request_camelcase_fields(self):
@@ -356,14 +357,14 @@ class TestPodcastCreateRequest:
                 "segments": {
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             },
             "episodeFrequency": "daily",
             "publicationSchedule": {"timeOfDay": "09:00"},
             "hostCasterId": 1,
             "guestCasterIds": [2],
-            "contentAreaIds": [1]
+            "contentAreaIds": [1],
         }
 
         request = PodcastCreateRequest(**data)
@@ -393,8 +394,8 @@ class TestPodcastResponse:
                 "segments": {
                     "intro": {"included": True, "estimatedMinutes": 1},
                     "news": {"included": True, "targetMinutes": 15},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             },
             episodeFrequency="daily",
             publicationSchedule={"timeOfDay": "09:00"},
@@ -403,7 +404,7 @@ class TestPodcastResponse:
             contentAreaIds=[1, 2],
             isActive=True,
             createdDate=datetime.now(),
-            archivedAt=None
+            archivedAt=None,
         )
 
         data = response.model_dump(by_alias=True)
@@ -448,7 +449,7 @@ class TestCasterReferenceResponse:
             hasAvatar=True,
             hasVoiceSample=True,
             avatarUrl="/api/v1/casters/references/1/avatar",
-            voiceSampleUrl="/api/v1/casters/references/1/voice-sample"
+            voiceSampleUrl="/api/v1/casters/references/1/voice-sample",
         )
 
         assert caster.casterRefId == 1
@@ -466,7 +467,7 @@ class TestCasterReferenceResponse:
             languageCode="en",
             isActive=True,
             hasAvatar=False,
-            hasVoiceSample=False
+            hasVoiceSample=False,
         )
 
         data = caster.model_dump(by_alias=True)
@@ -491,7 +492,7 @@ class TestContentAreaResponse:
             description="Tech news",
             iconName="cpu",
             displayOrder=1,
-            isActive=True
+            isActive=True,
         )
 
         assert area.slug == "technology"
@@ -505,7 +506,7 @@ class TestContentAreaResponse:
             slug="technology",
             iconName="cpu",
             displayOrder=1,
-            isActive=True
+            isActive=True,
         )
 
         data = area.model_dump(by_alias=True)
@@ -524,7 +525,7 @@ class TestCoverImageUploadResponse:
         response = CoverImageUploadResponse(
             url="data:image/jpeg;base64,/9j/4AAQSkZJRg...",
             contentType="image/jpeg",
-            sizeBytes=245678
+            sizeBytes=245678,
         )
 
         assert response.url.startswith("data:image/")
@@ -534,9 +535,7 @@ class TestCoverImageUploadResponse:
     def test_cover_image_upload_response_camelcase(self):
         """Should serialize to camelCase"""
         response = CoverImageUploadResponse(
-            url="data:image/jpeg;base64,test",
-            contentType="image/jpeg",
-            sizeBytes=1000
+            url="data:image/jpeg;base64,test", contentType="image/jpeg", sizeBytes=1000
         )
 
         data = response.model_dump(by_alias=True)
@@ -558,8 +557,8 @@ class TestValidateSegmentMix:
                 "news": {"included": True, "targetMinutes": 11},
                 "intermission": {"included": True, "estimatedMinutes": 1},
                 "topics": {"included": True, "targetMinutes": 13},
-                "outro": {"included": True, "estimatedMinutes": 1}
-            }
+                "outro": {"included": True, "estimatedMinutes": 1},
+            },
         )
 
         # Should not raise
@@ -576,8 +575,8 @@ class TestValidateSegmentMix:
                     "intro": {"included": False, "estimatedMinutes": 1},
                     "news": {"included": False, "targetMinutes": 0},
                     "topics": {"included": False, "targetMinutes": 0},
-                    "outro": {"included": True, "estimatedMinutes": 1}
-                }
+                    "outro": {"included": True, "estimatedMinutes": 1},
+                },
             )
 
         # Verify error messages contain expected validation failures

@@ -6,6 +6,7 @@ F089: Added upgrade-options endpoint for authenticated users.
 """
 
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
@@ -13,8 +14,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_optional_current_user
 from app.core.database import get_db
-from datetime import datetime, timezone
-
 from app.models.billing import Subscription, SubscriptionPlan, TierConfiguration
 from app.models.user import User
 from app.schemas.pricing import (
@@ -60,7 +59,7 @@ router = APIRouter(prefix="/pricing", tags=["Pricing"])
 )
 async def get_pricing(
     db: AsyncSession = Depends(get_db),
-    current_user: User | None = Depends(get_optional_current_user)
+    current_user: User | None = Depends(get_optional_current_user),
 ) -> PricingResponse:
     """
     Get pricing information for all tiers.
@@ -78,7 +77,7 @@ async def get_pricing(
         subscription = result.scalar_one_or_none()
 
         # F089-FIX: Check subscription is active AND not expired
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         if (
             subscription
             and subscription.status == "active"
@@ -147,12 +146,8 @@ async def get_upgrade_options(
 
     # Check if subscription exists AND is active AND not expired
     # F089-FIX: An expired subscription should not grant tier benefits
-    now = datetime.now(timezone.utc)
-    if (
-        subscription
-        and subscription.status == "active"
-        and subscription.current_period_end > now
-    ):
+    now = datetime.now(UTC)
+    if subscription and subscription.status == "active" and subscription.current_period_end > now:
         current_tier = subscription.tier
     else:
         current_tier = "free"
@@ -225,7 +220,9 @@ async def get_upgrade_options(
         if annual_plan:
             yearly_if_monthly = monthly_plan.price_cents * 12
             savings_cents = yearly_if_monthly - annual_plan.price_cents
-            savings_percent = int((savings_cents / yearly_if_monthly) * 100) if yearly_if_monthly > 0 else 0
+            savings_percent = (
+                int((savings_cents / yearly_if_monthly) * 100) if yearly_if_monthly > 0 else 0
+            )
             monthly_cost_cents = annual_plan.price_cents // 12
 
             annual_pricing = UpgradePricingInfo(

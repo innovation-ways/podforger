@@ -29,7 +29,7 @@ class TestF048TierConfigurationsTable:
                 WHERE schemaname = 'public' AND tablename = 'tier_configurations'
             """)
         )
-        assert result.scalar() == 'tier_configurations'
+        assert result.scalar() == "tier_configurations"
 
     async def test_table_columns(self, db_session: AsyncSession):
         """Verify tier_configurations has all required columns"""
@@ -44,31 +44,29 @@ class TestF048TierConfigurationsTable:
         columns = {row[0]: (row[1], row[2]) for row in result.fetchall()}
 
         # Verify key columns exist with correct types
-        assert 'id' in columns
-        assert 'tier_name' in columns
-        assert columns['tier_name'][0] == 'character varying'
-        assert columns['tier_name'][1] == 'NO'  # NOT NULL
+        assert "id" in columns
+        assert "tier_name" in columns
+        assert columns["tier_name"][0] == "character varying"
+        assert columns["tier_name"][1] == "NO"  # NOT NULL
 
-        assert 'monthly_minutes_quota' in columns
-        assert columns['monthly_minutes_quota'][0] == 'integer'
-        assert columns['monthly_minutes_quota'][1] == 'NO'
+        assert "monthly_minutes_quota" in columns
+        assert columns["monthly_minutes_quota"][0] == "integer"
+        assert columns["monthly_minutes_quota"][1] == "NO"
 
-        assert 'max_podcasts' in columns
-        assert columns['max_podcasts'][0] == 'integer'
-        assert columns['max_podcasts'][1] == 'YES'  # Nullable for unlimited
+        assert "max_podcasts" in columns
+        assert columns["max_podcasts"][0] == "integer"
+        assert columns["max_podcasts"][1] == "YES"  # Nullable for unlimited
 
-        assert 'can_publish_publicly' in columns
-        assert columns['can_publish_publicly'][0] == 'boolean'
+        assert "can_publish_publicly" in columns
+        assert columns["can_publish_publicly"][0] == "boolean"
 
-        assert 'has_analytics' in columns
-        assert 'has_youtube_integration' in columns
-        assert 'has_rss_feeds' in columns
+        assert "has_analytics" in columns
+        assert "has_youtube_integration" in columns
+        assert "has_rss_feeds" in columns
 
     async def test_seed_data_count(self, db_session: AsyncSession):
         """Verify 3 tiers are seeded (free, pro, creator)"""
-        result = await db_session.execute(
-            text("SELECT COUNT(*) FROM tier_configurations")
-        )
+        result = await db_session.execute(text("SELECT COUNT(*) FROM tier_configurations"))
         count = result.scalar()
         assert count == 3
 
@@ -89,10 +87,10 @@ class TestF048TierConfigurationsTable:
         assert row is not None
 
         # Verify Free tier values
-        assert row[0] == 'free'
-        assert row[1] == 'Free Tier'
+        assert row[0] == "free"
+        assert row[1] == "Free Tier"
         assert row[2] == 30  # monthly_minutes_quota
-        assert row[3] == 3   # max_podcasts
+        assert row[3] == 3  # max_podcasts
         assert row[4] == 15  # max_episode_duration_minutes
         assert row[5] == 60  # retention_days
 
@@ -103,7 +101,7 @@ class TestF048TierConfigurationsTable:
         assert row[9] is False  # has_rss_feeds
 
         assert row[10] is True  # is_active
-        assert row[11] == 1     # sort_order
+        assert row[11] == 1  # sort_order
 
     async def test_pro_tier_seed_data(self, db_session: AsyncSession):
         """Verify Pro tier seed data is correct"""
@@ -122,11 +120,11 @@ class TestF048TierConfigurationsTable:
         assert row is not None
 
         # Verify Pro tier values
-        assert row[0] == 'pro'
-        assert row[1] == 'Pro Tier'
+        assert row[0] == "pro"
+        assert row[1] == "Pro Tier"
         assert row[2] == 240  # monthly_minutes_quota
         assert row[3] is None  # max_podcasts (unlimited)
-        assert row[4] == 60   # max_episode_duration_minutes
+        assert row[4] == 60  # max_episode_duration_minutes
         assert row[5] == 365  # retention_days
 
         # Verify all feature gates are TRUE for Pro tier
@@ -136,7 +134,7 @@ class TestF048TierConfigurationsTable:
         assert row[9] is True  # has_rss_feeds
 
         assert row[10] is True  # is_active
-        assert row[11] == 2     # sort_order
+        assert row[11] == 2  # sort_order
 
     async def test_creator_tier_seed_data(self, db_session: AsyncSession):
         """Verify Creator tier seed data (placeholder, inactive)"""
@@ -153,11 +151,11 @@ class TestF048TierConfigurationsTable:
         assert row is not None
 
         # Verify Creator tier values
-        assert row[0] == 'creator'
-        assert row[1] == 'Creator Tier'
+        assert row[0] == "creator"
+        assert row[1] == "Creator Tier"
         assert row[2] == 1000  # monthly_minutes_quota (placeholder)
         assert row[3] is False  # is_active (coming soon)
-        assert row[4] == 3      # sort_order
+        assert row[4] == 3  # sort_order
 
     async def test_tier_name_unique_constraint(self, db_session: AsyncSession):
         """Verify tier_name has unique constraint"""
@@ -185,21 +183,15 @@ class TestF048TierConfigurationsTable:
 
         # Check for required indexes
         # Note: The exact index name may vary (tier_configurations_tier_name_key or tier_configurations_tier_name_unique)
-        tier_name_index_found = any(
-            'tier_name' in idx for idx in indexes
-        )
+        tier_name_index_found = any("tier_name" in idx for idx in indexes)
         assert tier_name_index_found, f"tier_name index not found. Available indexes: {indexes}"
 
         # Check for is_active index
-        is_active_index_found = any(
-            'is_active' in idx for idx in indexes
-        )
+        is_active_index_found = any("is_active" in idx for idx in indexes)
         assert is_active_index_found, f"is_active index not found. Available indexes: {indexes}"
 
         # Check for sort_order index
-        sort_order_index_found = any(
-            'sort_order' in idx for idx in indexes
-        )
+        sort_order_index_found = any("sort_order" in idx for idx in indexes)
         assert sort_order_index_found, f"sort_order index not found. Available indexes: {indexes}"
 
 
@@ -217,10 +209,10 @@ class TestF048PodcastsReadOnlyColumn:
         )
         row = result.fetchone()
         assert row is not None
-        assert row[0] == 'read_only'
-        assert row[1] == 'boolean'
-        assert 'false' in row[2].lower()  # Default FALSE
-        assert row[3] == 'NO'  # NOT NULL
+        assert row[0] == "read_only"
+        assert row[1] == "boolean"
+        assert "false" in row[2].lower()  # Default FALSE
+        assert row[3] == "NO"  # NOT NULL
 
     async def test_read_only_default_value(self, db_session: AsyncSession):
         """Verify read_only defaults to FALSE for existing podcasts"""
@@ -283,7 +275,7 @@ class TestF048SampleQueries:
         )
         row = result.fetchone()
         assert row is not None
-        assert row[0] == 'pro'
+        assert row[0] == "pro"
 
     async def test_list_active_tiers_for_pricing_page(self, db_session: AsyncSession):
         """Test query to list active tiers for pricing page"""
@@ -298,8 +290,8 @@ class TestF048SampleQueries:
         rows = result.fetchall()
         assert len(rows) >= 2  # At least Free and Pro
         # Verify sorted by sort_order
-        assert rows[0][0] == 'free'  # sort_order = 1
-        assert rows[1][0] == 'pro'   # sort_order = 2
+        assert rows[0][0] == "free"  # sort_order = 1
+        assert rows[1][0] == "pro"  # sort_order = 2
 
     async def test_count_user_podcasts_for_quota_check(self, db_session: AsyncSession):
         """Test query to count user's podcasts for max_podcasts check"""

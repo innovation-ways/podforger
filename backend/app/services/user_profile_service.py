@@ -136,32 +136,32 @@ class UserProfileService:
             Dict with activity statistics
         """
         # Count podcasts created (owner role)
-        owner_query = select(func.count()).select_from(UserPodcast).where(
-            UserPodcast.user_id == user_id,
-            UserPodcast.role == "owner"
+        owner_query = (
+            select(func.count())
+            .select_from(UserPodcast)
+            .where(UserPodcast.user_id == user_id, UserPodcast.role == "owner")
         )
         owner_result = await self.session.execute(owner_query)
         podcasts_created = owner_result.scalar() or 0
 
         # Count podcasts collaborating on (non-owner roles)
-        collab_query = select(func.count()).select_from(UserPodcast).where(
-            UserPodcast.user_id == user_id,
-            UserPodcast.role != "owner"
+        collab_query = (
+            select(func.count())
+            .select_from(UserPodcast)
+            .where(UserPodcast.user_id == user_id, UserPodcast.role != "owner")
         )
         collab_result = await self.session.execute(collab_query)
         podcasts_collaborating = collab_result.scalar() or 0
 
         # Get all podcast IDs user has access to
-        podcast_ids_query = select(UserPodcast.podcast_id).where(
-            UserPodcast.user_id == user_id
-        )
+        podcast_ids_query = select(UserPodcast.podcast_id).where(UserPodcast.user_id == user_id)
         podcast_ids_result = await self.session.execute(podcast_ids_query)
         podcast_ids = [row[0] for row in podcast_ids_result.all()]
 
         # Count total episodes across user's podcasts
         if podcast_ids:
-            episodes_query = select(func.count()).select_from(Episode).where(
-                Episode.podcast_id.in_(podcast_ids)
+            episodes_query = (
+                select(func.count()).select_from(Episode).where(Episode.podcast_id.in_(podcast_ids))
             )
             episodes_result = await self.session.execute(episodes_query)
             total_episodes = episodes_result.scalar() or 0
@@ -318,9 +318,7 @@ class UserProfileService:
         }
 
     # Avatar operations
-    async def upload_avatar(
-        self, user_id: int, avatar_data: bytes, mime_type: str
-    ) -> dict:
+    async def upload_avatar(self, user_id: int, avatar_data: bytes, mime_type: str) -> dict:
         """Upload and process user avatar.
 
         Args:
@@ -342,9 +340,7 @@ class UserProfileService:
         # Validate format
         allowed_types = ["image/jpeg", "image/png", "image/webp"]
         if mime_type not in allowed_types:
-            raise ValueError(
-                f"Invalid avatar format. Allowed: {', '.join(allowed_types)}"
-            )
+            raise ValueError(f"Invalid avatar format. Allowed: {', '.join(allowed_types)}")
 
         # Open and validate image
         try:
@@ -375,7 +371,7 @@ class UserProfileService:
             processed_data = output.getvalue()
 
         except Exception as e:
-            raise ValueError(f"Invalid image file: {str(e)}")
+            raise ValueError(f"Invalid image file: {str(e)}") from e
 
         # Get user and update avatar
         query = select(User).where(User.id == user_id)

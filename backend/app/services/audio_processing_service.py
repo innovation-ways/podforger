@@ -123,33 +123,35 @@ class AudioProcessingService:
                 filters.append(f"afftdn=nf={self.noise_floor_db}")
 
             if normalize:
-                filters.append(
-                    f"loudnorm=I={self.target_lufs}:TP=-1.5:LRA=11:print_format=summary"
-                )
+                filters.append(f"loudnorm=I={self.target_lufs}:TP=-1.5:LRA=11:print_format=summary")
 
             if compress:
-                filters.append(
-                    "acompressor=threshold=-20dB:ratio=3:attack=5:release=50"
-                )
+                filters.append("acompressor=threshold=-20dB:ratio=3:attack=5:release=50")
 
             filter_complex = ",".join(filters) if filters else "anull"
 
             # Run FFmpeg
             cmd = [
                 "ffmpeg",
-                "-i", str(input_path),
-                "-af", filter_complex,
-                "-ar", "44100",  # 44.1kHz sample rate
-                "-ac", "2",  # Stereo
-                "-codec:a", "libmp3lame",  # MP3 encoder
-                "-b:a", "192k",  # 192 kbps bitrate (standard podcast quality)
+                "-i",
+                str(input_path),
+                "-af",
+                filter_complex,
+                "-ar",
+                "44100",  # 44.1kHz sample rate
+                "-ac",
+                "2",  # Stereo
+                "-codec:a",
+                "libmp3lame",  # MP3 encoder
+                "-b:a",
+                "192k",  # 192 kbps bitrate (standard podcast quality)
                 "-y",  # Overwrite output
                 str(output_path),
             ]
 
             logger.debug("ffmpeg_command", cmd=" ".join(cmd))
 
-            result = subprocess.run(
+            subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
@@ -194,13 +196,13 @@ class AudioProcessingService:
                 s3_uri=input_s3_uri,
                 error=e.stderr,
             )
-            raise RuntimeError(f"Audio processing failed: {e.stderr}")
+            raise RuntimeError(f"Audio processing failed: {e.stderr}") from None
 
         except FileNotFoundError:
             logger.error("ffmpeg_not_found", s3_uri=input_s3_uri)
             raise RuntimeError(
                 "FFmpeg not installed. Please install: sudo apt-get install -y ffmpeg"
-            )
+            ) from None
 
         finally:
             # Cleanup temp files
@@ -281,9 +283,12 @@ class AudioProcessingService:
             # Get LUFS using loudnorm filter
             cmd = [
                 "ffmpeg",
-                "-i", str(temp_path),
-                "-af", "loudnorm=print_format=json",
-                "-f", "null",
+                "-i",
+                str(temp_path),
+                "-af",
+                "loudnorm=print_format=json",
+                "-f",
+                "null",
                 "-",
             ]
 
@@ -303,14 +308,19 @@ class AudioProcessingService:
                 loudness_data = json.loads(json_match.group())
                 lufs = float(loudness_data.get("input_i", 0))
             else:
-                raise RuntimeError("Audio quality validation failed: Could not parse LUFS from FFmpeg output")
+                raise RuntimeError(
+                    "Audio quality validation failed: Could not parse LUFS from FFmpeg output"
+                )
 
             # Get peak level
             cmd_peak = [
                 "ffmpeg",
-                "-i", str(temp_path),
-                "-af", "astats=metadata=1:reset=1",
-                "-f", "null",
+                "-i",
+                str(temp_path),
+                "-af",
+                "astats=metadata=1:reset=1",
+                "-f",
+                "null",
                 "-",
             ]
 
@@ -321,7 +331,7 @@ class AudioProcessingService:
             )
 
             # Parse peak from stderr
-            peak_match = re.search(r'Peak level dB:\s*([-\d.]+)', result_peak.stderr)
+            peak_match = re.search(r"Peak level dB:\s*([-\d.]+)", result_peak.stderr)
             peak_db = float(peak_match.group(1)) if peak_match else 0.0
 
             # Get duration
@@ -347,7 +357,7 @@ class AudioProcessingService:
                 s3_uri=s3_uri,
                 error=str(e),
             )
-            raise RuntimeError(f"Audio quality validation failed: {e}")
+            raise RuntimeError(f"Audio quality validation failed: {e}") from e
 
         finally:
             if temp_path.exists():
@@ -369,7 +379,7 @@ class AudioProcessingService:
                 check=True,
             )
 
-            logger.info("ffmpeg_version_detected", version=result.stdout.split('\n')[0])
+            logger.info("ffmpeg_version_detected", version=result.stdout.split("\n")[0])
 
             # Check for required filters
             result_filters = subprocess.run(
@@ -387,15 +397,13 @@ class AudioProcessingService:
                     missing_filters.append(filter_name)
 
             if missing_filters:
-                raise RuntimeError(
-                    f"FFmpeg missing required filters: {', '.join(missing_filters)}"
-                )
+                raise RuntimeError(f"FFmpeg missing required filters: {', '.join(missing_filters)}")
 
             logger.info("ffmpeg_validation_successful", required_filters=required_filters)
 
         except FileNotFoundError:
             raise RuntimeError(
                 "FFmpeg not installed. Install with: sudo apt-get install -y ffmpeg"
-            )
+            ) from None
         except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"FFmpeg validation failed: {e.stderr}")
+            raise RuntimeError(f"FFmpeg validation failed: {e.stderr}") from None

@@ -19,9 +19,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 async def get_or_create_subscription_plan(session, name: str, **kwargs) -> SubscriptionPlan:
     """Get existing subscription plan or create if not exists."""
-    result = await session.execute(
-        select(SubscriptionPlan).where(SubscriptionPlan.name == name)
-    )
+    result = await session.execute(select(SubscriptionPlan).where(SubscriptionPlan.name == name))
     plan = result.scalar_one_or_none()
     if plan:
         # Update existing plan with new values to ensure test consistency
@@ -192,9 +190,7 @@ class TestSubscriptionServiceSubscriptionLifecycle:
         assert subscription.tier == "free"
         assert subscription.status == "active"
 
-    async def test_create_pro_subscription(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_create_pro_subscription(self, db_session, test_user, pro_plan_monthly):
         """Test creating a Pro subscription."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -213,9 +209,7 @@ class TestSubscriptionServiceSubscriptionLifecycle:
         assert subscription.tier == "pro"
         assert subscription.stripe_subscription_id == "sub_pro_123"
 
-    async def test_get_user_subscription(
-        self, db_session, test_user, free_plan
-    ):
+    async def test_get_user_subscription(self, db_session, test_user, free_plan):
         """Test retrieving user's subscription."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -233,9 +227,7 @@ class TestSubscriptionServiceSubscriptionLifecycle:
         )
 
         # Retrieve it
-        subscription = await service.get_user_subscription(
-            db_session, test_user.user_id
-        )
+        subscription = await service.get_user_subscription(db_session, test_user.user_id)
 
         assert subscription is not None
         assert subscription.user_id == test_user.user_id
@@ -244,15 +236,11 @@ class TestSubscriptionServiceSubscriptionLifecycle:
         """Test retrieving subscription for user without one."""
         service = SubscriptionService()
 
-        subscription = await service.get_user_subscription(
-            db_session, test_user.user_id
-        )
+        subscription = await service.get_user_subscription(db_session, test_user.user_id)
 
         assert subscription is None
 
-    async def test_update_subscription_status(
-        self, db_session, test_user, free_plan
-    ):
+    async def test_update_subscription_status(self, db_session, test_user, free_plan):
         """Test updating subscription status."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -280,9 +268,7 @@ class TestSubscriptionServiceSubscriptionLifecycle:
 class TestSubscriptionServiceCancellation:
     """Tests for subscription cancellation."""
 
-    async def test_cancel_subscription_at_period_end(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_cancel_subscription_at_period_end(self, db_session, test_user, pro_plan_monthly):
         """Test canceling subscription at period end."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -308,9 +294,7 @@ class TestSubscriptionServiceCancellation:
         assert canceled.canceled_at is not None
         assert canceled.status == "active"  # Still active until period end
 
-    async def test_reactivate_canceled_subscription(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_reactivate_canceled_subscription(self, db_session, test_user, pro_plan_monthly):
         """Test reactivating a canceled subscription."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -434,9 +418,7 @@ class TestSubscriptionServiceBillingIntervalSwitch:
                 target_interval="year",
             )
 
-    async def test_switch_to_same_interval(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_switch_to_same_interval(self, db_session, test_user, pro_plan_monthly):
         """Test switching to same interval raises error."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -463,9 +445,7 @@ class TestSubscriptionServiceBillingIntervalSwitch:
 class TestSubscriptionServiceGrandfatheredPricing:
     """Tests for grandfathered pricing logic."""
 
-    async def test_apply_grandfathered_pricing(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_apply_grandfathered_pricing(self, db_session, test_user, pro_plan_monthly):
         """Test applying grandfathered pricing for locked subscriptions."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -527,9 +507,7 @@ class TestSubscriptionServiceGrandfatheredPricing:
 class TestSubscriptionServiceQuotaCalculation:
     """Tests for subscription quota calculations."""
 
-    async def test_get_subscription_quota(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_get_subscription_quota(self, db_session, test_user, pro_plan_monthly):
         """Test getting subscription quota."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -555,9 +533,7 @@ class TestSubscriptionServiceQuotaCalculation:
 
         assert quota == pro_plan_monthly.monthly_minutes
 
-    async def test_get_remaining_minutes(
-        self, db_session, test_user, pro_plan_monthly
-    ):
+    async def test_get_remaining_minutes(self, db_session, test_user, pro_plan_monthly):
         """Test calculating remaining minutes in period."""
         service = SubscriptionService()
         now = datetime.now(timezone.utc)
@@ -588,9 +564,7 @@ class TestSubscriptionServiceQuotaCalculation:
 class TestSubscriptionServicePlanGrouping:
     """Tests for plan group operations (F082)."""
 
-    async def test_get_plan_variants(
-        self, db_session, pro_plan_monthly, pro_plan_annual
-    ):
+    async def test_get_plan_variants(self, db_session, pro_plan_monthly, pro_plan_annual):
         """Test getting all variants of a plan group."""
         service = SubscriptionService()
 
@@ -604,9 +578,7 @@ class TestSubscriptionServicePlanGrouping:
         assert "month" in intervals
         assert "year" in intervals
 
-    async def test_get_alternate_interval_plan(
-        self, db_session, pro_plan_monthly, pro_plan_annual
-    ):
+    async def test_get_alternate_interval_plan(self, db_session, pro_plan_monthly, pro_plan_annual):
         """Test getting plan with different interval."""
         service = SubscriptionService()
 

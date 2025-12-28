@@ -36,7 +36,7 @@ webhook_service = WebhookService()
 async def handle_brevo_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
-):
+) -> Response:
     """
     Handle incoming webhook from Brevo email service.
 
@@ -57,7 +57,7 @@ async def handle_brevo_webhook(
         # Parse webhook data
         webhook_data = await request.json()
 
-        logger.info(
+        logger_struct.info(
             "brevo_webhook_received",
             event_type=webhook_data.get("event"),
             email=webhook_data.get("email"),
@@ -83,7 +83,7 @@ async def handle_brevo_webhook(
 async def stripe_webhook(
     request: Request,
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, bool]:
     """
     Handle Stripe webhook events.
 
@@ -134,19 +134,17 @@ async def stripe_webhook(
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid payload",
-        )
+        ) from e
     except stripe.error.SignatureVerificationError as e:
         logger.error(f"Invalid webhook signature: {e}")
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid signature",
-        )
+        ) from e
 
     # 2. Check idempotency (prevent duplicate processing)
     existing = await db.execute(
-        select(StripeWebhookEvent).where(
-            StripeWebhookEvent.stripe_event_id == event.id
-        )
+        select(StripeWebhookEvent).where(StripeWebhookEvent.stripe_event_id == event.id)
     )
     if existing.scalar_one_or_none():
         logger.info(f"Event {event.id} already processed")
@@ -181,7 +179,7 @@ async def stripe_webhook(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Error processing webhook",
-        )
+        ) from e
 
     finally:
         await db.commit()
@@ -194,7 +192,7 @@ async def list_webhook_events(
     limit: int = 20,
     current_user: User = Depends(require_admin),
     db: AsyncSession = Depends(get_db),
-):
+) -> dict[str, list[dict[str, str | bool | None]]]:
     """
     List recent webhook events (for debugging and monitoring).
 
@@ -208,11 +206,7 @@ async def list_webhook_events(
     Returns:
         List of recent webhook events with processing status
     """
-    stmt = (
-        select(StripeWebhookEvent)
-        .order_by(StripeWebhookEvent.received_at.desc())
-        .limit(limit)
-    )
+    stmt = select(StripeWebhookEvent).order_by(StripeWebhookEvent.received_at.desc()).limit(limit)
     result = await db.execute(stmt)
     events = result.scalars().all()
 

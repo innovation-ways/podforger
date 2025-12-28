@@ -5,6 +5,7 @@ These tests use the session fixture which automatically:
 - Provides transaction isolation with automatic rollback
 - Uses Testcontainers for proper database isolation
 """
+
 import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,7 +56,9 @@ class TestRBACPermissions:
         other_user_podcast = await factory.create_podcast(session, user=other_user)
 
         rbac = RBACService(session)
-        can_manage = await rbac.can_manage_podcast(regular_user.user_id, other_user_podcast.podcast_id)
+        can_manage = await rbac.can_manage_podcast(
+            regular_user.user_id, other_user_podcast.podcast_id
+        )
 
         assert can_manage is False
 
@@ -78,7 +81,9 @@ class TestRBACPermissions:
         new_podcast = await factory.create_podcast(session, user=regular_user)
 
         rbac = RBACService(session)
-        await rbac.assign_podcast_role(regular_user.user_id, new_podcast.podcast_id, Role.PODCAST_OWNER)
+        await rbac.assign_podcast_role(
+            regular_user.user_id, new_podcast.podcast_id, Role.PODCAST_OWNER
+        )
         can_manage = await rbac.can_manage_podcast(regular_user.user_id, new_podcast.podcast_id)
 
         assert can_manage is True
@@ -91,7 +96,9 @@ class TestRBACPermissions:
         editor_podcast = await factory.create_podcast(session, user=owner_user)
 
         rbac = RBACService(session)
-        await rbac.assign_podcast_role(editor_user.user_id, editor_podcast.podcast_id, Role.PODCAST_EDITOR)
+        await rbac.assign_podcast_role(
+            editor_user.user_id, editor_podcast.podcast_id, Role.PODCAST_EDITOR
+        )
         can_manage = await rbac.can_manage_podcast(editor_user.user_id, editor_podcast.podcast_id)
 
         assert can_manage is True
@@ -104,7 +111,11 @@ class TestRBACPermissions:
         view_only_podcast = await factory.create_podcast(session, user=owner_user)
 
         rbac = RBACService(session)
-        await rbac.assign_podcast_role(viewer_user.user_id, view_only_podcast.podcast_id, Role.VIEWER)
-        can_manage = await rbac.can_manage_podcast(viewer_user.user_id, view_only_podcast.podcast_id)
+        await rbac.assign_podcast_role(
+            viewer_user.user_id, view_only_podcast.podcast_id, Role.VIEWER
+        )
+        can_manage = await rbac.can_manage_podcast(
+            viewer_user.user_id, view_only_podcast.podcast_id
+        )
 
         assert can_manage is False

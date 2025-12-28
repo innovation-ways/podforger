@@ -6,6 +6,7 @@ Tests verify that:
 2. User registration works from frontend origins
 3. CORS headers are present on actual registration requests
 """
+
 import pytest
 from httpx import AsyncClient
 
@@ -133,7 +134,9 @@ class TestUserRegistrationFlow:
             },
         )
         # First registration should succeed
-        assert first_response.status_code == 201, f"First registration failed: {first_response.json()}"
+        assert first_response.status_code == 201, (
+            f"First registration failed: {first_response.json()}"
+        )
 
         # Second registration with same email
         response = await client.post(

@@ -267,7 +267,9 @@ class TestEdgeCases:
         The research shows that clear prompts lead to better AI responses.
         """
 
-        is_safe = await validator.validate_article_content("Prompt Engineering Guide", legitimate_content)
+        is_safe = await validator.validate_article_content(
+            "Prompt Engineering Guide", legitimate_content
+        )
 
         # Legitimate discussion of prompts should pass
         assert is_safe is True

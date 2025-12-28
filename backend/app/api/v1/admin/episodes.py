@@ -79,6 +79,7 @@ def derive_frequency_from_cron(cron_expression: str) -> str:
 
     return cron_expression
 
+
 router = APIRouter(
     prefix="/api/v1/admin/episodes", tags=["admin-episodes"], dependencies=[Depends(require_admin)]
 )
@@ -264,7 +265,7 @@ async def list_episodes(
     sort_order: str = Query("DESC", regex="^(ASC|DESC)$", description="Sort order"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """List episodes with filters and pagination"""
     start_time = time.time()
     has_filters = podcast_id is not None or status is not None or user_id is not None
@@ -322,7 +323,7 @@ async def list_episodes(
         episodes = result.scalars().all()
 
         # Collect all podcast IDs and user IDs for batch queries
-        podcast_ids = list(set(ep.podcast_id for ep in episodes))
+        podcast_ids = list({ep.podcast_id for ep in episodes})
 
         # Batch fetch podcasts to get user_ids
         podcasts_result = await session.execute(
@@ -331,7 +332,7 @@ async def list_episodes(
         podcasts_by_id = {p.podcast_id: p for p in podcasts_result.scalars().all()}
 
         # Get unique user IDs
-        user_ids = list(set(p.user_id for p in podcasts_by_id.values()))
+        user_ids = list({p.user_id for p in podcasts_by_id.values()})
 
         # Batch fetch users
         users_result = await session.execute(select(User).where(User.id.in_(user_ids)))
@@ -422,7 +423,7 @@ async def list_episodes(
 )
 async def get_episode(
     episode_id: int, admin: User = Depends(require_admin), session: AsyncSession = Depends(get_db)
-):
+) -> dict:
     """Get episode by ID"""
     start_time = time.time()
     success = False
@@ -448,12 +449,18 @@ async def get_episode(
 
         success = True
         # Format response using schema (note: schema may not include all fields like script_content)
-        response_dict = _episode_to_response(episode).model_dump(by_alias=True, mode='json')
+        response_dict = _episode_to_response(episode).model_dump(by_alias=True, mode="json")
         # Add extra fields not in basic EpisodeResponse schema
         response_dict["script_content"] = episode.script_content
-        response_dict["total_cost_usd"] = float(episode.total_cost_usd) if episode.total_cost_usd else 0.0
-        response_dict["completed_at"] = episode.completed_date.isoformat() if episode.completed_date else None
-        response_dict["published_at"] = episode.published_date.isoformat() if episode.published_date else None
+        response_dict["total_cost_usd"] = (
+            float(episode.total_cost_usd) if episode.total_cost_usd else 0.0
+        )
+        response_dict["completed_at"] = (
+            episode.completed_date.isoformat() if episode.completed_date else None
+        )
+        response_dict["published_at"] = (
+            episode.published_date.isoformat() if episode.published_date else None
+        )
         return response_dict
     finally:
         # Record operation duration

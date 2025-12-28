@@ -96,7 +96,7 @@ class LLMConfigService:
                 config_name=config_name,
             )
             raise ValueError(
-                f"Invalid provider: {provider_name}. " f"Must be one of {self.VALID_PROVIDERS}"
+                f"Invalid provider: {provider_name}. Must be one of {self.VALID_PROVIDERS}"
             )
 
         # Validate usage context
@@ -107,7 +107,7 @@ class LLMConfigService:
                 config_name=config_name,
             )
             raise ValueError(
-                f"Invalid usage_context: {usage_context}. " f"Must be one of {self.VALID_CONTEXTS}"
+                f"Invalid usage_context: {usage_context}. Must be one of {self.VALID_CONTEXTS}"
             )
 
         # Validate temperature
@@ -265,7 +265,7 @@ class LLMConfigService:
         if provider_name is not None:
             if provider_name not in self.VALID_PROVIDERS:
                 raise ValueError(
-                    f"Invalid provider: {provider_name}. " f"Must be one of {self.VALID_PROVIDERS}"
+                    f"Invalid provider: {provider_name}. Must be one of {self.VALID_PROVIDERS}"
                 )
             config.provider_name = provider_name
 
@@ -294,8 +294,7 @@ class LLMConfigService:
         if usage_context is not None:
             if usage_context not in self.VALID_CONTEXTS:
                 raise ValueError(
-                    f"Invalid usage_context: {usage_context}. "
-                    f"Must be one of {self.VALID_CONTEXTS}"
+                    f"Invalid usage_context: {usage_context}. Must be one of {self.VALID_CONTEXTS}"
                 )
             config.usage_context = usage_context
 
@@ -338,8 +337,7 @@ class LLMConfigService:
                     error=str(e),
                 )
                 raise ValueError(
-                    f"A default configuration already exists for context "
-                    f"'{current_usage_context}'"
+                    f"A default configuration already exists for context '{current_usage_context}'"
                 ) from e
 
             # Re-raise other integrity errors
@@ -397,7 +395,7 @@ class LLMConfigService:
         if provider_name is not None:
             if provider_name not in self.VALID_PROVIDERS:
                 raise ValueError(
-                    f"Invalid provider: {provider_name}. " f"Must be one of {self.VALID_PROVIDERS}"
+                    f"Invalid provider: {provider_name}. Must be one of {self.VALID_PROVIDERS}"
                 )
             filters.append(LLMConfiguration.provider_name == provider_name)
 
@@ -405,8 +403,7 @@ class LLMConfigService:
         if usage_context is not None:
             if usage_context not in self.VALID_CONTEXTS:
                 raise ValueError(
-                    f"Invalid usage_context: {usage_context}. "
-                    f"Must be one of {self.VALID_CONTEXTS}"
+                    f"Invalid usage_context: {usage_context}. Must be one of {self.VALID_CONTEXTS}"
                 )
             filters.append(LLMConfiguration.usage_context == usage_context)
 

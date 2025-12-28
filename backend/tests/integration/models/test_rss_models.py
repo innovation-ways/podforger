@@ -25,7 +25,7 @@ class TestRSSSourceModel:
             session,
             rss_name="TechCrunch",
             feed_url="https://techcrunch.com/feed/",
-            rss_areas=["technology", "startups"]
+            rss_areas=["technology", "startups"],
         )
 
         assert source.rss_id is not None
@@ -41,7 +41,7 @@ class TestRSSSourceModel:
             session,
             rss_name="Fast News",
             feed_url="https://fastnews.com/feed/",
-            fetch_interval_minutes=15
+            fetch_interval_minutes=15,
         )
 
         assert source.fetch_interval_minutes == 15
@@ -62,9 +62,7 @@ class TestRSSArticleModel:
 
         # Create source using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test Source",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test Source", feed_url="https://test.com/feed/"
         )
 
         # Create article using factory
@@ -73,7 +71,7 @@ class TestRSSArticleModel:
             source=source,
             title="Test Article",
             url="https://test.com/article-1",
-            published_date=datetime.now(timezone.utc)
+            published_date=datetime.now(timezone.utc),
         )
 
         assert article.article_id is not None
@@ -87,9 +85,7 @@ class TestRSSArticleModel:
 
         # Create source using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test Source",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test Source", feed_url="https://test.com/feed/"
         )
 
         # Create first article using factory
@@ -98,7 +94,7 @@ class TestRSSArticleModel:
             source=source,
             title="Article 1",
             url="https://test.com/article",
-            published_date=datetime.now(timezone.utc)
+            published_date=datetime.now(timezone.utc),
         )
 
         # Try duplicate URL (manually to test constraint)
@@ -106,7 +102,7 @@ class TestRSSArticleModel:
             source_id=source.rss_id,
             title="Article 2",
             url="https://test.com/article",  # Duplicate
-            published_date=datetime.now(timezone.utc)
+            published_date=datetime.now(timezone.utc),
         )
         session.add(article2)
 
@@ -117,9 +113,7 @@ class TestRSSArticleModel:
         """Test article with full content."""
         # Create source using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test", feed_url="https://test.com/feed/"
         )
 
         # Create article with custom fields using factory
@@ -131,7 +125,7 @@ class TestRSSArticleModel:
             published_date=datetime.now(timezone.utc),
             summary="Short summary",
             content="Full article content with 1500+ words...",
-            author="John Doe"
+            author="John Doe",
         )
 
         assert article.summary == "Short summary"
@@ -154,16 +148,12 @@ class TestRSSFetchJobModel:
 
         # Create source using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test", feed_url="https://test.com/feed/"
         )
 
         # Create fetch job manually (factory doesn't have this yet)
         job = RSSFetchJob(
-            source_id=source.rss_id,
-            status="pending",
-            started_at=datetime.now(timezone.utc)
+            source_id=source.rss_id, status="pending", started_at=datetime.now(timezone.utc)
         )
         session.add(job)
         await session.commit()
@@ -180,9 +170,7 @@ class TestRSSFetchJobModel:
 
         # Create source using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test", feed_url="https://test.com/feed/"
         )
 
         # Create fetch job with results
@@ -194,7 +182,7 @@ class TestRSSFetchJobModel:
             articles_fetched=100,
             articles_new=20,
             articles_duplicate=75,
-            articles_error=5
+            articles_error=5,
         )
         session.add(job)
         await session.commit()

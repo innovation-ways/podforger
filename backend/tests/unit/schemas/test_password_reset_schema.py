@@ -70,7 +70,7 @@ class TestResetPasswordRequest:
         """Test valid reset request."""
         request = ResetPasswordRequest(
             token="a" * 32,  # 32 character token
-            new_password="securepassword123"
+            new_password="securepassword123",
         )
         assert len(request.token) == 32
         assert request.new_password == "securepassword123"
@@ -80,7 +80,7 @@ class TestResetPasswordRequest:
         with pytest.raises(ValidationError) as exc_info:
             ResetPasswordRequest(
                 token="short",  # Less than 32 chars
-                new_password="validpassword"
+                new_password="validpassword",
             )
 
         errors = exc_info.value.errors()
@@ -91,7 +91,7 @@ class TestResetPasswordRequest:
         with pytest.raises(ValidationError) as exc_info:
             ResetPasswordRequest(
                 token="a" * 32,
-                new_password="short"  # Less than 8 chars
+                new_password="short",  # Less than 8 chars
             )
 
         errors = exc_info.value.errors()
@@ -102,7 +102,7 @@ class TestResetPasswordRequest:
         with pytest.raises(ValidationError) as exc_info:
             ResetPasswordRequest(
                 token="a" * 32,
-                new_password="x" * 129  # More than 128 chars
+                new_password="x" * 129,  # More than 128 chars
             )
 
         errors = exc_info.value.errors()
@@ -112,7 +112,7 @@ class TestResetPasswordRequest:
         """Test minimum valid password length is accepted."""
         request = ResetPasswordRequest(
             token="a" * 32,
-            new_password="12345678"  # Exactly 8 chars
+            new_password="12345678",  # Exactly 8 chars
         )
         assert len(request.new_password) == 8
 
@@ -120,7 +120,7 @@ class TestResetPasswordRequest:
         """Test maximum valid password length is accepted."""
         request = ResetPasswordRequest(
             token="a" * 32,
-            new_password="x" * 128  # Exactly 128 chars
+            new_password="x" * 128,  # Exactly 128 chars
         )
         assert len(request.new_password) == 128
 
@@ -148,7 +148,7 @@ class TestGoogleOAuthRequest:
             email="user@gmail.com",
             name="John Doe",
             picture="https://lh3.googleusercontent.com/photo.jpg",
-            sub="123456789012345678901"
+            sub="123456789012345678901",
         )
         assert request.email == "user@gmail.com"
         assert request.name == "John Doe"
@@ -157,20 +157,14 @@ class TestGoogleOAuthRequest:
 
     def test_optional_fields(self):
         """Test request with only required fields."""
-        request = GoogleOAuthRequest(
-            email="user@gmail.com",
-            sub="123456789012345678901"
-        )
+        request = GoogleOAuthRequest(email="user@gmail.com", sub="123456789012345678901")
         assert request.name is None
         assert request.picture is None
 
     def test_invalid_email(self):
         """Test invalid email is rejected."""
         with pytest.raises(ValidationError):
-            GoogleOAuthRequest(
-                email="not-valid",
-                sub="123456789012345678901"
-            )
+            GoogleOAuthRequest(email="not-valid", sub="123456789012345678901")
 
     def test_missing_sub(self):
         """Test missing sub (subject identifier) raises error."""
@@ -189,7 +183,7 @@ class TestGoogleOAuthResponse:
             name="John Doe",
             tier="pro",
             is_verified=True,
-            access_token="test_jwt_token"
+            access_token="test_jwt_token",
         )
         assert response.id == 1
         assert response.email == "user@gmail.com"
@@ -200,11 +194,7 @@ class TestGoogleOAuthResponse:
 
     def test_default_values(self):
         """Test default values are applied."""
-        response = GoogleOAuthResponse(
-            id=1,
-            email="user@gmail.com",
-            access_token="test_jwt_token"
-        )
+        response = GoogleOAuthResponse(id=1, email="user@gmail.com", access_token="test_jwt_token")
         assert response.name is None
         assert response.tier == "free"
         assert response.is_verified is True  # Always True for OAuth
@@ -227,7 +217,7 @@ class TestSessionResponse:
             name="Test User",
             tier="premium",
             is_verified=True,
-            role="admin"
+            role="admin",
         )
         assert response.user_id == 1
         assert response.email == "user@example.com"
@@ -238,11 +228,7 @@ class TestSessionResponse:
 
     def test_default_values(self):
         """Test default values for session response."""
-        response = SessionResponse(
-            user_id=1,
-            email="user@example.com",
-            is_verified=True
-        )
+        response = SessionResponse(user_id=1, email="user@example.com", is_verified=True)
         assert response.name is None
         assert response.tier == "free"
         assert response.role == "user"
@@ -252,7 +238,7 @@ class TestSessionResponse:
         with pytest.raises(ValidationError):
             SessionResponse(
                 user_id=1,
-                email="user@example.com"
+                email="user@example.com",
                 # Missing is_verified which is required
             )
 
@@ -264,7 +250,7 @@ class TestSessionResponse:
             name="Test",
             tier="free",
             is_verified=True,
-            role="user"
+            role="user",
         )
         data = response.model_dump()
 

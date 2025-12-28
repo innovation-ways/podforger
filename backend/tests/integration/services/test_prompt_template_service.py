@@ -234,9 +234,7 @@ class TestPromptTemplateService:
         service = PromptTemplateService(db_session)
 
         # Act: Provide extra variable 'age' (not in template)
-        prompt = await service.get_prompt(
-            "extra_vars", {"name": "Alice", "age": 30, "city": "NYC"}
-        )
+        prompt = await service.get_prompt("extra_vars", {"name": "Alice", "age": 30, "city": "NYC"})
 
         # Assert: Should work fine, extra variables ignored
         assert prompt == "Name: Alice"
@@ -282,9 +280,7 @@ This is line 3: {line3}""",
         service = PromptTemplateService(db_session)
 
         # Act
-        prompt = await service.get_prompt(
-            "multiline", {"line1": "A", "line2": "B", "line3": "C"}
-        )
+        prompt = await service.get_prompt("multiline", {"line1": "A", "line2": "B", "line3": "C"})
 
         # Assert
         assert "This is line 1: A" in prompt

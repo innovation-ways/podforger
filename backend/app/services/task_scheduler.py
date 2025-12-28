@@ -8,6 +8,7 @@ DD-F060: Enhanced with run history tracking and notifications.
 """
 
 from datetime import UTC, datetime
+from typing import Any, cast
 
 import structlog
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -144,7 +145,7 @@ class TaskScheduler:
             user_timezone=user_timezone,
         )
 
-        return scheduled.schedule_id
+        return cast(int, scheduled.schedule_id)
 
     async def deactivate_scheduled_task(self, schedule_id: int) -> None:
         """
@@ -365,11 +366,13 @@ class TaskScheduler:
         """
         jobs = []
         for job in self.scheduler.get_jobs():
-            jobs.append({
-                "job_id": job.id,
-                "schedule_id": int(job.id.replace("schedule_", "")),
-                "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
-            })
+            jobs.append(
+                {
+                    "job_id": job.id,
+                    "schedule_id": int(job.id.replace("schedule_", "")),
+                    "next_run": job.next_run_time.isoformat() if job.next_run_time else None,
+                }
+            )
         return jobs
 
     async def _load_scheduled_tasks(self) -> None:
@@ -442,9 +445,7 @@ class TaskScheduler:
 
             # Update next_run
             trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
-            scheduled.next_run = trigger.get_next_fire_time(
-                None, datetime.now(UTC)
-            )
+            scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
 
             await self.session.commit()
 
@@ -465,9 +466,7 @@ class TaskScheduler:
                 exc_info=True,
             )
 
-    def _expand_payload_template(
-        self, template: dict, schedule_id: int | None = None
-    ) -> dict:
+    def _expand_payload_template(self, template: dict, schedule_id: int | None = None) -> dict:
         """
         Expand payload template with dynamic placeholders.
 
@@ -488,7 +487,7 @@ class TaskScheduler:
         timestamp_str = now.isoformat()
         schedule_id_str = str(schedule_id) if schedule_id is not None else ""
 
-        def expand_value(value):
+        def expand_value(value: Any) -> Any:
             if isinstance(value, str):
                 value = value.replace("{schedule_id}", schedule_id_str)
                 value = value.replace("{date}", date_str)
@@ -501,12 +500,10 @@ class TaskScheduler:
             else:
                 return value
 
-        return expand_value(template)
+        return cast(dict[Any, Any], expand_value(template))
 
     async def process_due_schedules(
-        self,
-        current_time: datetime | None = None,
-        use_execution_service: bool = True
+        self, current_time: datetime | None = None, use_execution_service: bool = True
     ) -> int:
         """
         Process all due scheduled tasks.
@@ -541,7 +538,7 @@ class TaskScheduler:
             select(ScheduledTask)
             .where(
                 ScheduledTask.is_active == True,  # noqa: E712
-                ScheduledTask.next_run <= current_time
+                ScheduledTask.next_run <= current_time,
             )
             .order_by(ScheduledTask.next_run)
         )
@@ -555,6 +552,7 @@ class TaskScheduler:
         execution_service = None
         if use_execution_service:
             from app.services.schedule_execution_service import ScheduleExecutionService
+
             execution_service = ScheduleExecutionService(self.session)
 
         processed_count = 0
@@ -570,9 +568,7 @@ class TaskScheduler:
                 if execution_service:
                     # DD-F060: Use execution service with full tracking
                     result = await execution_service.execute_schedule(
-                        schedule=scheduled,
-                        payload=payload,
-                        current_time=current_time
+                        schedule=scheduled, payload=payload, current_time=current_time
                     )
 
                     if result["status"] == "success":

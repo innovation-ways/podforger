@@ -18,14 +18,10 @@ class TestLandingPagePodcasts:
     """Unit tests for landing page podcast endpoint."""
 
     @pytest.mark.asyncio
-    async def test_get_landing_page_podcasts_empty(
-        self, client, mock_db_session
-    ):
+    async def test_get_landing_page_podcasts_empty(self, client, mock_db_session):
         """Returns empty list when no eligible podcasts exist."""
         # Arrange - mock service to return empty list
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
             mock_service.get_landing_page_podcasts = AsyncMock(return_value=[])
 
@@ -39,9 +35,7 @@ class TestLandingPagePodcasts:
             assert data["total"] == 0
 
     @pytest.mark.asyncio
-    async def test_get_landing_page_podcasts_with_data(
-        self, client, mock_db_session
-    ):
+    async def test_get_landing_page_podcasts_with_data(self, client, mock_db_session):
         """Returns eligible podcasts with latest episodes."""
         # Arrange - mock service to return podcast data
         mock_podcast_data = [
@@ -72,13 +66,9 @@ class TestLandingPagePodcasts:
             },
         ]
 
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
-            mock_service.get_landing_page_podcasts = AsyncMock(
-                return_value=mock_podcast_data
-            )
+            mock_service.get_landing_page_podcasts = AsyncMock(return_value=mock_podcast_data)
 
             # Act
             response = await client.get("/api/v1/podcasts/public/landing-page")
@@ -104,15 +94,11 @@ class TestLandingPagePodcasts:
             assert podcast2["latestEpisode"] is None
 
     @pytest.mark.asyncio
-    async def test_excludes_ineligible_podcasts(
-        self, client, mock_db_session
-    ):
+    async def test_excludes_ineligible_podcasts(self, client, mock_db_session):
         """Excludes podcasts with landing_page_eligible=False."""
         # This is tested implicitly through service mock
         # Service should filter out ineligible podcasts
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
             # Only eligible podcasts returned by service
             mock_service.get_landing_page_podcasts = AsyncMock(
@@ -137,13 +123,9 @@ class TestLandingPagePodcasts:
             assert data["podcasts"][0]["title"] == "Eligible Podcast"
 
     @pytest.mark.asyncio
-    async def test_no_authentication_required(
-        self, client, mock_db_session
-    ):
+    async def test_no_authentication_required(self, client, mock_db_session):
         """Endpoint is accessible without authentication."""
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
             mock_service.get_landing_page_podcasts = AsyncMock(return_value=[])
 
@@ -154,13 +136,9 @@ class TestLandingPagePodcasts:
             assert response.status_code == status.HTTP_200_OK
 
     @pytest.mark.asyncio
-    async def test_service_error_returns_500(
-        self, client, mock_db_session
-    ):
+    async def test_service_error_returns_500(self, client, mock_db_session):
         """Returns 500 when service raises an exception."""
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
             mock_service.get_landing_page_podcasts = AsyncMock(
                 side_effect=Exception("Database error")
@@ -176,9 +154,7 @@ class TestLandingPagePodcastsResponseSchema:
     """Tests for response schema validation."""
 
     @pytest.mark.asyncio
-    async def test_response_includes_required_fields(
-        self, client, mock_db_session
-    ):
+    async def test_response_includes_required_fields(self, client, mock_db_session):
         """Response includes all required fields per schema."""
         mock_data = [
             {
@@ -199,13 +175,9 @@ class TestLandingPagePodcastsResponseSchema:
             }
         ]
 
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
-            mock_service.get_landing_page_podcasts = AsyncMock(
-                return_value=mock_data
-            )
+            mock_service.get_landing_page_podcasts = AsyncMock(return_value=mock_data)
 
             response = await client.get("/api/v1/podcasts/public/landing-page")
 
@@ -236,9 +208,7 @@ class TestLandingPagePodcastsResponseSchema:
             assert "publishedAt" in episode
 
     @pytest.mark.asyncio
-    async def test_response_handles_null_episode(
-        self, client, mock_db_session
-    ):
+    async def test_response_handles_null_episode(self, client, mock_db_session):
         """Response correctly handles podcasts with no episodes."""
         mock_data = [
             {
@@ -252,13 +222,9 @@ class TestLandingPagePodcastsResponseSchema:
             }
         ]
 
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
-            mock_service.get_landing_page_podcasts = AsyncMock(
-                return_value=mock_data
-            )
+            mock_service.get_landing_page_podcasts = AsyncMock(return_value=mock_data)
 
             response = await client.get("/api/v1/podcasts/public/landing-page")
 
@@ -267,9 +233,7 @@ class TestLandingPagePodcastsResponseSchema:
             assert data["podcasts"][0]["latestEpisode"] is None
 
     @pytest.mark.asyncio
-    async def test_response_handles_null_cover_image(
-        self, client, mock_db_session
-    ):
+    async def test_response_handles_null_cover_image(self, client, mock_db_session):
         """Response correctly handles podcasts without cover images."""
         mock_data = [
             {
@@ -283,13 +247,9 @@ class TestLandingPagePodcastsResponseSchema:
             }
         ]
 
-        with patch(
-            "app.api.v1.public_podcasts.PublicPodcastService"
-        ) as MockService:
+        with patch("app.api.v1.public_podcasts.PublicPodcastService") as MockService:
             mock_service = MockService.return_value
-            mock_service.get_landing_page_podcasts = AsyncMock(
-                return_value=mock_data
-            )
+            mock_service.get_landing_page_podcasts = AsyncMock(return_value=mock_data)
 
             response = await client.get("/api/v1/podcasts/public/landing-page")
 

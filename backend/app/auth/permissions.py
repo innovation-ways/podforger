@@ -1,4 +1,5 @@
 """Permission dependency functions for RBAC."""
+
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -10,8 +11,7 @@ from app.services.rbac_service import RBACService, Role
 
 
 async def require_admin(
-    request: Request,
-    session: Annotated[AsyncSession, Depends(get_db)]
+    request: Request, session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
     """
     Require user to have admin role.
@@ -31,6 +31,7 @@ async def require_admin(
     import structlog
 
     from app.api.dependencies import get_current_user
+
     logger = structlog.get_logger()
 
     # Get user from NextAuth cookie
@@ -41,7 +42,7 @@ async def require_admin(
         user_id=user.id,
         user_role=user.role,
         is_superuser=user.is_superuser,
-        email=user.email
+        email=user.email,
     )
 
     rbac = RBACService(session)
@@ -50,18 +51,13 @@ async def require_admin(
     logger.info("admin_check_result", has_admin_role=has_admin_role)
 
     if not has_admin_role:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin access required"
-        )
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Admin access required")
 
     return user
 
 
 async def require_podcast_access(
-    podcast_id: int,
-    request: Request,
-    session: Annotated[AsyncSession, Depends(get_db)]
+    podcast_id: int, request: Request, session: Annotated[AsyncSession, Depends(get_db)]
 ) -> User:
     """
     Require user to have access to podcast.
@@ -89,7 +85,7 @@ async def require_podcast_access(
     if not await rbac.can_manage_podcast(user.user_id, podcast_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"You don't have permission to access podcast {podcast_id}"
+            detail=f"You don't have permission to access podcast {podcast_id}",
         )
 
     return user

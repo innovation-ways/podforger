@@ -5,6 +5,8 @@ Service layer for publicly accessible podcast browsing and search.
 No authentication required - exposes only public podcasts.
 """
 
+from typing import Any
+
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,10 +51,7 @@ class PublicPodcastService:
             Dict with keys: podcasts (list), total (int)
         """
         # Base query - only public, non-deleted podcasts
-        query = select(Podcast).where(
-            Podcast.is_public == True,
-            Podcast.status != 'deleted'
-        )
+        query = select(Podcast).where(Podcast.is_public, Podcast.status != "deleted")
 
         # Exclude podcasts owned by the specified user (for "hide own podcasts" feature)
         if exclude_user_id is not None:
@@ -117,7 +116,7 @@ class PublicPodcastService:
                 .select_from(Episode)
                 .where(Episode.podcast_id == podcast.podcast_id)
                 .where(Episode.status == "completed")
-                .where(Episode.is_public == True)
+                .where(Episode.is_public)
             )
             episode_count_result = await self.session.execute(episode_count_query)
             episode_count = episode_count_result.scalar_one()
@@ -127,7 +126,7 @@ class PublicPodcastService:
                 select(Episode.created_date)
                 .where(Episode.podcast_id == podcast.podcast_id)
                 .where(Episode.status == "completed")
-                .where(Episode.is_public == True)
+                .where(Episode.is_public)
                 .order_by(Episode.created_date.desc())
                 .limit(1)
             )
@@ -193,9 +192,7 @@ class PublicPodcastService:
             Podcast dict or None if not found/not public/deleted
         """
         query = select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.is_public == True,
-            Podcast.status != 'deleted'
+            Podcast.podcast_id == podcast_id, Podcast.is_public, Podcast.status != "deleted"
         )
 
         result = await self.session.execute(query)
@@ -224,7 +221,7 @@ class PublicPodcastService:
             .select_from(Episode)
             .where(Episode.podcast_id == podcast.podcast_id)
             .where(Episode.status == "completed")
-            .where(Episode.is_public == True)
+            .where(Episode.is_public)
         )
         episode_count_result = await self.session.execute(episode_count_query)
         episode_count = episode_count_result.scalar_one()
@@ -321,8 +318,8 @@ class PublicPodcastService:
         # First verify the podcast is public and not deleted
         podcast_query = select(Podcast).where(
             Podcast.podcast_id == podcast_id,
-            Podcast.is_public == True,
-            Podcast.status != 'deleted',
+            Podcast.is_public,
+            Podcast.status != "deleted",
         )
         podcast_result = await self.session.execute(podcast_query)
         podcast = podcast_result.scalar_one_or_none()
@@ -336,7 +333,7 @@ class PublicPodcastService:
             .select_from(Episode)
             .where(
                 Episode.podcast_id == podcast_id,
-                Episode.is_public == True,
+                Episode.is_public,
                 Episode.status == "completed",
             )
         )
@@ -348,7 +345,7 @@ class PublicPodcastService:
             select(Episode)
             .where(
                 Episode.podcast_id == podcast_id,
-                Episode.is_public == True,
+                Episode.is_public,
                 Episode.status == "completed",
             )
             .order_by(Episode.created_date.desc())
@@ -378,9 +375,7 @@ class PublicPodcastService:
     # F093: Enhanced Segment Data Helpers
     # =========================================================================
 
-    async def _build_enhanced_segments_public(
-        self, segments: list, episode_id: int
-    ) -> list[dict]:
+    async def _build_enhanced_segments_public(self, segments: list, episode_id: int) -> list[dict]:
         """
         Build enhanced segment data for public episode display.
 
@@ -399,14 +394,13 @@ class PublicPodcastService:
         """
         from app.core.utils import extract_domain_from_url
         from app.models.caster import Caster
-        from app.models.llm_extended import TopicSearchResult
         from app.models.rss import RSSArticle
-        from app.models.topic import EpisodeArticle, Topic
+        from app.models.topic import EpisodeArticle
         from app.services.config_service import get_config_value
 
-        enhanced_segments = []
-        cumulative_duration = 0  # Sum of segment durations
-        cumulative_delay = 0  # Sum of delays
+        enhanced_segments: list[dict[str, Any]] = []
+        cumulative_duration: float = 0.0  # Sum of segment durations
+        cumulative_delay: float = 0.0  # Sum of delays
 
         # Get min relevance threshold from config
         min_relevance = await get_config_value(
@@ -415,9 +409,7 @@ class PublicPodcastService:
 
         # Fetch segment delay configs and crossfade value
         segment_delays = await self._get_segment_delay_configs()
-        crossfade_ms = await get_config_value(
-            self.session, "tts", "crossfade_ms", default=0
-        )
+        crossfade_ms = await get_config_value(self.session, "tts", "crossfade_ms", default=0)
         crossfade_seconds = int(crossfade_ms) / 1000.0
 
         # Pre-fetch all news articles for this episode
@@ -430,16 +422,18 @@ class PublicPodcastService:
         articles = articles_result.all()
         news_articles_data = []
         for idx, (article,) in enumerate(articles, start=1):
-            news_articles_data.append({
-                "article_id": article.article_id,
-                "title": article.title,
-                "url": article.url,
-                "source": extract_domain_from_url(article.url),
-                "author": article.author,
-                "summary": article.summary,
-                "published_date": article.published_date,
-                "article_order": idx,
-            })
+            news_articles_data.append(
+                {
+                    "article_id": article.article_id,
+                    "title": article.title,
+                    "url": article.url,
+                    "source": extract_domain_from_url(article.url),
+                    "author": article.author,
+                    "summary": article.summary,
+                    "published_date": article.published_date,
+                    "article_order": idx,
+                }
+            )
 
         for idx, seg in enumerate(segments):
             # Get delay for this segment type (in seconds)
@@ -479,9 +473,7 @@ class PublicPodcastService:
 
             # Add topic_info for topic segments
             if seg.topic_id:
-                topic_info = await self._get_topic_info_public(
-                    seg.topic_id, min_relevance
-                )
+                topic_info = await self._get_topic_info_public(seg.topic_id, min_relevance)
                 if topic_info:
                     segment_data["topic_info"] = topic_info
 
@@ -538,16 +530,12 @@ class PublicPodcastService:
 
         delays = {}
         for segment_type, config_key in delay_config_map.items():
-            delay_ms = await get_config_value(
-                self.session, "tts", config_key, default=0
-            )
+            delay_ms = await get_config_value(self.session, "tts", config_key, default=0)
             delays[segment_type] = int(delay_ms) if delay_ms else 0
 
         return delays
 
-    async def _get_topic_info_public(
-        self, topic_id: int, min_relevance: int
-    ) -> dict | None:
+    async def _get_topic_info_public(self, topic_id: int, min_relevance: int) -> dict | None:
         """
         Get topic information with filtered research references.
 
@@ -565,9 +553,7 @@ class PublicPodcastService:
         from app.models.topic import Topic
 
         # Get topic
-        result = await self.session.execute(
-            select(Topic).where(Topic.topic_id == topic_id)
-        )
+        result = await self.session.execute(select(Topic).where(Topic.topic_id == topic_id))
         topic = result.scalar_one_or_none()
 
         if not topic:
@@ -598,15 +584,17 @@ class PublicPodcastService:
                 except (json.JSONDecodeError, TypeError):
                     summary = sr.result_snippet
 
-            references.append({
-                "result_id": sr.result_id,
-                "title": sr.result_title,
-                "url": sr.result_url,
-                "source": extract_domain_from_url(sr.result_url),
-                "summary": summary,
-                "fetched_date": sr.fetched_date.isoformat() if sr.fetched_date else None,
-                "relevance_score": sr.relevance_score,
-            })
+            references.append(
+                {
+                    "result_id": sr.result_id,
+                    "title": sr.result_title,
+                    "url": sr.result_url,
+                    "source": extract_domain_from_url(sr.result_url),
+                    "summary": summary,
+                    "fetched_date": sr.fetched_date.isoformat() if sr.fetched_date else None,
+                    "relevance_score": sr.relevance_score,
+                }
+            )
 
         return {
             "topic_id": topic.topic_id,
@@ -641,10 +629,10 @@ class PublicPodcastService:
             .where(
                 Episode.episode_id == episode_id,
                 Episode.podcast_id == podcast_id,
-                Episode.is_public == True,
+                Episode.is_public,
                 Episode.status == "completed",
-                Podcast.is_public == True,
-                Podcast.status != 'deleted',
+                Podcast.is_public,
+                Podcast.status != "deleted",
             )
         )
         result = await self.session.execute(query)
@@ -655,8 +643,7 @@ class PublicPodcastService:
 
         # Get podcast title (exclude deleted)
         podcast_query = select(Podcast.title).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
+            Podcast.podcast_id == podcast_id, Podcast.status != "deleted"
         )
         podcast_result = await self.session.execute(podcast_query)
         podcast_title = podcast_result.scalar_one_or_none() or "Unknown Podcast"
@@ -671,7 +658,6 @@ class PublicPodcastService:
         segments = segments_result.scalars().all()
 
         # Get topics via episode_topics junction table
-        from sqlalchemy import Table, MetaData
         from app.core.database import Base
 
         # Query topics associated with this episode
@@ -698,9 +684,7 @@ class PublicPodcastService:
         ]
 
         # F093: Build enhanced segments with topic_info, news_articles, casters, start_time
-        enhanced_segments = await self._build_enhanced_segments_public(
-            segments, episode_id
-        )
+        enhanced_segments = await self._build_enhanced_segments_public(segments, episode_id)
 
         return {
             "episode_id": episode.episode_id,
@@ -741,13 +725,16 @@ class PublicPodcastService:
               duration_seconds, audio_url, published_at
         """
         # Query podcasts eligible for landing page
-        query = select(Podcast).where(
-            Podcast.landing_page_eligible == True,
-            Podcast.is_public == True,
-            Podcast.status == "active",
-        ).order_by(
-            Podcast.updated_at.desc()
-        ).limit(limit)
+        query = (
+            select(Podcast)
+            .where(
+                Podcast.landing_page_eligible,
+                Podcast.is_public,
+                Podcast.status == "active",
+            )
+            .order_by(Podcast.updated_at.desc())
+            .limit(limit)
+        )
 
         result = await self.session.execute(query)
         podcasts = result.scalars().all()
@@ -762,7 +749,7 @@ class PublicPodcastService:
                 .where(
                     Episode.podcast_id == podcast.podcast_id,
                     Episode.status == "completed",
-                    Episode.is_public == True,
+                    Episode.is_public,
                 )
                 .order_by(Episode.published_at.desc().nulls_last())
                 .limit(1)
@@ -787,14 +774,16 @@ class PublicPodcastService:
             if podcast.cover_image:
                 cover_image_url = f"/api/podcasts/{podcast.podcast_id}/cover"
 
-            landing_page_podcasts.append({
-                "podcast_id": podcast.podcast_id,
-                "title": podcast.title,
-                "description": podcast.description,
-                "cover_image_url": cover_image_url,
-                "subscriber_count": podcast.subscriber_count or 0,
-                "total_play_count": podcast.total_play_count or 0,
-                "latest_episode": latest_episode,
-            })
+            landing_page_podcasts.append(
+                {
+                    "podcast_id": podcast.podcast_id,
+                    "title": podcast.title,
+                    "description": podcast.description,
+                    "cover_image_url": cover_image_url,
+                    "subscriber_count": podcast.subscriber_count or 0,
+                    "total_play_count": podcast.total_play_count or 0,
+                    "latest_episode": latest_episode,
+                }
+            )
 
         return landing_page_podcasts

@@ -2,6 +2,7 @@
 
 TDD: Write tests FIRST - these will fail until implementation.
 """
+
 import pytest
 from datetime import datetime, timedelta
 from app.auth.jwt_manager import JWTManager
@@ -89,7 +90,7 @@ class TestJWTTokenVerification:
         # Create token that expires immediately
         expired_token = jwt_manager._create_token(
             user_id=123,
-            expires_delta=timedelta(seconds=-1)  # Already expired
+            expires_delta=timedelta(seconds=-1),  # Already expired
         )
 
         with pytest.raises(Exception):  # Will be JWTError in implementation

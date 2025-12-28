@@ -6,7 +6,7 @@ database-driven package configuration.
 """
 
 from datetime import datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 import sqlalchemy as sa
 from sqlalchemy import Boolean, CheckConstraint, DateTime, Index, Integer, String, Text
@@ -119,7 +119,7 @@ class MinutePackage(Base):
         Returns:
             Price per minute as a float (e.g., 0.40 for $0.40/min)
         """
-        return self.price_cents / self.minutes / 100
+        return float(self.price_cents / self.minutes / 100)
 
     @property
     def price_display(self) -> str:

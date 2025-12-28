@@ -3,6 +3,7 @@ Episode State Machine with Transition Validation
 
 Manages episode lifecycle through 11 states with strict validation rules.
 """
+
 from enum import Enum
 
 import structlog
@@ -12,6 +13,7 @@ logger = structlog.get_logger(__name__)
 
 class EpisodeStatus(str, Enum):
     """Episode status values"""
+
     PENDING = "pending"
     GENERATING_CONTENT = "generating_content"
     GENERATING_TOPICS = "generating_topics"
@@ -28,6 +30,7 @@ class EpisodeStatus(str, Enum):
 
 class InvalidTransitionError(Exception):
     """Raised when attempting invalid state transition"""
+
     pass
 
 
@@ -44,48 +47,21 @@ class EpisodeStateMachine:
 
     # Valid state transitions: current_state → [allowed_next_states]
     TRANSITIONS: dict[EpisodeStatus, set[EpisodeStatus]] = {
-        EpisodeStatus.PENDING: {
-            EpisodeStatus.GENERATING_CONTENT,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.GENERATING_CONTENT: {
-            EpisodeStatus.GENERATING_TOPICS,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.GENERATING_TOPICS: {
-            EpisodeStatus.WRITING_SCRIPT,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.WRITING_SCRIPT: {
-            EpisodeStatus.GENERATING_AUDIO,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.GENERATING_AUDIO: {
-            EpisodeStatus.PROCESSING_AUDIO,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.PROCESSING_AUDIO: {
-            EpisodeStatus.CONCATENATING_AUDIO,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.CONCATENATING_AUDIO: {
-            EpisodeStatus.COMPLETED,
-            EpisodeStatus.FAILED
-        },
+        EpisodeStatus.PENDING: {EpisodeStatus.GENERATING_CONTENT, EpisodeStatus.FAILED},
+        EpisodeStatus.GENERATING_CONTENT: {EpisodeStatus.GENERATING_TOPICS, EpisodeStatus.FAILED},
+        EpisodeStatus.GENERATING_TOPICS: {EpisodeStatus.WRITING_SCRIPT, EpisodeStatus.FAILED},
+        EpisodeStatus.WRITING_SCRIPT: {EpisodeStatus.GENERATING_AUDIO, EpisodeStatus.FAILED},
+        EpisodeStatus.GENERATING_AUDIO: {EpisodeStatus.PROCESSING_AUDIO, EpisodeStatus.FAILED},
+        EpisodeStatus.PROCESSING_AUDIO: {EpisodeStatus.CONCATENATING_AUDIO, EpisodeStatus.FAILED},
+        EpisodeStatus.CONCATENATING_AUDIO: {EpisodeStatus.COMPLETED, EpisodeStatus.FAILED},
         EpisodeStatus.COMPLETED: set(),  # Terminal state
         EpisodeStatus.FAILED: set(),  # Terminal state
         # Legacy states
-        EpisodeStatus.SCRIPT_GENERATION: {
-            EpisodeStatus.AUDIO_GENERATION,
-            EpisodeStatus.FAILED
-        },
-        EpisodeStatus.AUDIO_GENERATION: {
-            EpisodeStatus.COMPLETED,
-            EpisodeStatus.FAILED
-        }
+        EpisodeStatus.SCRIPT_GENERATION: {EpisodeStatus.AUDIO_GENERATION, EpisodeStatus.FAILED},
+        EpisodeStatus.AUDIO_GENERATION: {EpisodeStatus.COMPLETED, EpisodeStatus.FAILED},
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.transition_history: list[str] = []
 
     def can_transition(self, current_state: str, new_state: str) -> bool:
@@ -103,11 +79,7 @@ class EpisodeStateMachine:
             current = EpisodeStatus(current_state)
             new = EpisodeStatus(new_state)
         except ValueError:
-            logger.error(
-                "invalid_episode_status",
-                current_state=current_state,
-                new_state=new_state
-            )
+            logger.error("invalid_episode_status", current_state=current_state, new_state=new_state)
             return False
 
         allowed = self.TRANSITIONS.get(current, set())
@@ -133,7 +105,7 @@ class EpisodeStateMachine:
                 "invalid_state_transition",
                 current_state=current_state,
                 new_state=new_state,
-                allowed_transitions=allowed_transitions
+                allowed_transitions=allowed_transitions,
             )
             raise InvalidTransitionError(
                 f"Invalid transition: {current_state} → {new_state}. "
@@ -141,11 +113,7 @@ class EpisodeStateMachine:
             )
 
         self.transition_history.append(new_state)
-        logger.info(
-            "episode_state_transition",
-            current_state=current_state,
-            new_state=new_state
-        )
+        logger.info("episode_state_transition", current_state=current_state, new_state=new_state)
         return new_state
 
     def get_allowed_transitions(self, current_state: str) -> list[str]:

@@ -12,6 +12,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -46,7 +47,9 @@ class TestAuthentication:
 
     async def test_resolve_incident_requires_auth(self, client: AsyncClient):
         """Should return 401 when not authenticated."""
-        response = await client.patch("/api/v1/admin/security-incidents/1/resolve", json={"notes": "test"})
+        response = await client.patch(
+            "/api/v1/admin/security-incidents/1/resolve", json={"notes": "test"}
+        )
         assert response.status_code == 401
 
 
@@ -76,7 +79,9 @@ class TestAuthorization:
 
     async def test_resolve_incident_requires_admin(self, client_user: AsyncClient):
         """Should return 403 for non-admin users."""
-        response = await client_user.patch("/api/v1/admin/security-incidents/1/resolve", json={"notes": "test"})
+        response = await client_user.patch(
+            "/api/v1/admin/security-incidents/1/resolve", json={"notes": "test"}
+        )
         assert response.status_code == 403
 
 
@@ -89,13 +94,12 @@ class TestSecurityValidation:
         malicious_inputs = [
             "'; DROP TABLE users; --",
             "' OR '1'='1",
-            "1' UNION SELECT * FROM users--"
+            "1' UNION SELECT * FROM users--",
         ]
 
         for malicious in malicious_inputs:
             response = await client_admin.get(
-                "/api/v1/admin/audit-logs",
-                params={"search": malicious}
+                "/api/v1/admin/audit-logs", params={"search": malicious}
             )
             # Should handle safely (200) or reject (400/422)
             assert response.status_code in [200, 400, 422]
@@ -104,12 +108,13 @@ class TestSecurityValidation:
         """Should handle SQL injection attempts in action_type filter."""
         malicious = "'; DROP TABLE audit_logs; --"
         response = await client_admin.get(
-            "/api/v1/admin/audit-logs",
-            params={"action_type": malicious}
+            "/api/v1/admin/audit-logs", params={"action_type": malicious}
         )
         assert response.status_code in [200, 400, 422]
 
-    async def test_xss_prevention_in_resolution_notes(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_xss_prevention_in_resolution_notes(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should sanitize XSS attempts in resolution notes."""
         # Create security incident
         incident = SecurityIncident(
@@ -117,7 +122,7 @@ class TestSecurityValidation:
             severity="medium",
             description="Multiple failed login attempts detected",
             status="unresolved",
-            detected_date=datetime.utcnow()
+            detected_date=datetime.utcnow(),
         )
         session.add(incident)
         await session.commit()
@@ -126,13 +131,13 @@ class TestSecurityValidation:
         xss_payloads = [
             "<script>alert('xss')</script>",
             "<img src=x onerror=alert('xss')>",
-            "javascript:alert('xss')"
+            "javascript:alert('xss')",
         ]
 
         for xss in xss_payloads:
             response = await client_admin.patch(
                 f"/api/v1/admin/security-incidents/{incident.incident_id}/resolve",
-                json={"notes": xss}
+                json={"notes": xss},
             )
             # Should either reject or sanitize
             if response.status_code == 200:
@@ -149,7 +154,9 @@ class TestSecurityValidation:
 class TestAuditLogsListEndpoint:
     """Tests for audit logs list endpoint."""
 
-    async def test_list_audit_logs_success(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_list_audit_logs_success(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should list audit logs with pagination."""
         # Create test audit logs
         for i in range(5):
@@ -160,7 +167,7 @@ class TestAuditLogsListEndpoint:
                 resource_id=i + 1,
                 action_details={"field": "title"},
                 ip_address="127.0.0.1",
-                success=1
+                success=1,
             )
             session.add(log)
         await session.commit()
@@ -177,8 +184,7 @@ class TestAuditLogsListEndpoint:
     async def test_list_audit_logs_pagination(self, client_admin: AsyncClient):
         """Should paginate audit logs correctly."""
         response = await client_admin.get(
-            "/api/v1/admin/audit-logs",
-            params={"page": 1, "page_size": 10}
+            "/api/v1/admin/audit-logs", params={"page": 1, "page_size": 10}
         )
 
         assert response.status_code == 200
@@ -186,7 +192,9 @@ class TestAuditLogsListEndpoint:
         assert data["page"] == 1
         assert data["pageSize"] == 10
 
-    async def test_list_audit_logs_filter_by_action_type(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_list_audit_logs_filter_by_action_type(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should filter audit logs by action type."""
         # Create logs with different action types
         for action_type in ["create", "update", "delete"]:
@@ -195,14 +203,13 @@ class TestAuditLogsListEndpoint:
                 action_type=action_type,
                 resource_type="podcast",
                 resource_id=1,
-                success=1
+                success=1,
             )
             session.add(log)
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/audit-logs",
-            params={"action_type": "update"}
+            "/api/v1/admin/audit-logs", params={"action_type": "update"}
         )
 
         assert response.status_code == 200
@@ -214,7 +221,9 @@ class TestAuditLogsListEndpoint:
 class TestAuditLogShowEndpoint:
     """Tests for audit log show endpoint."""
 
-    async def test_show_audit_log_success(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_show_audit_log_success(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should show single audit log details."""
         # Create test audit log
         log = AuditLog(
@@ -224,7 +233,7 @@ class TestAuditLogShowEndpoint:
             resource_id=123,
             action_details={"field": "title", "old_value": "Old", "new_value": "New"},
             ip_address="127.0.0.1",
-            success=1
+            success=1,
         )
         session.add(log)
         await session.commit()
@@ -249,7 +258,9 @@ class TestAuditLogShowEndpoint:
 class TestAuditLogsExportEndpoint:
     """Tests for audit logs export endpoint."""
 
-    async def test_export_audit_logs_csv(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_export_audit_logs_csv(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should export audit logs as CSV."""
         # Create test data
         log = AuditLog(
@@ -257,14 +268,13 @@ class TestAuditLogsExportEndpoint:
             action_type="create",
             resource_type="episode",
             resource_id=1,
-            success=1
+            success=1,
         )
         session.add(log)
         await session.commit()
 
         response = await client_admin.post(
-            "/api/v1/admin/audit-logs/export",
-            json={"format": "csv"}
+            "/api/v1/admin/audit-logs/export", json={"format": "csv"}
         )
 
         assert response.status_code == 200
@@ -274,8 +284,7 @@ class TestAuditLogsExportEndpoint:
     async def test_export_audit_logs_json(self, client_admin: AsyncClient):
         """Should export audit logs as JSON."""
         response = await client_admin.post(
-            "/api/v1/admin/audit-logs/export",
-            json={"format": "json"}
+            "/api/v1/admin/audit-logs/export", json={"format": "json"}
         )
 
         assert response.status_code == 200
@@ -286,7 +295,9 @@ class TestAuditLogsExportEndpoint:
 class TestSecurityIncidentsListEndpoint:
     """Tests for security incidents list endpoint."""
 
-    async def test_list_security_incidents_success(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_security_incidents_success(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should list security incidents."""
         # Create test incidents
         for i, severity in enumerate(["low", "medium", "high"]):
@@ -295,7 +306,7 @@ class TestSecurityIncidentsListEndpoint:
                 severity=severity,
                 description=f"Failed login attempt - {severity} severity",
                 status="unresolved",
-                detected_date=datetime.utcnow()
+                detected_date=datetime.utcnow(),
             )
             session.add(incident)
         await session.commit()
@@ -308,7 +319,9 @@ class TestSecurityIncidentsListEndpoint:
         assert "total" in data
         assert data["total"] >= 3
 
-    async def test_list_security_incidents_filter_by_severity(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_security_incidents_filter_by_severity(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter incidents by severity."""
         # Create incidents
         for severity in ["low", "high", "critical"]:
@@ -317,14 +330,13 @@ class TestSecurityIncidentsListEndpoint:
                 severity=severity,
                 description=f"Unauthorized access attempt - {severity}",
                 status="unresolved",
-                detected_date=datetime.utcnow()
+                detected_date=datetime.utcnow(),
             )
             session.add(incident)
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/security-incidents",
-            params={"severity": "critical"}
+            "/api/v1/admin/security-incidents", params={"severity": "critical"}
         )
 
         assert response.status_code == 200
@@ -336,7 +348,9 @@ class TestSecurityIncidentsListEndpoint:
 class TestSecurityIncidentResolveEndpoint:
     """Tests for security incident resolve endpoint."""
 
-    async def test_resolve_incident_success(self, client_admin: AsyncClient, session: AsyncSession, admin_user):
+    async def test_resolve_incident_success(
+        self, client_admin: AsyncClient, session: AsyncSession, admin_user
+    ):
         """Should resolve security incident."""
         # Create incident
         incident = SecurityIncident(
@@ -344,7 +358,7 @@ class TestSecurityIncidentResolveEndpoint:
             severity="medium",
             description="Multiple failed login attempts",
             status="unresolved",
-            detected_date=datetime.utcnow()
+            detected_date=datetime.utcnow(),
         )
         session.add(incident)
         await session.commit()
@@ -352,7 +366,7 @@ class TestSecurityIncidentResolveEndpoint:
 
         response = await client_admin.patch(
             f"/api/v1/admin/security-incidents/{incident.incident_id}/resolve",
-            json={"notes": "Legitimate user, password reset completed"}
+            json={"notes": "Legitimate user, password reset completed"},
         )
 
         assert response.status_code == 200
@@ -363,12 +377,13 @@ class TestSecurityIncidentResolveEndpoint:
     async def test_resolve_incident_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent incident."""
         response = await client_admin.patch(
-            "/api/v1/admin/security-incidents/999999/resolve",
-            json={"notes": "test"}
+            "/api/v1/admin/security-incidents/999999/resolve", json={"notes": "test"}
         )
         assert response.status_code == 404
 
-    async def test_resolve_incident_idempotent(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_resolve_incident_idempotent(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should allow resolving already-resolved incident (idempotent)."""
         # Create and resolve incident
         incident = SecurityIncident(
@@ -377,7 +392,7 @@ class TestSecurityIncidentResolveEndpoint:
             description="Previously resolved failed login attempt",
             status="resolved",
             detected_date=datetime.utcnow(),
-            resolved_date=datetime.utcnow()
+            resolved_date=datetime.utcnow(),
         )
         session.add(incident)
         await session.commit()
@@ -385,7 +400,7 @@ class TestSecurityIncidentResolveEndpoint:
 
         response = await client_admin.patch(
             f"/api/v1/admin/security-incidents/{incident.incident_id}/resolve",
-            json={"notes": "Re-resolving"}
+            json={"notes": "Re-resolving"},
         )
 
         assert response.status_code == 200

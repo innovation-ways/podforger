@@ -4,7 +4,7 @@ Caster Service for managing podcast casters (hosts/guests).
 Handles CRUD operations with voice file management and personality traits.
 """
 
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from fastapi import UploadFile
@@ -30,13 +30,15 @@ class CasterService:
     - Pagination and filtering
     """
 
-    def __init__(self, session: AsyncSession, voice_service: VoiceFileService) -> None:
+    def __init__(
+        self, session: AsyncSession, voice_service: VoiceFileService | None = None
+    ) -> None:
         """
         Initialize CasterService.
 
         Args:
             session: Async SQLAlchemy session
-            voice_service: Voice file service for upload/delete operations
+            voice_service: Voice file service for upload/delete operations (optional)
         """
         self.session = session
         self.voice_service = voice_service
@@ -85,6 +87,8 @@ class CasterService:
             )
 
         # Upload voice file
+        if self.voice_service is None:
+            raise ValueError("Voice service is required for caster creation with voice file")
         voice_filename = await self.voice_service.upload_voice_file(voice_file, caster_name)
 
         # Create caster
@@ -124,7 +128,7 @@ class CasterService:
             Caster or None if not found
         """
         result = await self.session.execute(select(Caster).where(Caster.caster_id == caster_id))
-        return result.scalar_one_or_none()
+        return cast(Caster | None, result.scalar_one_or_none())
 
     async def update_caster(
         self,
@@ -175,7 +179,7 @@ class CasterService:
         if language_code is not None:
             if not (isinstance(language_code, str) and len(language_code) == 2):
                 raise ValueError(
-                    f"Invalid language code: {language_code}. " "Must be 2-letter ISO 639-1 code"
+                    f"Invalid language code: {language_code}. Must be 2-letter ISO 639-1 code"
                 )
             caster.language_code = language_code
 
@@ -187,6 +191,8 @@ class CasterService:
 
         # Replace voice file if provided
         if voice_file is not None:
+            if self.voice_service is None:
+                raise ValueError("Voice service is required for voice file operations")
             # Delete old voice file
             if caster.voice_filename:
                 try:
@@ -342,7 +348,7 @@ class CasterService:
             logger.warning(
                 "voice_sample_not_available_no_ref",
                 caster_id=caster_id,
-                caster_name=caster.caster_name
+                caster_name=caster.caster_name,
             )
             raise ValueError(f"Voice sample not available for caster {caster_id}")
 
@@ -357,7 +363,7 @@ class CasterService:
                 "voice_sample_not_available_no_data",
                 caster_id=caster_id,
                 caster_ref_id=caster.caster_ref_id,
-                caster_name=caster.caster_name
+                caster_name=caster.caster_name,
             )
             raise ValueError(f"Voice sample not available for caster {caster_id}")
 
@@ -365,7 +371,7 @@ class CasterService:
             "voice_sample_retrieved",
             caster_id=caster_id,
             caster_ref_id=caster.caster_ref_id,
-            size_bytes=len(caster_ref.voice_sample)
+            size_bytes=len(caster_ref.voice_sample),
         )
 
         return caster_ref.voice_sample, caster_ref.voice_sample_content_type

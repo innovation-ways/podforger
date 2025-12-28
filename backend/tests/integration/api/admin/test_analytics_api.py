@@ -9,6 +9,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,8 +78,7 @@ class TestSecurityValidation:
         """Should handle SQL injection attempts safely."""
         malicious = "'; DROP TABLE users; --"
         response = await client_admin.get(
-            "/api/v1/admin/analytics/llm-costs",
-            params={"date_range": malicious}
+            "/api/v1/admin/analytics/llm-costs", params={"date_range": malicious}
         )
         # Should either reject (400/422) or handle safely (200)
         assert response.status_code in [200, 400, 422]
@@ -101,7 +101,7 @@ class TestLLMCostsEndpoint:
                 output_tokens=50,
                 total_tokens=150,
                 cost_usd=0.0,  # Ollama is self-hosted
-                created_date=now - timedelta(days=i)
+                created_date=now - timedelta(days=i),
             )
             session.add(log)
         await session.commit()
@@ -123,11 +123,7 @@ class TestLLMCostsEndpoint:
 
         response = await client_admin.get(
             "/api/v1/admin/analytics/llm-costs",
-            params={
-                "date_range": "custom",
-                "start_date": start_date,
-                "end_date": end_date
-            }
+            params={"date_range": "custom", "start_date": start_date, "end_date": end_date},
         )
 
         assert response.status_code == 200
@@ -146,14 +142,13 @@ class TestLLMCostsEndpoint:
             input_tokens=100,
             output_tokens=50,
             total_tokens=150,
-            cost_usd=0.0
+            cost_usd=0.0,
         )
         session.add(log)
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/analytics/llm-costs",
-            params={"export": "csv"}
+            "/api/v1/admin/analytics/llm-costs", params={"export": "csv"}
         )
 
         assert response.status_code == 200
@@ -164,8 +159,7 @@ class TestLLMCostsEndpoint:
     async def test_llm_costs_invalid_date_range(self, client_admin: AsyncClient):
         """Should return 400 for invalid date range."""
         response = await client_admin.get(
-            "/api/v1/admin/analytics/llm-costs",
-            params={"date_range": "invalid_range"}
+            "/api/v1/admin/analytics/llm-costs", params={"date_range": "invalid_range"}
         )
 
         assert response.status_code == 400
@@ -175,16 +169,18 @@ class TestLLMCostsEndpoint:
 class TestEpisodeStatsEndpoint:
     """Tests for episode statistics endpoint."""
 
-    async def test_episode_stats_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_episode_stats_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should return episode statistics."""
         # Create test episodes
         for i, status in enumerate(["completed", "completed", "failed", "pending"]):
             episode = Episode(
                 podcast_id=sample_podcast.podcast_id,
                 episode_number=i + 1,
-                title=f"Episode {i+1}",
+                title=f"Episode {i + 1}",
                 status=status,
-                created_date=datetime.utcnow() - timedelta(days=i)
+                created_date=datetime.utcnow() - timedelta(days=i),
             )
             session.add(episode)
         await session.commit()
@@ -202,8 +198,7 @@ class TestEpisodeStatsEndpoint:
     async def test_episode_stats_csv_export(self, client_admin: AsyncClient):
         """Should export episode stats as CSV."""
         response = await client_admin.get(
-            "/api/v1/admin/analytics/episode-stats",
-            params={"export": "csv"}
+            "/api/v1/admin/analytics/episode-stats", params={"export": "csv"}
         )
 
         assert response.status_code == 200
@@ -224,7 +219,7 @@ class TestRSSHealthEndpoint:
             rss_name="Test Feed",
             feed_url="https://example.com/feed",
             is_active=True,
-            last_fetched_date=now
+            last_fetched_date=now,
         )
         session.add(source)
         await session.flush()
@@ -235,7 +230,7 @@ class TestRSSHealthEndpoint:
             status="completed",
             articles_fetched=10,
             started_at=now,
-            completed_at=now
+            completed_at=now,
         )
         session.add(job)
         await session.commit()
@@ -253,8 +248,7 @@ class TestRSSHealthEndpoint:
     async def test_rss_health_csv_export(self, client_admin: AsyncClient):
         """Should export RSS health as CSV."""
         response = await client_admin.get(
-            "/api/v1/admin/analytics/rss-health",
-            params={"export": "csv"}
+            "/api/v1/admin/analytics/rss-health", params={"export": "csv"}
         )
 
         assert response.status_code == 200
@@ -283,8 +277,7 @@ class TestUserActivityEndpoint:
     async def test_user_activity_csv_export(self, client_admin: AsyncClient):
         """Should export user activity as CSV."""
         response = await client_admin.get(
-            "/api/v1/admin/analytics/user-activity",
-            params={"export": "csv"}
+            "/api/v1/admin/analytics/user-activity", params={"export": "csv"}
         )
 
         assert response.status_code == 200

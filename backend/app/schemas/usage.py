@@ -68,20 +68,16 @@ class UsageHistoryEvent(BaseModel):
     )
 
     id: int = Field(..., description="Unique event ID (usage_record_id)")
-    type: Literal[
-        "monthly_quota", "purchase", "consumption", "expired", "manual_grant"
-    ] = Field(..., description="Type of usage event")
+    type: Literal["monthly_quota", "purchase", "consumption", "expired", "manual_grant"] = Field(
+        ..., description="Type of usage event"
+    )
     minutes: int = Field(
         ..., description="Minutes change (positive for credits, negative for consumption)"
     )
-    balance_after: int = Field(
-        ..., description="Running balance after this event (historical)"
-    )
+    balance_after: int = Field(..., description="Running balance after this event (historical)")
     description: str = Field(..., description="Human-readable event description")
     created_at: datetime = Field(..., description="When the event occurred")
-    metadata: UsageEventMetadata | None = Field(
-        None, description="Event-specific context data"
-    )
+    metadata: UsageEventMetadata | None = Field(None, description="Event-specific context data")
 
 
 # =============================================================================
@@ -105,9 +101,7 @@ class ThisMonthSummary(BaseModel):
     episodes_generated: int = Field(
         ..., description="Number of episodes created this billing period"
     )
-    minutes_used: int = Field(
-        ..., description="Total minutes consumed this billing period"
-    )
+    minutes_used: int = Field(..., description="Total minutes consumed this billing period")
 
 
 class ExpiringSoonSummary(BaseModel):
@@ -142,9 +136,7 @@ class UsageSummary(BaseModel):
         from_attributes=True,
     )
 
-    this_month: ThisMonthSummary = Field(
-        ..., description="Current billing period statistics"
-    )
+    this_month: ThisMonthSummary = Field(..., description="Current billing period statistics")
     expiring_soon: ExpiringSoonSummary | None = Field(
         None, description="Soonest expiring package (if any within 30 days)"
     )
@@ -169,9 +161,7 @@ class UsagePagination(BaseModel):
     )
 
     has_more: bool = Field(..., description="Whether more events exist after this page")
-    next_cursor: str | None = Field(
-        None, description="Cursor for next page (usage_record_id)"
-    )
+    next_cursor: str | None = Field(None, description="Cursor for next page (usage_record_id)")
 
 
 # =============================================================================
@@ -201,6 +191,4 @@ class UsageHistoryResponse(BaseModel):
     summary: UsageSummary = Field(
         ..., description="Summary cards data (this month + expiring soon)"
     )
-    pagination: UsagePagination = Field(
-        ..., description="Pagination info for infinite scroll"
-    )
+    pagination: UsagePagination = Field(..., description="Pagination info for infinite scroll")

@@ -16,6 +16,7 @@ TEST_DATABASE_URL = "postgresql+asyncpg://podforger:test@localhost:5433/podforge
 # E2E System Fixtures
 # ============================================================================
 
+
 @pytest_asyncio.fixture(scope="module")
 async def e2e_system():
     """
@@ -48,6 +49,7 @@ async def e2e_system():
 @pytest.fixture
 def wait_for_job_completion():
     """Helper to wait for async job completion."""
+
     async def _wait(job_id: str, timeout: int = 60):
         """Wait for job to complete with timeout."""
         start = asyncio.get_event_loop().time()
@@ -56,6 +58,7 @@ def wait_for_job_completion():
             if asyncio.get_event_loop().time() - start > timeout:
                 raise TimeoutError(f"Job {job_id} did not complete in {timeout}s")
             await asyncio.sleep(1)
+
     return _wait
 
 

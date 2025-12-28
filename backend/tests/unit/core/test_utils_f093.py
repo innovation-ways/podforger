@@ -132,14 +132,18 @@ class TestDomainExtraction:
         """Real-world McKinsey URL works."""
         from app.core.utils import extract_domain_from_url
 
-        assert extract_domain_from_url(
-            "https://www.mckinsey.com/capabilities/operations/our-insights/operations-blog"
-        ) == "mckinsey.com"
+        assert (
+            extract_domain_from_url(
+                "https://www.mckinsey.com/capabilities/operations/our-insights/operations-blog"
+            )
+            == "mckinsey.com"
+        )
 
     def test_handles_real_world_url_healthline(self):
         """Real-world Healthline URL works."""
         from app.core.utils import extract_domain_from_url
 
-        assert extract_domain_from_url(
-            "https://www.healthline.com/nutrition/energy-drinks"
-        ) == "healthline.com"
+        assert (
+            extract_domain_from_url("https://www.healthline.com/nutrition/energy-drinks")
+            == "healthline.com"
+        )

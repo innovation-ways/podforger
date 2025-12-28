@@ -43,14 +43,10 @@ class LLMUsageLog(Base):
 
     # Context
     request_id = Column(String(100), nullable=True)
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
 
     # Timestamp
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<LLMUsageLog(id={self.log_id}, model='{self.model_used}', tokens={self.total_tokens})>"
@@ -86,9 +82,7 @@ class PromptTemplate(Base):
     is_active = Column(Integer, nullable=False, server_default="1")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
@@ -109,9 +103,7 @@ class TopicResearchJob(Base):
     job_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    topic_id = Column(
-        Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False
-    )
+    topic_id = Column(Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False)
     llm_config_id = Column(
         Integer,
         ForeignKey("llm_configurations.llm_config_id", ondelete="SET NULL"),
@@ -134,7 +126,9 @@ class TopicResearchJob(Base):
     error_message = Column(Text, nullable=True)
 
     def __repr__(self) -> str:
-        return f"<TopicResearchJob(id={self.job_id}, topic_id={self.topic_id}, status={self.status})>"
+        return (
+            f"<TopicResearchJob(id={self.job_id}, topic_id={self.topic_id}, status={self.status})>"
+        )
 
 
 class TopicSearchResult(Base):
@@ -146,9 +140,7 @@ class TopicSearchResult(Base):
     result_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    topic_id = Column(
-        Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False
-    )
+    topic_id = Column(Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=False)
 
     # Search Result
     search_query = Column(String(500), nullable=False)
@@ -164,9 +156,7 @@ class TopicSearchResult(Base):
     position = Column(Integer, nullable=True)  # F086: Position in search results
 
     # Timestamp
-    fetched_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    fetched_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<TopicSearchResult(id={self.result_id}, topic_id={self.topic_id})>"

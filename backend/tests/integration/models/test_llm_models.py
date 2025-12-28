@@ -23,10 +23,7 @@ class TestLLMConfigurationModel:
     async def test_user(self, session, factory):
         """Create a test user using factory"""
         return await factory.create_user(
-            session,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
+            session, email="test@example.com", first_name="Test", last_name="User"
         )
 
     async def test_llm_config_creation(self, session, test_user, factory):
@@ -39,7 +36,7 @@ class TestLLMConfigurationModel:
             model_name="llama3.1:8b",
             usage_context="classification",
             temperature=0.3,
-            max_tokens=2500
+            max_tokens=2500,
         )
         session.add(config)
         await session.commit()
@@ -58,9 +55,7 @@ class TestLLMConfigurationModel:
         from app.models.llm import LLMConfiguration
 
         config1 = LLMConfiguration(
-            config_name="Test Config",
-            provider_name="ollama",
-            model_name="test"
+            config_name="Test Config", provider_name="ollama", model_name="test"
         )
         session.add(config1)
         await session.commit()
@@ -68,7 +63,7 @@ class TestLLMConfigurationModel:
         config2 = LLMConfiguration(
             config_name="Test Config",  # Duplicate
             provider_name="openai",
-            model_name="gpt-4"
+            model_name="gpt-4",
         )
         session.add(config2)
 
@@ -85,7 +80,7 @@ class TestLLMConfigurationModel:
             model_name="gpt-4-turbo",
             usage_context="script_generation",
             cost_per_1k_input_tokens=0.01,
-            cost_per_1k_output_tokens=0.03
+            cost_per_1k_output_tokens=0.03,
         )
         session.add(config)
         await session.commit()
@@ -103,7 +98,7 @@ class TestLLMConfigurationModel:
             provider_name="ollama",
             model_name="llama3.1",
             usage_context="classification",
-            priority=1  # Highest priority
+            priority=1,  # Highest priority
         )
         session.add(config)
         await session.commit()
@@ -125,10 +120,7 @@ class TestClassificationJobModel:
     async def test_user(self, session, factory):
         """Create a test user using factory"""
         return await factory.create_user(
-            session,
-            email="classification_test@example.com",
-            first_name="Test",
-            last_name="User"
+            session, email="classification_test@example.com", first_name="Test", last_name="User"
         )
 
     async def test_classification_job_creation(self, session, test_user, factory):
@@ -138,17 +130,12 @@ class TestClassificationJobModel:
 
         # Create podcast using factory
         podcast = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Test",
-            description="Test"
+            session, user=test_user, title="Test", description="Test"
         )
 
         # Create LLM config manually (not in factory)
         llm_config = LLMConfiguration(
-            config_name="Test Config",
-            provider_name="ollama",
-            model_name="llama3.1"
+            config_name="Test Config", provider_name="ollama", model_name="llama3.1"
         )
         session.add(llm_config)
         await session.commit()
@@ -158,7 +145,7 @@ class TestClassificationJobModel:
             podcast_id=podcast.podcast_id,
             llm_config_id=llm_config.llm_config_id,
             job_type="scheduled",
-            status="pending"
+            status="pending",
         )
         session.add(job)
         await session.commit()
@@ -176,18 +163,11 @@ class TestClassificationJobModel:
 
         # Create podcast using factory
         podcast = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Test",
-            description="Test"
+            session, user=test_user, title="Test", description="Test"
         )
 
         # Create LLM config manually (not in factory)
-        llm_config = LLMConfiguration(
-            config_name="Test",
-            provider_name="ollama",
-            model_name="test"
-        )
+        llm_config = LLMConfiguration(config_name="Test", provider_name="ollama", model_name="test")
         session.add(llm_config)
         await session.commit()
         await session.refresh(llm_config)
@@ -202,7 +182,7 @@ class TestClassificationJobModel:
             articles_classified_relevant=35,
             articles_failed=0,
             started_at=datetime.now(timezone.utc),
-            completed_at=datetime.now(timezone.utc)
+            completed_at=datetime.now(timezone.utc),
         )
         session.add(job)
         await session.commit()
@@ -229,7 +209,7 @@ class TestRSSArticleClassificationModel:
             session,
             email="rss_classification_test@example.com",
             first_name="Test",
-            last_name="User"
+            last_name="User",
         )
 
     async def test_classification_creation(self, session, test_user, factory):
@@ -239,17 +219,12 @@ class TestRSSArticleClassificationModel:
 
         # Create podcast using factory
         podcast = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Test",
-            description="Test"
+            session, user=test_user, title="Test", description="Test"
         )
 
         # Create RSS source and article using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test", feed_url="https://test.com/feed/"
         )
 
         article = await factory.create_rss_article(
@@ -257,15 +232,11 @@ class TestRSSArticleClassificationModel:
             source=source,
             title="Test Article",
             url="https://test.com/article",
-            published_date=datetime.now(timezone.utc)
+            published_date=datetime.now(timezone.utc),
         )
 
         # Create LLM config manually (not in factory)
-        llm_config = LLMConfiguration(
-            config_name="Test",
-            provider_name="ollama",
-            model_name="test"
-        )
+        llm_config = LLMConfiguration(config_name="Test", provider_name="ollama", model_name="test")
         session.add(llm_config)
         await session.commit()
         await session.refresh(llm_config)
@@ -276,7 +247,7 @@ class TestRSSArticleClassificationModel:
             llm_config_id=llm_config.llm_config_id,
             status="completed",
             is_relevant=True,
-            confidence_score=85
+            confidence_score=85,
         )
         session.add(classification)
         await session.commit()
@@ -293,17 +264,12 @@ class TestRSSArticleClassificationModel:
 
         # Create podcast using factory
         podcast = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Test",
-            description="Test"
+            session, user=test_user, title="Test", description="Test"
         )
 
         # Create RSS source and article using factory
         source = await factory.create_rss_source(
-            session,
-            rss_name="Test",
-            feed_url="https://test.com/feed/"
+            session, rss_name="Test", feed_url="https://test.com/feed/"
         )
 
         article = await factory.create_rss_article(
@@ -311,15 +277,11 @@ class TestRSSArticleClassificationModel:
             source=source,
             title="Test",
             url="https://test.com/1",
-            published_date=datetime.now(timezone.utc)
+            published_date=datetime.now(timezone.utc),
         )
 
         # Create LLM config manually (not in factory)
-        llm_config = LLMConfiguration(
-            config_name="Test",
-            provider_name="ollama",
-            model_name="test"
-        )
+        llm_config = LLMConfiguration(config_name="Test", provider_name="ollama", model_name="test")
         session.add(llm_config)
         await session.commit()
         await session.refresh(llm_config)
@@ -331,7 +293,7 @@ class TestRSSArticleClassificationModel:
             llm_config_id=llm_config.llm_config_id,
             status="completed",
             is_relevant=True,
-            confidence_score=80
+            confidence_score=80,
         )
         session.add(classification1)
         await session.commit()
@@ -343,7 +305,7 @@ class TestRSSArticleClassificationModel:
             llm_config_id=llm_config.llm_config_id,
             status="completed",
             is_relevant=False,
-            confidence_score=20
+            confidence_score=20,
         )
         session.add(classification2)
 

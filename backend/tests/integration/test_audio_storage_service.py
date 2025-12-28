@@ -64,9 +64,7 @@ class TestAudioStorageService:
         expected_data = b"downloaded audio data"
 
         with patch.object(service.s3_client, "get_object") as mock_get:
-            mock_response = {
-                "Body": MagicMock()
-            }
+            mock_response = {"Body": MagicMock()}
             mock_response["Body"].read.return_value = expected_data
             mock_get.return_value = mock_response
 

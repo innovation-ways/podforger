@@ -351,13 +351,15 @@ class TestUserActivityStats:
         mock_last_active_result.scalar.return_value = datetime(2024, 1, 15)
 
         # Setup execute to return different mocks based on call order
-        session.execute = AsyncMock(side_effect=[
-            mock_owner_result,
-            mock_collab_result,
-            mock_podcast_ids_result,
-            mock_episodes_result,
-            mock_last_active_result,
-        ])
+        session.execute = AsyncMock(
+            side_effect=[
+                mock_owner_result,
+                mock_collab_result,
+                mock_podcast_ids_result,
+                mock_episodes_result,
+                mock_last_active_result,
+            ]
+        )
 
         service = UserProfileService(session)
         stats = await service.get_user_activity_stats(user_id=sample_user.id)
@@ -391,11 +393,13 @@ class TestUserActivityStats:
         mock_podcast_ids_result.all.return_value = []
 
         # Setup execute to return different mocks based on call order
-        session.execute = AsyncMock(side_effect=[
-            mock_owner_result,
-            mock_collab_result,
-            mock_podcast_ids_result,
-        ])
+        session.execute = AsyncMock(
+            side_effect=[
+                mock_owner_result,
+                mock_collab_result,
+                mock_podcast_ids_result,
+            ]
+        )
 
         service = UserProfileService(session)
         stats = await service.get_user_activity_stats(user_id=sample_user.id)
@@ -734,7 +738,9 @@ class TestNotificationPreferencesToggle:
         session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_toggle_multiple_notifications_sequentially(self, sample_user, sample_preferences):
+    async def test_toggle_multiple_notifications_sequentially(
+        self, sample_user, sample_preferences
+    ):
         """Test toggling multiple notifications one at a time (like the UI does)."""
         session = AsyncMock(spec=AsyncSession)
         sample_user.preferences = sample_preferences

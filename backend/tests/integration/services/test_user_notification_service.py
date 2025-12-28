@@ -24,7 +24,7 @@ class TestCreateNotification:
             user_id=test_user.user_id,
             notification_type="info",
             title="Test Notification",
-            message="This is a test message"
+            message="This is a test message",
         )
 
         assert result["notification_id"] is not None
@@ -34,9 +34,7 @@ class TestCreateNotification:
         assert result["message"] == "This is a test message"
         assert result["is_read"] is False
 
-    async def test_create_notification_with_related_entity(
-        self, session, test_user, test_podcast
-    ):
+    async def test_create_notification_with_related_entity(self, session, test_user, test_podcast):
         """Test creating notification with related entity."""
         service = UserNotificationService(session)
 
@@ -46,7 +44,7 @@ class TestCreateNotification:
             title="Podcast Updated",
             message="Your podcast has been updated",
             related_entity_type="podcast",
-            related_entity_id=test_podcast.podcast_id
+            related_entity_id=test_podcast.podcast_id,
         )
 
         assert result["related_entity_type"] == "podcast"
@@ -61,7 +59,7 @@ class TestCreateNotification:
             notification_type="info",
             title="Action Required",
             message="Please complete your profile",
-            action_url="/dashboard/settings"
+            action_url="/dashboard/settings",
         )
 
         assert result["action_url"] == "/dashboard/settings"
@@ -81,7 +79,7 @@ class TestScheduleNotifications:
             podcast_id=test_podcast.podcast_id,
             podcast_title=test_podcast.title,
             reason="failure",
-            error_message="Connection timeout"
+            error_message="Connection timeout",
         )
 
         assert result["notification_type"] == UserNotification.TYPE_SCHEDULE_PAUSED
@@ -99,14 +97,12 @@ class TestScheduleNotifications:
             user_id=test_user.user_id,
             podcast_id=test_podcast.podcast_id,
             podcast_title=test_podcast.title,
-            reason="quota_exhausted"
+            reason="quota_exhausted",
         )
 
         assert "insufficient quota" in result["message"]
 
-    async def test_create_quota_insufficient_notification(
-        self, session, test_user, test_podcast
-    ):
+    async def test_create_quota_insufficient_notification(self, session, test_user, test_podcast):
         """Test creating quota insufficient notification."""
         service = UserNotificationService(session)
 
@@ -115,7 +111,7 @@ class TestScheduleNotifications:
             podcast_id=test_podcast.podcast_id,
             podcast_title=test_podcast.title,
             required_minutes=30,
-            available_minutes=10
+            available_minutes=10,
         )
 
         assert result["notification_type"] == UserNotification.TYPE_QUOTA_INSUFFICIENT
@@ -134,7 +130,7 @@ class TestScheduleNotifications:
             podcast_id=test_podcast.podcast_id,
             podcast_title=test_podcast.title,
             episode_id=test_episode.episode_id,
-            error_message="Audio generation failed"
+            error_message="Audio generation failed",
         )
 
         assert result["notification_type"] == UserNotification.TYPE_EPISODE_FAILED
@@ -153,7 +149,7 @@ class TestScheduleNotifications:
             podcast_id=test_podcast.podcast_id,
             podcast_title=test_podcast.title,
             episode_id=test_episode.episode_id,
-            episode_title=test_episode.title
+            episode_title=test_episode.title,
         )
 
         assert result["notification_type"] == UserNotification.TYPE_EPISODE_COMPLETED
@@ -167,9 +163,7 @@ class TestGetNotifications:
         """Test getting notifications when none exist."""
         service = UserNotificationService(session)
 
-        result = await service.get_notifications(
-            user_id=test_user.user_id
-        )
+        result = await service.get_notifications(user_id=test_user.user_id)
 
         assert result == []
 
@@ -183,12 +177,10 @@ class TestGetNotifications:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
-        result = await service.get_notifications(
-            user_id=test_user.user_id
-        )
+        result = await service.get_notifications(user_id=test_user.user_id)
 
         assert len(result) == 5
 
@@ -202,21 +194,17 @@ class TestGetNotifications:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
         # Get all and mark first as read
         all_notifs = await service.get_notifications(user_id=test_user.user_id)
         await service.mark_as_read(
-            notification_id=all_notifs[0]["notification_id"],
-            user_id=test_user.user_id
+            notification_id=all_notifs[0]["notification_id"], user_id=test_user.user_id
         )
 
         # Get unread only
-        unread = await service.get_notifications(
-            user_id=test_user.user_id,
-            unread_only=True
-        )
+        unread = await service.get_notifications(user_id=test_user.user_id, unread_only=True)
 
         assert len(unread) == 2
 
@@ -229,24 +217,23 @@ class TestGetNotifications:
             user_id=test_user.user_id,
             notification_type="info",
             title="Info",
-            message="Info message"
+            message="Info message",
         )
         await service.create_notification(
             user_id=test_user.user_id,
             notification_type="episode_failed",
             title="Episode Failed",
-            message="Episode failed message"
+            message="Episode failed message",
         )
         await service.create_notification(
             user_id=test_user.user_id,
             notification_type="info",
             title="Info 2",
-            message="Info message 2"
+            message="Info message 2",
         )
 
         result = await service.get_notifications(
-            user_id=test_user.user_id,
-            notification_type="info"
+            user_id=test_user.user_id, notification_type="info"
         )
 
         assert len(result) == 2
@@ -263,24 +250,16 @@ class TestGetNotifications:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
         # Get first page
-        page1 = await service.get_notifications(
-            user_id=test_user.user_id,
-            limit=3,
-            offset=0
-        )
+        page1 = await service.get_notifications(user_id=test_user.user_id, limit=3, offset=0)
 
         assert len(page1) == 3
 
         # Get second page
-        page2 = await service.get_notifications(
-            user_id=test_user.user_id,
-            limit=3,
-            offset=3
-        )
+        page2 = await service.get_notifications(user_id=test_user.user_id, limit=3, offset=3)
 
         assert len(page2) == 3
 
@@ -292,12 +271,11 @@ class TestGetNotifications:
             user_id=test_user.user_id,
             notification_type="info",
             title="Specific Notification",
-            message="Specific message"
+            message="Specific message",
         )
 
         result = await service.get_notification_by_id(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
 
         assert result is not None
@@ -309,8 +287,7 @@ class TestGetNotifications:
         service = UserNotificationService(session)
 
         result = await service.get_notification_by_id(
-            notification_id=99999,
-            user_id=test_user.user_id
+            notification_id=99999, user_id=test_user.user_id
         )
 
         assert result is None
@@ -320,15 +297,11 @@ class TestGetNotifications:
         service = UserNotificationService(session)
 
         created = await service.create_notification(
-            user_id=test_user.user_id,
-            notification_type="info",
-            title="Test",
-            message="Test"
+            user_id=test_user.user_id, notification_type="info", title="Test", message="Test"
         )
 
         result = await service.get_notification_by_id(
-            notification_id=created["notification_id"],
-            user_id=other_user.user_id
+            notification_id=created["notification_id"], user_id=other_user.user_id
         )
 
         assert result is None
@@ -354,7 +327,7 @@ class TestUnreadCount:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
         count = await service.get_unread_count(user_id=test_user.user_id)
@@ -370,25 +343,20 @@ class TestUnreadCount:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
         # Mark some as read
         all_notifs = await service.get_notifications(user_id=test_user.user_id)
         await service.mark_as_read(
-            notification_id=all_notifs[0]["notification_id"],
-            user_id=test_user.user_id
+            notification_id=all_notifs[0]["notification_id"], user_id=test_user.user_id
         )
         await service.mark_as_read(
-            notification_id=all_notifs[1]["notification_id"],
-            user_id=test_user.user_id
+            notification_id=all_notifs[1]["notification_id"], user_id=test_user.user_id
         )
 
         total = await service.get_total_count(user_id=test_user.user_id)
-        unread = await service.get_total_count(
-            user_id=test_user.user_id,
-            unread_only=True
-        )
+        unread = await service.get_total_count(user_id=test_user.user_id, unread_only=True)
 
         assert total == 5
         assert unread == 3
@@ -402,23 +370,18 @@ class TestMarkAsRead:
         service = UserNotificationService(session)
 
         created = await service.create_notification(
-            user_id=test_user.user_id,
-            notification_type="info",
-            title="Test",
-            message="Test"
+            user_id=test_user.user_id, notification_type="info", title="Test", message="Test"
         )
 
         result = await service.mark_as_read(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
 
         assert result is True
 
         # Verify it's marked as read
         notif = await service.get_notification_by_id(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
         assert notif["is_read"] is True
 
@@ -426,10 +389,7 @@ class TestMarkAsRead:
         """Test marking non-existent notification returns False."""
         service = UserNotificationService(session)
 
-        result = await service.mark_as_read(
-            notification_id=99999,
-            user_id=test_user.user_id
-        )
+        result = await service.mark_as_read(notification_id=99999, user_id=test_user.user_id)
 
         assert result is False
 
@@ -442,7 +402,7 @@ class TestMarkAsRead:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
 
         count = await service.mark_all_as_read(user_id=test_user.user_id)
@@ -463,15 +423,12 @@ class TestMarkAsRead:
                 user_id=test_user.user_id,
                 notification_type="info",
                 title=f"Notification {i}",
-                message=f"Message {i}"
+                message=f"Message {i}",
             )
             ids.append(created["notification_id"])
 
         # Mark first 3 as read
-        count = await service.mark_as_read_bulk(
-            user_id=test_user.user_id,
-            notification_ids=ids[:3]
-        )
+        count = await service.mark_as_read_bulk(user_id=test_user.user_id, notification_ids=ids[:3])
 
         assert count == 3
 
@@ -482,10 +439,7 @@ class TestMarkAsRead:
         """Test marking empty list returns 0."""
         service = UserNotificationService(session)
 
-        count = await service.mark_as_read_bulk(
-            user_id=test_user.user_id,
-            notification_ids=[]
-        )
+        count = await service.mark_as_read_bulk(user_id=test_user.user_id, notification_ids=[])
 
         assert count == 0
 
@@ -498,23 +452,18 @@ class TestDeleteNotification:
         service = UserNotificationService(session)
 
         created = await service.create_notification(
-            user_id=test_user.user_id,
-            notification_type="info",
-            title="Test",
-            message="Test"
+            user_id=test_user.user_id, notification_type="info", title="Test", message="Test"
         )
 
         result = await service.delete_notification(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
 
         assert result is True
 
         # Verify it's deleted
         notif = await service.get_notification_by_id(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
         assert notif is None
 
@@ -522,10 +471,7 @@ class TestDeleteNotification:
         """Test deleting non-existent notification returns False."""
         service = UserNotificationService(session)
 
-        result = await service.delete_notification(
-            notification_id=99999,
-            user_id=test_user.user_id
-        )
+        result = await service.delete_notification(notification_id=99999, user_id=test_user.user_id)
 
         assert result is False
 
@@ -534,23 +480,18 @@ class TestDeleteNotification:
         service = UserNotificationService(session)
 
         created = await service.create_notification(
-            user_id=test_user.user_id,
-            notification_type="info",
-            title="Test",
-            message="Test"
+            user_id=test_user.user_id, notification_type="info", title="Test", message="Test"
         )
 
         result = await service.delete_notification(
-            notification_id=created["notification_id"],
-            user_id=other_user.user_id
+            notification_id=created["notification_id"], user_id=other_user.user_id
         )
 
         assert result is False
 
         # Verify it still exists
         notif = await service.get_notification_by_id(
-            notification_id=created["notification_id"],
-            user_id=test_user.user_id
+            notification_id=created["notification_id"], user_id=test_user.user_id
         )
         assert notif is not None
 
@@ -567,7 +508,7 @@ class TestDeleteOldNotifications:
             user_id=test_user.user_id,
             notification_type="info",
             title="Recent",
-            message="Recent notification"
+            message="Recent notification",
         )
 
         # Cleanup with 30 days retention (recent should not be deleted)

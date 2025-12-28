@@ -15,6 +15,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -59,12 +60,15 @@ class TestAuthorization:
 
     async def test_create_scheduled_task_requires_admin(self, client_user: AsyncClient):
         """Should return 403 for non-admin users."""
-        response = await client_user.post("/api/v1/admin/scheduled-tasks", json={
-            "task_type": "rss_fetch",
-            "cron_expression": "0 0 * * *",
-            "payload": {},
-            "is_active": True
-        })
+        response = await client_user.post(
+            "/api/v1/admin/scheduled-tasks",
+            json={
+                "task_type": "rss_fetch",
+                "cron_expression": "0 0 * * *",
+                "payload": {},
+                "is_active": True,
+            },
+        )
         assert response.status_code == 403
 
 
@@ -76,28 +80,23 @@ class TestSecurityValidation:
         """Should handle SQL injection attempts in task_type filter."""
         malicious = "'; DROP TABLE task_queue; --"
         response = await client_admin.get(
-            "/api/v1/admin/task-queue",
-            params={"task_type": malicious}
+            "/api/v1/admin/task-queue", params={"task_type": malicious}
         )
         assert response.status_code == 200  # Should handle safely
 
-    async def test_xss_prevention_in_cancel_reason(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_xss_prevention_in_cancel_reason(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should sanitize XSS attempts in cancel reason."""
         # Create pending task
-        task = TaskQueue(
-            task_type="test_task",
-            status="pending",
-            priority=1,
-            task_payload={}
-        )
+        task = TaskQueue(task_type="test_task", status="pending", priority=1, task_payload={})
         session.add(task)
         await session.commit()
         await session.refresh(task)
 
         xss = "<script>alert('xss')</script>"
         response = await client_admin.post(
-            f"/api/v1/admin/task-queue/{task.task_id}/cancel",
-            json={"reason": xss}
+            f"/api/v1/admin/task-queue/{task.task_id}/cancel", json={"reason": xss}
         )
 
         if response.status_code == 200:
@@ -114,10 +113,7 @@ class TestTaskQueueListEndpoint:
         # Create test tasks
         for i in range(5):
             task = TaskQueue(
-                task_type="episode_generation",
-                status="pending",
-                priority=i,
-                task_payload={}
+                task_type="episode_generation", status="pending", priority=i, task_payload={}
             )
             session.add(task)
         await session.commit()
@@ -130,42 +126,32 @@ class TestTaskQueueListEndpoint:
         assert "total" in data
         assert data["total"] >= 5
 
-    async def test_list_tasks_filter_by_status(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_tasks_filter_by_status(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter tasks by status."""
         # Create tasks with different statuses
         for status in ["pending", "running", "completed"]:
-            task = TaskQueue(
-                task_type="test_task",
-                status=status,
-                priority=1,
-                task_payload={}
-            )
+            task = TaskQueue(task_type="test_task", status=status, priority=1, task_payload={})
             session.add(task)
         await session.commit()
 
-        response = await client_admin.get(
-            "/api/v1/admin/task-queue",
-            params={"status": "pending"}
-        )
+        response = await client_admin.get("/api/v1/admin/task-queue", params={"status": "pending"})
 
         assert response.status_code == 200
 
-    async def test_list_tasks_filter_by_task_type(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_tasks_filter_by_task_type(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter tasks by task type."""
         # Create tasks with different types
         for task_type in ["episode_generation", "rss_fetch", "classification"]:
-            task = TaskQueue(
-                task_type=task_type,
-                status="pending",
-                priority=1,
-                task_payload={}
-            )
+            task = TaskQueue(task_type=task_type, status="pending", priority=1, task_payload={})
             session.add(task)
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/task-queue",
-            params={"task_type": "episode_generation"}
+            "/api/v1/admin/task-queue", params={"task_type": "episode_generation"}
         )
 
         assert response.status_code == 200
@@ -174,7 +160,9 @@ class TestTaskQueueListEndpoint:
         for task in data["data"]:
             assert task["taskType"] == "episode_generation"
 
-    async def test_list_tasks_filter_by_created_date_preset_last_7_days(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_tasks_filter_by_created_date_preset_last_7_days(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter tasks by created date preset - last 7 days."""
         from datetime import datetime, UTC, timedelta
 
@@ -187,7 +175,7 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=5)
+            created_date=now - timedelta(days=5),
         )
         session.add(task1)
 
@@ -197,15 +185,14 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=10)
+            created_date=now - timedelta(days=10),
         )
         session.add(task2)
 
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/task-queue",
-            params={"createdDatePreset": "last_7_days"}
+            "/api/v1/admin/task-queue", params={"createdDatePreset": "last_7_days"}
         )
 
         assert response.status_code == 200
@@ -216,7 +203,9 @@ class TestTaskQueueListEndpoint:
         assert task1.task_id in returned_ids
         assert task2.task_id not in returned_ids
 
-    async def test_list_tasks_filter_by_created_date_preset_last_30_days(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_tasks_filter_by_created_date_preset_last_30_days(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter tasks by created date preset - last 30 days."""
         from datetime import datetime, UTC, timedelta
 
@@ -229,7 +218,7 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=20)
+            created_date=now - timedelta(days=20),
         )
         session.add(task1)
 
@@ -239,15 +228,14 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=40)
+            created_date=now - timedelta(days=40),
         )
         session.add(task2)
 
         await session.commit()
 
         response = await client_admin.get(
-            "/api/v1/admin/task-queue",
-            params={"createdDatePreset": "last_30_days"}
+            "/api/v1/admin/task-queue", params={"createdDatePreset": "last_30_days"}
         )
 
         assert response.status_code == 200
@@ -258,7 +246,9 @@ class TestTaskQueueListEndpoint:
         assert task1.task_id in returned_ids
         assert task2.task_id not in returned_ids
 
-    async def test_list_tasks_filter_by_custom_date_range(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_tasks_filter_by_custom_date_range(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter tasks by custom date range."""
         from datetime import datetime, UTC, timedelta
 
@@ -271,7 +261,7 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=5)
+            created_date=now - timedelta(days=5),
         )
         session.add(task1)
 
@@ -281,7 +271,7 @@ class TestTaskQueueListEndpoint:
             status="completed",
             priority=1,
             task_payload={},
-            created_date=now - timedelta(days=15)
+            created_date=now - timedelta(days=15),
         )
         session.add(task2)
 
@@ -293,10 +283,7 @@ class TestTaskQueueListEndpoint:
 
         response = await client_admin.get(
             "/api/v1/admin/task-queue",
-            params={
-                "createdDateFrom": from_date,
-                "createdDateTo": to_date
-            }
+            params={"createdDateFrom": from_date, "createdDateTo": to_date},
         )
 
         assert response.status_code == 200
@@ -314,12 +301,7 @@ class TestTaskQueueGetEndpoint:
 
     async def test_get_task_success(self, client_admin: AsyncClient, session: AsyncSession):
         """Should get task by ID."""
-        task = TaskQueue(
-            task_type="rss_fetch",
-            status="completed",
-            priority=5,
-            task_payload={}
-        )
+        task = TaskQueue(task_type="rss_fetch", status="completed", priority=5, task_payload={})
         session.add(task)
         await session.commit()
         await session.refresh(task)
@@ -342,19 +324,14 @@ class TestTaskQueueCancelEndpoint:
 
     async def test_cancel_pending_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should cancel pending task."""
-        task = TaskQueue(
-            task_type="classification",
-            status="pending",
-            priority=1,
-            task_payload={}
-        )
+        task = TaskQueue(task_type="classification", status="pending", priority=1, task_payload={})
         session.add(task)
         await session.commit()
         await session.refresh(task)
 
         response = await client_admin.post(
             f"/api/v1/admin/task-queue/{task.task_id}/cancel",
-            json={"reason": "Manual cancellation"}
+            json={"reason": "Manual cancellation"},
         )
 
         assert response.status_code == 200
@@ -362,21 +339,16 @@ class TestTaskQueueCancelEndpoint:
         assert data["success"] is True
         assert data["previousStatus"] == "pending"
 
-    async def test_cancel_completed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_cancel_completed_task_fails(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should not allow cancelling completed task."""
-        task = TaskQueue(
-            task_type="test_task",
-            status="completed",
-            priority=1,
-            task_payload={}
-        )
+        task = TaskQueue(task_type="test_task", status="completed", priority=1, task_payload={})
         session.add(task)
         await session.commit()
         await session.refresh(task)
 
-        response = await client_admin.post(
-            f"/api/v1/admin/task-queue/{task.task_id}/cancel"
-        )
+        response = await client_admin.post(f"/api/v1/admin/task-queue/{task.task_id}/cancel")
 
         assert response.status_code == 400
 
@@ -392,15 +364,14 @@ class TestTaskQueueRetryEndpoint:
             status="failed",
             priority=1,
             error_message="Test error",
-            task_payload={}
+            task_payload={},
         )
         session.add(task)
         await session.commit()
         await session.refresh(task)
 
         response = await client_admin.post(
-            f"/api/v1/admin/task-queue/{task.task_id}/retry",
-            json={"reason": "Manual retry"}
+            f"/api/v1/admin/task-queue/{task.task_id}/retry", json={"reason": "Manual retry"}
         )
 
         assert response.status_code == 200
@@ -408,21 +379,16 @@ class TestTaskQueueRetryEndpoint:
         assert data["success"] is True
         assert "newTaskId" in data
 
-    async def test_retry_non_failed_task_fails(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_retry_non_failed_task_fails(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should not allow retrying non-failed task."""
-        task = TaskQueue(
-            task_type="test_task",
-            status="completed",
-            priority=1,
-            task_payload={}
-        )
+        task = TaskQueue(task_type="test_task", status="completed", priority=1, task_payload={})
         session.add(task)
         await session.commit()
         await session.refresh(task)
 
-        response = await client_admin.post(
-            f"/api/v1/admin/task-queue/{task.task_id}/retry"
-        )
+        response = await client_admin.post(f"/api/v1/admin/task-queue/{task.task_id}/retry")
 
         assert response.status_code == 400
 
@@ -440,8 +406,8 @@ class TestScheduledTasksCreateEndpoint:
                 "cron_expression": "0 0 * * *",
                 "payload": {"source_id": 1},
                 "is_active": True,
-                "description": "Daily RSS fetch"
-            }
+                "description": "Daily RSS fetch",
+            },
         )
 
         assert response.status_code == 201
@@ -457,8 +423,8 @@ class TestScheduledTasksCreateEndpoint:
                 "task_type": "test_task",
                 "cron_expression": "invalid cron",
                 "payload": {},
-                "is_active": True
-            }
+                "is_active": True,
+            },
         )
 
         assert response.status_code == 422
@@ -475,7 +441,7 @@ class TestScheduledTasksListEndpoint:
             task_type="classification",
             cron_expression="0 */6 * * *",
             payload_template={"limit": 100},
-            is_active=True
+            is_active=True,
         )
         session.add(task)
         await session.commit()
@@ -495,10 +461,7 @@ class TestScheduledTasksCRUDEndpoints:
     async def test_get_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should get scheduled task by ID."""
         task = ScheduledTask(
-            task_type="rss_fetch",
-            cron_expression="0 0 * * *",
-            payload_template={},
-            is_active=True
+            task_type="rss_fetch", cron_expression="0 0 * * *", payload_template={}, is_active=True
         )
         session.add(task)
         await session.commit()
@@ -513,10 +476,7 @@ class TestScheduledTasksCRUDEndpoints:
     async def test_update_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should update scheduled task."""
         task = ScheduledTask(
-            task_type="test_task",
-            cron_expression="0 0 * * *",
-            payload_template={},
-            is_active=True
+            task_type="test_task", cron_expression="0 0 * * *", payload_template={}, is_active=True
         )
         session.add(task)
         await session.commit()
@@ -533,8 +493,8 @@ class TestScheduledTasksCRUDEndpoints:
                 "cron_expression": "0 */12 * * *",
                 "payload": {},
                 "is_active": False,
-                "description": "Updated task"
-            }
+                "description": "Updated task",
+            },
         )
 
         assert response.status_code == 200
@@ -544,10 +504,7 @@ class TestScheduledTasksCRUDEndpoints:
     async def test_delete_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
         """Should delete scheduled task."""
         task = ScheduledTask(
-            task_type="test_task",
-            cron_expression="0 0 * * *",
-            payload_template={},
-            is_active=True
+            task_type="test_task", cron_expression="0 0 * * *", payload_template={}, is_active=True
         )
         session.add(task)
         await session.commit()
@@ -557,13 +514,15 @@ class TestScheduledTasksCRUDEndpoints:
 
         assert response.status_code == 204
 
-    async def test_test_execute_scheduled_task(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_test_execute_scheduled_task(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should test execute scheduled task."""
         task = ScheduledTask(
             task_type="classification",
             cron_expression="0 0 * * *",
             payload_template={"limit": 100},
-            is_active=True
+            is_active=True,
         )
         session.add(task)
         await session.commit()

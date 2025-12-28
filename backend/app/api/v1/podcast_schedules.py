@@ -8,6 +8,7 @@ F096: Enhanced with timezone conversion and RTF offset calculation.
 """
 
 from datetime import UTC
+from typing import cast
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, status
@@ -36,16 +37,11 @@ from app.services.task_scheduler import TaskScheduler
 
 logger = structlog.get_logger()
 
-router = APIRouter(
-    prefix="/api/v1/podcasts",
-    tags=["podcast-schedules"]
-)
+router = APIRouter(prefix="/api/v1/podcasts", tags=["podcast-schedules"])
 
 
 async def get_schedule_for_podcast(
-    schedule_id: int,
-    podcast_id: int,
-    session: AsyncSession
+    schedule_id: int, podcast_id: int, session: AsyncSession
 ) -> ScheduledTask:
     """
     Fetch a scheduled task and verify it belongs to the specified podcast.
@@ -64,13 +60,12 @@ async def get_schedule_for_podcast(
     result = await session.execute(
         select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
     )
-    schedule = result.scalar_one_or_none()
+    schedule = cast(ScheduledTask | None, result.scalar_one_or_none())
 
     if not schedule:
         logger.warning("schedule_not_found", schedule_id=schedule_id, podcast_id=podcast_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     # Verify schedule belongs to this podcast (podcast_id is in payload_template)
@@ -80,21 +75,17 @@ async def get_schedule_for_podcast(
             "schedule_podcast_mismatch",
             schedule_id=schedule_id,
             expected_podcast_id=podcast_id,
-            actual_podcast_id=schedule_podcast_id
+            actual_podcast_id=schedule_podcast_id,
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail=f"Schedule {schedule_id} does not belong to podcast {podcast_id}"
+            detail=f"Schedule {schedule_id} does not belong to podcast {podcast_id}",
         )
 
     return schedule
 
 
-async def verify_podcast_ownership(
-    podcast_id: int,
-    user: User,
-    session: AsyncSession
-) -> Podcast:
+async def verify_podcast_ownership(podcast_id: int, user: User, session: AsyncSession) -> Podcast:
     """
     Verify user owns the podcast.
 
@@ -110,18 +101,14 @@ async def verify_podcast_ownership(
         HTTPException: 404 if not found/deleted, 403 if not owner
     """
     result = await session.execute(
-        select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
-        )
+        select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
     )
-    podcast = result.scalar_one_or_none()
+    podcast = cast(Podcast | None, result.scalar_one_or_none())
 
     if not podcast:
         logger.warning("podcast_not_found", podcast_id=podcast_id, user_id=user.user_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {podcast_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Podcast {podcast_id} not found"
         )
 
     # Check ownership via UserPodcast table (role = 'owner')
@@ -131,27 +118,19 @@ async def verify_podcast_ownership(
         select(UserPodcast).where(
             UserPodcast.user_id == user.user_id,
             UserPodcast.podcast_id == podcast_id,
-            UserPodcast.role == "owner"
+            UserPodcast.role == "owner",
         )
     )
     user_podcast = ownership_result.scalar_one_or_none()
 
     if not user_podcast:
-        logger.warning(
-            "unauthorized_podcast_access",
-            user_id=user.user_id,
-            podcast_id=podcast_id
-        )
+        logger.warning("unauthorized_podcast_access", user_id=user.user_id, podcast_id=podcast_id)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="You don't have permission to manage this podcast"
+            detail="You don't have permission to manage this podcast",
         )
 
-    logger.info(
-        "podcast_ownership_verified",
-        podcast_id=podcast_id,
-        user_id=user.user_id
-    )
+    logger.info("podcast_ownership_verified", podcast_id=podcast_id, user_id=user.user_id)
     return podcast
 
 
@@ -171,11 +150,11 @@ async def verify_podcast_ownership(
     - Daily at 9 AM: "0 9 * * *"
     - Every 6 hours: "0 */6 * * *"
     - Weekly on Monday at 10 AM: "0 10 * * 1"
-    """
+    """,
 )
 async def create_podcast_schedule(
+    request: PodcastScheduleCreateRequest,
     podcast_id: int = Path(..., description="Podcast ID"),
-    request: PodcastScheduleCreateRequest = ...,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PodcastScheduleResponse:
@@ -213,9 +192,7 @@ async def create_podcast_schedule(
     # F096: Apply RTF offset (same logic as EpisodeSchedulingService)
     rtf = await get_rtf_value(session)
     offset_minutes = int(target_duration * rtf)
-    adjusted_hour, adjusted_minute = apply_rtf_offset(
-        parsed.hour, parsed.minute, offset_minutes
-    )
+    adjusted_hour, adjusted_minute = apply_rtf_offset(parsed.hour, parsed.minute, offset_minutes)
 
     logger.debug(
         "f096_rtf_offset_applied",
@@ -229,9 +206,7 @@ async def create_podcast_schedule(
     )
 
     # F096: Convert adjusted local time to UTC
-    utc_hour, utc_minute = convert_local_hour_to_utc(
-        adjusted_hour, adjusted_minute, user_timezone
-    )
+    utc_hour, utc_minute = convert_local_hour_to_utc(adjusted_hour, adjusted_minute, user_timezone)
 
     logger.debug(
         "f096_timezone_conversion",
@@ -243,9 +218,7 @@ async def create_podcast_schedule(
     )
 
     # F096: Build new cron expression in UTC
-    utc_cron = build_cron_expression(
-        utc_minute, utc_hour, parsed.day_of_week, parsed.day_of_month
-    )
+    utc_cron = build_cron_expression(utc_minute, utc_hour, parsed.day_of_week, parsed.day_of_month)
 
     logger.info(
         "f096_cron_transformed",
@@ -283,7 +256,7 @@ async def create_podcast_schedule(
             schedule_id=schedule_id,
             podcast_id=podcast_id,
             user_id=current_user.user_id,
-            next_run=schedule.next_run.isoformat() if schedule.next_run else None
+            next_run=schedule.next_run.isoformat() if schedule.next_run else None,
         )
 
         return PodcastScheduleResponse(
@@ -301,7 +274,7 @@ async def create_podcast_schedule(
             pause_reason=schedule.pause_reason,
             last_error_message=schedule.last_error_message,
             consecutive_failures=schedule.consecutive_failures,
-            user_timezone=schedule.user_timezone
+            user_timezone=schedule.user_timezone,
         )
 
     except ValueError as e:
@@ -309,19 +282,16 @@ async def create_podcast_schedule(
             "invalid_cron_expression",
             podcast_id=podcast_id,
             cron=request.cron_expression,
-            error=str(e)
+            error=str(e),
         )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        ) from None
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
 
 
 @router.get(
     "/{podcast_id}/schedules",
     response_model=list[PodcastScheduleResponse],
     summary="List podcast schedules",
-    description="Get all episode schedules for podcast (active and inactive)."
+    description="Get all episode schedules for podcast (active and inactive).",
 )
 async def list_podcast_schedules(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -337,7 +307,7 @@ async def list_podcast_schedules(
         select(ScheduledTask)
         .where(
             ScheduledTask.task_type.in_(["episode_generation", "scheduled_episode_creation"]),
-            ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
+            ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
         )
         .order_by(ScheduledTask.created_date.desc())
     )
@@ -347,7 +317,7 @@ async def list_podcast_schedules(
         "api_list_podcast_schedules",
         podcast_id=podcast_id,
         user_id=current_user.user_id,
-        count=len(schedules)
+        count=len(schedules),
     )
 
     return [
@@ -366,7 +336,7 @@ async def list_podcast_schedules(
             pause_reason=s.pause_reason,
             last_error_message=s.last_error_message,
             consecutive_failures=s.consecutive_failures,
-            user_timezone=s.user_timezone
+            user_timezone=s.user_timezone,
         )
         for s in schedules
     ]
@@ -376,7 +346,7 @@ async def list_podcast_schedules(
     "/{podcast_id}/schedules/{schedule_id}",
     response_model=PodcastScheduleResponse,
     summary="Get podcast schedule details",
-    description="Get specific schedule details with ownership verification."
+    description="Get specific schedule details with ownership verification.",
 )
 async def get_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -406,7 +376,7 @@ async def get_podcast_schedule(
         pause_reason=schedule.pause_reason,
         last_error_message=schedule.last_error_message,
         consecutive_failures=schedule.consecutive_failures,
-        user_timezone=schedule.user_timezone
+        user_timezone=schedule.user_timezone,
     )
 
 
@@ -414,12 +384,12 @@ async def get_podcast_schedule(
     "/{podcast_id}/schedules/{schedule_id}",
     response_model=PodcastScheduleResponse,
     summary="Update podcast schedule",
-    description="Update cron expression or description for existing schedule."
+    description="Update cron expression or description for existing schedule.",
 )
 async def update_podcast_schedule(
+    request: PodcastScheduleUpdateRequest,
     podcast_id: int = Path(..., description="Podcast ID"),
     schedule_id: int = Path(..., description="Schedule ID"),
-    request: PodcastScheduleUpdateRequest = ...,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> PodcastScheduleResponse:
@@ -450,7 +420,7 @@ async def update_podcast_schedule(
             podcast_id=podcast_id,
             user_id=current_user.user_id,
             updated_cron=request.cron_expression is not None,
-            updated_description=request.description is not None
+            updated_description=request.description is not None,
         )
 
         return PodcastScheduleResponse(
@@ -468,21 +438,18 @@ async def update_podcast_schedule(
             pause_reason=schedule.pause_reason,
             last_error_message=schedule.last_error_message,
             consecutive_failures=schedule.consecutive_failures,
-            user_timezone=schedule.user_timezone
+            user_timezone=schedule.user_timezone,
         )
 
     except ValueError as e:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        ) from None
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from None
 
 
 @router.delete(
     "/{podcast_id}/schedules/{schedule_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete podcast schedule",
-    description="Delete schedule permanently."
+    description="Delete schedule permanently.",
 )
 async def delete_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -505,7 +472,7 @@ async def delete_podcast_schedule(
         "podcast_schedule_deleted",
         schedule_id=schedule_id,
         podcast_id=podcast_id,
-        user_id=current_user.user_id
+        user_id=current_user.user_id,
     )
 
 
@@ -513,7 +480,7 @@ async def delete_podcast_schedule(
     "/{podcast_id}/schedules/{schedule_id}/activate",
     response_model=PodcastScheduleResponse,
     summary="Activate schedule",
-    description="Resume execution of paused schedule."
+    description="Resume execution of paused schedule.",
 )
 async def activate_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -538,7 +505,7 @@ async def activate_podcast_schedule(
         schedule_id=schedule_id,
         podcast_id=podcast_id,
         user_id=current_user.user_id,
-        next_run=schedule.next_run.isoformat() if schedule.next_run else None
+        next_run=schedule.next_run.isoformat() if schedule.next_run else None,
     )
 
     return PodcastScheduleResponse(
@@ -556,7 +523,7 @@ async def activate_podcast_schedule(
         pause_reason=schedule.pause_reason,
         last_error_message=schedule.last_error_message,
         consecutive_failures=schedule.consecutive_failures,
-        user_timezone=schedule.user_timezone
+        user_timezone=schedule.user_timezone,
     )
 
 
@@ -574,7 +541,7 @@ async def activate_podcast_schedule(
 
     Use this when resuming a schedule that was auto-paused due to failures
     or quota exhaustion, providing a clean slate for new executions.
-    """
+    """,
 )
 async def resume_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -599,7 +566,7 @@ async def resume_podcast_schedule(
         schedule_id=schedule_id,
         podcast_id=podcast_id,
         user_id=current_user.user_id,
-        next_run=schedule.next_run.isoformat() if schedule.next_run else None
+        next_run=schedule.next_run.isoformat() if schedule.next_run else None,
     )
 
     return PodcastScheduleResponse(
@@ -617,7 +584,7 @@ async def resume_podcast_schedule(
         pause_reason=schedule.pause_reason,
         last_error_message=schedule.last_error_message,
         consecutive_failures=schedule.consecutive_failures,
-        user_timezone=schedule.user_timezone
+        user_timezone=schedule.user_timezone,
     )
 
 
@@ -630,7 +597,7 @@ async def resume_podcast_schedule(
 
     This queues a new episode generation task for the podcast.
     Rate limited to 1 trigger per minute per schedule.
-    """
+    """,
 )
 async def trigger_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -656,11 +623,11 @@ async def trigger_podcast_schedule(
                 schedule_id=schedule_id,
                 podcast_id=podcast_id,
                 user_id=current_user.user_id,
-                last_run=schedule.last_run.isoformat()
+                last_run=schedule.last_run.isoformat(),
             )
             raise HTTPException(
                 status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                detail="Please wait at least 1 minute between manual triggers"
+                detail="Please wait at least 1 minute between manual triggers",
             )
 
     # Trigger the task
@@ -672,12 +639,8 @@ async def trigger_podcast_schedule(
         # Use the scheduled_episode_creation task type for consistency
         task_id = await task_queue.enqueue(
             task_type="scheduled_episode_creation",
-            payload={
-                "podcast_id": podcast_id,
-                "trigger": "manual",
-                "schedule_id": schedule_id
-            },
-            priority=5  # Higher priority for manual triggers
+            payload={"podcast_id": podcast_id, "trigger": "manual", "schedule_id": schedule_id},
+            priority=5,  # Higher priority for manual triggers
         )
 
         # Update last_run to enforce rate limiting
@@ -689,13 +652,13 @@ async def trigger_podcast_schedule(
             schedule_id=schedule_id,
             podcast_id=podcast_id,
             user_id=current_user.user_id,
-            task_id=task_id
+            task_id=task_id,
         )
 
         return {
             "success": True,
             "message": "Episode generation triggered successfully",
-            "task_id": task_id
+            "task_id": task_id,
         }
 
     except Exception as e:
@@ -704,11 +667,11 @@ async def trigger_podcast_schedule(
             schedule_id=schedule_id,
             podcast_id=podcast_id,
             user_id=current_user.user_id,
-            error=str(e)
+            error=str(e),
         )
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to trigger episode generation: {str(e)}"
+            detail=f"Failed to trigger episode generation: {str(e)}",
         ) from None
 
 
@@ -716,7 +679,7 @@ async def trigger_podcast_schedule(
     "/{podcast_id}/schedules/{schedule_id}/deactivate",
     response_model=PodcastScheduleResponse,
     summary="Deactivate schedule",
-    description="Pause schedule execution without deleting."
+    description="Pause schedule execution without deleting.",
 )
 async def deactivate_podcast_schedule(
     podcast_id: int = Path(..., description="Podcast ID"),
@@ -740,7 +703,7 @@ async def deactivate_podcast_schedule(
         "podcast_schedule_deactivated",
         schedule_id=schedule_id,
         podcast_id=podcast_id,
-        user_id=current_user.user_id
+        user_id=current_user.user_id,
     )
 
     return PodcastScheduleResponse(
@@ -758,5 +721,5 @@ async def deactivate_podcast_schedule(
         pause_reason=schedule.pause_reason,
         last_error_message=schedule.last_error_message,
         consecutive_failures=schedule.consecutive_failures,
-        user_timezone=schedule.user_timezone
+        user_timezone=schedule.user_timezone,
     )

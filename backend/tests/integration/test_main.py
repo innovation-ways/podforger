@@ -352,10 +352,7 @@ class TestLifespanEvents:
 
                 # Verify startup was logged
                 mock_logger.info.assert_any_call(
-                    "application_started",
-                    app_name="PodForger",
-                    environment=ANY,
-                    debug_mode=ANY
+                    "application_started", app_name="PodForger", environment=ANY, debug_mode=ANY
                 )
 
     @pytest.mark.asyncio
@@ -395,10 +392,7 @@ class TestLifespanEvents:
                     pass
 
                 # Verify shutdown was logged
-                mock_logger.info.assert_any_call(
-                    "application_shutdown",
-                    app_name="PodForger"
-                )
+                mock_logger.info.assert_any_call("application_shutdown", app_name="PodForger")
 
     @pytest.mark.asyncio
     async def test_lifespan_development_environment(self):
@@ -494,10 +488,7 @@ class TestApplicationIntegration:
 
         with TestClient(app) as client:
             # Make OPTIONS request (CORS preflight)
-            response = client.options(
-                "/health",
-                headers={"Origin": "http://localhost:3000"}
-            )
+            response = client.options("/health", headers={"Origin": "http://localhost:3000"})
 
             # CORS headers should be present
             # Note: TestClient may not fully simulate CORS, but middleware should be registered

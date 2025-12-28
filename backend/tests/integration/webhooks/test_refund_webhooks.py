@@ -127,9 +127,7 @@ class TestChargeRefundedWebhook:
         # Assert
         assert test_invoice.status == "partially_refunded"
 
-    async def test_charge_refunded_idempotency(
-        self, webhook_service, test_invoice, db_session
-    ):
+    async def test_charge_refunded_idempotency(self, webhook_service, test_invoice, db_session):
         """Same refund event processed only once (status doesn't change on duplicate)."""
         # Arrange
         event = create_refund_event(
@@ -151,9 +149,7 @@ class TestChargeRefundedWebhook:
         assert second_status == "refunded"
         assert first_status == second_status
 
-    async def test_charge_refunded_unknown_charge_logged(
-        self, webhook_service, db_session, caplog
-    ):
+    async def test_charge_refunded_unknown_charge_logged(self, webhook_service, db_session, caplog):
         """Unknown charge ID should be logged, not error."""
         # Arrange
         event = create_refund_event(
@@ -165,7 +161,9 @@ class TestChargeRefundedWebhook:
         await webhook_service.handle_charge_refunded(db_session, event)
 
         # Assert - Should not raise exception, just log warning
-        assert "unknown charge" in caplog.text.lower() or "refund for unknown" in caplog.text.lower()
+        assert (
+            "unknown charge" in caplog.text.lower() or "refund for unknown" in caplog.text.lower()
+        )
 
     async def test_charge_refunded_zero_amount_handled(
         self, webhook_service, test_invoice, db_session, caplog
@@ -218,6 +216,7 @@ class TestChargeRefundedWebhook:
 
         # Verify persistence by re-querying
         from sqlalchemy import select
+
         stmt = select(Invoice).where(Invoice.invoice_id == test_invoice.invoice_id)
         result = await db_session.execute(stmt)
         refreshed_invoice = result.scalar_one()

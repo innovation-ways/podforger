@@ -14,6 +14,7 @@ from pydantic.alias_generators import to_camel
 
 # Dashboard Stats Schemas
 
+
 class TaskQueueStats(BaseModel):
     """Task queue statistics breakdown by status."""
 
@@ -29,7 +30,9 @@ class EpisodeStats(BaseModel):
     """Episode statistics breakdown by status."""
 
     pending: int = Field(..., description="Number of pending episodes")
-    generating: int = Field(..., description="Number of episodes in generation (sum of all generating_* states)")
+    generating: int = Field(
+        ..., description="Number of episodes in generation (sum of all generating_* states)"
+    )
     completed: int = Field(..., description="Number of completed episodes")
     failed: int = Field(..., description="Number of failed episodes")
 
@@ -50,6 +53,7 @@ class DashboardStatsResponse(BaseModel):
 
 
 # Recent Activity Schemas
+
 
 class ActivityEntry(BaseModel):
     """Single audit log entry for activity feed."""
@@ -80,6 +84,7 @@ class RecentActivityResponse(BaseModel):
 
 # Quick Actions Schemas
 
+
 class QuickActionResponse(BaseModel):
     """Quick action execution response."""
 
@@ -91,6 +96,7 @@ class QuickActionResponse(BaseModel):
 
 
 # Chart Data Schemas
+
 
 class EpisodeTrendData(BaseModel):
     """Single day data point for episode trends chart."""

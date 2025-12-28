@@ -20,13 +20,13 @@ def sanitize_filename(text: str) -> str:
         Sanitized filename-safe string
     """
     # Remove invalid filename characters
-    text = re.sub(r'[<>:"/\\|?*]', '', text)
+    text = re.sub(r'[<>:"/\\|?*]', "", text)
     # Replace spaces with underscores
-    text = text.replace(' ', '_')
+    text = text.replace(" ", "_")
     # Remove multiple underscores
-    text = re.sub(r'_+', '_', text)
+    text = re.sub(r"_+", "_", text)
     # Trim underscores from ends
-    text = text.strip('_')
+    text = text.strip("_")
     # Limit length
     return text[:100]
 

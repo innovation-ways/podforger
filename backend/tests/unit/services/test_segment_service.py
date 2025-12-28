@@ -236,9 +236,7 @@ class TestGetSegmentAudioErrors:
     """Test error handling scenarios."""
 
     @pytest.mark.asyncio
-    async def test_get_segment_audio_segment_not_found(
-        self, segment_service, mock_db_session
-    ):
+    async def test_get_segment_audio_segment_not_found(self, segment_service, mock_db_session):
         """Should raise ValueError when segment doesn't exist in database."""
         # Arrange
         mock_result = Mock()

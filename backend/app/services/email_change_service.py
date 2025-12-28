@@ -8,6 +8,7 @@ including rate limiting, token generation, and email notifications.
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import structlog
 from fastapi import HTTPException, status
@@ -49,12 +50,10 @@ class EmailChangeService:
         Returns:
             bool: True if valid format, False otherwise
         """
-        pattern = r'^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$'
+        pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
         return re.match(pattern, email) is not None
 
-    async def request_email_change(
-        self, user: User, new_email: str
-    ) -> EmailChangeRequest:
+    async def request_email_change(self, user: User, new_email: str) -> EmailChangeRequest:
         """
         Request an email address change for a user.
 
@@ -83,9 +82,7 @@ class EmailChangeService:
             )
 
         # Check if new email already exists
-        query = select(User).where(
-            func.lower(User.email) == func.lower(new_email)
-        )
+        query = select(User).where(func.lower(User.email) == func.lower(new_email))
         result = await self.db.execute(query)
         existing_user = result.scalar_one_or_none()
         if existing_user:
@@ -150,7 +147,9 @@ class EmailChangeService:
 
         # Send verification email to new address
         try:
-            verification_url = f"{settings.FRONTEND_URL}/verify-email-change?token={verification_token}"
+            verification_url = (
+                f"{settings.FRONTEND_URL}/verify-email-change?token={verification_token}"
+            )
             await self.email_service.send_email_change_verification(
                 user_id=user.user_id,
                 new_email=new_email,
@@ -167,7 +166,9 @@ class EmailChangeService:
 
         # Send notification email to old address
         try:
-            cancellation_url = f"{settings.FRONTEND_URL}/cancel-email-change?token={cancellation_token}"
+            cancellation_url = (
+                f"{settings.FRONTEND_URL}/cancel-email-change?token={cancellation_token}"
+            )
             await self.email_service.send_email_change_notification(
                 user_id=user.user_id,
                 old_email=user.email,
@@ -207,9 +208,7 @@ class EmailChangeService:
             HTTPException: If token is invalid or expired
         """
         # Find email change request by token
-        query = select(EmailChangeRequest).where(
-            EmailChangeRequest.verification_token == token
-        )
+        query = select(EmailChangeRequest).where(EmailChangeRequest.verification_token == token)
         result = await self.db.execute(query)
         email_request = result.scalar_one_or_none()
 
@@ -278,7 +277,7 @@ class EmailChangeService:
             request_id=email_request.request_id,
         )
 
-        return user
+        return cast(User, user)
 
     async def cancel_email_change(self, token: str) -> bool:
         """
@@ -294,9 +293,7 @@ class EmailChangeService:
             HTTPException: If token is invalid
         """
         # Find email change request by cancellation token
-        query = select(EmailChangeRequest).where(
-            EmailChangeRequest.cancellation_token == token
-        )
+        query = select(EmailChangeRequest).where(EmailChangeRequest.cancellation_token == token)
         result = await self.db.execute(query)
         email_request = result.scalar_one_or_none()
 

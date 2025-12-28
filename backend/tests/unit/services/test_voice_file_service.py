@@ -16,11 +16,7 @@ def voice_service():
     """Create VoiceFileService instance with mocked S3 client."""
     from app.services.voice_file_service import VoiceFileService
 
-    service = VoiceFileService(
-        s3_bucket="test-bucket",
-        s3_prefix="voices/",
-        max_file_size_mb=10.0
-    )
+    service = VoiceFileService(s3_bucket="test-bucket", s3_prefix="voices/", max_file_size_mb=10.0)
 
     # Mock S3 client
     service.s3_client = Mock()
@@ -89,9 +85,7 @@ class TestVoiceFileUpload:
         assert call_args[1]["ContentType"] == "audio/wav"
 
     @pytest.mark.asyncio
-    async def test_upload_voice_file_invalid_format(
-        self, voice_service, invalid_format_file
-    ):
+    async def test_upload_voice_file_invalid_format(self, voice_service, invalid_format_file):
         """Should reject non-WAV file format."""
         # Arrange
         caster_name = "Test Caster"
@@ -115,9 +109,7 @@ class TestVoiceFileUpload:
         voice_service.s3_client.put_object.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_upload_voice_file_sanitizes_filename(
-        self, voice_service, valid_wav_file
-    ):
+    async def test_upload_voice_file_sanitizes_filename(self, voice_service, valid_wav_file):
         """Should sanitize caster name for secure filename."""
         # Arrange
         voice_service.s3_client.put_object = Mock()
@@ -135,10 +127,7 @@ class TestVoiceFileUpload:
         """Should handle S3 upload failure."""
         # Arrange
         voice_service.s3_client.put_object = Mock(
-            side_effect=ClientError(
-                {"Error": {"Code": "AccessDenied"}},
-                "PutObject"
-            )
+            side_effect=ClientError({"Error": {"Code": "AccessDenied"}}, "PutObject")
         )
         caster_name = "Test Caster"
 
@@ -158,8 +147,7 @@ class TestVoiceFileUpload:
 
         # Assert
         voice_service.s3_client.delete_object.assert_called_once_with(
-            Bucket="test-bucket",
-            Key=filename
+            Bucket="test-bucket", Key=filename
         )
 
     @pytest.mark.asyncio
@@ -167,10 +155,7 @@ class TestVoiceFileUpload:
         """Should handle S3 delete failure."""
         # Arrange
         voice_service.s3_client.delete_object = Mock(
-            side_effect=ClientError(
-                {"Error": {"Code": "NoSuchKey"}},
-                "DeleteObject"
-            )
+            side_effect=ClientError({"Error": {"Code": "NoSuchKey"}}, "DeleteObject")
         )
         filename = "voices/nonexistent.wav"
 

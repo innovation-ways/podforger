@@ -100,9 +100,7 @@ class TestArticleSelectionService:
         assert result == []
 
     @pytest.mark.asyncio
-    async def test_select_articles_for_episode_respects_target_count(
-        self, service, mock_session
-    ):
+    async def test_select_articles_for_episode_respects_target_count(self, service, mock_session):
         """Test select_articles_for_episode respects target article count."""
         # Arrange - create 10 classifications
         classifications = []
@@ -127,7 +125,9 @@ class TestArticleSelectionService:
             with patch("app.services.article_selection_service.article_composite_score"):
                 with patch("app.services.article_selection_service.article_relevance_score"):
                     with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch("app.services.article_selection_service.article_diversity_score"):
+                        with patch(
+                            "app.services.article_selection_service.article_diversity_score"
+                        ):
                             with patch("app.services.article_selection_service.langfuse_client"):
                                 # Act
                                 result = await service.select_articles_for_episode(
@@ -344,9 +344,7 @@ class TestArticleSelectionService:
         assert result == []
 
     @pytest.mark.asyncio
-    async def test_select_articles_for_episode_updates_selected_topics(
-        self, service, mock_session
-    ):
+    async def test_select_articles_for_episode_updates_selected_topics(self, service, mock_session):
         """Test select_articles_for_episode updates topics as articles are selected."""
         # Arrange
         c1 = MagicMock(spec=RSSArticleClassification)
@@ -373,7 +371,9 @@ class TestArticleSelectionService:
             with patch("app.services.article_selection_service.article_composite_score"):
                 with patch("app.services.article_selection_service.article_relevance_score"):
                     with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch("app.services.article_selection_service.article_diversity_score"):
+                        with patch(
+                            "app.services.article_selection_service.article_diversity_score"
+                        ):
                             with patch("app.services.article_selection_service.langfuse_client"):
                                 # Act
                                 result = await service.select_articles_for_episode(
@@ -398,11 +398,17 @@ class TestArticleSelectionService:
         mock_article.published_date = datetime.now(timezone.utc) - timedelta(hours=1)
         mock_session.get.return_value = mock_article
 
-        with patch("app.services.article_selection_service.article_selection_duration") as mock_duration:
-            with patch("app.services.article_selection_service.article_composite_score") as mock_composite:
+        with patch(
+            "app.services.article_selection_service.article_selection_duration"
+        ) as mock_duration:
+            with patch(
+                "app.services.article_selection_service.article_composite_score"
+            ) as mock_composite:
                 with patch("app.services.article_selection_service.article_relevance_score"):
                     with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch("app.services.article_selection_service.article_diversity_score"):
+                        with patch(
+                            "app.services.article_selection_service.article_diversity_score"
+                        ):
                             with patch("app.services.article_selection_service.langfuse_client"):
                                 # Act
                                 await service.select_articles_for_episode(

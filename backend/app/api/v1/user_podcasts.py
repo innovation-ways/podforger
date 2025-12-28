@@ -4,8 +4,11 @@ User Podcast Management API endpoints (DD-17 Phase 5).
 Authenticated user podcast operations including privacy, collaborators, and statistics.
 """
 
+from datetime import datetime
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, Field
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -55,7 +58,7 @@ async def list_user_podcasts(
         )
     except Exception as e:
         logger.error("list_user_podcasts_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to list podcasts")
+        raise HTTPException(status_code=500, detail="Failed to list podcasts") from e
 
 
 @router.get(
@@ -72,9 +75,7 @@ async def get_user_podcast(
     """Get single podcast user has access to."""
     service = UserPodcastService(session)
 
-    podcast = await service.get_user_podcast(
-        user_id=current_user.user_id, podcast_id=podcast_id
-    )
+    podcast = await service.get_user_podcast(user_id=current_user.user_id, podcast_id=podcast_id)
 
     if not podcast:
         raise HTTPException(status_code=404, detail="Podcast not found")
@@ -106,8 +107,8 @@ async def set_podcast_privacy(
         return result
     except ValueError as e:
         if "owner permission" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
-        raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
+        raise HTTPException(status_code=400, detail=str(e)) from e
 
 
 @router.get(
@@ -131,7 +132,7 @@ async def list_collaborators(
         return [Collaborator.model_validate(c) for c in collaborators]
     except ValueError as e:
         if "access denied" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
         raise
 
 
@@ -152,7 +153,7 @@ async def add_collaborator(
     service = UserPodcastService(session)
 
     try:
-        result = await service.add_collaborator(
+        _result = await service.add_collaborator(
             owner_user_id=current_user.user_id,
             podcast_id=podcast_id,
             collaborator_user_id=collab.user_id,
@@ -165,14 +166,13 @@ async def add_collaborator(
     except IntegrityError:
         await session.rollback()
         raise HTTPException(
-            status_code=409,
-            detail="Collaborator already exists for this podcast"
-        )
+            status_code=409, detail="Collaborator already exists for this podcast"
+        ) from None
     except ValueError as e:
         if "owner permission" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
         if "Invalid role" in str(e):
-            raise HTTPException(status_code=422, detail=str(e))
+            raise HTTPException(status_code=422, detail=str(e)) from e
         raise
 
 
@@ -204,7 +204,7 @@ async def update_collaborator(
         return Collaborator.model_validate(collab_data)
     except ValueError as e:
         if "owner permission" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
         raise
 
 
@@ -219,7 +219,7 @@ async def remove_collaborator(
     collaborator_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> None:
     """Remove collaborator from podcast."""
     service = UserPodcastService(session)
 
@@ -233,7 +233,7 @@ async def remove_collaborator(
             raise HTTPException(status_code=404, detail="Collaborator not found")
     except ValueError as e:
         if "owner permission" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
         raise
 
 
@@ -252,13 +252,11 @@ async def get_podcast_stats(
     service = UserPodcastService(session)
 
     try:
-        stats = await service.get_podcast_stats(
-            user_id=current_user.user_id, podcast_id=podcast_id
-        )
+        stats = await service.get_podcast_stats(user_id=current_user.user_id, podcast_id=podcast_id)
         return PodcastStats.model_validate(stats)
     except ValueError as e:
         if "access denied" in str(e):
-            raise HTTPException(status_code=403, detail=str(e))
+            raise HTTPException(status_code=403, detail=str(e)) from e
         raise
 
 
@@ -313,10 +311,6 @@ async def get_monthly_stats(
 # ============================================================================
 # Centralized Schedule Endpoint (DD-F060)
 # ============================================================================
-
-from datetime import datetime
-
-from pydantic import BaseModel, Field
 
 
 class UserScheduleWithPodcast(BaseModel):
@@ -383,9 +377,7 @@ async def get_user_schedules(
     try:
         # Get all podcast IDs owned by user
         podcast_ids_result = await session.execute(
-            select(UserPodcast.podcast_id).where(
-                UserPodcast.user_id == current_user.user_id
-            )
+            select(UserPodcast.podcast_id).where(UserPodcast.user_id == current_user.user_id)
         )
         podcast_ids = [row[0] for row in podcast_ids_result.fetchall()]
 
@@ -399,11 +391,16 @@ async def get_user_schedules(
             select(ScheduledTask, Podcast.title, Podcast.podcast_id, Podcast.cover_image)
             .join(
                 Podcast,
-                ScheduledTask.payload_template["podcast_id"].astext.cast(type_=Podcast.podcast_id.type) == Podcast.podcast_id
+                ScheduledTask.payload_template["podcast_id"].astext.cast(
+                    type_=Podcast.podcast_id.type
+                )
+                == Podcast.podcast_id,
             )
             .where(
-                ScheduledTask.payload_template["podcast_id"].astext.cast(type_=Podcast.podcast_id.type).in_(podcast_ids),
-                Podcast.status != 'deleted'
+                ScheduledTask.payload_template["podcast_id"]
+                .astext.cast(type_=Podcast.podcast_id.type)
+                .in_(podcast_ids),
+                Podcast.status != "deleted",
             )
             .order_by(ScheduledTask.created_date.desc())
         )
@@ -417,40 +414,36 @@ async def get_user_schedules(
             # Generate cover URL dynamically - cover_image is binary, URL is dynamic endpoint
             podcast_cover_url = f"/api/v1/podcasts/{podcast_id}/cover" if cover_image else None
 
-            schedules.append(UserScheduleWithPodcast(
-                schedule_id=schedule.schedule_id,
-                task_type=schedule.task_type,
-                cron_expression=schedule.cron_expression,
-                description=schedule.description,
-                is_active=schedule.is_active,
-                next_run=schedule.next_run,
-                last_run=schedule.last_run,
-                run_count=schedule.run_count,
-                created_at=schedule.created_date,
-                pause_reason=schedule.pause_reason,
-                last_error_message=schedule.last_error_message,
-                consecutive_failures=schedule.consecutive_failures,
-                user_timezone=schedule.user_timezone,
-                podcast_id=podcast_id,
-                podcast_title=podcast_title,
-                podcast_cover_url=podcast_cover_url
-            ))
+            schedules.append(
+                UserScheduleWithPodcast(
+                    schedule_id=schedule.schedule_id,
+                    task_type=schedule.task_type,
+                    cron_expression=schedule.cron_expression,
+                    description=schedule.description,
+                    is_active=schedule.is_active,
+                    next_run=schedule.next_run,
+                    last_run=schedule.last_run,
+                    run_count=schedule.run_count,
+                    created_at=schedule.created_date,
+                    pause_reason=schedule.pause_reason,
+                    last_error_message=schedule.last_error_message,
+                    consecutive_failures=schedule.consecutive_failures,
+                    user_timezone=schedule.user_timezone,
+                    podcast_id=podcast_id,
+                    podcast_title=podcast_title,
+                    podcast_cover_url=podcast_cover_url,
+                )
+            )
 
         logger.info(
-            "user_schedules_fetched",
-            user_id=current_user.user_id,
-            schedule_count=len(schedules)
+            "user_schedules_fetched", user_id=current_user.user_id, schedule_count=len(schedules)
         )
 
         return UserSchedulesListResponse(schedules=schedules, total=len(schedules))
 
     except Exception as e:
-        logger.error(
-            "get_user_schedules_error",
-            user_id=current_user.user_id,
-            error=str(e)
-        )
+        logger.error("get_user_schedules_error", user_id=current_user.user_id, error=str(e))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to fetch user schedules"
+            detail="Failed to fetch user schedules",
         ) from None

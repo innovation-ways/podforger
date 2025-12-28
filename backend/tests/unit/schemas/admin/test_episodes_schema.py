@@ -104,9 +104,17 @@ class TestStateTransitionRequest:
     def test_all_valid_states(self):
         """Test all valid state values."""
         valid_states = [
-            "pending", "generating_content", "generating_topics",
-            "writing_script", "generating_audio", "processing_audio",
-            "concatenating_audio", "completed", "failed", "cancelled", "archived"
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+            "completed",
+            "failed",
+            "cancelled",
+            "archived",
         ]
         for state in valid_states:
             request = StateTransitionRequest(newState=state)

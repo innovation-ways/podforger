@@ -51,7 +51,7 @@ class EmailVerificationEvent(Base):
         Integer,
         ForeignKey("users.user_id", ondelete="CASCADE"),
         nullable=True,  # Allow NULL for failed verification attempts with unknown user
-        index=True
+        index=True,
     )
     email_address = Column(String(255), nullable=False, index=True)
 
@@ -70,47 +70,37 @@ class EmailVerificationEvent(Base):
 
     # Timestamp
     created_at = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-        index=True
+        TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), index=True
     )
 
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            event_type.in_([
-                'verification_email_sent',
-                'verification_email_resent',
-                'verification_completed',
-                'verification_failed',
-                'email_change_verification_sent',
-                'email_change_notification_sent',
-                'email_change_completed',
-                'email_change_cancelled',
-                'password_reset_email_sent',
-                'quota_insufficient_email_sent',
-                'schedule_paused_email_sent',
-                'episode_completed_email_sent'
-            ]),
-            name='ck_email_verification_events_event_type'
+            event_type.in_(
+                [
+                    "verification_email_sent",
+                    "verification_email_resent",
+                    "verification_completed",
+                    "verification_failed",
+                    "email_change_verification_sent",
+                    "email_change_notification_sent",
+                    "email_change_completed",
+                    "email_change_cancelled",
+                    "password_reset_email_sent",
+                    "quota_insufficient_email_sent",
+                    "schedule_paused_email_sent",
+                    "episode_completed_email_sent",
+                ]
+            ),
+            name="ck_email_verification_events_event_type",
         ),
         CheckConstraint(
-            event_status.in_([
-                'success',
-                'failure',
-                'rate_limited',
-                'bounced',
-                'delivered',
-                'opened'
-            ]),
-            name='ck_email_verification_events_event_status'
+            event_status.in_(
+                ["success", "failure", "rate_limited", "bounced", "delivered", "opened"]
+            ),
+            name="ck_email_verification_events_event_status",
         ),
-        Index(
-            'ix_email_verification_events_user_created',
-            'user_id',
-            created_at.desc()
-        ),
+        Index("ix_email_verification_events_user_created", "user_id", created_at.desc()),
     )
 
     def __repr__(self) -> str:

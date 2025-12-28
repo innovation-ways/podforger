@@ -22,8 +22,7 @@ class TestNotificationsList:
     ):
         """Test listing notifications when none exist."""
         response = await client.get(
-            "/api/v1/notifications",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -45,14 +44,13 @@ class TestNotificationsList:
             notification_type="episode_completed",
             title="Episode Ready",
             message="Your episode is ready",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
 
         response = await client.get(
-            "/api/v1/notifications",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -71,14 +69,14 @@ class TestNotificationsList:
             notification_type="episode_completed",
             title="Read notification",
             message="Already read",
-            is_read=True
+            is_read=True,
         )
         session.add(notification)
         await session.commit()
 
         response = await client.get(
             "/api/v1/notifications?unread_only=true",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -94,7 +92,7 @@ class TestNotificationsList:
         """Test pagination parameters."""
         response = await client.get(
             "/api/v1/notifications?limit=10&offset=0",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -123,14 +121,13 @@ class TestNotificationCount:
             notification_type="episode_completed",
             title="Test",
             message="Test message",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
 
         response = await client.get(
-            "/api/v1/notifications/count",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/count", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -144,8 +141,7 @@ class TestNotificationCount:
     ):
         """Test getting unread count when all read."""
         response = await client.get(
-            "/api/v1/notifications/count",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/count", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -167,7 +163,7 @@ class TestNotificationById:
             notification_type="episode_completed",
             title="Episode Ready",
             message="Your episode is ready",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
@@ -175,7 +171,7 @@ class TestNotificationById:
 
         response = await client.get(
             f"/api/v1/notifications/{notification.notification_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -184,13 +180,10 @@ class TestNotificationById:
         assert data["title"] == "Episode Ready"
 
     @pytest.mark.asyncio
-    async def test_get_notification_not_found(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_get_notification_not_found(self, client: AsyncClient, user_token: str):
         """Test getting notification by ID when not found."""
         response = await client.get(
-            "/api/v1/notifications/99999",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/99999", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 404
@@ -210,7 +203,7 @@ class TestMarkAsRead:
             notification_type="episode_completed",
             title="Test",
             message="Test message",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
@@ -218,7 +211,7 @@ class TestMarkAsRead:
 
         response = await client.patch(
             f"/api/v1/notifications/{notification.notification_id}/read",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -226,13 +219,10 @@ class TestMarkAsRead:
         assert data["success"] is True
 
     @pytest.mark.asyncio
-    async def test_mark_notification_read_not_found(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_mark_notification_read_not_found(self, client: AsyncClient, user_token: str):
         """Test marking non-existent notification as read."""
         response = await client.patch(
-            "/api/v1/notifications/99999/read",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/99999/read", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 404
@@ -249,14 +239,13 @@ class TestMarkAsRead:
                 notification_type="episode_completed",
                 title=f"Test {i}",
                 message="Test message",
-                is_read=False
+                is_read=False,
             )
             session.add(notification)
         await session.commit()
 
         response = await client.post(
-            "/api/v1/notifications/read-all",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/read-all", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -279,7 +268,7 @@ class TestDeleteNotification:
             notification_type="episode_completed",
             title="Test",
             message="Test message",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
@@ -287,7 +276,7 @@ class TestDeleteNotification:
 
         response = await client.delete(
             f"/api/v1/notifications/{notification.notification_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -295,21 +284,22 @@ class TestDeleteNotification:
         assert data["success"] is True
 
     @pytest.mark.asyncio
-    async def test_delete_notification_not_found(
-        self, client: AsyncClient, user_token: str
-    ):
+    async def test_delete_notification_not_found(self, client: AsyncClient, user_token: str):
         """Test deleting non-existent notification."""
         response = await client.delete(
-            "/api/v1/notifications/99999",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/notifications/99999", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 404
 
     @pytest.mark.asyncio
     async def test_cannot_delete_other_users_notification(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        admin_user: User, session: AsyncSession
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        admin_user: User,
+        session: AsyncSession,
     ):
         """Test cannot delete another user's notification."""
         # Create notification for admin user
@@ -318,7 +308,7 @@ class TestDeleteNotification:
             notification_type="episode_completed",
             title="Admin notification",
             message="Admin only",
-            is_read=False
+            is_read=False,
         )
         session.add(notification)
         await session.commit()
@@ -327,7 +317,7 @@ class TestDeleteNotification:
         # Try to delete with regular user token
         response = await client.delete(
             f"/api/v1/notifications/{notification.notification_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Should return 404 since ownership check fails

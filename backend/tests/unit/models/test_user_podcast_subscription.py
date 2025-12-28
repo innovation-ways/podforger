@@ -29,9 +29,7 @@ class TestUserPodcastSubscriptionModel:
 
     def test_subscription_id_is_primary_key(self):
         """Test that subscription_id is the primary key."""
-        pk_columns = [
-            col.name for col in UserPodcastSubscription.__table__.primary_key.columns
-        ]
+        pk_columns = [col.name for col in UserPodcastSubscription.__table__.primary_key.columns]
         assert "subscription_id" in pk_columns
 
     def test_user_id_column_exists(self):
@@ -77,10 +75,7 @@ class TestUserPodcastSubscriptionModel:
         """Test that there's a unique constraint on user_id + podcast_id."""
         constraints = UserPodcastSubscription.__table__.constraints
         unique_constraints = [c for c in constraints if hasattr(c, "columns")]
-        column_sets = [
-            tuple(sorted(col.name for col in c.columns))
-            for c in unique_constraints
-        ]
+        column_sets = [tuple(sorted(col.name for col in c.columns)) for c in unique_constraints]
         assert ("podcast_id", "user_id") in column_sets
 
     def test_user_foreign_key(self):

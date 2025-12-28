@@ -263,7 +263,9 @@ class TestCreateSubscriptionCheckout:
         assert expected_metadata["feature"] == "F089"
 
     @pytest.mark.asyncio
-    async def test_handles_stripe_error(self, mock_subscription_service, mock_stripe_service, mock_pro_plan):
+    async def test_handles_stripe_error(
+        self, mock_subscription_service, mock_stripe_service, mock_pro_plan
+    ):
         """Test proper error handling for Stripe API errors."""
         import stripe
 

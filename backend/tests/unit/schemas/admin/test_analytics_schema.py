@@ -149,6 +149,7 @@ class TestRSSSourceHealth:
     def test_valid_health(self):
         """Test valid RSS source health."""
         from datetime import datetime
+
         now = datetime.now()
         health = RSSSourceHealth(
             source_id=1,

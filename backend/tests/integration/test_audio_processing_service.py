@@ -22,12 +22,13 @@ def create_wav_file(duration_seconds: float = 1.0) -> bytes:
     num_frames = int(sample_rate * duration_seconds)
 
     # Create silent audio data
-    audio_data = b'\x00' * (num_frames * num_channels * sample_width)
+    audio_data = b"\x00" * (num_frames * num_channels * sample_width)
 
     # Create WAV file in memory
     import io
+
     wav_buffer = io.BytesIO()
-    with wave.open(wav_buffer, 'wb') as wav_file:
+    with wave.open(wav_buffer, "wb") as wav_file:
         wav_file.setnchannels(num_channels)
         wav_file.setsampwidth(sample_width)
         wav_file.setframerate(sample_rate)
@@ -54,8 +55,7 @@ class TestAudioProcessingService:
         with patch("subprocess.run") as mock_run:
             # Mock FFmpeg validation
             mock_run.return_value = Mock(
-                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nastats",
-                returncode=0
+                stdout="ffmpeg version 5.0\nloudnorm\nafftdn\nacompressor\nastats", returncode=0
             )
             service = AudioProcessingService(storage_service=mock_storage)
             return service
@@ -65,14 +65,15 @@ class TestAudioProcessingService:
         """Test loudness normalization to -16 LUFS"""
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 result = await service.process_audio(
                     input_s3_uri="s3://bucket/input.wav",
                     normalize=True,
                     reduce_noise=False,
-                    compress=False
+                    compress=False,
                 )
 
                 assert result == "s3://bucket/processed.wav"
@@ -86,14 +87,15 @@ class TestAudioProcessingService:
         """Test noise reduction filter application"""
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 result = await service.process_audio(
                     input_s3_uri="s3://bucket/input.wav",
                     normalize=False,
                     reduce_noise=True,
-                    compress=False
+                    compress=False,
                 )
 
                 assert result == "s3://bucket/processed.wav"
@@ -107,14 +109,15 @@ class TestAudioProcessingService:
         """Test dynamic range compression"""
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 result = await service.process_audio(
                     input_s3_uri="s3://bucket/input.wav",
                     normalize=False,
                     reduce_noise=False,
-                    compress=True
+                    compress=True,
                 )
 
                 assert result == "s3://bucket/processed.wav"
@@ -127,14 +130,15 @@ class TestAudioProcessingService:
         """Test all filters combined in correct order"""
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 result = await service.process_audio(
                     input_s3_uri="s3://bucket/input.wav",
                     normalize=True,
                     reduce_noise=True,
-                    compress=True
+                    compress=True,
                 )
 
                 assert result == "s3://bucket/processed.wav"
@@ -150,14 +154,15 @@ class TestAudioProcessingService:
         s3_uris = [
             "s3://bucket/segment1.wav",
             "s3://bucket/segment2.wav",
-            "s3://bucket/segment3.wav"
+            "s3://bucket/segment3.wav",
         ]
 
         with patch("subprocess.run") as mock_run:
             mock_run.return_value = Mock(returncode=0)
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 results = await service.process_all_segments(s3_uris)
 
                 assert len(results) == 3
@@ -172,19 +177,16 @@ class TestAudioProcessingService:
         with patch("subprocess.run") as mock_run:
             # Mock loudnorm output with JSON
             loudnorm_output = Mock(
-                returncode=0,
-                stderr='{"input_i": "-18.5", "input_tp": "-2.1", "input_lra": "8.3"}'
+                returncode=0, stderr='{"input_i": "-18.5", "input_tp": "-2.1", "input_lra": "8.3"}'
             )
             # Mock astats output with peak level
-            astats_output = Mock(
-                returncode=0,
-                stderr="Peak level dB: -3.2"
-            )
+            astats_output = Mock(returncode=0, stderr="Peak level dB: -3.2")
             mock_run.side_effect = [loudnorm_output, astats_output]
 
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 metrics = await service.validate_audio_quality("s3://bucket/audio.wav")
 
                 assert metrics["lufs"] == -18.5
@@ -208,7 +210,7 @@ class TestAudioProcessingService:
             # Filter check returns output without required filters
             mock_run.side_effect = [
                 Mock(stdout="ffmpeg version 5.0", returncode=0),
-                Mock(stdout="aformat\nvolume\n", returncode=0)  # Missing loudnorm, afftdn, etc.
+                Mock(stdout="aformat\nvolume\n", returncode=0),  # Missing loudnorm, afftdn, etc.
             ]
 
             with pytest.raises(RuntimeError, match="missing required filters"):
@@ -219,13 +221,12 @@ class TestAudioProcessingService:
         """Test error handling when FFmpeg subprocess fails"""
         with patch("subprocess.run") as mock_run:
             mock_run.side_effect = subprocess.CalledProcessError(
-                returncode=1,
-                cmd=["ffmpeg"],
-                stderr="Error: Invalid codec"
+                returncode=1, cmd=["ffmpeg"], stderr="Error: Invalid codec"
             )
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 with pytest.raises(RuntimeError, match="Audio processing failed"):
                     await service.process_audio("s3://bucket/input.wav")
 
@@ -239,13 +240,12 @@ class TestAudioProcessingService:
 
         with patch("subprocess.run") as mock_run:
             mock_run.side_effect = subprocess.CalledProcessError(
-                returncode=1,
-                cmd=["ffmpeg"],
-                stderr="Error"
+                returncode=1, cmd=["ffmpeg"], stderr="Error"
             )
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink", mock_unlink):
-
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink", mock_unlink),
+            ):
                 with pytest.raises(RuntimeError):
                     await service.process_audio("s3://bucket/input.wav")
 
@@ -257,12 +257,10 @@ class TestAudioProcessingService:
         """Test error handling when FFmpeg output cannot be parsed"""
         with patch("subprocess.run") as mock_run:
             # Return invalid JSON
-            mock_run.return_value = Mock(
-                returncode=0,
-                stderr="Invalid output without JSON"
-            )
-            with patch("pathlib.Path.read_bytes", return_value=create_wav_file()), \
-                 patch("pathlib.Path.unlink"):
-
+            mock_run.return_value = Mock(returncode=0, stderr="Invalid output without JSON")
+            with (
+                patch("pathlib.Path.read_bytes", return_value=create_wav_file()),
+                patch("pathlib.Path.unlink"),
+            ):
                 with pytest.raises(RuntimeError, match="Audio quality validation failed"):
                     await service.validate_audio_quality("s3://bucket/audio.wav")

@@ -103,8 +103,8 @@ async def test_can_generate_episode_with_alacarte(mock_db_session, mock_tier_ser
     # Arrange: Mock a la carte balance (60 minutes) and monthly usage (0)
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=60):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=0):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=60):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=0):
             # Act: Request 30-minute episode (exceeds Free tier 15-min limit)
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=30
@@ -122,8 +122,8 @@ async def test_can_generate_episode_exceeds_tier_limit(mock_db_session, mock_tie
     # Arrange: No a la carte minutes, no monthly usage
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=0):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=0):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=0):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=0):
             # Act: Request 30-minute episode (exceeds Free tier 15-min limit)
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=30
@@ -141,8 +141,8 @@ async def test_can_generate_episode_insufficient_monthly_quota(mock_db_session, 
     # Arrange: No a la carte, 28 minutes used (Free tier has 30 min/month)
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=0):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=28):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=0):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=28):
             # Act: Request 10-minute episode (within duration limit, but exceeds remaining quota)
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=10
@@ -154,7 +154,9 @@ async def test_can_generate_episode_insufficient_monthly_quota(mock_db_session, 
 
 
 @pytest.mark.asyncio
-async def test_can_generate_episode_monthly_exhausted_alacarte_available_f091(mock_db_session, mock_tier_service):
+async def test_can_generate_episode_monthly_exhausted_alacarte_available_f091(
+    mock_db_session, mock_tier_service
+):
     """
     F091 CRITICAL REGRESSION TEST: Episode generation allowed when monthly exhausted but à la carte available.
 
@@ -169,8 +171,8 @@ async def test_can_generate_episode_monthly_exhausted_alacarte_available_f091(mo
     # Arrange: 6 monthly remaining, 30 alacarte available
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=30):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=24):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=30):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=24):
             # Act: Request 20-minute episode
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=20
@@ -184,7 +186,9 @@ async def test_can_generate_episode_monthly_exhausted_alacarte_available_f091(mo
 
 
 @pytest.mark.asyncio
-async def test_can_generate_episode_no_monthly_alacarte_only_f091(mock_db_session, mock_tier_service):
+async def test_can_generate_episode_no_monthly_alacarte_only_f091(
+    mock_db_session, mock_tier_service
+):
     """
     F091: Episode generation allowed when monthly fully exhausted but à la carte available.
 
@@ -198,8 +202,8 @@ async def test_can_generate_episode_no_monthly_alacarte_only_f091(mock_db_sessio
     # Arrange: 0 monthly remaining, 35 alacarte available
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=35):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=30):  # Full quota used
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=35):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=30):  # Full quota used
             # Act: Request 20-minute episode
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=20
@@ -218,8 +222,8 @@ async def test_can_generate_episode_within_limits(mock_db_session, mock_tier_ser
     # Arrange: No a la carte, 10 minutes used
     quota_service = QuotaService(mock_db_session, mock_tier_service)
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=0):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=10):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=0):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=10):
             # Act: Request 10-minute episode (within duration and monthly limits)
             result = await quota_service.can_generate_episode(
                 user_id=1, requested_duration_minutes=10
@@ -277,8 +281,8 @@ async def test_get_quota_summary_free_user(mock_db_session, mock_tier_service):
     mock_podcast_result.scalar_one.return_value = 2
     mock_db_session.execute.return_value = mock_podcast_result
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=0):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=10):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=0):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=10):
             # Act
             summary = await quota_service.get_quota_summary(user_id=1)
 
@@ -303,8 +307,8 @@ async def test_get_quota_summary_with_alacarte(mock_db_session, mock_tier_servic
     mock_podcast_result.scalar_one.return_value = 1
     mock_db_session.execute.return_value = mock_podcast_result
 
-    with patch.object(quota_service, '_get_alacarte_balance', return_value=60):
-        with patch.object(quota_service, '_get_monthly_usage', return_value=20):
+    with patch.object(quota_service, "_get_alacarte_balance", return_value=60):
+        with patch.object(quota_service, "_get_monthly_usage", return_value=20):
             # Act
             summary = await quota_service.get_quota_summary(user_id=1)
 

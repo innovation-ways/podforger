@@ -1,10 +1,14 @@
 """FastAPI-Users User Manager implementation."""
+
 from datetime import datetime
+from typing import Any, cast
 
 import structlog
 from fastapi import Request
 from fastapi_users import BaseUserManager, IntegerIDMixin
+from fastapi_users.db import SQLAlchemyUserDatabase
 from fastapi_users.password import PasswordHelper
+from starlette.responses import Response
 
 from app.auth.password import password_hash
 from app.core.config import settings
@@ -26,13 +30,11 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
     verification_token_secret = settings.SECRET_KEY
 
     # Override password helper to use our bcrypt context
-    def __init__(self, user_db):
+    def __init__(self, user_db: SQLAlchemyUserDatabase[User, int]) -> None:
         super().__init__(user_db)
         self.password_helper = PasswordHelper(password_hash)
 
-    async def on_after_register(
-        self, user: User, request: Request | None = None
-    ) -> None:
+    async def on_after_register(self, user: User, request: Request | None = None) -> None:
         """
         Called after successful user registration.
 
@@ -69,17 +71,10 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             # Refresh user to load the preferences relationship
             await self.user_db.session.refresh(user, ["preferences"])
 
-        logger.info(
-            "user_registered",
-            user_id=user.user_id,
-            email=user.email
-        )
+        logger.info("user_registered", user_id=user.user_id, email=user.email)
 
     async def on_after_login(
-        self,
-        user: User,
-        request: Request | None = None,
-        response = None
+        self, user: User, request: Request | None = None, response: Response | None = None
     ) -> None:
         """
         Called after successful login.
@@ -94,11 +89,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         # Update last_login timestamp
         await self.user_db.update(user, {"last_login": datetime.utcnow()})
 
-        logger.info(
-            "user_login_success",
-            user_id=user.user_id,
-            email=user.email
-        )
+        logger.info("user_login_success", user_id=user.user_id, email=user.email)
 
     async def on_after_forgot_password(
         self, user: User, token: str, request: Request | None = None
@@ -111,11 +102,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             token: Reset token
             request: HTTP request (if available)
         """
-        logger.info(
-            "password_reset_requested",
-            user_id=user.user_id,
-            email=user.email
-        )
+        logger.info("password_reset_requested", user_id=user.user_id, email=user.email)
         # TODO: Send email with reset token
         # In production, integrate with email service
 
@@ -130,17 +117,11 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             token: Verification token
             request: HTTP request (if available)
         """
-        logger.info(
-            "email_verification_requested",
-            user_id=user.user_id,
-            email=user.email
-        )
+        logger.info("email_verification_requested", user_id=user.user_id, email=user.email)
         # TODO: Send email with verification token
         # In production, integrate with email service
 
-    async def on_after_reset_password(
-        self, user: User, request: Request | None = None
-    ) -> None:
+    async def on_after_reset_password(self, user: User, request: Request | None = None) -> None:
         """
         Called after successful password reset.
 
@@ -148,15 +129,9 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             user: User whose password was reset
             request: HTTP request (if available)
         """
-        logger.info(
-            "password_reset_completed",
-            user_id=user.user_id,
-            email=user.email
-        )
+        logger.info("password_reset_completed", user_id=user.user_id, email=user.email)
 
-    async def forgot_password(
-        self, user: User, request: Request | None = None
-    ) -> str:
+    async def forgot_password(self, user: User, request: Request | None = None) -> str:
         """
         Generate a password reset token for a user.
 
@@ -189,9 +164,9 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         # Call the after hook
         await self.on_after_forgot_password(user, token, request)
 
-        return token
+        return cast(str, token)
 
-    async def authenticate(self, credentials) -> User | None:
+    async def authenticate(self, credentials: Any) -> User | None:
         """
         Authenticate user with username (email) and password.
 
@@ -238,7 +213,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
                 # Inactive users cannot authenticate
                 return None
 
-            return user
+            return cast(User, user)
 
         except Exception as e:
             logger.error("authentication_failed", error=str(e))

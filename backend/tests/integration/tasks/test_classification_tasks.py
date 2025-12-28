@@ -23,6 +23,7 @@ from app.tasks.classification_tasks import (
 # Test: classify_article_task
 # =============================================================================
 
+
 class TestClassifyArticleTask:
     """Tests for classify_article_task - single article classification."""
 
@@ -47,17 +48,20 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     # Act
                     await classify_article_task(payload)
 
         # Assert
         mock_selector.select_config.assert_called_once_with(usage_context="classification")
         mock_service.classify_article.assert_called_once_with(
-            article_id=123,
-            podcast_id=456,
-            llm_config_id=1
+            article_id=123, podcast_id=456, llm_config_id=1
         )
 
     @pytest.mark.asyncio
@@ -97,7 +101,9 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
                 # Act & Assert
                 with pytest.raises(ValueError, match="No LLM config found"):
                     await classify_article_task(payload)
@@ -119,8 +125,13 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     # Act & Assert
                     with pytest.raises(Exception, match="LLM API error"):
                         await classify_article_task(payload)
@@ -147,8 +158,13 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     with patch("app.tasks.classification_tasks.logger", mock_logger):
                         # Act
                         await classify_article_task(payload)
@@ -178,15 +194,22 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     with patch("app.tasks.classification_tasks.logger", mock_logger):
                         # Act
                         await classify_article_task(payload)
 
         # Assert - check completion log includes status, is_relevant, confidence
         completion_call = mock_logger.info.call_args_list[-1]
-        assert "status" in str(completion_call) or "classify_article_completed" in str(completion_call)
+        assert "status" in str(completion_call) or "classify_article_completed" in str(
+            completion_call
+        )
 
     @pytest.mark.asyncio
     async def test_classification_uses_classification_context(self):
@@ -205,8 +228,13 @@ class TestClassifyArticleTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ArticleClassificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ArticleClassificationService",
+                    return_value=mock_service,
+                ):
                     # Act
                     await classify_article_task(payload)
 
@@ -217,6 +245,7 @@ class TestClassifyArticleTask:
 # =============================================================================
 # Test: classify_batch_task
 # =============================================================================
+
 
 class TestClassifyBatchTask:
     """Tests for classify_batch_task - batch classification."""
@@ -249,15 +278,19 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act
                     await classify_batch_task(payload)
 
         # Assert
         mock_job_service.get_unclassified_articles.assert_called_once_with(
-            podcast_id=456,
-            limit=100
+            podcast_id=456, limit=100
         )
         mock_job_service.create_and_run_job.assert_called_once()
 
@@ -286,15 +319,19 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act
                     await classify_batch_task(payload)
 
         # Assert - default limit of 100 used
         mock_job_service.get_unclassified_articles.assert_called_once_with(
-            podcast_id=456,
-            limit=100
+            podcast_id=456, limit=100
         )
 
     @pytest.mark.asyncio
@@ -314,16 +351,18 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act
                     await classify_batch_task(payload)
 
         # Assert
-        mock_job_service.get_unclassified_articles.assert_called_once_with(
-            podcast_id=456,
-            limit=50
-        )
+        mock_job_service.get_unclassified_articles.assert_called_once_with(podcast_id=456, limit=50)
 
     @pytest.mark.asyncio
     async def test_no_unclassified_articles_returns_early(self):
@@ -342,8 +381,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act
                     await classify_batch_task(payload)
 
@@ -363,7 +407,9 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
                 # Act & Assert
                 with pytest.raises(ValueError, match="No LLM config found"):
                     await classify_batch_task(payload)
@@ -396,17 +442,19 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act
                     await classify_batch_task(payload)
 
         # Assert
         mock_job_service.create_and_run_job.assert_called_once_with(
-            podcast_id=456,
-            article_ids=[10, 20, 30],
-            llm_config_id=1,
-            job_type="scheduled"
+            podcast_id=456, article_ids=[10, 20, 30], llm_config_id=1, job_type="scheduled"
         )
 
     @pytest.mark.asyncio
@@ -438,8 +486,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     with patch("app.tasks.classification_tasks.logger", mock_logger):
                         # Act
                         await classify_batch_task(payload)
@@ -476,8 +529,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     with patch("app.tasks.classification_tasks.logger", mock_logger):
                         # Act
                         await classify_batch_task(payload)
@@ -505,8 +563,13 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     # Act & Assert
                     with pytest.raises(Exception, match="Job execution failed"):
                         await classify_batch_task(payload)
@@ -529,12 +592,19 @@ class TestClassifyBatchTask:
 
         with patch("app.tasks.classification_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector):
-                with patch("app.tasks.classification_tasks.ClassificationJobService", return_value=mock_job_service):
+            with patch(
+                "app.tasks.classification_tasks.LLMConfigSelector", return_value=mock_selector
+            ):
+                with patch(
+                    "app.tasks.classification_tasks.ClassificationJobService",
+                    return_value=mock_job_service,
+                ):
                     with patch("app.tasks.classification_tasks.logger", mock_logger):
                         # Act
                         await classify_batch_task(payload)
 
         # Assert - should log "no articles" info
         info_calls = [str(call) for call in mock_logger.info.call_args_list]
-        assert any("classify_batch_no_articles" in call or "no_articles" in call for call in info_calls)
+        assert any(
+            "classify_batch_no_articles" in call or "no_articles" in call for call in info_calls
+        )

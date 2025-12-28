@@ -45,7 +45,7 @@ class Podcast(Base):
     description_llm = Column(
         Text,
         nullable=True,
-        comment="F095: Private AI generation instructions for content generation"
+        comment="F095: Private AI generation instructions for content generation",
     )
     language_code = Column(String(10), nullable=False, server_default="en")
     target_duration_minutes = Column(Integer, nullable=False, server_default="15")
@@ -56,7 +56,7 @@ class Podcast(Base):
     cover_image_content_type = Column(String(50), nullable=True)
 
     # Status Management (DD-F004 Wizard)
-    status = Column(String(20), nullable=False, server_default='active')
+    status = Column(String(20), nullable=False, server_default="active")
     is_public = Column(Boolean, nullable=False, server_default="false")
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
@@ -75,7 +75,7 @@ class Podcast(Base):
     segment_mix = Column(JSONB, nullable=True)
 
     # Episode Scheduling (DD-F004 Wizard)
-    episode_frequency = Column(String(20), nullable=False, server_default='manual')
+    episode_frequency = Column(String(20), nullable=False, server_default="manual")
     publication_schedule = Column(JSONB, nullable=True)
 
     # TTS Configuration (F085: Multiple TTS Provider Support)
@@ -84,7 +84,7 @@ class Podcast(Base):
         nullable=False,
         default="vibevoice",
         server_default="vibevoice",
-        comment="F085: TTS provider for this podcast"
+        comment="F085: TTS provider for this podcast",
     )
 
     # Caster Configuration
@@ -118,25 +118,17 @@ class Podcast(Base):
     )
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
     # Relationships
-    episodes = relationship(
-        "Episode", back_populates="podcast", cascade="all, delete-orphan"
-    )
-    topics = relationship(
-        "Topic", back_populates="podcast", cascade="all, delete-orphan"
-    )
+    episodes = relationship("Episode", back_populates="podcast", cascade="all, delete-orphan")
+    topics = relationship("Topic", back_populates="podcast", cascade="all, delete-orphan")
     # New relationship for DD-F004
     content_areas = relationship(
-        "ContentArea",
-        secondary="podcast_content_areas",
-        back_populates="podcasts"
+        "ContentArea", secondary="podcast_content_areas", back_populates="podcasts"
     )
 
     # F083: Public Library Subscription relationships
@@ -177,7 +169,10 @@ class Podcast(Base):
 
         # Detect format
         is_format_a = any(key in segments for key in ["intro", "news", "topics", "outro"])
-        is_format_b = any(key in segments for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"])
+        is_format_b = any(
+            key in segments
+            for key in ["introSegment", "newsSegment", "topicSegments", "outroSegment"]
+        )
 
         if is_format_a:
             # Format A (Database/API format)
@@ -206,4 +201,5 @@ class Podcast(Base):
 
         # Round up to nearest integer
         import math
+
         return math.ceil(total_duration)

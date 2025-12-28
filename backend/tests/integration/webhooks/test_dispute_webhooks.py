@@ -115,7 +115,12 @@ class TestDisputeCreatedWebhook:
 
     @patch("stripe.Charge.retrieve")
     async def test_dispute_created_logged_and_alerted(
-        self, mock_charge_retrieve, webhook_service, test_subscription_with_invoice, db_session, caplog
+        self,
+        mock_charge_retrieve,
+        webhook_service,
+        test_subscription_with_invoice,
+        db_session,
+        caplog,
     ):
         """Dispute creation should log warning and alert."""
         # Arrange
@@ -137,7 +142,12 @@ class TestDisputeCreatedWebhook:
 
     @patch("stripe.Charge.retrieve")
     async def test_dispute_created_subscription_flagged(
-        self, mock_charge_retrieve, webhook_service, test_subscription_with_invoice, db_session, caplog
+        self,
+        mock_charge_retrieve,
+        webhook_service,
+        test_subscription_with_invoice,
+        db_session,
+        caplog,
     ):
         """Dispute should flag associated subscription for review."""
         # Arrange
@@ -220,7 +230,12 @@ class TestDisputeClosedWebhook:
 
     @patch("stripe.Charge.retrieve")
     async def test_dispute_closed_won_subscription_restored(
-        self, mock_charge_retrieve, webhook_service, test_subscription_with_invoice, db_session, caplog
+        self,
+        mock_charge_retrieve,
+        webhook_service,
+        test_subscription_with_invoice,
+        db_session,
+        caplog,
     ):
         """Won dispute should clear flag and restore subscription."""
         # Arrange
@@ -241,7 +256,12 @@ class TestDisputeClosedWebhook:
 
     @patch("stripe.Charge.retrieve")
     async def test_dispute_closed_lost_subscription_cancelled(
-        self, mock_charge_retrieve, webhook_service, test_subscription_with_invoice, db_session, caplog
+        self,
+        mock_charge_retrieve,
+        webhook_service,
+        test_subscription_with_invoice,
+        db_session,
+        caplog,
     ):
         """Lost dispute should cancel subscription and update invoice."""
         # Arrange
@@ -306,7 +326,12 @@ class TestDisputeClosedWebhook:
 
     @patch("stripe.Charge.retrieve")
     async def test_dispute_closed_other_status(
-        self, mock_charge_retrieve, webhook_service, test_subscription_with_invoice, db_session, caplog
+        self,
+        mock_charge_retrieve,
+        webhook_service,
+        test_subscription_with_invoice,
+        db_session,
+        caplog,
     ):
         """Dispute with other status (not won/lost) should be logged."""
         # Arrange
@@ -345,6 +370,7 @@ class TestDisputeClosedWebhook:
 
         # Verify persistence by re-querying
         from sqlalchemy import select
+
         stmt = select(Invoice).where(Invoice.invoice_id == invoice.invoice_id)
         result = await db_session.execute(stmt)
         refreshed_invoice = result.scalar_one()

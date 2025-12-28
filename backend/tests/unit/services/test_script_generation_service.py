@@ -149,17 +149,20 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
 
         # Mock the LLM call
-        with patch.object(service, '_build_intro_prompt', return_value="Test prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Welcome to Tech News Daily!\nSpeaker 2: Great to be here!",
-                 "casters_used": 2,
-                 "llm_config_id": 1,
-                 "cost": 0.015
-             }):
-
-            segment = await service.generate_intro_segment(
-                episode_id=1, casters=mock_casters
-            )
+        with (
+            patch.object(service, "_build_intro_prompt", return_value="Test prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Welcome to Tech News Daily!\nSpeaker 2: Great to be here!",
+                    "casters_used": 2,
+                    "llm_config_id": 1,
+                    "cost": 0.015,
+                },
+            ),
+        ):
+            segment = await service.generate_intro_segment(episode_id=1, casters=mock_casters)
 
             # Assert segment properties
             assert segment.episode_id == 1
@@ -192,17 +195,20 @@ class TestScriptGenerationService:
 
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_intro_prompt', return_value="Test prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Welcome everyone!",
-                 "casters_used": 1,
-                 "llm_config_id": 1,
-                 "cost": 0.01
-             }):
-
-            segment = await service.generate_intro_segment(
-                episode_id=1, casters=single_caster
-            )
+        with (
+            patch.object(service, "_build_intro_prompt", return_value="Test prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Welcome everyone!",
+                    "casters_used": 1,
+                    "llm_config_id": 1,
+                    "cost": 0.01,
+                },
+            ),
+        ):
+            segment = await service.generate_intro_segment(episode_id=1, casters=single_caster)
 
             assert len(segment.participating_casters) == 1
             assert segment.participating_casters == [1]
@@ -222,19 +228,24 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_news_prompt', return_value="News prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Today's top story...\nSpeaker 2: Fascinating developments!",
-                 "casters_used": 2,
-                 "llm_config_id": 1,
-                 "cost": 0.02
-             }):
-
+        with (
+            patch.object(service, "_build_news_prompt", return_value="News prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Today's top story...\nSpeaker 2: Fascinating developments!",
+                    "casters_used": 2,
+                    "llm_config_id": 1,
+                    "cost": 0.02,
+                },
+            ),
+        ):
             segment = await service.generate_news_segment(
                 episode_id=1,
                 articles=mock_articles,
                 casters=mock_casters,
-                target_duration_minutes=2
+                target_duration_minutes=2,
             )
 
             assert segment.segment_type == SegmentType.NEWS
@@ -244,9 +255,7 @@ class TestScriptGenerationService:
             assert segment.llm_cost == 0.02
 
     @pytest.mark.asyncio
-    async def test_generate_news_segment_empty_articles(
-        self, mock_db_session, mock_casters
-    ):
+    async def test_generate_news_segment_empty_articles(self, mock_db_session, mock_casters):
         """
         Test news segment with no articles.
 
@@ -257,19 +266,21 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_news_prompt', return_value="Generic news prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: We have an exciting show today!",
-                 "casters_used": 1,
-                 "llm_config_id": 1,
-                 "cost": 0.01
-             }):
-
+        with (
+            patch.object(service, "_build_news_prompt", return_value="Generic news prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: We have an exciting show today!",
+                    "casters_used": 1,
+                    "llm_config_id": 1,
+                    "cost": 0.01,
+                },
+            ),
+        ):
             segment = await service.generate_news_segment(
-                episode_id=1,
-                articles=[],
-                casters=mock_casters,
-                target_duration_minutes=2
+                episode_id=1, articles=[], casters=mock_casters, target_duration_minutes=2
             )
 
             assert segment.segment_type == SegmentType.NEWS
@@ -291,20 +302,25 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_topic_prompt', return_value="Topic prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Let's dive into AI in medical diagnostics...",
-                 "casters_used": 2,
-                 "llm_config_id": 1,
-                 "cost": 0.03
-             }) as mock_llm_call:
-
+        with (
+            patch.object(service, "_build_topic_prompt", return_value="Topic prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Let's dive into AI in medical diagnostics...",
+                    "casters_used": 2,
+                    "llm_config_id": 1,
+                    "cost": 0.03,
+                },
+            ) as mock_llm_call,
+        ):
             segment = await service.generate_topic_segment(
                 episode_id=1,
                 topic=mock_topic,
                 articles=mock_articles,
                 casters=mock_casters,
-                target_duration_minutes=5
+                target_duration_minutes=5,
             )
 
             assert segment.segment_type == SegmentType.TOPIC
@@ -314,12 +330,12 @@ class TestScriptGenerationService:
 
             # Verify context was passed to LLM call
             call_args = mock_llm_call.call_args
-            assert call_args[1]['context']['topic_title'] == "AI Breakthrough in Medical Diagnostics"
+            assert (
+                call_args[1]["context"]["topic_title"] == "AI Breakthrough in Medical Diagnostics"
+            )
 
     @pytest.mark.asyncio
-    async def test_generate_transition_segment_main(
-        self, mock_db_session, mock_casters
-    ):
+    async def test_generate_transition_segment_main(self, mock_db_session, mock_casters):
         """
         Test main transition segment generation.
 
@@ -330,20 +346,25 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_transition_prompt', return_value="Transition prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Let's transition to our next topic...",
-                 "casters_used": 1,
-                 "llm_config_id": 1,
-                 "cost": 0.005
-             }):
-
+        with (
+            patch.object(service, "_build_transition_prompt", return_value="Transition prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Let's transition to our next topic...",
+                    "casters_used": 1,
+                    "llm_config_id": 1,
+                    "cost": 0.005,
+                },
+            ),
+        ):
             segment = await service.generate_transition_segment(
                 episode_id=1,
                 transition_type="main_transition",
                 from_segment_type="news",
                 to_segment_type="topic",
-                casters=mock_casters
+                casters=mock_casters,
             )
 
             assert segment.segment_type == SegmentType.MAIN_TRANSITION
@@ -351,9 +372,7 @@ class TestScriptGenerationService:
             assert segment.participating_casters[0] == 1  # First caster only
 
     @pytest.mark.asyncio
-    async def test_generate_transition_segment_quick(
-        self, mock_db_session, mock_casters
-    ):
+    async def test_generate_transition_segment_quick(self, mock_db_session, mock_casters):
         """
         Test quick transition segment generation.
 
@@ -364,20 +383,25 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_transition_prompt', return_value="Quick transition"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Moving on...",
-                 "casters_used": 1,
-                 "llm_config_id": 1,
-                 "cost": 0.003
-             }):
-
+        with (
+            patch.object(service, "_build_transition_prompt", return_value="Quick transition"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Moving on...",
+                    "casters_used": 1,
+                    "llm_config_id": 1,
+                    "cost": 0.003,
+                },
+            ),
+        ):
             segment = await service.generate_transition_segment(
                 episode_id=1,
                 transition_type="quick_transition",
                 from_segment_type="topic",
                 to_segment_type="topic",
-                casters=mock_casters
+                casters=mock_casters,
             )
 
             assert segment.segment_type == SegmentType.QUICK_TRANSITION
@@ -399,24 +423,29 @@ class TestScriptGenerationService:
 
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_outro_prompt', return_value="Outro prompt"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Speaker 1: Thanks for listening!\nSpeaker 2: See you next time!",
-                 "casters_used": 2,
-                 "llm_config_id": 1,
-                 "cost": 0.01
-             }):
-
-            segment = await service.generate_outro_segment(
-                episode_id=1, casters=mock_casters
-            )
+        with (
+            patch.object(service, "_build_outro_prompt", return_value="Outro prompt"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Speaker 1: Thanks for listening!\nSpeaker 2: See you next time!",
+                    "casters_used": 2,
+                    "llm_config_id": 1,
+                    "cost": 0.01,
+                },
+            ),
+        ):
+            segment = await service.generate_outro_segment(episode_id=1, casters=mock_casters)
 
             assert segment.segment_type == SegmentType.OUTRO
             assert "Thanks for listening!" in segment.script_text
             assert len(segment.participating_casters) == 2
 
     @pytest.mark.asyncio
-    async def test_segment_order_increments_correctly(self, mock_db_session, mock_episode, mock_casters):
+    async def test_segment_order_increments_correctly(
+        self, mock_db_session, mock_episode, mock_casters
+    ):
         """
         Test that segment_order increments for each segment.
 
@@ -429,16 +458,21 @@ class TestScriptGenerationService:
 
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service, '_build_intro_prompt', return_value="Intro"), \
-             patch.object(service, '_build_news_prompt', return_value="News"), \
-             patch.object(service, '_build_outro_prompt', return_value="Outro"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Test script",
-                 "casters_used": 1,
-                 "llm_config_id": 1,
-                 "cost": 0.01
-             }):
-
+        with (
+            patch.object(service, "_build_intro_prompt", return_value="Intro"),
+            patch.object(service, "_build_news_prompt", return_value="News"),
+            patch.object(service, "_build_outro_prompt", return_value="Outro"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Test script",
+                    "casters_used": 1,
+                    "llm_config_id": 1,
+                    "cost": 0.01,
+                },
+            ),
+        ):
             intro = await service.generate_intro_segment(1, mock_casters)
             news = await service.generate_news_segment(1, [], mock_casters)
             outro = await service.generate_outro_segment(1, mock_casters)
@@ -459,15 +493,19 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Formatted intro prompt")):
+        with patch.object(
+            service.prompt_service,
+            "get_prompt",
+            new=AsyncMock(return_value="Formatted intro prompt"),
+        ):
             prompt = await service._build_intro_prompt(mock_episode, mock_casters)
 
             assert prompt == "Formatted intro prompt"
             service.prompt_service.get_prompt.assert_called_once()
             call_args = service.prompt_service.get_prompt.call_args
-            assert call_args[1]['template_name'] == 'script_intro'
-            assert 'episode_title' in call_args[1]['variables']
-            assert 'caster_info' in call_args[1]['variables']
+            assert call_args[1]["template_name"] == "script_intro"
+            assert "episode_title" in call_args[1]["variables"]
+            assert "caster_info" in call_args[1]["variables"]
 
     @pytest.mark.asyncio
     async def test_build_news_prompt(self, mock_db_session, mock_casters, mock_articles):
@@ -481,18 +519,22 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="News prompt")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="News prompt")
+        ):
             prompt = await service._build_news_prompt(mock_articles, mock_casters, 2)
 
             call_args = service.prompt_service.get_prompt.call_args
-            variables = call_args[1]['variables']
+            variables = call_args[1]["variables"]
 
-            assert variables['target_duration'] == 2
-            assert variables['target_words'] == 300  # 2 * 150
-            assert 'articles_text' in variables
+            assert variables["target_duration"] == 2
+            assert variables["target_words"] == 300  # 2 * 150
+            assert "articles_text" in variables
 
     @pytest.mark.asyncio
-    async def test_build_topic_prompt(self, mock_db_session, mock_topic, mock_casters, mock_articles):
+    async def test_build_topic_prompt(
+        self, mock_db_session, mock_topic, mock_casters, mock_articles
+    ):
         """
         Test topic prompt building.
 
@@ -504,19 +546,26 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Topic prompt")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="Topic prompt")
+        ):
             prompt = await service._build_topic_prompt(mock_topic, mock_articles, mock_casters, 5)
 
             call_args = service.prompt_service.get_prompt.call_args
-            variables = call_args[1]['variables']
+            variables = call_args[1]["variables"]
 
-            assert variables['topic_title'] == "AI Breakthrough in Medical Diagnostics"
-            assert variables['topic_description'] == "New AI system achieves 95% accuracy in early cancer detection"
-            assert variables['target_words'] == 750  # 5 * 150
-            assert 'articles_text' in variables
+            assert variables["topic_title"] == "AI Breakthrough in Medical Diagnostics"
+            assert (
+                variables["topic_description"]
+                == "New AI system achieves 95% accuracy in early cancer detection"
+            )
+            assert variables["target_words"] == 750  # 5 * 150
+            assert "articles_text" in variables
 
     @pytest.mark.asyncio
-    async def test_build_topic_prompt_no_description(self, mock_db_session, mock_topic, mock_casters, mock_articles):
+    async def test_build_topic_prompt_no_description(
+        self, mock_db_session, mock_topic, mock_casters, mock_articles
+    ):
         """
         Test topic prompt when topic has no description.
 
@@ -527,13 +576,15 @@ class TestScriptGenerationService:
 
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Topic prompt")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="Topic prompt")
+        ):
             await service._build_topic_prompt(mock_topic, mock_articles, mock_casters, 5)
 
             call_args = service.prompt_service.get_prompt.call_args
-            variables = call_args[1]['variables']
+            variables = call_args[1]["variables"]
 
-            assert variables['topic_description'] == "No description provided"
+            assert variables["topic_description"] == "No description provided"
 
     @pytest.mark.asyncio
     async def test_build_transition_prompt_main(self, mock_db_session, mock_casters):
@@ -547,15 +598,17 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Main transition")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="Main transition")
+        ):
             prompt = await service._build_transition_prompt(
                 "main_transition", "news", "topic", mock_casters
             )
 
             call_args = service.prompt_service.get_prompt.call_args
-            assert call_args[1]['template_name'] == 'script_main_transition'
-            assert call_args[1]['variables']['from_type'] == 'news'
-            assert call_args[1]['variables']['to_type'] == 'topic'
+            assert call_args[1]["template_name"] == "script_main_transition"
+            assert call_args[1]["variables"]["from_type"] == "news"
+            assert call_args[1]["variables"]["to_type"] == "topic"
 
     @pytest.mark.asyncio
     async def test_build_transition_prompt_quick(self, mock_db_session, mock_casters):
@@ -568,15 +621,17 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Quick transition")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="Quick transition")
+        ):
             prompt = await service._build_transition_prompt(
                 "quick_transition", "topic", "topic", mock_casters
             )
 
             call_args = service.prompt_service.get_prompt.call_args
-            assert call_args[1]['template_name'] == 'script_quick_transition'
-            assert 'from_type' not in call_args[1]['variables']
-            assert 'to_type' not in call_args[1]['variables']
+            assert call_args[1]["template_name"] == "script_quick_transition"
+            assert "from_type" not in call_args[1]["variables"]
+            assert "to_type" not in call_args[1]["variables"]
 
     @pytest.mark.asyncio
     async def test_build_outro_prompt(self, mock_db_session, mock_episode, mock_casters):
@@ -590,12 +645,14 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.prompt_service, 'get_prompt', new=AsyncMock(return_value="Outro prompt")):
+        with patch.object(
+            service.prompt_service, "get_prompt", new=AsyncMock(return_value="Outro prompt")
+        ):
             prompt = await service._build_outro_prompt(mock_episode, mock_casters)
 
             call_args = service.prompt_service.get_prompt.call_args
-            assert call_args[1]['template_name'] == 'script_outro'
-            assert call_args[1]['variables']['episode_title'] == "Tech News Daily - 2025-11-15"
+            assert call_args[1]["template_name"] == "script_outro"
+            assert call_args[1]["variables"]["episode_title"] == "Tech News Daily - 2025-11-15"
 
     def test_format_casters_for_prompt_with_traits_dict(self, mock_db_session, mock_casters):
         """
@@ -610,8 +667,14 @@ class TestScriptGenerationService:
 
         result = service._format_casters_for_prompt(mock_casters)
 
-        assert "Alex identified as Speaker 1 has the role of host, their traits are enthusiastic, energetic" in result
-        assert "Sam identified as Speaker 2 has the role of guest, their traits are technical, analytical" in result
+        assert (
+            "Alex identified as Speaker 1 has the role of host, their traits are enthusiastic, energetic"
+            in result
+        )
+        assert (
+            "Sam identified as Speaker 2 has the role of guest, their traits are technical, analytical"
+            in result
+        )
 
     def test_format_casters_for_prompt_with_plain_text_traits(self, mock_db_session):
         """
@@ -653,7 +716,10 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
         result = service._format_casters_for_prompt([caster])
 
-        assert "Casey identified as Speaker 1 has the role of guest, their traits are friendly" in result
+        assert (
+            "Casey identified as Speaker 1 has the role of guest, their traits are friendly"
+            in result
+        )
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_success_ollama(
@@ -674,18 +740,21 @@ class TestScriptGenerationService:
         mock_client.chat_completion.return_value = {
             "content": "Speaker 1: Hello!\nSpeaker 2: Hi there!\nSpeaker 1: Welcome!",
             "tokens_input": 500,
-            "tokens_output": 200
+            "tokens_output": 200,
         }
 
-        with patch.object(service.llm_selector, 'select_config', return_value=mock_llm_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=mock_llm_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert result['script'] == "Speaker 1: Hello!\nSpeaker 2: Hi there!\nSpeaker 1: Welcome!"
-            assert result['casters_used'] == 2  # Max caster number
-            assert result['llm_config_id'] == 1
-            assert result['cost'] == 0.0  # Ollama is free
+            assert (
+                result["script"] == "Speaker 1: Hello!\nSpeaker 2: Hi there!\nSpeaker 1: Welcome!"
+            )
+            assert result["casters_used"] == 2  # Max caster number
+            assert result["llm_config_id"] == 1
+            assert result["cost"] == 0.0  # Ollama is free
 
             mock_client.chat_completion.assert_called_once()
 
@@ -706,20 +775,19 @@ class TestScriptGenerationService:
         mock_client.chat_completion.return_value = {
             "content": "Speaker 1: Welcome!\nSpeaker 2: Thanks!\nSpeaker 1: Let's begin.",
             "tokens_input": 400,
-            "tokens_output": 150
+            "tokens_output": 150,
         }
 
-        with patch.object(service.llm_selector, 'select_config', return_value=mock_llm_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=mock_llm_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert result['casters_used'] == 2
+            assert result["casters_used"] == 2
 
     @pytest.mark.asyncio
-    async def test_call_llm_for_script_cost_calculation_openai(
-        self, mock_db_session, mock_casters
-    ):
+    async def test_call_llm_for_script_cost_calculation_openai(self, mock_db_session, mock_casters):
         """
         Test cost calculation for OpenAI.
 
@@ -742,22 +810,21 @@ class TestScriptGenerationService:
         mock_client.chat_completion.return_value = {
             "content": "Speaker 1: Test script",
             "tokens_input": 1000,
-            "tokens_output": 500
+            "tokens_output": 500,
         }
 
-        with patch.object(service.llm_selector, 'select_config', return_value=openai_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=openai_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
             # Cost = (1000 * 0.15 / 1000) + (500 * 0.60 / 1000) = 0.15 + 0.30 = 0.45
             # Use approximate comparison for floating point
-            assert abs(result['cost'] - 0.45) < 0.001
+            assert abs(result["cost"] - 0.45) < 0.001
 
     @pytest.mark.asyncio
-    async def test_call_llm_for_script_no_config_fallback(
-        self, mock_db_session, mock_casters
-    ):
+    async def test_call_llm_for_script_no_config_fallback(self, mock_db_session, mock_casters):
         """
         Test fallback when no LLM config found.
 
@@ -769,14 +836,14 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.llm_selector, 'select_config', return_value=None):
+        with patch.object(service.llm_selector, "select_config", return_value=None):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert "Speaker 1:" in result['script']
-            assert "Speaker 2:" in result['script']
-            assert result['casters_used'] == 2
-            assert result['llm_config_id'] is None
-            assert result['cost'] == 0.0
+            assert "Speaker 1:" in result["script"]
+            assert "Speaker 2:" in result["script"]
+            assert result["casters_used"] == 2
+            assert result["llm_config_id"] is None
+            assert result["cost"] == 0.0
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_no_config_fallback_single_caster(
@@ -791,12 +858,12 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.llm_selector, 'select_config', return_value=None):
+        with patch.object(service.llm_selector, "select_config", return_value=None):
             result = await service._call_llm_for_script("Test prompt", [mock_casters[0]])
 
-            assert result['script'].count("Speaker 1:") >= 1
-            assert "Speaker 2:" not in result['script']
-            assert result['casters_used'] == 1
+            assert result["script"].count("Speaker 1:") >= 1
+            assert "Speaker 2:" not in result["script"]
+            assert result["casters_used"] == 1
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_no_config_fallback_with_topic_context(
@@ -810,14 +877,12 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.llm_selector, 'select_config', return_value=None):
+        with patch.object(service.llm_selector, "select_config", return_value=None):
             result = await service._call_llm_for_script(
-                "Test prompt",
-                mock_casters,
-                context={"topic_title": "AI Innovation"}
+                "Test prompt", mock_casters, context={"topic_title": "AI Innovation"}
             )
 
-            assert "AI Innovation" in result['script']
+            assert "AI Innovation" in result["script"]
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_no_config_fallback_single_caster_with_topic(
@@ -833,17 +898,17 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
-        with patch.object(service.llm_selector, 'select_config', return_value=None):
+        with patch.object(service.llm_selector, "select_config", return_value=None):
             result = await service._call_llm_for_script(
                 "Test prompt",
                 [mock_casters[0]],  # Single caster
-                context={"topic_title": "Machine Learning"}
+                context={"topic_title": "Machine Learning"},
             )
 
-            assert "Machine Learning" in result['script']
-            assert result['casters_used'] == 1
-            assert "Speaker 1:" in result['script']
-            assert "Speaker 2:" not in result['script']
+            assert "Machine Learning" in result["script"]
+            assert result["casters_used"] == 1
+            assert "Speaker 1:" in result["script"]
+            assert "Speaker 2:" not in result["script"]
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_llm_error_fallback(
@@ -863,14 +928,15 @@ class TestScriptGenerationService:
         mock_client = AsyncMock()
         mock_client.chat_completion.side_effect = Exception("LLM API timeout")
 
-        with patch.object(service.llm_selector, 'select_config', return_value=mock_llm_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=mock_llm_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert "Speaker 1: Welcome to the show!" in result['script']
-            assert result['cost'] == 0.0
-            assert result['llm_config_id'] == 1  # Config ID still recorded
+            assert "Speaker 1: Welcome to the show!" in result["script"]
+            assert result["cost"] == 0.0
+            assert result["llm_config_id"] == 1  # Config ID still recorded
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_limits_casters_used(
@@ -890,15 +956,16 @@ class TestScriptGenerationService:
         mock_client.chat_completion.return_value = {
             "content": "Speaker 5: This shouldn't happen but LLM made a mistake",
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
-        with patch.object(service.llm_selector, 'select_config', return_value=mock_llm_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=mock_llm_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert result['casters_used'] == 2  # Limited to available casters
+            assert result["casters_used"] == 2  # Limited to available casters
 
     @pytest.mark.asyncio
     async def test_call_llm_for_script_no_speaker_pattern_defaults_to_all_casters(
@@ -917,15 +984,16 @@ class TestScriptGenerationService:
         mock_client.chat_completion.return_value = {
             "content": "This is a script without speaker labels",
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
-        with patch.object(service.llm_selector, 'select_config', return_value=mock_llm_config), \
-             patch.object(service, '_create_llm_client', return_value=mock_client):
-
+        with (
+            patch.object(service.llm_selector, "select_config", return_value=mock_llm_config),
+            patch.object(service, "_create_llm_client", return_value=mock_client),
+        ):
             result = await service._call_llm_for_script("Test prompt", mock_casters)
 
-            assert result['casters_used'] == 2  # Defaults to all casters
+            assert result["casters_used"] == 2  # Defaults to all casters
 
     def test_create_llm_client_ollama(self, mock_db_session):
         """
@@ -941,12 +1009,11 @@ class TestScriptGenerationService:
         config.provider_name = "ollama"
         config.model_name = "llama3.1"
 
-        with patch('app.services.script_generation_service.OllamaClient') as mock_ollama:
+        with patch("app.services.script_generation_service.OllamaClient") as mock_ollama:
             client = service._create_llm_client(config)
 
             mock_ollama.assert_called_once_with(
-                model_name="llama3.1",
-                api_endpoint="http://iw-dev-01:11434"
+                model_name="llama3.1", api_endpoint="http://iw-dev-01:11434"
             )
 
     def test_create_llm_client_openai(self, mock_db_session):
@@ -963,12 +1030,11 @@ class TestScriptGenerationService:
         config.provider_name = "openai"
         config.model_name = "gpt-4o-mini"
 
-        with patch('app.services.script_generation_service.OpenAIClient') as mock_openai:
+        with patch("app.services.script_generation_service.OpenAIClient") as mock_openai:
             client = service._create_llm_client(config)
 
             mock_openai.assert_called_once_with(
-                model_name="gpt-4o-mini",
-                api_key_env_var="OPENAI_API_KEY"
+                model_name="gpt-4o-mini", api_key_env_var="OPENAI_API_KEY"
             )
 
     def test_create_llm_client_anthropic(self, mock_db_session):
@@ -985,12 +1051,11 @@ class TestScriptGenerationService:
         config.provider_name = "anthropic"
         config.model_name = "claude-3-haiku"
 
-        with patch('app.services.script_generation_service.AnthropicClient') as mock_anthropic:
+        with patch("app.services.script_generation_service.AnthropicClient") as mock_anthropic:
             client = service._create_llm_client(config)
 
             mock_anthropic.assert_called_once_with(
-                model_name="claude-3-haiku",
-                api_key_env_var="ANTHROPIC_API_KEY"
+                model_name="claude-3-haiku", api_key_env_var="ANTHROPIC_API_KEY"
             )
 
     def test_create_llm_client_unsupported_provider(self, mock_db_session):
@@ -1024,21 +1089,28 @@ class TestScriptGenerationService:
         service = ScriptGenerationService(mock_db_session)
 
         # Mock all prompt building and LLM calls
-        with patch.object(service, '_build_intro_prompt', return_value="Intro"), \
-             patch.object(service, '_build_news_prompt', return_value="News"), \
-             patch.object(service, '_build_topic_prompt', return_value="Topic"), \
-             patch.object(service, '_build_transition_prompt', return_value="Transition"), \
-             patch.object(service, '_build_outro_prompt', return_value="Outro"), \
-             patch.object(service, '_call_llm_for_script', return_value={
-                 "script": "Test script",
-                 "casters_used": 2,
-                 "llm_config_id": 1,
-                 "cost": 0.01
-             }):
-
+        with (
+            patch.object(service, "_build_intro_prompt", return_value="Intro"),
+            patch.object(service, "_build_news_prompt", return_value="News"),
+            patch.object(service, "_build_topic_prompt", return_value="Topic"),
+            patch.object(service, "_build_transition_prompt", return_value="Transition"),
+            patch.object(service, "_build_outro_prompt", return_value="Outro"),
+            patch.object(
+                service,
+                "_call_llm_for_script",
+                return_value={
+                    "script": "Test script",
+                    "casters_used": 2,
+                    "llm_config_id": 1,
+                    "cost": 0.01,
+                },
+            ),
+        ):
             intro = await service.generate_intro_segment(1, mock_casters)
             news = await service.generate_news_segment(1, mock_articles, mock_casters)
-            transition1 = await service.generate_transition_segment(1, "main_transition", "news", "topic", mock_casters)
+            transition1 = await service.generate_transition_segment(
+                1, "main_transition", "news", "topic", mock_casters
+            )
             topic = await service.generate_topic_segment(1, mock_topic, mock_articles, mock_casters)
             outro = await service.generate_outro_segment(1, mock_casters)
 

@@ -74,7 +74,7 @@ class TestRSSSourceCreate:
                 rss_name=rss_name,
                 feed_url=feed_url,
                 rss_areas=rss_areas,
-                fetch_interval_minutes=fetch_interval_minutes
+                fetch_interval_minutes=fetch_interval_minutes,
             )
 
             # Assert
@@ -103,10 +103,7 @@ class TestRSSSourceCreate:
             MockRSSSource.return_value = mock_instance
 
             # Act
-            result = await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            result = await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
             # Assert
             call_args = MockRSSSource.call_args[1]
@@ -126,10 +123,7 @@ class TestRSSSourceCreate:
             MockRSSSource.return_value = mock_instance
 
             # Act
-            result = await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            result = await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
             # Assert
             assert MockRSSSource.called
@@ -150,9 +144,7 @@ class TestRSSSourceCreate:
 
             # Act
             result = await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
             # Assert
@@ -173,9 +165,7 @@ class TestRSSSourceCreate:
 
             # Act
             result = await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
             # Assert
@@ -191,10 +181,7 @@ class TestRSSSourceCreate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid URL"):
-            await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
     @pytest.mark.asyncio
     async def test_create_rss_source_invalid_url_malformed(self, rss_service):
@@ -205,10 +192,7 @@ class TestRSSSourceCreate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
-            await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
     @pytest.mark.asyncio
     async def test_create_rss_source_invalid_scheme_file(self, rss_service):
@@ -219,10 +203,7 @@ class TestRSSSourceCreate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
-            await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
     @pytest.mark.asyncio
     async def test_create_rss_source_invalid_scheme_ftp(self, rss_service):
@@ -233,10 +214,7 @@ class TestRSSSourceCreate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
-            await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
     @pytest.mark.asyncio
     async def test_create_rss_source_invalid_scheme_data(self, rss_service):
@@ -247,10 +225,7 @@ class TestRSSSourceCreate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
-            await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url
-            )
+            await rss_service.create_rss_source(rss_name=rss_name, feed_url=feed_url)
 
     @pytest.mark.asyncio
     async def test_create_rss_source_invalid_fetch_interval_too_low(self, rss_service):
@@ -263,9 +238,7 @@ class TestRSSSourceCreate:
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
             await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
     @pytest.mark.asyncio
@@ -279,9 +252,7 @@ class TestRSSSourceCreate:
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
             await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
     @pytest.mark.asyncio
@@ -295,9 +266,7 @@ class TestRSSSourceCreate:
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
             await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
     @pytest.mark.asyncio
@@ -311,9 +280,7 @@ class TestRSSSourceCreate:
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
             await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                fetch_interval_minutes=fetch_interval_minutes
+                rss_name=rss_name, feed_url=feed_url, fetch_interval_minutes=fetch_interval_minutes
             )
 
     @pytest.mark.asyncio
@@ -330,9 +297,7 @@ class TestRSSSourceCreate:
 
             # Act
             result = await rss_service.create_rss_source(
-                rss_name=rss_name,
-                feed_url=feed_url,
-                rss_areas=rss_areas
+                rss_name=rss_name, feed_url=feed_url, rss_areas=rss_areas
             )
 
             # Assert
@@ -425,7 +390,7 @@ class TestRSSSourceUpdate:
             rss_name=new_name,
             feed_url=new_url,
             rss_areas=new_areas,
-            fetch_interval_minutes=new_interval
+            fetch_interval_minutes=new_interval,
         )
 
         # Assert
@@ -454,10 +419,7 @@ class TestRSSSourceUpdate:
         new_name = "Updated Name"
 
         # Act
-        result = await rss_service.update_rss_source(
-            rss_id=rss_id,
-            rss_name=new_name
-        )
+        result = await rss_service.update_rss_source(rss_id=rss_id, rss_name=new_name)
 
         # Assert
         assert mock_rss.rss_name == new_name
@@ -481,10 +443,7 @@ class TestRSSSourceUpdate:
         new_url = "https://new.example.com/feed.xml"
 
         # Act
-        result = await rss_service.update_rss_source(
-            rss_id=rss_id,
-            feed_url=new_url
-        )
+        result = await rss_service.update_rss_source(rss_id=rss_id, feed_url=new_url)
 
         # Assert
         assert mock_rss.feed_url == new_url
@@ -504,10 +463,7 @@ class TestRSSSourceUpdate:
         new_areas = ["politics", "economy"]
 
         # Act
-        result = await rss_service.update_rss_source(
-            rss_id=rss_id,
-            rss_areas=new_areas
-        )
+        result = await rss_service.update_rss_source(rss_id=rss_id, rss_areas=new_areas)
 
         # Assert
         assert mock_rss.rss_areas == new_areas
@@ -527,8 +483,7 @@ class TestRSSSourceUpdate:
 
         # Act
         result = await rss_service.update_rss_source(
-            rss_id=rss_id,
-            fetch_interval_minutes=new_interval
+            rss_id=rss_id, fetch_interval_minutes=new_interval
         )
 
         # Assert
@@ -546,10 +501,7 @@ class TestRSSSourceUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="RSS source 999 not found"):
-            await rss_service.update_rss_source(
-                rss_id=rss_id,
-                rss_name="New Name"
-            )
+            await rss_service.update_rss_source(rss_id=rss_id, rss_name="New Name")
 
         # Commit should not be called if source not found
         db_session.commit.assert_not_called()
@@ -568,8 +520,7 @@ class TestRSSSourceUpdate:
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
             await rss_service.update_rss_source(
-                rss_id=rss_id,
-                feed_url="invalid-url-without-protocol"
+                rss_id=rss_id, feed_url="invalid-url-without-protocol"
             )
 
         db_session.commit.assert_not_called()
@@ -588,8 +539,7 @@ class TestRSSSourceUpdate:
         # Act & Assert
         with pytest.raises(ValueError, match="Only http:// and https:// URLs are allowed"):
             await rss_service.update_rss_source(
-                rss_id=rss_id,
-                feed_url="ftp://example.com/feed.xml"
+                rss_id=rss_id, feed_url="ftp://example.com/feed.xml"
             )
 
     @pytest.mark.asyncio
@@ -605,10 +555,7 @@ class TestRSSSourceUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
-            await rss_service.update_rss_source(
-                rss_id=rss_id,
-                fetch_interval_minutes=10
-            )
+            await rss_service.update_rss_source(rss_id=rss_id, fetch_interval_minutes=10)
 
     @pytest.mark.asyncio
     async def test_update_rss_source_invalid_fetch_interval_too_high(self, rss_service, db_session):
@@ -623,10 +570,7 @@ class TestRSSSourceUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Fetch interval must be between 15 and 1440 minutes"):
-            await rss_service.update_rss_source(
-                rss_id=rss_id,
-                fetch_interval_minutes=1500
-            )
+            await rss_service.update_rss_source(rss_id=rss_id, fetch_interval_minutes=1500)
 
     @pytest.mark.asyncio
     async def test_update_rss_source_with_empty_areas(self, rss_service, db_session):
@@ -640,10 +584,7 @@ class TestRSSSourceUpdate:
         db_session.execute.return_value = mock_result
 
         # Act
-        result = await rss_service.update_rss_source(
-            rss_id=rss_id,
-            rss_areas=[]
-        )
+        result = await rss_service.update_rss_source(rss_id=rss_id, rss_areas=[])
 
         # Assert
         assert mock_rss.rss_areas == []
@@ -900,9 +841,7 @@ class TestRSSSourceManualFetch:
             assert "Manual fetch scheduled" in result["message"]
             MockTaskService.assert_called_once_with(db_session)
             mock_task_service.enqueue.assert_called_once_with(
-                task_type="rss_fetch_single",
-                payload={"source_id": rss_id},
-                priority=5
+                task_type="rss_fetch_single", payload={"source_id": rss_id}, priority=5
             )
 
     @pytest.mark.asyncio

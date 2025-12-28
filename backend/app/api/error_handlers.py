@@ -3,6 +3,7 @@ Custom error handlers for API responses.
 
 Provides consistent error handling across the application.
 """
+
 from fastapi import Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -21,17 +22,13 @@ async def duplicate_email_handler(request: Request, exc: Exception) -> JSONRespo
     if "duplicate key value" in error_detail.lower() and "email" in error_detail.lower():
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
-            content={
-                "detail": "User with this email already exists"
-            }
+            content={"detail": "User with this email already exists"},
         )
 
     # For other integrity errors, return 400 with generic message
     return JSONResponse(
         status_code=status.HTTP_400_BAD_REQUEST,
-        content={
-            "detail": "A database constraint was violated"
-        }
+        content={"detail": "A database constraint was violated"},
     )
 
 
@@ -51,13 +48,10 @@ async def validation_error_handler(request: Request, exc: RequestValidationError
             if "type" in error and "already exists" in str(error).lower():
                 return JSONResponse(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    content={
-                        "detail": "User with this email already exists"
-                    }
+                    content={"detail": "User with this email already exists"},
                 )
 
     # Default validation error response
     return JSONResponse(
-        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-        content={"detail": exc.errors()}
+        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, content={"detail": exc.errors()}
     )

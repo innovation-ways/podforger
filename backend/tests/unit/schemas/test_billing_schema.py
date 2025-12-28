@@ -93,6 +93,7 @@ class TestSubscriptionPlanResponse:
 
     def test_plan_response_from_attributes(self):
         """Test creating plan response from ORM model attributes."""
+
         class MockPlan:
             plan_id = 1
             name = "pro"
@@ -854,6 +855,7 @@ class TestMinutePackageResponse:
 
     def test_minute_package_from_attributes(self):
         """Test creating response from ORM model attributes."""
+
         class MockPackage:
             package_id = 1
             name = "starter"

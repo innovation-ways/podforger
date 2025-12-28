@@ -91,29 +91,21 @@ class LLMConfigCreate(BaseModel):
 
         # Detect path traversal patterns
         if ".." in v:
-            raise ValueError(
-                "API endpoint contains invalid path traversal pattern '..' "
-            )
+            raise ValueError("API endpoint contains invalid path traversal pattern '..' ")
 
         # Detect absolute path patterns (Unix and Windows)
         if v.startswith("/") and not v.startswith("http://") and not v.startswith("https://"):
-            raise ValueError(
-                "API endpoint contains invalid absolute path starting with '/' "
-            )
+            raise ValueError("API endpoint contains invalid absolute path starting with '/' ")
 
         # Detect Windows absolute paths
         if "\\" in v:
-            raise ValueError(
-                "API endpoint contains invalid backslash character '\\' "
-            )
+            raise ValueError("API endpoint contains invalid backslash character '\\' ")
 
         # Detect shell injection patterns
         shell_patterns = ["`", "$(", "${", "|", ";", "&", "(", ")", "{", "}"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"API endpoint contains invalid shell metacharacter '{pattern}' "
-                )
+                raise ValueError(f"API endpoint contains invalid shell metacharacter '{pattern}' ")
 
         return v
 
@@ -125,15 +117,11 @@ class LLMConfigCreate(BaseModel):
         shell_patterns = ["`", "$(", "${", "|", ";", "&", "(", ")", "{", "}", "../", "..\\"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"Model name contains invalid character pattern '{pattern}' "
-                )
+                raise ValueError(f"Model name contains invalid character pattern '{pattern}' ")
 
         # Detect path traversal
         if v.startswith("/") or v.startswith("\\"):
-            raise ValueError(
-                "Model name contains invalid absolute path pattern "
-            )
+            raise ValueError("Model name contains invalid absolute path pattern ")
 
         return v
 
@@ -143,23 +131,17 @@ class LLMConfigCreate(BaseModel):
         """Validate config name to prevent SQL injection and shell injection attacks."""
         # Detect path traversal patterns
         if ".." in v:
-            raise ValueError(
-                "Config name contains invalid path traversal pattern '..' "
-            )
+            raise ValueError("Config name contains invalid path traversal pattern '..' ")
 
         # Detect absolute paths
         if v.startswith("/") or v.startswith("\\"):
-            raise ValueError(
-                "Config name contains invalid absolute path pattern "
-            )
+            raise ValueError("Config name contains invalid absolute path pattern ")
 
         # Detect shell injection patterns
         shell_patterns = ["`", "$(", "${", "|", "&", "{", "}"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"Config name contains invalid character pattern '{pattern}' "
-                )
+                raise ValueError(f"Config name contains invalid character pattern '{pattern}' ")
 
         return v
 
@@ -289,29 +271,21 @@ class LLMConfigUpdate(BaseModel):
 
         # Detect path traversal patterns
         if ".." in v:
-            raise ValueError(
-                "API endpoint contains invalid path traversal pattern '..' "
-            )
+            raise ValueError("API endpoint contains invalid path traversal pattern '..' ")
 
         # Detect absolute path patterns (Unix and Windows)
         if v.startswith("/") and not v.startswith("http://") and not v.startswith("https://"):
-            raise ValueError(
-                "API endpoint contains invalid absolute path starting with '/' "
-            )
+            raise ValueError("API endpoint contains invalid absolute path starting with '/' ")
 
         # Detect Windows absolute paths
         if "\\" in v:
-            raise ValueError(
-                "API endpoint contains invalid backslash character '\\' "
-            )
+            raise ValueError("API endpoint contains invalid backslash character '\\' ")
 
         # Detect shell injection patterns
         shell_patterns = ["`", "$(", "${", "|", ";", "&", "(", ")", "{", "}"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"API endpoint contains invalid shell metacharacter '{pattern}' "
-                )
+                raise ValueError(f"API endpoint contains invalid shell metacharacter '{pattern}' ")
 
         return v
 
@@ -326,15 +300,11 @@ class LLMConfigUpdate(BaseModel):
         shell_patterns = ["`", "$(", "${", "|", ";", "&", "(", ")", "{", "}", "../", "..\\"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"Model name contains invalid character pattern '{pattern}' "
-                )
+                raise ValueError(f"Model name contains invalid character pattern '{pattern}' ")
 
         # Detect path traversal
         if v.startswith("/") or v.startswith("\\"):
-            raise ValueError(
-                "Model name contains invalid absolute path pattern "
-            )
+            raise ValueError("Model name contains invalid absolute path pattern ")
 
         return v
 
@@ -347,23 +317,17 @@ class LLMConfigUpdate(BaseModel):
 
         # Detect path traversal patterns
         if ".." in v:
-            raise ValueError(
-                "Config name contains invalid path traversal pattern '..' "
-            )
+            raise ValueError("Config name contains invalid path traversal pattern '..' ")
 
         # Detect absolute paths
         if v.startswith("/") or v.startswith("\\"):
-            raise ValueError(
-                "Config name contains invalid absolute path pattern "
-            )
+            raise ValueError("Config name contains invalid absolute path pattern ")
 
         # Detect shell injection patterns
         shell_patterns = ["`", "$(", "${", "|", "&", "{", "}"]
         for pattern in shell_patterns:
             if pattern in v:
-                raise ValueError(
-                    f"Config name contains invalid character pattern '{pattern}' "
-                )
+                raise ValueError(f"Config name contains invalid character pattern '{pattern}' ")
 
         return v
 

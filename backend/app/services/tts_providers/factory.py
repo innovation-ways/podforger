@@ -5,9 +5,14 @@ Creates TTS provider instances based on configuration.
 Enables runtime provider switching without code changes.
 """
 
+from typing import TYPE_CHECKING, Any, cast
+
 import structlog
 
 from app.services.tts_providers.base import TTSProvider, TTSProviderError
+
+if TYPE_CHECKING:
+    from app.models.podcast import Podcast
 from app.services.tts_providers.chatterbox_provider import ChatterboxProvider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
 
@@ -52,7 +57,7 @@ class TTSProviderFactory:
     @staticmethod
     def create_provider(
         provider_name: str,
-        config: dict,
+        config: dict[str, Any],
     ) -> TTSProvider:
         """
         Create TTS provider instance
@@ -77,8 +82,7 @@ class TTSProviderFactory:
         if provider_name not in TTSProviderFactory._PROVIDERS:
             available = ", ".join(TTSProviderFactory._PROVIDERS.keys())
             raise TTSProviderError(
-                f"Unknown TTS provider '{provider_name}'. "
-                f"Available providers: {available}"
+                f"Unknown TTS provider '{provider_name}'. Available providers: {available}"
             )
 
         # Get provider class
@@ -94,7 +98,7 @@ class TTSProviderFactory:
                 config_keys=list(config.keys()),
             )
 
-            return provider
+            return cast(TTSProvider, provider)
 
         except Exception as e:
             logger.error(
@@ -103,12 +107,10 @@ class TTSProviderFactory:
                 error=str(e),
                 error_type=type(e).__name__,
             )
-            raise TTSProviderError(
-                f"Failed to create {provider_name} provider: {str(e)}"
-            ) from e
+            raise TTSProviderError(f"Failed to create {provider_name} provider: {str(e)}") from e
 
     @staticmethod
-    def from_podcast(podcast) -> TTSProvider:
+    def from_podcast(podcast: "Podcast") -> TTSProvider:
         """
         Create TTS provider from Podcast model instance
 
@@ -233,15 +235,12 @@ class TTSProviderFactory:
         # Validate provider class
         if not issubclass(provider_class, TTSProvider):
             raise TypeError(
-                f"Provider class must inherit from TTSProvider, "
-                f"got {provider_class.__name__}"
+                f"Provider class must inherit from TTSProvider, got {provider_class.__name__}"
             )
 
         # Check for name collision
         if name in TTSProviderFactory._PROVIDERS:
-            raise ValueError(
-                f"Provider '{name}' is already registered"
-            )
+            raise ValueError(f"Provider '{name}' is already registered")
 
         TTSProviderFactory._PROVIDERS[name] = provider_class
 

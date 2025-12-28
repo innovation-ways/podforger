@@ -277,7 +277,9 @@ class TestDNSResolutionFailure:
 
     def test_dns_resolution_failure(self):
         """Test DNS resolution failure is caught."""
-        with patch("socket.gethostbyname", side_effect=socket.gaierror("Name or service not known")):
+        with patch(
+            "socket.gethostbyname", side_effect=socket.gaierror("Name or service not known")
+        ):
             with pytest.raises(SSRFValidationError) as exc_info:
                 validate_url_safe("http://nonexistent-domain-12345.com")
 

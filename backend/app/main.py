@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.responses import Response
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.exc import IntegrityError
 
@@ -59,8 +60,11 @@ from app.middleware.cors_middleware import CustomCORSMiddleware
 from app.middleware.request_tracing import RequestTracingMiddleware
 
 
+from collections.abc import AsyncGenerator
+
+
 @asynccontextmanager
-async def lifespan(app: FastAPI):
+async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     """
     Lifespan context manager for application startup and shutdown.
     Replaces deprecated on_event handlers.
@@ -81,7 +85,7 @@ async def lifespan(app: FastAPI):
         "application_started",
         app_name=settings.APP_NAME,
         environment=settings.ENVIRONMENT,
-        debug_mode=settings.DEBUG
+        debug_mode=settings.DEBUG,
     )
 
     yield  # Application is running
@@ -215,7 +219,7 @@ async def health_check() -> dict[str, str]:
 
 
 @app.get("/metrics")
-async def metrics():
+async def metrics() -> Response:
     """Metrics endpoint for Prometheus scraping."""
     from fastapi.responses import Response
     from prometheus_client import CONTENT_TYPE_LATEST, generate_latest

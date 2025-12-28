@@ -500,10 +500,7 @@ class TestValidateInputs:
         provider = MockTTSProvider({})  # Default max is 4
 
         # Act & Assert
-        with pytest.raises(
-            ValueError,
-            match=r"num_speakers \(5\) exceeds max supported \(4\)"
-        ):
+        with pytest.raises(ValueError, match=r"num_speakers \(5\) exceeds max supported \(4\)"):
             provider._validate_inputs(
                 text="Too many speakers",
                 voice_files=["v1.wav", "v2.wav", "v3.wav", "v4.wav", "v5.wav"],
@@ -516,10 +513,7 @@ class TestValidateInputs:
         provider = MockTTSProvider({})
 
         # Act & Assert
-        with pytest.raises(
-            ValueError,
-            match=r"Need at least 3 voice files for 3 speakers, got 2"
-        ):
+        with pytest.raises(ValueError, match=r"Need at least 3 voice files for 3 speakers, got 2"):
             provider._validate_inputs(
                 text="Three speakers",
                 voice_files=["voice1.wav", "voice2.wav"],
@@ -580,10 +574,7 @@ class TestValidateInputs:
         provider = MockTTSProvider({}, max_speakers=2)
 
         # Act & Assert
-        with pytest.raises(
-            ValueError,
-            match=r"num_speakers \(3\) exceeds max supported \(2\)"
-        ):
+        with pytest.raises(ValueError, match=r"num_speakers \(3\) exceeds max supported \(2\)"):
             provider._validate_inputs(
                 text="Three speakers",
                 voice_files=["v1", "v2", "v3"],
@@ -647,7 +638,9 @@ class TestAbstractMethodEnforcement:
 
         # Arrange
         class IncompleteProvider(TTSProvider):
-            async def validate_audio(self, audio_data: bytes, expected_duration_seconds: Optional[float] = None) -> bool:
+            async def validate_audio(
+                self, audio_data: bytes, expected_duration_seconds: Optional[float] = None
+            ) -> bool:
                 return True
 
             async def get_provider_info(self) -> dict:
@@ -702,7 +695,9 @@ class TestAbstractMethodEnforcement:
             ) -> TTSJobResult:
                 return TTSJobResult(b"", 0.0, 0)
 
-            async def validate_audio(self, audio_data: bytes, expected_duration_seconds: Optional[float] = None) -> bool:
+            async def validate_audio(
+                self, audio_data: bytes, expected_duration_seconds: Optional[float] = None
+            ) -> bool:
                 return True
 
             @property
@@ -728,7 +723,9 @@ class TestAbstractMethodEnforcement:
             ) -> TTSJobResult:
                 return TTSJobResult(b"", 0.0, 0)
 
-            async def validate_audio(self, audio_data: bytes, expected_duration_seconds: Optional[float] = None) -> bool:
+            async def validate_audio(
+                self, audio_data: bytes, expected_duration_seconds: Optional[float] = None
+            ) -> bool:
                 return True
 
             async def get_provider_info(self) -> dict:

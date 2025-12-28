@@ -223,9 +223,9 @@ lint: ## Run linting checks with ruff
 	cd backend && ruff check app/
 	@echo "$(GREEN)✓ Lint passed$(NC)"
 
-format: ## Format code with black
-	@echo "$(BLUE)Running black...$(NC)"
-	cd backend && black app/ tests/
+format: ## Format code with ruff (faster than black)
+	@echo "$(BLUE)Running ruff format...$(NC)"
+	cd backend && ruff format app/ tests/
 	@echo "$(GREEN)✓ Code formatted$(NC)"
 
 type-check: ## Run type checking with mypy

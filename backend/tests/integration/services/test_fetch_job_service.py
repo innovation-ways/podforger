@@ -28,7 +28,7 @@ class TestFetchJobService:
             rss_name="TechCrunch",
             feed_url="https://techcrunch.com/feed/",
             fetch_interval_minutes=60,
-            is_active=True
+            is_active=True,
         )
         return source
 
@@ -51,9 +51,9 @@ class TestFetchJobService:
                     "url": "https://techcrunch.com/ai-news",
                     "summary": "AI development news",
                     "published_date": datetime.now(),
-                    "author": "John Doe"
+                    "author": "John Doe",
                 }
-            ]
+            ],
         }
         service.parser = mock_parser
 
@@ -63,7 +63,7 @@ class TestFetchJobService:
             "content": "Full article content here" * 100,  # Long content
             "title": "AI News",
             "word_count": 500,
-            "extraction_method": "playwright"
+            "extraction_method": "playwright",
         }
         service.extractor = mock_extractor
 
@@ -101,7 +101,7 @@ class TestFetchJobService:
             url="https://techcrunch.com/existing",
             summary="Summary",
             content="Content",
-            published_date=datetime.now()
+            published_date=datetime.now(),
         )
         session.add(existing_article)
         await session.commit()
@@ -118,9 +118,9 @@ class TestFetchJobService:
                     "url": "https://techcrunch.com/existing",
                     "summary": "Summary",
                     "published_date": datetime.now(),
-                    "author": "John Doe"
+                    "author": "John Doe",
                 }
-            ]
+            ],
         }
         service.parser = mock_parser
 
@@ -160,10 +160,10 @@ class TestFetchJobService:
                     "url": f"https://techcrunch.com/article-{i}",
                     "summary": f"Summary {i}",
                     "published_date": datetime.now(),
-                    "author": "Author"
+                    "author": "Author",
                 }
                 for i in range(3)
-            ]
+            ],
         }
         service.parser = mock_parser
 
@@ -173,7 +173,7 @@ class TestFetchJobService:
             "content": "Full content" * 100,
             "title": "Article",
             "word_count": 300,
-            "extraction_method": "playwright"
+            "extraction_method": "playwright",
         }
         service.extractor = mock_extractor
 
@@ -210,9 +210,9 @@ class TestFetchJobService:
                     "url": "https://techcrunch.com/article-1",
                     "summary": "Summary 1",
                     "published_date": datetime.now(),
-                    "author": "Author"
+                    "author": "Author",
                 }
-            ]
+            ],
         }
         service.parser = mock_parser
 
@@ -249,6 +249,7 @@ class TestFetchJobService:
 
         # Verify job was marked as failed
         from app.models.rss import RSSFetchJob
+
         result = await session.execute(
             select(RSSFetchJob).where(RSSFetchJob.source_id == rss_source.rss_id)
         )
@@ -269,10 +270,7 @@ class TestFetchJobService:
 
         # Mock RSS parser
         mock_parser = AsyncMock()
-        mock_parser.fetch_and_parse_feed.return_value = {
-            "title": "TechCrunch",
-            "entries": []
-        }
+        mock_parser.fetch_and_parse_feed.return_value = {"title": "TechCrunch", "entries": []}
         service.parser = mock_parser
 
         # Act
@@ -296,7 +294,7 @@ class TestFetchJobService:
             url="https://techcrunch.com/existing",
             summary="Summary",
             content="Content",
-            published_date=datetime.now()
+            published_date=datetime.now(),
         )
         session.add(existing_article)
         await session.commit()
@@ -313,23 +311,23 @@ class TestFetchJobService:
                     "url": "https://techcrunch.com/new-1",
                     "summary": "Summary",
                     "published_date": datetime.now(),
-                    "author": "Author"
+                    "author": "Author",
                 },
                 {
                     "title": "Existing Article",
                     "url": "https://techcrunch.com/existing",
                     "summary": "Summary",
                     "published_date": datetime.now(),
-                    "author": "Author"
+                    "author": "Author",
                 },
                 {
                     "title": "New Article 2",
                     "url": "https://techcrunch.com/new-2",
                     "summary": "Summary",
                     "published_date": datetime.now(),
-                    "author": "Author"
-                }
-            ]
+                    "author": "Author",
+                },
+            ],
         }
         service.parser = mock_parser
 
@@ -339,7 +337,7 @@ class TestFetchJobService:
             "content": "Full content" * 100,
             "title": "Article",
             "word_count": 300,
-            "extraction_method": "playwright"
+            "extraction_method": "playwright",
         }
         service.extractor = mock_extractor
 
@@ -385,10 +383,7 @@ class TestFetchJobService:
 
         # Mock RSS parser
         mock_parser = AsyncMock()
-        mock_parser.fetch_and_parse_feed.return_value = {
-            "title": "TechCrunch",
-            "entries": []
-        }
+        mock_parser.fetch_and_parse_feed.return_value = {"title": "TechCrunch", "entries": []}
         service.parser = mock_parser
 
         # Act
@@ -419,10 +414,10 @@ class TestFetchJobService:
                     "title": "Article",
                     "url": "https://techcrunch.com/article",
                     "summary": "Summary",
-                    "published_date": datetime.now()
+                    "published_date": datetime.now(),
                     # No author field
                 }
-            ]
+            ],
         }
         service.parser = mock_parser
 
@@ -432,7 +427,7 @@ class TestFetchJobService:
             "content": "Full content" * 100,
             "title": "Article",
             "word_count": 300,
-            "extraction_method": "playwright"
+            "extraction_method": "playwright",
         }
         service.extractor = mock_extractor
 

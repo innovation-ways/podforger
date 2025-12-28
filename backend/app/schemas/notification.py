@@ -16,6 +16,7 @@ RunStatusType = Literal["success", "failed", "skipped_quota", "skipped_paused"]
 # Response Schemas
 # ============================================================================
 
+
 class NotificationRead(BaseModel):
     """Schema for notification response."""
 
@@ -74,6 +75,7 @@ class NotificationDeleteResponse(BaseModel):
 # Request Schemas
 # ============================================================================
 
+
 class NotificationQueryParams(BaseModel):
     """Schema for notification query parameters."""
 
@@ -88,7 +90,7 @@ class BulkMarkReadRequest(BaseModel):
 
     notification_ids: list[int] | None = Field(
         None,
-        description="List of notification IDs to mark as read. Empty or null = mark all as read"
+        description="List of notification IDs to mark as read. Empty or null = mark all as read",
     )
 
 
@@ -103,6 +105,7 @@ class BulkMarkReadResponse(BaseModel):
 # Schedule Run History Schemas
 # ============================================================================
 
+
 class ScheduleRunHistoryRead(BaseModel):
     """Schema for schedule run history response."""
 
@@ -110,7 +113,9 @@ class ScheduleRunHistoryRead(BaseModel):
     schedule_id: int = Field(..., description="Schedule ID")
     podcast_id: int | None = Field(None, description="Podcast ID")
     episode_id: int | None = Field(None, description="Created episode ID")
-    run_status: RunStatusType = Field(..., description="Run status: success, failed, skipped_quota, skipped_paused")
+    run_status: RunStatusType = Field(
+        ..., description="Run status: success, failed, skipped_quota, skipped_paused"
+    )
     started_at: datetime | None = Field(None, description="Run start time")
     completed_at: datetime | None = Field(None, description="Run completion time")
     duration_ms: int | None = Field(None, description="Duration in milliseconds")

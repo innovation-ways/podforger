@@ -3,6 +3,7 @@ Unit tests for FeedbackSubmission model (F080).
 
 TDD RED Phase: Write failing tests first.
 """
+
 from datetime import datetime, timezone
 
 import pytest
@@ -19,7 +20,7 @@ class TestFeedbackSubmissionModel:
             feedback_type="feedback",
             email="test@example.com",
             message="This is test feedback",
-            ip_address="127.0.0.1"
+            ip_address="127.0.0.1",
         )
 
         assert feedback.feedback_type == "feedback"
@@ -49,7 +50,7 @@ class TestFeedbackSubmissionModel:
             admin_notes="Contacted via email",
             ip_address="192.168.1.1",
             user_agent="Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
-            source_page="/pricing"
+            source_page="/pricing",
         )
 
         assert feedback.user_id == 123
@@ -93,14 +94,7 @@ class TestFeedbackSubmissionConstants:
         """Test VALID_STATUSES list contains all status constants."""
         from app.models.feedback_submission import FeedbackSubmission
 
-        expected_statuses = [
-            "new",
-            "in_review",
-            "responded",
-            "resolved",
-            "archived",
-            "spam"
-        ]
+        expected_statuses = ["new", "in_review", "responded", "resolved", "archived", "spam"]
         assert FeedbackSubmission.VALID_STATUSES == expected_statuses
         assert len(FeedbackSubmission.VALID_STATUSES) == 6
 
@@ -116,7 +110,7 @@ class TestFeedbackSubmissionMethods:
             feedback_type="feedback",
             email="test@example.com",
             message="Test message",
-            ip_address="127.0.0.1"
+            ip_address="127.0.0.1",
         )
 
         result = feedback.to_dict()
@@ -153,7 +147,7 @@ class TestFeedbackSubmissionMethods:
             user_agent="Chrome/120.0",
             source_page="/dashboard",
             created_date=created,
-            updated_date=updated
+            updated_date=updated,
         )
 
         result = feedback.to_dict()
@@ -183,7 +177,7 @@ class TestFeedbackSubmissionMethods:
             message="Test",
             ip_address="127.0.0.1",
             created_date=None,
-            updated_date=None
+            updated_date=None,
         )
 
         result = feedback.to_dict()
@@ -201,7 +195,7 @@ class TestFeedbackSubmissionMethods:
             email="test@example.com",
             message="Test",
             ip_address="127.0.0.1",
-            status="new"
+            status="new",
         )
 
         repr_str = repr(feedback)
@@ -242,7 +236,7 @@ class TestFeedbackSubmissionTableConfig:
             "user_agent",
             "source_page",
             "created_date",
-            "updated_date"
+            "updated_date",
         }
 
         assert columns == expected_columns

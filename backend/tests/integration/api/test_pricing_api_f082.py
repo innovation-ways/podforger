@@ -30,10 +30,7 @@ class TestPricingApiF082:
         data = response.json()
 
         # Find Pro tier in response
-        pro_tier = next(
-            (t for t in data.get("tiers", []) if t["tierName"] == "pro"),
-            None
-        )
+        pro_tier = next((t for t in data.get("tiers", []) if t["tierName"] == "pro"), None)
 
         # Pro tier should exist from seed data
         assert pro_tier is not None, "Pro tier not found in pricing response"
@@ -85,10 +82,7 @@ class TestPricingApiF082:
         data = response.json()
 
         # Find free tier
-        free_tier = next(
-            (t for t in data.get("tiers", []) if t["tierName"] == "free"),
-            None
-        )
+        free_tier = next((t for t in data.get("tiers", []) if t["tierName"] == "free"), None)
 
         # Free tier should exist from seed data
         assert free_tier is not None, "Free tier not found in pricing response"

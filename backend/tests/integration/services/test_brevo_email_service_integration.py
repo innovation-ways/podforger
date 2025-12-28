@@ -60,7 +60,7 @@ class TestBrevoEmailSending:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.user_id == user.id,
-                EmailVerificationEvent.event_type == "verification_email_sent"
+                EmailVerificationEvent.event_type == "verification_email_sent",
             )
         )
         event = result.scalar_one_or_none()
@@ -87,7 +87,7 @@ class TestBrevoEmailSending:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.user_id == user.id,
-                EmailVerificationEvent.event_type == "password_reset_email_sent"
+                EmailVerificationEvent.event_type == "password_reset_email_sent",
             )
         )
         event = result.scalar_one_or_none()
@@ -131,9 +131,7 @@ class TestBrevoEmailFailures:
             mock_response.text = "Bad request"
             mock_client.post = AsyncMock(
                 side_effect=httpx.HTTPStatusError(
-                    "Error",
-                    request=MagicMock(),
-                    response=mock_response
+                    "Error", request=MagicMock(), response=mock_response
                 )
             )
             mock.return_value.__aenter__ = AsyncMock(return_value=mock_client)
@@ -159,7 +157,7 @@ class TestBrevoEmailFailures:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.user_id == user.id,
-                EmailVerificationEvent.event_status == "failure"
+                EmailVerificationEvent.event_status == "failure",
             )
         )
         event = result.scalar_one_or_none()
@@ -210,9 +208,9 @@ class TestBrevoWebhookHandling:
 
         # Verify new event created for delivery status
         result = await session.execute(
-            select(EmailVerificationEvent).where(
-                EmailVerificationEvent.brevo_message_id == original_event.brevo_message_id
-            ).order_by(EmailVerificationEvent.created_at.desc())
+            select(EmailVerificationEvent)
+            .where(EmailVerificationEvent.brevo_message_id == original_event.brevo_message_id)
+            .order_by(EmailVerificationEvent.created_at.desc())
         )
         events = list(result.scalars().all())
 
@@ -237,7 +235,7 @@ class TestBrevoWebhookHandling:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.brevo_message_id == original_event.brevo_message_id,
-                EmailVerificationEvent.event_status == "bounced"
+                EmailVerificationEvent.event_status == "bounced",
             )
         )
         bounce_event = result.scalar_one_or_none()
@@ -262,7 +260,7 @@ class TestBrevoWebhookHandling:
         result = await session.execute(
             select(EmailVerificationEvent).where(
                 EmailVerificationEvent.brevo_message_id == original_event.brevo_message_id,
-                EmailVerificationEvent.event_status == "opened"
+                EmailVerificationEvent.event_status == "opened",
             )
         )
         opened_event = result.scalar_one_or_none()
@@ -273,9 +271,7 @@ class TestBrevoWebhookHandling:
 class TestEmailEventTracking:
     """Tests for email event tracking."""
 
-    async def test_track_email_with_source_ip(
-        self, session: AsyncSession, factory
-    ):
+    async def test_track_email_with_source_ip(self, session: AsyncSession, factory):
         """Test tracking email with source IP."""
         user = await factory.create_user(session)
 
@@ -291,9 +287,7 @@ class TestEmailEventTracking:
 
         assert event.source_ip == "10.0.0.1"
 
-    async def test_track_email_with_user_agent(
-        self, session: AsyncSession, factory
-    ):
+    async def test_track_email_with_user_agent(self, session: AsyncSession, factory):
         """Test tracking email with user agent."""
         user = await factory.create_user(session)
 
@@ -309,9 +303,7 @@ class TestEmailEventTracking:
 
         assert "Mozilla" in event.user_agent
 
-    async def test_query_events_by_user(
-        self, session: AsyncSession, factory
-    ):
+    async def test_query_events_by_user(self, session: AsyncSession, factory):
         """Test querying email events by user."""
         user = await factory.create_user(session)
 
@@ -327,9 +319,7 @@ class TestEmailEventTracking:
         await session.commit()
 
         result = await session.execute(
-            select(EmailVerificationEvent).where(
-                EmailVerificationEvent.user_id == user.id
-            )
+            select(EmailVerificationEvent).where(EmailVerificationEvent.user_id == user.id)
         )
         events = list(result.scalars().all())
 

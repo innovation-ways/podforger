@@ -241,7 +241,11 @@ class TestRBACServiceCanManagePodcast:
         mock_result_user_podcast = MagicMock()
         mock_result_user_podcast.scalar_one_or_none.return_value = None
 
-        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast, mock_result_user_podcast]
+        mock_session.execute.side_effect = [
+            mock_result_user,
+            mock_result_podcast,
+            mock_result_user_podcast,
+        ]
 
         result = await service.can_manage_podcast(user_id=1, podcast_id=100)
 
@@ -262,7 +266,11 @@ class TestRBACServiceCanManagePodcast:
         mock_result_user_podcast = MagicMock()
         mock_result_user_podcast.scalar_one_or_none.return_value = None
 
-        mock_session.execute.side_effect = [mock_result_user, mock_result_podcast, mock_result_user_podcast]
+        mock_session.execute.side_effect = [
+            mock_result_user,
+            mock_result_podcast,
+            mock_result_user_podcast,
+        ]
 
         result = await service.can_manage_podcast(user_id=999, podcast_id=100)
 
@@ -288,9 +296,5 @@ class TestRBACServiceAssignPodcastRole:
         """Test assign_podcast_role is placeholder (no-op)."""
         # This is a placeholder method for Phase 1
         # Should not raise any errors
-        await service.assign_podcast_role(
-            user_id=1,
-            podcast_id=100,
-            role=Role.PODCAST_EDITOR
-        )
+        await service.assign_podcast_role(user_id=1, podcast_id=100, role=Role.PODCAST_EDITOR)
         # No assertions needed - just verify it doesn't raise

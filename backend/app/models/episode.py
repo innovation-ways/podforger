@@ -75,7 +75,7 @@ class Episode(Base):
     archived_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Publishing Control (F025 - Public/Private Episodes)
-    is_public = Column(Boolean, nullable=False, server_default=text('false'))
+    is_public = Column(Boolean, nullable=False, server_default=text("false"))
     published_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Content
@@ -98,9 +98,7 @@ class Episode(Base):
     )
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     completed_date = Column(TIMESTAMP(timezone=True), nullable=True)
     published_date = Column(TIMESTAMP(timezone=True), nullable=True)
     updated_at = Column(
@@ -197,9 +195,7 @@ class EpisodeSegment(Base):
     audio_duration_seconds = Column(Integer, nullable=True)
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Script generation extension fields
     job_id = Column(String(100), nullable=True)
@@ -207,7 +203,9 @@ class EpisodeSegment(Base):
     status = Column(String(20), nullable=False, server_default="pending")
     llm_attempts = Column(Integer, nullable=False, server_default="0")
     llm_cost = Column(NUMERIC(10, 4), nullable=True)
-    llm_config_id = Column(Integer, ForeignKey("llm_configurations.llm_config_id", ondelete="SET NULL"), nullable=True)
+    llm_config_id = Column(
+        Integer, ForeignKey("llm_configurations.llm_config_id", ondelete="SET NULL"), nullable=True
+    )
     error_message = Column(Text, nullable=True)
     topic_id = Column(Integer, ForeignKey("topics.topic_id", ondelete="CASCADE"), nullable=True)
 

@@ -4,8 +4,7 @@ Application configuration management.
 Uses Pydantic Settings for type-safe environment variable handling.
 """
 
-
-from pydantic import field_validator
+from pydantic import ValidationInfo, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -131,30 +130,30 @@ class Settings(BaseSettings):
     # Tavily Search API (F086)
     TAVILY_API_KEY: str | None = None
 
-    @field_validator('BREVO_API_KEY')
+    @field_validator("BREVO_API_KEY")
     @classmethod
-    def validate_brevo_key(cls, v: str | None, info) -> str | None:
+    def validate_brevo_key(cls, v: str | None, info: ValidationInfo) -> str | None:
         """Ensure BREVO_API_KEY is set in production environment."""
         # Access environment from info.data
-        environment = info.data.get('ENVIRONMENT', 'development')
+        environment = info.data.get("ENVIRONMENT", "development")
 
-        if environment == 'production' and not v:
+        if environment == "production" and not v:
             raise ValueError(
-                'BREVO_API_KEY is required in production environment. '
-                'Set via environment variable or .env file.'
+                "BREVO_API_KEY is required in production environment. "
+                "Set via environment variable or .env file."
             )
         return v
 
-    @field_validator('STRIPE_SECRET_KEY')
+    @field_validator("STRIPE_SECRET_KEY")
     @classmethod
-    def validate_stripe_key(cls, v: str | None, info) -> str | None:
+    def validate_stripe_key(cls, v: str | None, info: ValidationInfo) -> str | None:
         """Ensure Stripe keys are set if integration is enabled."""
-        stripe_enabled = info.data.get('STRIPE_INTEGRATION_ENABLED', False)
+        stripe_enabled = info.data.get("STRIPE_INTEGRATION_ENABLED", False)
 
         if stripe_enabled and not v:
             raise ValueError(
-                'STRIPE_SECRET_KEY is required when STRIPE_INTEGRATION_ENABLED=true. '
-                'Set via environment variable or .env file.'
+                "STRIPE_SECRET_KEY is required when STRIPE_INTEGRATION_ENABLED=true. "
+                "Set via environment variable or .env file."
             )
         return v
 

@@ -94,7 +94,9 @@ class TestContentAreaBase:
             )
 
         errors = exc_info.value.errors()
-        assert any("icon_name" in str(err["loc"]) or "iconName" in str(err["loc"]) for err in errors)
+        assert any(
+            "icon_name" in str(err["loc"]) or "iconName" in str(err["loc"]) for err in errors
+        )
 
     def test_camelcase_alias_input(self):
         """Test that camelCase aliases are accepted for input."""

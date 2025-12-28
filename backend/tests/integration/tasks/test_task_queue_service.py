@@ -36,18 +36,14 @@ async def test_enqueue_task_creates_record(session: AsyncSession) -> None:
     queue_service = TaskQueueService(session)
 
     task_id = await queue_service.enqueue(
-        task_type="test_task",
-        payload={"key": "value", "number": 42},
-        priority=5
+        task_type="test_task", payload={"key": "value", "number": 42}, priority=5
     )
 
     assert task_id is not None
     assert isinstance(task_id, int)
 
     # Verify task in database
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.task_type == "test_task"
@@ -78,14 +74,10 @@ async def test_enqueue_scheduled_task(session: AsyncSession) -> None:
     future_time = datetime.now(timezone.utc) + timedelta(hours=1)
 
     task_id = await queue_service.enqueue(
-        task_type="scheduled_task",
-        payload={"data": "test"},
-        scheduled_at=future_time
+        task_type="scheduled_task", payload={"data": "test"}, scheduled_at=future_time
     )
 
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.scheduled_at >= future_time
@@ -107,15 +99,9 @@ async def test_enqueue_with_custom_retries(session: AsyncSession) -> None:
 
     queue_service = TaskQueueService(session)
 
-    task_id = await queue_service.enqueue(
-        task_type="custom_retry_task",
-        payload={},
-        max_retries=5
-    )
+    task_id = await queue_service.enqueue(task_type="custom_retry_task", payload={}, max_retries=5)
 
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.max_retries == 5
@@ -166,15 +152,11 @@ async def test_enqueue_validates_priority_range(session: AsyncSession) -> None:
 
     # Test priority too low
     with pytest.raises(ValueError, match="Priority must be between 1 and 10"):
-        await queue_service.enqueue(
-            task_type="task", payload={}, priority=0
-        )
+        await queue_service.enqueue(task_type="task", payload={}, priority=0)
 
     # Test priority too high
     with pytest.raises(ValueError, match="Priority must be between 1 and 10"):
-        await queue_service.enqueue(
-            task_type="task", payload={}, priority=11
-        )
+        await queue_service.enqueue(task_type="task", payload={}, priority=11)
 
 
 @pytest.mark.unit
@@ -227,9 +209,7 @@ async def test_dequeue_respects_scheduled_at(session: AsyncSession) -> None:
     )
 
     # Enqueue ready task
-    ready_task_id = await queue_service.enqueue(
-        task_type="ready", payload={}
-    )
+    ready_task_id = await queue_service.enqueue(task_type="ready", payload={})
 
     # Dequeue should return ready task, not future
     task = await queue_service.dequeue()
@@ -305,9 +285,7 @@ async def test_dequeue_skips_running_tasks(session: AsyncSession) -> None:
     task2_id = await queue_service.enqueue("task", {"order": 2})
 
     # Manually set first task to RUNNING
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task1_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task1_id))
     task1 = result.scalar_one()
     task1.status = TaskStatus.RUNNING.value
     await session.commit()
@@ -339,9 +317,7 @@ async def test_complete_task(session: AsyncSession) -> None:
 
     await queue_service.complete_task(task_id)
 
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.status == TaskStatus.COMPLETED.value
@@ -372,9 +348,7 @@ async def test_fail_task_schedules_retry(session: AsyncSession) -> None:
     error_msg = "Test error occurred"
     await queue_service.fail_task(task_id, error_msg)
 
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.retry_count == 1
@@ -411,9 +385,7 @@ async def test_fail_task_max_retries_reached(session: AsyncSession) -> None:
     await queue_service.dequeue()
     await queue_service.fail_task(task_id, "Second failure")
 
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_id == task_id)
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
     task = result.scalar_one()
 
     assert task.retry_count == 2

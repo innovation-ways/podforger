@@ -43,7 +43,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
@@ -76,7 +78,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
@@ -109,7 +113,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock logging
@@ -148,7 +154,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock logging
@@ -185,7 +193,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock logging
@@ -223,7 +233,9 @@ class TestRequireAdminDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
@@ -239,10 +251,7 @@ class TestRequireAdminDependency:
                 mock_rbac_class.assert_called_once_with(session)
 
                 # Verify has_role was called
-                mock_rbac_instance.has_role.assert_called_once_with(
-                    mock_user.id,
-                    Role.SYSTEM_ADMIN
-                )
+                mock_rbac_instance.has_role.assert_called_once_with(mock_user.id, Role.SYSTEM_ADMIN)
 
 
 class TestRequirePodcastAccessDependency:
@@ -263,18 +272,20 @@ class TestRequirePodcastAccessDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = True
 
                 # Call require_podcast_access
                 result = await require_podcast_access(
-                    podcast_id=5,
-                    request=mock_request,
-                    session=session
+                    podcast_id=5, request=mock_request, session=session
                 )
 
                 # Should return the user
@@ -298,11 +309,15 @@ class TestRequirePodcastAccessDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 # Admin should always have access
                 mock_can_manage.return_value = True
 
@@ -310,7 +325,7 @@ class TestRequirePodcastAccessDependency:
                 result = await require_podcast_access(
                     podcast_id=999,  # Podcast owned by someone else
                     request=mock_request,
-                    session=session
+                    session=session,
                 )
 
                 # Should return the user
@@ -331,19 +346,21 @@ class TestRequirePodcastAccessDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = False
 
                 # Call require_podcast_access - should raise HTTPException
                 with pytest.raises(HTTPException) as exc_info:
                     await require_podcast_access(
-                        podcast_id=999,
-                        request=mock_request,
-                        session=session
+                        podcast_id=999, request=mock_request, session=session
                     )
 
                 # Check exception details
@@ -366,20 +383,22 @@ class TestRequirePodcastAccessDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = False
 
                 # Test with specific podcast ID
                 podcast_id = 123
                 with pytest.raises(HTTPException) as exc_info:
                     await require_podcast_access(
-                        podcast_id=podcast_id,
-                        request=mock_request,
-                        session=session
+                        podcast_id=podcast_id, request=mock_request, session=session
                     )
 
                 # Error message should include the podcast ID
@@ -400,7 +419,9 @@ class TestRequirePodcastAccessDependency:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
             # Mock RBACService
@@ -410,20 +431,13 @@ class TestRequirePodcastAccessDependency:
                 mock_rbac_class.return_value = mock_rbac_instance
 
                 # Call require_podcast_access
-                await require_podcast_access(
-                    podcast_id=5,
-                    request=mock_request,
-                    session=session
-                )
+                await require_podcast_access(podcast_id=5, request=mock_request, session=session)
 
                 # Verify RBACService was instantiated with session
                 mock_rbac_class.assert_called_once_with(session)
 
                 # Verify can_manage_podcast was called
-                mock_rbac_instance.can_manage_podcast.assert_called_once_with(
-                    mock_user.user_id,
-                    5
-                )
+                mock_rbac_instance.can_manage_podcast.assert_called_once_with(mock_user.user_id, 5)
 
     @pytest.mark.asyncio
     async def test_require_podcast_access_different_podcasts(self):
@@ -444,26 +458,26 @@ class TestRequirePodcastAccessDependency:
             return podcast_id == 5
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = mock_user
 
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.side_effect = mock_can_manage_impl
 
                 # Test with allowed podcast
                 result = await require_podcast_access(
-                    podcast_id=5,
-                    request=mock_request,
-                    session=session
+                    podcast_id=5, request=mock_request, session=session
                 )
                 assert result is mock_user
 
                 # Test with denied podcast
                 with pytest.raises(HTTPException):
                     await require_podcast_access(
-                        podcast_id=10,
-                        request=mock_request,
-                        session=session
+                        podcast_id=10, request=mock_request, session=session
                     )
 
 
@@ -488,7 +502,9 @@ class TestPermissionDependenciesIntegration:
         session = AsyncMock(spec=AsyncSession)
 
         # Mock get_current_user
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = admin_user
 
             with patch.object(RBACService, "has_role", new_callable=AsyncMock) as mock_has_role:
@@ -499,17 +515,19 @@ class TestPermissionDependenciesIntegration:
                 assert admin_result is admin_user
 
         # Mock get_current_user again for second test
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = admin_user
 
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = True
 
                 # Admin should pass podcast access check
                 podcast_result = await require_podcast_access(
-                    podcast_id=999,
-                    request=mock_request,
-                    session=session
+                    podcast_id=999, request=mock_request, session=session
                 )
                 assert podcast_result is admin_user
 
@@ -531,7 +549,9 @@ class TestPermissionDependenciesIntegration:
         session = AsyncMock(spec=AsyncSession)
 
         # Regular user should fail admin check
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = regular_user
 
             with patch.object(RBACService, "has_role", new_callable=AsyncMock) as mock_has_role:
@@ -543,17 +563,19 @@ class TestPermissionDependenciesIntegration:
                 assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
 
         # Regular user should fail podcast access for other's podcasts
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = regular_user
 
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = False
 
                 with pytest.raises(HTTPException) as exc_info:
                     await require_podcast_access(
-                        podcast_id=999,
-                        request=mock_request,
-                        session=session
+                        podcast_id=999, request=mock_request, session=session
                     )
 
                 assert exc_info.value.status_code == status.HTTP_403_FORBIDDEN
@@ -576,7 +598,9 @@ class TestPermissionDependenciesIntegration:
         session = AsyncMock(spec=AsyncSession)
 
         # Owner should fail admin check
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = owner_user
 
             with patch.object(RBACService, "has_role", new_callable=AsyncMock) as mock_has_role:
@@ -586,16 +610,20 @@ class TestPermissionDependenciesIntegration:
                     await require_admin(request=mock_request, session=session)
 
         # But owner should pass podcast access check for their podcast
-        with patch("app.api.dependencies.get_current_user", new_callable=AsyncMock) as mock_get_user:
+        with patch(
+            "app.api.dependencies.get_current_user", new_callable=AsyncMock
+        ) as mock_get_user:
             mock_get_user.return_value = owner_user
 
-            with patch.object(RBACService, "can_manage_podcast", new_callable=AsyncMock) as mock_can_manage:
+            with patch.object(
+                RBACService, "can_manage_podcast", new_callable=AsyncMock
+            ) as mock_can_manage:
                 mock_can_manage.return_value = True
 
                 result = await require_podcast_access(
                     podcast_id=5,  # Their podcast
                     request=mock_request,
-                    session=session
+                    session=session,
                 )
 
                 assert result is owner_user

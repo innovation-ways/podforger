@@ -95,7 +95,9 @@ class TestTTSMultiProviderIntegration:
 
         assert job.tts_provider == "vibevoice"
 
-    @pytest.mark.skip(reason="Requires real episode_segment and chatterbox not allowed by CHECK constraint")
+    @pytest.mark.skip(
+        reason="Requires real episode_segment and chatterbox not allowed by CHECK constraint"
+    )
     async def test_tts_job_with_chatterbox_provider(self, db_session):
         """Test TTS job can be created with chatterbox provider."""
         job = TTSJob(

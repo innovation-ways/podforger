@@ -107,7 +107,10 @@ CASTER_1: Today we'll discuss <important topic> with (many) (parenthetical) (com
         is_valid, issues = validator.validate_script(script)
 
         assert is_valid is False
-        assert any("invalid dialogue format" in issue.lower() or "missing colon" in issue.lower() for issue in issues)
+        assert any(
+            "invalid dialogue format" in issue.lower() or "missing colon" in issue.lower()
+            for issue in issues
+        )
 
     async def test_validate_script_empty(self, validator: TTSValidator):
         """Test validation catches empty script."""
@@ -125,7 +128,9 @@ CASTER_1: Today we'll discuss <important topic> with (many) (parenthetical) (com
         assert is_valid is False
         assert any("too short" in issue.lower() for issue in issues)
 
-    async def test_validate_script_multiple_issues(self, validator: TTSValidator, script_with_issues: str):
+    async def test_validate_script_multiple_issues(
+        self, validator: TTSValidator, script_with_issues: str
+    ):
         """Test validation reports multiple issues."""
         is_valid, issues = validator.validate_script(script_with_issues)
 
@@ -184,7 +189,9 @@ CASTER_1: Today we'll discuss <important topic> with (many) (parenthetical) (com
         assert "  " not in sanitized  # No double spaces
         assert "\n\n" not in sanitized  # No multiple newlines
 
-    async def test_sanitize_script_preserves_valid_content(self, validator: TTSValidator, valid_script: str):
+    async def test_sanitize_script_preserves_valid_content(
+        self, validator: TTSValidator, valid_script: str
+    ):
         """Test sanitization preserves already-valid content."""
         sanitized = validator.sanitize_script(valid_script)
 
@@ -263,7 +270,9 @@ CASTER_1: Third line content."""
     # Integration Scenarios
     # =========================================================================
 
-    async def test_validate_then_sanitize_workflow(self, validator: TTSValidator, script_with_issues: str):
+    async def test_validate_then_sanitize_workflow(
+        self, validator: TTSValidator, script_with_issues: str
+    ):
         """Test workflow: validate → sanitize → validate again."""
         # First validation should fail
         is_valid, _ = validator.validate_script(script_with_issues)

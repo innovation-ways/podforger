@@ -9,7 +9,7 @@ Orchestrates scheduled task execution with:
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import select
@@ -47,10 +47,7 @@ class ScheduleExecutionService:
         self.queue_service = TaskQueueService(session)
 
     async def execute_schedule(
-        self,
-        schedule: ScheduledTask,
-        payload: dict[str, Any],
-        current_time: datetime | None = None
+        self, schedule: ScheduledTask, payload: dict[str, Any], current_time: datetime | None = None
     ) -> dict[str, Any]:
         """
         Execute a scheduled task with full history tracking.
@@ -71,9 +68,12 @@ class ScheduleExecutionService:
         podcast = await self._get_podcast(podcast_id) if podcast_id else None
 
         # Start run history record
+        # Note: podcast_id should always be present for schedule runs that involve podcasts.
+        # For non-podcast tasks, use 0 as a placeholder (DB constraint allows this).
+        resolved_podcast_id = cast(int, podcast_id) if podcast_id else 0
         run = await self.history_service.start_run(
             schedule_id=schedule.schedule_id,
-            podcast_id=podcast_id
+            podcast_id=resolved_podcast_id,
         )
 
         try:
@@ -81,15 +81,13 @@ class ScheduleExecutionService:
             if schedule.task_type in ["episode_generation", "scheduled_episode_creation"]:
                 quota_check = await self._check_quota(podcast_id, podcast)
                 if not quota_check["has_quota"]:
-                    return await self._handle_quota_skip(
-                        schedule, run, podcast, quota_check
-                    )
+                    return await self._handle_quota_skip(schedule, run, podcast, quota_check)
 
             # Enqueue the actual task
             task_id = await self.queue_service.enqueue(
                 task_type=schedule.task_type,
                 payload=payload,
-                priority=4  # High priority for scheduled tasks
+                priority=4,  # High priority for scheduled tasks
             )
 
             # Update schedule tracking
@@ -104,7 +102,7 @@ class ScheduleExecutionService:
             await self.history_service.complete_run(
                 run=run,
                 status=ScheduleRunHistory.STATUS_SUCCESS,
-                episode_id=None  # Will be set by task completion handler
+                episode_id=None,  # Will be set by task completion handler
             )
 
             logger.info(
@@ -112,34 +110,30 @@ class ScheduleExecutionService:
                 schedule_id=schedule.schedule_id,
                 task_id=task_id,
                 podcast_id=podcast_id,
-                run_count=schedule.run_count
+                run_count=schedule.run_count,
             )
 
             return {
                 "status": "success",
                 "task_id": task_id,
                 "run_id": run.run_id,
-                "schedule_id": schedule.schedule_id
+                "schedule_id": schedule.schedule_id,
             }
 
         except Exception as e:
-            return await self._handle_execution_failure(
-                schedule, run, podcast, str(e)
-            )
+            return await self._handle_execution_failure(schedule, run, podcast, str(e))
 
     async def _handle_quota_skip(
         self,
         schedule: ScheduledTask,
         run: ScheduleRunHistory,
         podcast: Podcast | None,
-        quota_info: dict[str, Any]
+        quota_info: dict[str, Any],
     ) -> dict[str, Any]:
         """Handle schedule skip due to quota exhaustion."""
         # Complete run with skipped status
         await self.history_service.complete_run(
-            run=run,
-            status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
-            quota_info=quota_info
+            run=run, status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA, quota_info=quota_info
         )
 
         # Send notification if podcast owner exists
@@ -155,21 +149,21 @@ class ScheduleExecutionService:
                 ),
                 related_entity_type=UserNotification.ENTITY_PODCAST,
                 related_entity_id=podcast.podcast_id,
-                action_url="/dashboard/usage"
+                action_url="/dashboard/usage",
             )
 
         logger.warning(
             "schedule_skipped_quota",
             schedule_id=schedule.schedule_id,
             podcast_id=podcast.podcast_id if podcast else None,
-            quota_info=quota_info
+            quota_info=quota_info,
         )
 
         return {
             "status": "skipped_quota",
             "run_id": run.run_id,
             "schedule_id": schedule.schedule_id,
-            "quota_info": quota_info
+            "quota_info": quota_info,
         }
 
     async def _handle_execution_failure(
@@ -177,31 +171,26 @@ class ScheduleExecutionService:
         schedule: ScheduledTask,
         run: ScheduleRunHistory,
         podcast: Podcast | None,
-        error_message: str
+        error_message: str,
     ) -> dict[str, Any]:
         """Handle schedule execution failure."""
         # Record failure and check if auto-pause needed
         should_pause = schedule.record_failure(error_message)
 
         if should_pause:
-            schedule.pause(
-                reason=ScheduledTask.PAUSE_FAILURE,
-                error_message=error_message
-            )
+            schedule.pause(reason=ScheduledTask.PAUSE_FAILURE, error_message=error_message)
             logger.warning(
                 "schedule_auto_paused",
                 schedule_id=schedule.schedule_id,
                 consecutive_failures=schedule.consecutive_failures,
-                error=error_message
+                error=error_message,
             )
 
         await self.session.commit()
 
         # Complete run history with failure
         await self.history_service.complete_run(
-            run=run,
-            status=ScheduleRunHistory.STATUS_FAILED,
-            error_message=error_message
+            run=run, status=ScheduleRunHistory.STATUS_FAILED, error_message=error_message
         )
 
         # Send notification if auto-paused
@@ -216,7 +205,7 @@ class ScheduleExecutionService:
                 ),
                 related_entity_type=UserNotification.ENTITY_SCHEDULE,
                 related_entity_id=schedule.schedule_id,
-                action_url=f"/podcasts/{podcast.podcast_id}/settings?tab=schedules"
+                action_url=f"/podcasts/{podcast.podcast_id}/settings?tab=schedules",
             )
 
         logger.error(
@@ -225,7 +214,7 @@ class ScheduleExecutionService:
             podcast_id=podcast.podcast_id if podcast else None,
             consecutive_failures=schedule.consecutive_failures,
             auto_paused=should_pause,
-            error=error_message
+            error=error_message,
         )
 
         return {
@@ -233,7 +222,7 @@ class ScheduleExecutionService:
             "run_id": run.run_id,
             "schedule_id": schedule.schedule_id,
             "error": error_message,
-            "auto_paused": should_pause
+            "auto_paused": should_pause,
         }
 
     async def _get_podcast(self, podcast_id: int | None) -> Podcast | None:
@@ -242,18 +231,11 @@ class ScheduleExecutionService:
             return None
 
         result = await self.session.execute(
-            select(Podcast).where(
-                Podcast.podcast_id == podcast_id,
-                Podcast.status != 'deleted'
-            )
+            select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
         )
-        return result.scalar_one_or_none()
+        return cast(Podcast | None, result.scalar_one_or_none())
 
-    async def _check_quota(
-        self,
-        podcast_id: int | None,
-        podcast: Podcast | None
-    ) -> dict[str, Any]:
+    async def _check_quota(self, podcast_id: int | None, podcast: Podcast | None) -> dict[str, Any]:
         """
         Check if user has sufficient quota for episode generation.
 
@@ -270,9 +252,16 @@ class ScheduleExecutionService:
             # Import here to avoid circular imports
             from app.core.config import settings
             from app.services.quota_service import QuotaService
+            from app.services.tier_service import TierService
 
-            quota_service = QuotaService(self.session)
-            available = await quota_service.get_available_minutes(podcast.user_id)
+            tier_service = TierService(self.session)
+            quota_service = QuotaService(self.session, tier_service)
+
+            # Get available minutes (monthly remaining + alacarte)
+            quota_summary = await quota_service.get_quota_summary(podcast.user_id)
+            monthly_remaining = quota_summary["monthly_minutes"]["remaining"]
+            alacarte_balance = quota_summary["alacarte_minutes"]
+            available = monthly_remaining + alacarte_balance
 
             # DD-F060 FR-04: Apply RTF formula for quota calculation
             # required_minutes = target_duration × rtf_schedule_value
@@ -287,30 +276,22 @@ class ScheduleExecutionService:
                 target_duration=target_duration,
                 rtf_value=rtf_value,
                 required=required,
-                available=available
+                available=available,
             )
 
             return {
                 "has_quota": available >= required,
                 "required": required,
                 "available": available,
-                "rtf_value": rtf_value
+                "rtf_value": rtf_value,
             }
         except Exception as e:
-            logger.warning(
-                "quota_check_failed",
-                podcast_id=podcast_id,
-                error=str(e)
-            )
+            logger.warning("quota_check_failed", podcast_id=podcast_id, error=str(e))
             # Fail open - allow execution if quota check fails
             return {"has_quota": True, "required": 0, "available": 0, "error": str(e)}
 
     async def notify_episode_completed(
-        self,
-        user_id: int,
-        episode_id: int,
-        podcast_title: str,
-        episode_title: str
+        self, user_id: int, episode_id: int, podcast_title: str, episode_title: str
     ) -> None:
         """
         Send notification when scheduled episode completes.
@@ -324,21 +305,13 @@ class ScheduleExecutionService:
             message=f'"{episode_title}" is now available.',
             related_entity_type=UserNotification.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}"
+            action_url=f"/episodes/{episode_id}",
         )
 
-        logger.info(
-            "episode_completed_notification_sent",
-            user_id=user_id,
-            episode_id=episode_id
-        )
+        logger.info("episode_completed_notification_sent", user_id=user_id, episode_id=episode_id)
 
     async def notify_episode_failed(
-        self,
-        user_id: int,
-        episode_id: int,
-        podcast_title: str,
-        error_message: str
+        self, user_id: int, episode_id: int, podcast_title: str, error_message: str
     ) -> None:
         """
         Send notification when scheduled episode fails.
@@ -352,11 +325,7 @@ class ScheduleExecutionService:
             message=f"Episode generation failed: {error_message[:100]}...",
             related_entity_type=UserNotification.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}"
+            action_url=f"/episodes/{episode_id}",
         )
 
-        logger.info(
-            "episode_failed_notification_sent",
-            user_id=user_id,
-            episode_id=episode_id
-        )
+        logger.info("episode_failed_notification_sent", user_id=user_id, episode_id=episode_id)

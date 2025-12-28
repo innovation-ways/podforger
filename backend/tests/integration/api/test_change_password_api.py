@@ -17,9 +17,7 @@ class TestChangePasswordEndpoint:
     """Integration tests for the change password endpoint."""
 
     @pytest.mark.asyncio
-    async def test_changes_password_with_valid_credentials(
-        self, client, test_user, db_session
-    ):
+    async def test_changes_password_with_valid_credentials(self, client, test_user, db_session):
         """Test successfully changes password with correct current password."""
         from app.auth.password import hash_password, verify_password
 
@@ -44,10 +42,7 @@ class TestChangePasswordEndpoint:
         new_password = "NewSecurePass456!"
         response = await client.post(
             "/api/v1/users/me/change-password",
-            json={
-                "current_password": original_password,
-                "new_password": new_password
-            }
+            json={"current_password": original_password, "new_password": new_password},
         )
 
         assert response.status_code == 200
@@ -61,9 +56,7 @@ class TestChangePasswordEndpoint:
         assert verify_password(original_password, test_user.hashed_password) is False
 
     @pytest.mark.asyncio
-    async def test_rejects_incorrect_current_password(
-        self, client, test_user, db_session
-    ):
+    async def test_rejects_incorrect_current_password(self, client, test_user, db_session):
         """Test rejects password change when current password is wrong."""
         from app.auth.password import hash_password
 
@@ -86,19 +79,14 @@ class TestChangePasswordEndpoint:
         # Try to change password with wrong current password
         response = await client.post(
             "/api/v1/users/me/change-password",
-            json={
-                "current_password": "WrongPassword123!",
-                "new_password": "NewSecurePass456!"
-            }
+            json={"current_password": "WrongPassword123!", "new_password": "NewSecurePass456!"},
         )
 
         assert response.status_code == 400
         assert "incorrect" in response.json()["detail"].lower()
 
     @pytest.mark.asyncio
-    async def test_rejects_same_password(
-        self, client, test_user, db_session
-    ):
+    async def test_rejects_same_password(self, client, test_user, db_session):
         """Test rejects password change when new password is same as current."""
         from app.auth.password import hash_password
 
@@ -123,8 +111,8 @@ class TestChangePasswordEndpoint:
             "/api/v1/users/me/change-password",
             json={
                 "current_password": original_password,
-                "new_password": original_password  # Same password
-            }
+                "new_password": original_password,  # Same password
+            },
         )
 
         assert response.status_code == 400
@@ -138,18 +126,13 @@ class TestChangePasswordEndpoint:
 
         response = await client.post(
             "/api/v1/users/me/change-password",
-            json={
-                "current_password": "CurrentPass123!",
-                "new_password": "NewSecurePass456!"
-            }
+            json={"current_password": "CurrentPass123!", "new_password": "NewSecurePass456!"},
         )
 
         assert response.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_validates_new_password_minimum_length(
-        self, client, test_user, db_session
-    ):
+    async def test_validates_new_password_minimum_length(self, client, test_user, db_session):
         """Test validates minimum password length requirement."""
         from app.auth.password import hash_password
 
@@ -174,16 +157,14 @@ class TestChangePasswordEndpoint:
             "/api/v1/users/me/change-password",
             json={
                 "current_password": original_password,
-                "new_password": "Short1!"  # Less than 12 chars
-            }
+                "new_password": "Short1!",  # Less than 12 chars
+            },
         )
 
         assert response.status_code == 422  # Validation error
 
     @pytest.mark.asyncio
-    async def test_validates_new_password_maximum_length(
-        self, client, test_user, db_session
-    ):
+    async def test_validates_new_password_maximum_length(self, client, test_user, db_session):
         """Test validates maximum password length requirement."""
         from app.auth.password import hash_password
 
@@ -207,18 +188,13 @@ class TestChangePasswordEndpoint:
         long_password = "A" * 129  # 129 characters
         response = await client.post(
             "/api/v1/users/me/change-password",
-            json={
-                "current_password": original_password,
-                "new_password": long_password
-            }
+            json={"current_password": original_password, "new_password": long_password},
         )
 
         assert response.status_code == 422  # Validation error
 
     @pytest.mark.asyncio
-    async def test_preserves_user_data_after_password_change(
-        self, client, test_user, db_session
-    ):
+    async def test_preserves_user_data_after_password_change(self, client, test_user, db_session):
         """Test that password change doesn't affect other user data."""
         from app.auth.password import hash_password
 
@@ -244,10 +220,7 @@ class TestChangePasswordEndpoint:
         # Change password
         response = await client.post(
             "/api/v1/users/me/change-password",
-            json={
-                "current_password": original_password,
-                "new_password": "NewSecurePass456!"
-            }
+            json={"current_password": original_password, "new_password": "NewSecurePass456!"},
         )
 
         assert response.status_code == 200

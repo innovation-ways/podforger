@@ -9,7 +9,7 @@ Provides:
 from datetime import UTC, datetime
 
 import structlog
-from croniter import croniter
+from croniter import croniter  # type: ignore[import-untyped]
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from prometheus_client import Counter, Histogram
 from sqlalchemy import func, select
@@ -77,7 +77,7 @@ async def list_tasks(
     created_date_to: str | None = Query(None, alias="createdDateTo"),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> TaskQueueListResponse:
     """
     List task queue items with pagination and filtering.
 
@@ -191,7 +191,7 @@ async def get_task(
     task_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Get task queue item by ID."""
     with task_response_time.labels(endpoint="get_task").time():
         try:
@@ -231,7 +231,7 @@ async def cancel_task(
     request: TaskQueueCancelRequest | None = None,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> TaskQueueCancelResponse:
     """
     Cancel a pending or running task.
 
@@ -324,7 +324,7 @@ async def retry_task(
     request: TaskQueueRetryRequest | None = None,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> TaskQueueRetryResponse:
     """
     Retry a failed task by creating a new task queue entry.
 
@@ -421,7 +421,7 @@ async def create_scheduled_task(
     request: ScheduledTaskCreateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Create new scheduled task with cron expression."""
     with task_response_time.labels(endpoint="create_scheduled_task").time():
         try:
@@ -499,7 +499,7 @@ async def list_scheduled_tasks(
     is_active: bool | None = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> ScheduledTaskListResponse:
     """List scheduled tasks with pagination and filtering."""
     with task_response_time.labels(endpoint="list_scheduled_tasks").time():
         try:
@@ -548,7 +548,7 @@ async def get_scheduled_task(
     schedule_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Get scheduled task by ID."""
     with task_response_time.labels(endpoint="get_scheduled_task").time():
         try:
@@ -590,7 +590,7 @@ async def update_scheduled_task(
     request: ScheduledTaskUpdateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Update scheduled task."""
     with task_response_time.labels(endpoint="update_scheduled_task").time():
         try:
@@ -673,7 +673,7 @@ async def delete_scheduled_task(
     schedule_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> None:
     """Delete scheduled task permanently."""
     with task_response_time.labels(endpoint="delete_scheduled_task").time():
         try:
@@ -734,7 +734,7 @@ async def test_execute_scheduled_task(
     schedule_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> ScheduledTaskTestExecuteResponse:
     """
     Test execute scheduled task by enqueuing it immediately.
 

@@ -273,9 +273,7 @@ class TestPodcastUpdateRequest:
 
     def test_segment_mix_as_dict(self):
         """Test segment mix accepts dict."""
-        update = PodcastUpdateRequest(
-            segment_mix={"include_intro": True, "include_news": False}
-        )
+        update = PodcastUpdateRequest(segment_mix={"include_intro": True, "include_news": False})
         assert update.segment_mix["include_news"] is False
 
     def test_publication_schedule_as_dict(self):

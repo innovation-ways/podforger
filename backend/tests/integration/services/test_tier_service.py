@@ -16,10 +16,7 @@ async def test_get_user_tier_active_subscription(session, test_user):
     """Test tier determination with active Pro subscription."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -32,7 +29,7 @@ async def test_get_user_tier_active_subscription(session, test_user):
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30)
+        current_period_end=datetime.utcnow() + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()
@@ -49,10 +46,7 @@ async def test_get_user_tier_expired_subscription(session, test_user):
     """Test tier determination with expired subscription defaults to free."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -65,7 +59,7 @@ async def test_get_user_tier_expired_subscription(session, test_user):
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow() - timedelta(days=60),
-        current_period_end=datetime.utcnow() - timedelta(days=30)  # Expired
+        current_period_end=datetime.utcnow() - timedelta(days=30),  # Expired
     )
     session.add(subscription)
     await session.commit()
@@ -91,10 +85,7 @@ async def test_check_feature_access_pro_user(session, test_user, pro_tier_config
     """Test feature access check for Pro user."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -107,7 +98,7 @@ async def test_check_feature_access_pro_user(session, test_user, pro_tier_config
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30)
+        current_period_end=datetime.utcnow() + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()
@@ -115,8 +106,7 @@ async def test_check_feature_access_pro_user(session, test_user, pro_tier_config
     # Check feature access
     tier_service = TierService(session)
     has_access = await tier_service.check_feature_access(
-        user_id=test_user.id,
-        feature="can_publish_publicly"
+        user_id=test_user.id, feature="can_publish_publicly"
     )
 
     assert has_access is True
@@ -129,8 +119,7 @@ async def test_check_feature_access_free_user(session, test_user, free_tier_conf
 
     tier_service = TierService(session)
     has_access = await tier_service.check_feature_access(
-        user_id=test_user.id,
-        feature="can_publish_publicly"
+        user_id=test_user.id, feature="can_publish_publicly"
     )
 
     assert has_access is False

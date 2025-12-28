@@ -20,9 +20,7 @@ class TestExpirationServiceInit:
         """Test service initialization creates NotificationService."""
         mock_session = AsyncMock()
 
-        with patch(
-            "app.services.expiration_service.NotificationService"
-        ) as MockNotification:
+        with patch("app.services.expiration_service.NotificationService") as MockNotification:
             service = ExpirationService(mock_session)
 
             assert service.db == mock_session
@@ -131,9 +129,7 @@ class TestProcessExpirations:
 
         service._get_expired_records = AsyncMock(return_value=[mock_record])
 
-        with patch(
-            "app.services.expiration_service.UsageRecord"
-        ) as MockUsageRecord:
+        with patch("app.services.expiration_service.UsageRecord") as MockUsageRecord:
             await service.process_expirations()
 
             # Verify expiration record created with negative minutes
@@ -253,9 +249,7 @@ class TestSendExpirationWarnings:
             if call_count == 2:
                 raise Exception("Notification failed")
 
-        service.notification_service.send_expiration_warning = AsyncMock(
-            side_effect=side_effect
-        )
+        service.notification_service.send_expiration_warning = AsyncMock(side_effect=side_effect)
 
         result = await service.send_expiration_warnings()
 
@@ -272,7 +266,7 @@ class TestSendExpirationWarnings:
 
         service._get_expiring_records = AsyncMock(
             return_value=[
-                (5, 30, later),    # Later expiration first in list
+                (5, 30, later),  # Later expiration first in list
                 (5, 20, earlier),  # Earlier expiration second
             ]
         )
@@ -378,9 +372,7 @@ class TestExpirationRecordDescription:
             return ExpirationService(mock_session)
 
     @pytest.mark.asyncio
-    async def test_expiration_description_contains_record_type(
-        self, service, mock_session
-    ):
+    async def test_expiration_description_contains_record_type(self, service, mock_session):
         """Test expiration record description contains original record type."""
         mock_record = MagicMock(spec=UsageRecord)
         mock_record.usage_record_id = 1

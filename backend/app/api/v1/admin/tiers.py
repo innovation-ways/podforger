@@ -32,8 +32,8 @@ async def grant_pro_access(
     user_id: int,
     request: GrantProRequest,
     current_user: User = Depends(require_admin),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> GrantProResponse:
     """
     Grant free Pro access to a user for a limited time.
 
@@ -74,10 +74,7 @@ async def grant_pro_access(
     target_user = result.scalar_one_or_none()
 
     if not target_user:
-        raise HTTPException(
-            status_code=404,
-            detail=f"User {user_id} not found"
-        )
+        raise HTTPException(status_code=404, detail=f"User {user_id} not found")
 
     # Get or create Pro plan
     stmt = select(SubscriptionPlan).where(SubscriptionPlan.name == "pro")
@@ -85,10 +82,7 @@ async def grant_pro_access(
     pro_plan = result.scalar_one_or_none()
 
     if not pro_plan:
-        raise HTTPException(
-            status_code=500,
-            detail="Pro plan not found in database"
-        )
+        raise HTTPException(status_code=500, detail="Pro plan not found in database")
 
     # Check if user already has subscription
     stmt = select(Subscription).where(Subscription.user_id == target_user.id)
@@ -119,7 +113,7 @@ async def grant_pro_access(
             status="active",
             current_period_start=now,
             current_period_end=granted_until,
-            cancel_at_period_end=False
+            cancel_at_period_end=False,
         )
         db.add(new_subscription)
         await db.flush()  # Flush to get the auto-generated subscription_id
@@ -140,7 +134,7 @@ async def grant_pro_access(
         user_id=target_user.id,
         tier="pro",
         granted_until=granted_until,
-        reason=request.reason
+        reason=request.reason,
     )
 
 
@@ -149,8 +143,8 @@ async def extend_subscription(
     user_id: int,
     request: ExtendSubscriptionRequest,
     current_user: User = Depends(require_admin),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> ExtendSubscriptionResponse:
     """
     Extend existing subscription period.
 
@@ -181,25 +175,22 @@ async def extend_subscription(
     ```
     """
     # Get user's subscription
-    stmt = (
-        select(Subscription)
-        .where(
-            Subscription.user_id == user_id,
-            Subscription.status == "active"
-        )
+    stmt = select(Subscription).where(
+        Subscription.user_id == user_id, Subscription.status == "active"
     )
     result = await db.execute(stmt)
     subscription = result.scalar_one_or_none()
 
     if not subscription:
         raise HTTPException(
-            status_code=404,
-            detail=f"No active subscription found for user {user_id}"
+            status_code=404, detail=f"No active subscription found for user {user_id}"
         )
 
     # Extend subscription period
     extension_days = request.extend_months * 30
-    subscription.current_period_end = subscription.current_period_end + timedelta(days=extension_days)
+    subscription.current_period_end = subscription.current_period_end + timedelta(
+        days=extension_days
+    )
 
     await db.commit()
 
@@ -214,5 +205,5 @@ async def extend_subscription(
     return ExtendSubscriptionResponse(
         subscription_id=subscription.subscription_id,
         new_period_end=subscription.current_period_end,
-        extended_months=request.extend_months
+        extended_months=request.extend_months,
     )

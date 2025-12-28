@@ -120,11 +120,7 @@ class TestGrantMonthlyQuotaTask:
         with patch("app.tasks.subscription_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.subscription_tasks._process_monthly_grants") as mock_process:
-                mock_process.return_value = {
-                    "processed": 0,
-                    "granted": 0,
-                    "skipped": 0
-                }
+                mock_process.return_value = {"processed": 0, "granted": 0, "skipped": 0}
 
                 await grant_monthly_quota_task({})
 
@@ -139,11 +135,7 @@ class TestGrantMonthlyQuotaTask:
         with patch("app.tasks.subscription_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.subscription_tasks._process_monthly_grants") as mock_process:
-                mock_process.return_value = {
-                    "processed": 0,
-                    "granted": 0,
-                    "skipped": 0
-                }
+                mock_process.return_value = {"processed": 0, "granted": 0, "skipped": 0}
 
                 # Should not raise
                 await grant_monthly_quota_task({})

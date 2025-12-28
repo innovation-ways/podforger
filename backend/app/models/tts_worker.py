@@ -6,6 +6,7 @@ Enables distributed worker management and stuck worker detection.
 """
 
 from datetime import datetime
+from typing import cast
 
 from sqlalchemy import (
     CheckConstraint,
@@ -133,7 +134,7 @@ class TTSWorker(Base):
             return False
 
         heartbeat_threshold = datetime.utcnow() - timedelta(minutes=2)
-        return self.last_heartbeat >= heartbeat_threshold
+        return cast(bool, self.last_heartbeat >= heartbeat_threshold)
 
     @property
     def gpu_utilization_percent(self) -> float | None:
@@ -144,13 +145,13 @@ class TTSWorker(Base):
             GPU utilization as percentage (0-100), or None if not available
         """
         if self.gpu_memory_total_mb and self.gpu_memory_total_mb > 0:
-            return (self.gpu_memory_used_mb / self.gpu_memory_total_mb) * 100
+            return float(self.gpu_memory_used_mb / self.gpu_memory_total_mb) * 100
         return None
 
     @property
     def total_jobs_processed(self) -> int:
         """Get total number of jobs processed (completed + failed)"""
-        return self.jobs_completed + self.jobs_failed
+        return int(self.jobs_completed + self.jobs_failed)
 
     @property
     def success_rate_percent(self) -> float | None:
@@ -163,4 +164,4 @@ class TTSWorker(Base):
         total = self.total_jobs_processed
         if total == 0:
             return None
-        return (self.jobs_completed / total) * 100
+        return float(self.jobs_completed / total) * 100

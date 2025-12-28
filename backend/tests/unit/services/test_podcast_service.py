@@ -22,6 +22,7 @@ from app.models.caster import Caster
 # Test Data Factories
 # ============================================================================
 
+
 def create_mock_podcast(**kwargs):
     """Create mock Podcast object with defaults."""
     defaults = {
@@ -87,6 +88,7 @@ def create_mock_caster(**kwargs):
 # Test Class: Podcast Creation
 # ============================================================================
 
+
 class TestPodcastCreation:
     """Test podcast creation with validation and ownership."""
 
@@ -107,10 +109,7 @@ class TestPodcastCreation:
         mock_db_session.flush.side_effect = mock_flush
 
         # Act
-        podcast = await service.create_podcast(
-            user_id=1,
-            title="Tech News Daily"
-        )
+        podcast = await service.create_podcast(user_id=1, title="Tech News Daily")
 
         # Assert
         assert podcast is not None
@@ -155,7 +154,7 @@ class TestPodcastCreation:
             target_duration_minutes=30,
             topic_focus="Technology, AI, startups",
             eligible_host_casters=[10],
-            eligible_guest_casters=[10]
+            eligible_guest_casters=[10],
         )
 
         # Assert
@@ -175,11 +174,7 @@ class TestPodcastCreation:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid language code"):
-            await service.create_podcast(
-                user_id=1,
-                title="Podcast",
-                language_code="invalid_lang"
-            )
+            await service.create_podcast(user_id=1, title="Podcast", language_code="invalid_lang")
 
         # Verify no database operations
         mock_db_session.add.assert_not_called()
@@ -193,11 +188,7 @@ class TestPodcastCreation:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Duration must be between"):
-            await service.create_podcast(
-                user_id=1,
-                title="Podcast",
-                target_duration_minutes=3
-            )
+            await service.create_podcast(user_id=1, title="Podcast", target_duration_minutes=3)
 
     @pytest.mark.asyncio
     async def test_create_podcast_duration_too_long(self, mock_db_session):
@@ -207,11 +198,7 @@ class TestPodcastCreation:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Duration must be between"):
-            await service.create_podcast(
-                user_id=1,
-                title="Podcast",
-                target_duration_minutes=200
-            )
+            await service.create_podcast(user_id=1, title="Podcast", target_duration_minutes=200)
 
     @pytest.mark.asyncio
     async def test_create_podcast_nonexistent_caster(self, mock_db_session):
@@ -226,11 +213,7 @@ class TestPodcastCreation:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster.*not found"):
-            await service.create_podcast(
-                user_id=1,
-                title="Podcast",
-                eligible_host_casters=[99999]
-            )
+            await service.create_podcast(user_id=1, title="Podcast", eligible_host_casters=[99999])
 
     @pytest.mark.asyncio
     async def test_create_podcast_inactive_caster(self, mock_db_session):
@@ -245,11 +228,7 @@ class TestPodcastCreation:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster.*not found or inactive"):
-            await service.create_podcast(
-                user_id=1,
-                title="Podcast",
-                eligible_host_casters=[10]
-            )
+            await service.create_podcast(user_id=1, title="Podcast", eligible_host_casters=[10])
 
     @pytest.mark.asyncio
     async def test_create_podcast_creates_ownership_entry(self, mock_db_session):
@@ -283,6 +262,7 @@ class TestPodcastCreation:
 # ============================================================================
 # Test Class: Podcast Retrieval
 # ============================================================================
+
 
 class TestPodcastRetrieval:
     """Test podcast retrieval operations."""
@@ -336,8 +316,7 @@ class TestPodcastRetrieval:
         # Mock podcasts query
         podcasts_result = MagicMock()
         mock_podcasts = [
-            create_mock_podcast(podcast_id=i, title=f"Podcast {i}")
-            for i in range(1, 4)
+            create_mock_podcast(podcast_id=i, title=f"Podcast {i}") for i in range(1, 4)
         ]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
@@ -475,10 +454,7 @@ class TestPodcastRetrieval:
 
         # Mock podcasts query
         podcasts_result = MagicMock()
-        mock_podcasts = [
-            create_mock_podcast(podcast_id=i, is_active=True)
-            for i in range(1, 4)
-        ]
+        mock_podcasts = [create_mock_podcast(podcast_id=i, is_active=True) for i in range(1, 4)]
         podcasts_result.scalars.return_value.all.return_value = mock_podcasts
 
         # Mock episode stats queries (completed count + public count + last date for each podcast)
@@ -513,6 +489,7 @@ class TestPodcastRetrieval:
 # Test Class: Access Control
 # ============================================================================
 
+
 class TestAccessControl:
     """Test user access control and role hierarchy."""
 
@@ -528,11 +505,7 @@ class TestAccessControl:
         mock_db_session.execute.return_value = mock_result
 
         # Act
-        has_access = await service.check_user_access(
-            user_id=1,
-            podcast_id=1,
-            required_role="owner"
-        )
+        has_access = await service.check_user_access(user_id=1, podcast_id=1, required_role="owner")
 
         # Assert
         assert has_access is True
@@ -560,9 +533,7 @@ class TestAccessControl:
         )
 
         # Act - should NOT have owner access
-        has_owner = await service.check_user_access(
-            user_id=1, podcast_id=1, required_role="owner"
-        )
+        has_owner = await service.check_user_access(user_id=1, podcast_id=1, required_role="owner")
 
         # Assert
         assert has_viewer is True
@@ -624,6 +595,7 @@ class TestAccessControl:
 # Test Class: Podcast Update
 # ============================================================================
 
+
 class TestPodcastUpdate:
     """Test podcast update operations with validation."""
 
@@ -661,7 +633,7 @@ class TestPodcastUpdate:
             podcast_id=1,
             title="Updated Title",
             description="Updated Description",
-            target_duration_minutes=30
+            target_duration_minutes=30,
         )
 
         # Assert
@@ -737,15 +709,13 @@ class TestPodcastUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster.*not found"):
-            await service.update_podcast(
-                podcast_id=1,
-                eligible_host_casters=[99999]
-            )
+            await service.update_podcast(podcast_id=1, eligible_host_casters=[99999])
 
 
 # ============================================================================
 # Test Class: Podcast Deletion
 # ============================================================================
+
 
 class TestPodcastDeletion:
     """Test podcast deletion (soft delete)."""
@@ -787,6 +757,7 @@ class TestPodcastDeletion:
 # Test Class: Collaboration Management
 # ============================================================================
 
+
 class TestCollaboration:
     """Test user collaboration features (add/remove users)."""
 
@@ -802,11 +773,7 @@ class TestCollaboration:
         mock_db_session.execute.return_value = check_result
 
         # Act
-        user_podcast = await service.add_user_to_podcast(
-            podcast_id=1,
-            user_id=2,
-            role="viewer"
-        )
+        user_podcast = await service.add_user_to_podcast(podcast_id=1, user_id=2, role="viewer")
 
         # Assert
         mock_db_session.add.assert_called_once()
@@ -823,11 +790,7 @@ class TestCollaboration:
         mock_db_session.execute.return_value = check_result
 
         # Act
-        await service.add_user_to_podcast(
-            podcast_id=1,
-            user_id=2,
-            role="editor"
-        )
+        await service.add_user_to_podcast(podcast_id=1, user_id=2, role="editor")
 
         # Assert
         mock_db_session.add.assert_called_once()
@@ -840,11 +803,7 @@ class TestCollaboration:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role"):
-            await service.add_user_to_podcast(
-                podcast_id=1,
-                user_id=2,
-                role="invalid_role"
-            )
+            await service.add_user_to_podcast(podcast_id=1, user_id=2, role="invalid_role")
 
         mock_db_session.add.assert_not_called()
 
@@ -861,11 +820,7 @@ class TestCollaboration:
 
         # Act & Assert
         with pytest.raises(ValueError, match="already has role"):
-            await service.add_user_to_podcast(
-                podcast_id=1,
-                user_id=2,
-                role="editor"
-            )
+            await service.add_user_to_podcast(podcast_id=1, user_id=2, role="editor")
 
     @pytest.mark.asyncio
     async def test_remove_user_from_podcast_success(self, mock_db_session):
@@ -930,6 +885,7 @@ class TestCollaboration:
 # Test Class: Statistics
 # ============================================================================
 
+
 class TestStatistics:
     """Test podcast statistics retrieval."""
 
@@ -951,11 +907,7 @@ class TestStatistics:
         duration_result = MagicMock()
         duration_result.scalar.return_value = 9000
 
-        mock_db_session.execute.side_effect = [
-            count_result,
-            date_result,
-            duration_result
-        ]
+        mock_db_session.execute.side_effect = [count_result, date_result, duration_result]
 
         # Act
         stats = await service.get_podcast_stats(podcast_id=1)
@@ -983,11 +935,7 @@ class TestStatistics:
         duration_result = MagicMock()
         duration_result.scalar.return_value = 0
 
-        mock_db_session.execute.side_effect = [
-            count_result,
-            date_result,
-            duration_result
-        ]
+        mock_db_session.execute.side_effect = [count_result, date_result, duration_result]
 
         # Act
         stats = await service.get_podcast_stats(podcast_id=1)
@@ -1036,6 +984,7 @@ class TestStatistics:
 # Test Class: F058 Features
 # ============================================================================
 
+
 class TestF058Features:
     """Test F058 enhanced features (cover image, publication schedule, etc.)."""
 
@@ -1052,9 +1001,7 @@ class TestF058Features:
 
         # Act
         await service.update_podcast(
-            podcast_id=1,
-            episode_frequency="daily",
-            publication_schedule={"time_of_day": "09:00"}
+            podcast_id=1, episode_frequency="daily", publication_schedule={"time_of_day": "09:00"}
         )
 
         # Assert
@@ -1075,9 +1022,7 @@ class TestF058Features:
         # Act & Assert
         with pytest.raises(ValueError, match="time_of_day"):
             await service.update_podcast(
-                podcast_id=1,
-                episode_frequency="daily",
-                publication_schedule={}
+                podcast_id=1, episode_frequency="daily", publication_schedule={}
             )
 
     @pytest.mark.asyncio
@@ -1095,7 +1040,7 @@ class TestF058Features:
         await service.update_podcast(
             podcast_id=1,
             episode_frequency="weekly",
-            publication_schedule={"day_of_week": "monday", "time_of_day": "09:00"}
+            publication_schedule={"day_of_week": "monday", "time_of_day": "09:00"},
         )
 
         # Assert
@@ -1118,7 +1063,7 @@ class TestF058Features:
             await service.update_podcast(
                 podcast_id=1,
                 episode_frequency="weekly",
-                publication_schedule={"time_of_day": "09:00"}  # Missing day_of_week
+                publication_schedule={"time_of_day": "09:00"},  # Missing day_of_week
             )
 
     @pytest.mark.asyncio
@@ -1136,7 +1081,7 @@ class TestF058Features:
         with pytest.raises(ValueError, match="Maximum.*content areas"):
             await service.update_podcast(
                 podcast_id=1,
-                content_area_ids=[1, 2, 3, 4, 5, 6]  # 6 areas (exceeds limit)
+                content_area_ids=[1, 2, 3, 4, 5, 6],  # 6 areas (exceeds limit)
             )
 
     @pytest.mark.asyncio
@@ -1167,9 +1112,7 @@ class TestF058Features:
 
         mock_image_bytes = b"fake_image_data"
         mock_podcast = create_mock_podcast(
-            podcast_id=1,
-            cover_image=mock_image_bytes,
-            cover_image_content_type="image/jpeg"
+            podcast_id=1, cover_image=mock_image_bytes, cover_image_content_type="image/jpeg"
         )
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_podcast

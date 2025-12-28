@@ -187,7 +187,7 @@ class TestExecuteNextTask:
         mock_task.task_payload = {"key": "value"}
         executor.queue_service.dequeue.return_value = mock_task
 
-        with patch.object(executor, '_execute_task', new_callable=AsyncMock) as mock_exec:
+        with patch.object(executor, "_execute_task", new_callable=AsyncMock) as mock_exec:
             await executor.execute_next_task()
             # Allow async task to be created
             await asyncio.sleep(0.01)

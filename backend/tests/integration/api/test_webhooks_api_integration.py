@@ -15,7 +15,14 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.billing import StripeWebhookEvent, Subscription, SubscriptionPlan, Invoice, UsageRecord, TierConfiguration
+from app.models.billing import (
+    StripeWebhookEvent,
+    Subscription,
+    SubscriptionPlan,
+    Invoice,
+    UsageRecord,
+    TierConfiguration,
+)
 from app.models.user import User
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
@@ -40,9 +47,7 @@ async def get_or_create_tier(session, tier_name: str, **kwargs) -> TierConfigura
 class TestBrevoWebhookEndpoint:
     """Tests for Brevo webhook endpoint."""
 
-    async def test_brevo_webhook_success(
-        self, async_client: AsyncClient, session: AsyncSession
-    ):
+    async def test_brevo_webhook_success(self, async_client: AsyncClient, session: AsyncSession):
         """Test successful Brevo webhook processing."""
         webhook_data = {
             "event": "delivered",
@@ -58,9 +63,7 @@ class TestBrevoWebhookEndpoint:
         # Brevo webhooks always return 200 to prevent retries
         assert response.status_code == 200
 
-    async def test_brevo_webhook_bounce_event(
-        self, async_client: AsyncClient
-    ):
+    async def test_brevo_webhook_bounce_event(self, async_client: AsyncClient):
         """Test handling bounce event from Brevo."""
         webhook_data = {
             "event": "hard_bounce",
@@ -75,9 +78,7 @@ class TestBrevoWebhookEndpoint:
 
         assert response.status_code == 200
 
-    async def test_brevo_webhook_opened_event(
-        self, async_client: AsyncClient
-    ):
+    async def test_brevo_webhook_opened_event(self, async_client: AsyncClient):
         """Test handling opened event from Brevo."""
         webhook_data = {
             "event": "opened",
@@ -92,9 +93,7 @@ class TestBrevoWebhookEndpoint:
 
         assert response.status_code == 200
 
-    async def test_brevo_webhook_invalid_json(
-        self, async_client: AsyncClient
-    ):
+    async def test_brevo_webhook_invalid_json(self, async_client: AsyncClient):
         """Test handling invalid JSON in Brevo webhook."""
         response = await async_client.post(
             "/api/v1/webhooks/brevo",
@@ -131,6 +130,7 @@ class TestStripeWebhookEndpoint:
     def mock_stripe_signature_invalid(self):
         """Mock invalid Stripe signature."""
         import stripe
+
         with patch("app.services.stripe_service.StripeService.verify_webhook_signature") as mock:
             mock.side_effect = stripe.error.SignatureVerificationError(
                 "Invalid signature", sig_header="test"
@@ -144,9 +144,7 @@ class TestStripeWebhookEndpoint:
             mock.return_value = None
             yield mock
 
-    async def test_stripe_webhook_missing_signature(
-        self, async_client: AsyncClient
-    ):
+    async def test_stripe_webhook_missing_signature(self, async_client: AsyncClient):
         """Test Stripe webhook without signature header."""
         payload = json.dumps({"type": "test"})
 
@@ -230,9 +228,7 @@ class TestStripeWebhookEndpoint:
 class TestWebhookEventListEndpoint:
     """Tests for webhook event listing endpoint (admin only)."""
 
-    async def test_list_events_requires_admin(
-        self, async_client: AsyncClient
-    ):
+    async def test_list_events_requires_admin(self, async_client: AsyncClient):
         """Test that listing events requires admin authentication."""
         response = await async_client.get("/api/v1/webhooks/stripe/events")
 
@@ -433,7 +429,9 @@ class TestSubscriptionRenewalWebhook:
         return tier_config
 
     @pytest.fixture
-    async def test_subscription_plan(self, session: AsyncSession, test_tier_configuration: TierConfiguration):
+    async def test_subscription_plan(
+        self, session: AsyncSession, test_tier_configuration: TierConfiguration
+    ):
         """Create a Pro subscription plan."""
         plan = SubscriptionPlan(
             name="Pro Monthly Test",

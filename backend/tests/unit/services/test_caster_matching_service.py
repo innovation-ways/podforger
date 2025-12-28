@@ -285,9 +285,7 @@ class TestCasterMatchingService:
         assert host_score > guest_score
 
     @pytest.mark.asyncio
-    async def test_score_caster_for_technical_topic_prefers_analytical(
-        self, service, mock_topic
-    ):
+    async def test_score_caster_for_technical_topic_prefers_analytical(self, service, mock_topic):
         """Test _score_caster_for_segment prefers analytical casters for technical topics."""
         # Arrange
         analytical_caster = MagicMock(spec=Caster)
@@ -368,9 +366,7 @@ class TestCasterMatchingService:
         topic.topic_title = "Technical Architecture for Business Strategy"
 
         # Act
-        score = await service._score_caster_for_segment(
-            super_caster, SegmentType.INTRO, topic
-        )
+        score = await service._score_caster_for_segment(super_caster, SegmentType.INTRO, topic)
 
         # Assert - score should not exceed 1.0
         assert score <= 1.0
@@ -476,9 +472,7 @@ class TestCasterMatchingService:
         assert result is True
 
     @pytest.mark.asyncio
-    async def test_match_casters_limits_to_three_for_content(
-        self, service, mock_session
-    ):
+    async def test_match_casters_limits_to_three_for_content(self, service, mock_session):
         """Test match_casters_to_segment limits to 3 casters for content segments."""
         # Arrange - create 5 casters
         casters = []

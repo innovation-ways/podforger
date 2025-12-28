@@ -47,13 +47,13 @@ from app.services.caster_reference_service import (
     get_casters_by_content_areas,
     validate_casters_exist,
 )
-from app.services.config_service import get_default_tts_provider
 from app.services.caster_reference_service import (
     get_caster_avatar as get_caster_avatar_bytes,
 )
 from app.services.caster_reference_service import (
     get_caster_voice_sample as get_caster_voice_sample_bytes,
 )
+from app.services.config_service import get_default_tts_provider
 from app.services.cover_image_service import (
     decode_base64_image,
     encode_image_to_base64,
@@ -73,15 +73,16 @@ _prompt_validator = PromptInjectionValidator()
 
 # ========== Cover Image Endpoints ==========
 
+
 @router.post("/upload-cover", response_model=CoverImageUploadResponse)
 async def upload_cover_image(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> CoverImageUploadResponse:
     """Upload and validate cover image, return base64 data URL for preview"""
     contents = await file.read()
-    content_type = file.content_type
+    content_type = file.content_type or "application/octet-stream"
 
     # Validate
     await validate_cover_image(db, contents, content_type)
@@ -89,19 +90,11 @@ async def upload_cover_image(
     # Encode to base64 for preview
     data_url = encode_image_to_base64(contents, content_type)
 
-    return CoverImageUploadResponse(
-        url=data_url,
-        contentType=content_type,
-        sizeBytes=len(contents)
-    )
+    return CoverImageUploadResponse(url=data_url, contentType=content_type, sizeBytes=len(contents))
 
 
 @router.get("/{podcast_id}/cover")
-async def get_podcast_cover(
-    podcast_id: int,
-    request: Request,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_podcast_cover(podcast_id: int, request: Request, db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     """
     Stream podcast cover image.
 
@@ -120,10 +113,7 @@ async def get_podcast_cover(
     current_user = await get_optional_current_user(request, db)
 
     result = await db.execute(
-        select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
-        )
+        select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
     )
     podcast = result.scalar_one_or_none()
 
@@ -138,7 +128,7 @@ async def get_podcast_cover(
             return StreamingResponse(
                 BytesIO(image_bytes),
                 media_type=content_type,
-                headers={"Cache-Control": "public, max-age=604800"}
+                headers={"Cache-Control": "public, max-age=604800"},
             )
 
     if not podcast.cover_image:
@@ -147,7 +137,7 @@ async def get_podcast_cover(
         return StreamingResponse(
             BytesIO(image_bytes),
             media_type=content_type,
-            headers={"Cache-Control": "public, max-age=604800"}
+            headers={"Cache-Control": "public, max-age=604800"},
         )
 
     return StreamingResponse(
@@ -155,31 +145,32 @@ async def get_podcast_cover(
         media_type=podcast.cover_image_content_type or "image/jpeg",
         headers={
             "Cache-Control": "public, max-age=86400",
-            "Content-Length": str(len(podcast.cover_image))
-        }
+            "Content-Length": str(len(podcast.cover_image)),
+        },
     )
 
 
 @router.get("/placeholder-cover")
-async def get_placeholder_cover():
+async def get_placeholder_cover() -> StreamingResponse:
     """Return default PodForger logo as placeholder cover image"""
     image_bytes, content_type = get_default_podcast_logo()
 
     return StreamingResponse(
         BytesIO(image_bytes),
         media_type=content_type,
-        headers={"Cache-Control": "public, max-age=604800"}
+        headers={"Cache-Control": "public, max-age=604800"},
     )
 
 
 # ========== Podcast CRUD Endpoints ==========
 
+
 @router.post("", response_model=PodcastResponse, status_code=status.HTTP_201_CREATED)
 async def create_podcast(
     request: PodcastCreateRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> PodcastResponse:
     """Create new podcast from wizard data"""
     # F095: Validate descriptionLlm for prompt injection
     if request.descriptionLlm:
@@ -189,7 +180,7 @@ async def create_podcast(
         if not is_safe:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Generation instructions contain potentially harmful patterns"
+                detail="Generation instructions contain potentially harmful patterns",
             )
 
     # Validate casters exist
@@ -201,10 +192,7 @@ async def create_podcast(
     result = await db.execute(
         select(func.count())
         .select_from(ContentArea)
-        .where(
-            ContentArea.content_area_id.in_(request.contentAreaIds),
-            ContentArea.is_active == True
-        )
+        .where(ContentArea.content_area_id.in_(request.contentAreaIds), ContentArea.is_active)
     )
     if result.scalar() != len(request.contentAreaIds):
         raise HTTPException(404, "One or more content areas not found")
@@ -231,13 +219,15 @@ async def create_podcast(
         target_duration_minutes=request.targetDurationMinutes,
         segment_mix=request.segmentMix.model_dump(),
         episode_frequency=request.episodeFrequency,
-        publication_schedule=request.publicationSchedule.model_dump() if request.publicationSchedule else None,
+        publication_schedule=request.publicationSchedule.model_dump()
+        if request.publicationSchedule
+        else None,
         eligible_host_casters=[request.hostCasterId],
         eligible_guest_casters=request.guestCasterIds,
         tts_provider=default_tts_provider,
-        status='active',
+        status="active",
         is_public=False,
-        is_active=True
+        is_active=True,
     )
     db.add(podcast)
     await db.flush()
@@ -249,18 +239,14 @@ async def create_podcast(
 
     # Link content areas
     for content_area_id in request.contentAreaIds:
-        link = PodcastContentArea(
-            podcast_id=podcast.podcast_id,
-            content_area_id=content_area_id
-        )
+        link = PodcastContentArea(podcast_id=podcast.podcast_id, content_area_id=content_area_id)
         db.add(link)
 
     # Grant creator owner role
     from app.models.associations import UserPodcast
+
     user_podcast = UserPodcast(
-        user_id=current_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role='owner'
+        user_id=current_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     db.add(user_podcast)
 
@@ -268,12 +254,12 @@ async def create_podcast(
     await db.refresh(podcast)
 
     # Create episode schedules if not manual (Phase 4)
-    if request.episodeFrequency != 'manual' and request.publicationSchedule:
+    if request.episodeFrequency != "manual" and request.publicationSchedule:
         scheduling_service = EpisodeSchedulingService(db)
         schedule_ids = await scheduling_service.create_episode_schedules(
             podcast_id=podcast.podcast_id,
             episode_frequency=request.episodeFrequency,
-            publication_schedule=request.publicationSchedule.model_dump()
+            publication_schedule=request.publicationSchedule.model_dump(),
         )
         # Note: Using print for logging since logger not imported
         # In production, import structlog.get_logger
@@ -289,16 +275,15 @@ async def list_podcasts(
     status: str | None = Query(None, pattern="^(active|archived)$"),
     isPublic: bool | None = None,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> PodcastListResponse:
     """List podcasts for current user with pagination"""
     # Use user_podcasts association table to find podcasts owned by the user
     # Never return deleted podcasts
-    query = select(Podcast).join(
-        UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
-    ).where(
-        UserPodcast.user_id == current_user.user_id,
-        Podcast.status != 'deleted'
+    query = (
+        select(Podcast)
+        .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
+        .where(UserPodcast.user_id == current_user.user_id, Podcast.status != "deleted")
     )
 
     if status:
@@ -312,7 +297,12 @@ async def list_podcasts(
 
     # Paginate with eager loading to prevent N+1 queries
     offset = (page - 1) * pageSize
-    query = query.options(selectinload(Podcast.content_areas)).offset(offset).limit(pageSize).order_by(Podcast.created_date.desc())
+    query = (
+        query.options(selectinload(Podcast.content_areas))
+        .offset(offset)
+        .limit(pageSize)
+        .order_by(Podcast.created_date.desc())
+    )
 
     result = await db.execute(query)
     podcasts = result.scalars().all()
@@ -324,21 +314,21 @@ async def list_podcasts(
         totalCount=total_count,
         page=page,
         pageSize=pageSize,
-        totalPages=(total_count + pageSize - 1) // pageSize
+        totalPages=(total_count + pageSize - 1) // pageSize,
     )
 
 
 # ========== Content Area Endpoints ==========
 
+
 @router.get("/content-areas", response_model=list[ContentAreaResponse])
 async def list_content_areas(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> list[ContentAreaResponse]:
     """List all active content areas"""
     result = await db.execute(
         select(ContentArea)
-        .where(ContentArea.is_active == True)
+        .where(ContentArea.is_active)
         .order_by(ContentArea.display_order, ContentArea.name)
     )
     content_areas = result.scalars().all()
@@ -348,11 +338,11 @@ async def list_content_areas(
 
 # ========== Caster Reference Endpoints ==========
 
+
 @router.get("/casters/references", response_model=list[CasterReferenceResponse])
 async def list_caster_references(
-    contentAreaSlugs: list[str] | None = Query(None),
-    db: AsyncSession = Depends(get_db)
-):
+    contentAreaSlugs: list[str] | None = Query(None), db: AsyncSession = Depends(get_db)
+) -> list[CasterReferenceResponse]:
     """List caster references, optionally filtered by content areas (PUBLIC endpoint)"""
     if contentAreaSlugs:
         casters = await get_casters_by_content_areas(db, contentAreaSlugs)
@@ -364,49 +354,44 @@ async def list_caster_references(
 
 
 @router.get("/casters/references/{caster_ref_id}/avatar")
-async def get_caster_avatar(
-    caster_ref_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_caster_avatar(caster_ref_id: int, db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     """Stream caster avatar image (PUBLIC endpoint)"""
     try:
         avatar_bytes, content_type = await get_caster_avatar_bytes(db, caster_ref_id)
     except ValueError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, str(e)) from e
 
     return StreamingResponse(
         BytesIO(avatar_bytes),
         media_type=content_type,
-        headers={"Cache-Control": "public, max-age=86400"}
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 
 @router.get("/casters/references/{caster_ref_id}/voice-sample")
-async def get_caster_voice_sample(
-    caster_ref_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_caster_voice_sample(caster_ref_id: int, db: AsyncSession = Depends(get_db)) -> StreamingResponse:
     """Stream caster voice sample audio (PUBLIC endpoint)"""
     try:
         sample_bytes, content_type = await get_caster_voice_sample_bytes(db, caster_ref_id)
     except ValueError as e:
-        raise HTTPException(404, str(e))
+        raise HTTPException(404, str(e)) from e
 
     return StreamingResponse(
         BytesIO(sample_bytes),
         media_type=content_type,
-        headers={"Cache-Control": "public, max-age=86400"}
+        headers={"Cache-Control": "public, max-age=86400"},
     )
 
 
 # ========== Podcast Detail & Update Endpoints ==========
 
+
 @router.get("/{podcast_id}", response_model=PodcastResponse)
 async def get_podcast(
     podcast_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> PodcastResponse:
     """Get podcast details by ID"""
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
     return await build_podcast_response(db, podcast)
@@ -417,8 +402,8 @@ async def update_podcast(
     podcast_id: int,
     request: PodcastUpdateRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> PodcastResponse:
     """Partial update of podcast"""
     # F095: Validate descriptionLlm for prompt injection if provided
     if request.descriptionLlm is not None and request.descriptionLlm != "":
@@ -428,7 +413,7 @@ async def update_podcast(
         if not is_safe:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail="Generation instructions contain potentially harmful patterns"
+                detail="Generation instructions contain potentially harmful patterns",
             )
 
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
@@ -436,9 +421,7 @@ async def update_podcast(
     # Check if podcast is read-only (F048: downgraded user)
     if podcast.read_only:
         logger.warning(
-            "podcast_readonly_update_blocked",
-            podcast_id=podcast_id,
-            user_id=current_user.user_id
+            "podcast_readonly_update_blocked", podcast_id=podcast_id, user_id=current_user.user_id
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -446,8 +429,8 @@ async def update_podcast(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
                 "podcast_id": podcast_id,
-                "upgradeRequired": True
-            }
+                "upgradeRequired": True,
+            },
         )
 
     # Update fields if provided
@@ -456,7 +439,7 @@ async def update_podcast(
     if request.description is not None:
         podcast.description = request.description
     # F095: Update description_llm if explicitly provided (check model_fields_set to allow clearing with None)
-    if 'descriptionLlm' in request.model_fields_set:
+    if "descriptionLlm" in request.model_fields_set:
         podcast.description_llm = request.descriptionLlm
     if request.language is not None:
         podcast.language_code = request.language
@@ -482,8 +465,7 @@ async def update_podcast(
     if request.hostCasterId is not None:
         # Look up the caster by caster_ref_id for this podcast
         host_caster_query = select(Caster).where(
-            Caster.caster_ref_id == request.hostCasterId,
-            Caster.podcast_id == podcast.podcast_id
+            Caster.caster_ref_id == request.hostCasterId, Caster.podcast_id == podcast.podcast_id
         )
         host_result = await db.execute(host_caster_query)
         host_caster = host_result.scalars().first()
@@ -494,8 +476,7 @@ async def update_podcast(
             # Caster with this ref_id doesn't exist for this podcast yet
             # Check if the ref_id itself is a valid caster_id (backward compatibility)
             existing_caster_query = select(Caster).where(
-                Caster.caster_id == request.hostCasterId,
-                Caster.podcast_id == podcast.podcast_id
+                Caster.caster_id == request.hostCasterId, Caster.podcast_id == podcast.podcast_id
             )
             existing_result = await db.execute(existing_caster_query)
             existing_caster = existing_result.scalars().first()
@@ -504,8 +485,7 @@ async def update_podcast(
             else:
                 # Check if this is a valid caster_ref_id and create a new caster
                 ref_query = select(CasterRef).where(
-                    CasterRef.caster_ref_id == request.hostCasterId,
-                    CasterRef.is_active == True
+                    CasterRef.caster_ref_id == request.hostCasterId, CasterRef.is_active
                 )
                 ref_result = await db.execute(ref_query)
                 caster_ref = ref_result.scalars().first()
@@ -531,7 +511,7 @@ async def update_podcast(
                     # Invalid caster ID - raise error instead of silently clearing
                     raise HTTPException(
                         status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                        detail=f"Caster reference {request.hostCasterId} not found or inactive"
+                        detail=f"Caster reference {request.hostCasterId} not found or inactive",
                     )
 
     if request.guestCasterIds is not None:
@@ -539,8 +519,7 @@ async def update_podcast(
         for ref_id in request.guestCasterIds:
             # Look up the caster by caster_ref_id for this podcast
             guest_caster_query = select(Caster).where(
-                Caster.caster_ref_id == ref_id,
-                Caster.podcast_id == podcast.podcast_id
+                Caster.caster_ref_id == ref_id, Caster.podcast_id == podcast.podcast_id
             )
             guest_result = await db.execute(guest_caster_query)
             guest_caster = guest_result.scalars().first()
@@ -550,8 +529,7 @@ async def update_podcast(
             else:
                 # Check if ref_id is actually a caster_id (backward compatibility)
                 existing_guest_query = select(Caster).where(
-                    Caster.caster_id == ref_id,
-                    Caster.podcast_id == podcast.podcast_id
+                    Caster.caster_id == ref_id, Caster.podcast_id == podcast.podcast_id
                 )
                 existing_guest_result = await db.execute(existing_guest_query)
                 existing_guest = existing_guest_result.scalars().first()
@@ -560,8 +538,7 @@ async def update_podcast(
                 else:
                     # Check if this is a valid caster_ref_id and create a new caster
                     ref_query = select(CasterRef).where(
-                        CasterRef.caster_ref_id == ref_id,
-                        CasterRef.is_active == True
+                        CasterRef.caster_ref_id == ref_id, CasterRef.is_active
                     )
                     ref_result = await db.execute(ref_query)
                     guest_ref = ref_result.scalars().first()
@@ -587,7 +564,7 @@ async def update_podcast(
                         # Invalid caster ID - raise error instead of silently skipping
                         raise HTTPException(
                             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-                            detail=f"Caster reference {ref_id} not found or inactive"
+                            detail=f"Caster reference {ref_id} not found or inactive",
                         )
 
         podcast.eligible_guest_casters = guest_caster_ids
@@ -598,10 +575,7 @@ async def update_podcast(
         )
         # Create new links
         for content_area_id in request.contentAreaIds:
-            link = PodcastContentArea(
-                podcast_id=podcast_id,
-                content_area_id=content_area_id
-            )
+            link = PodcastContentArea(podcast_id=podcast_id, content_area_id=content_area_id)
             db.add(link)
 
     await db.commit()
@@ -612,14 +586,22 @@ async def update_podcast(
         scheduling_service = EpisodeSchedulingService(db)
 
         # Get current values (use updated if provided, otherwise use existing)
-        current_frequency = request.episodeFrequency if request.episodeFrequency is not None else podcast.episode_frequency
-        current_schedule = request.publicationSchedule.model_dump() if request.publicationSchedule is not None else podcast.publication_schedule
+        current_frequency = (
+            request.episodeFrequency
+            if request.episodeFrequency is not None
+            else podcast.episode_frequency
+        )
+        current_schedule = (
+            request.publicationSchedule.model_dump()
+            if request.publicationSchedule is not None
+            else podcast.publication_schedule
+        )
 
         # Update schedules (delete old, create new)
         schedule_ids = await scheduling_service.update_episode_schedules(
             podcast_id=podcast.podcast_id,
             episode_frequency=current_frequency,
-            publication_schedule=current_schedule
+            publication_schedule=current_schedule,
         )
         print(f"Updated schedules for podcast {podcast.podcast_id}: {schedule_ids}")
 
@@ -630,12 +612,12 @@ async def update_podcast(
 async def delete_podcast(
     podcast_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> Response:
     """Soft delete podcast (archive)"""
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
 
-    podcast.status = 'archived'
+    podcast.status = "archived"
     podcast.is_public = False
     podcast.archived_at = func.now()
 
@@ -654,12 +636,12 @@ async def publish_podcast(
     podcast_id: int,
     request: PodcastPublishRequest,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> PodcastResponse:
     """Toggle podcast public/private status"""
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
 
-    if podcast.status == 'archived':
+    if podcast.status == "archived":
         raise HTTPException(400, "Cannot publish archived podcast")
 
     podcast.is_public = request.isPublic
@@ -671,6 +653,7 @@ async def publish_podcast(
 
 # ========== Helper Functions ==========
 
+
 async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) -> Podcast:
     """Get podcast or raise 404, verify ownership via user_podcasts association.
 
@@ -678,21 +661,17 @@ async def get_podcast_or_404(db: AsyncSession, podcast_id: int, user_id: int) ->
     """
     # First get the podcast (exclude deleted)
     result = await db.execute(
-        select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
-        )
+        select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
     )
-    podcast = result.scalar_one_or_none()
+    podcast: Podcast | None = result.scalar_one_or_none()
 
-    if not podcast:
+    if podcast is None:
         raise HTTPException(404, "Podcast not found")
 
     # Check ownership via user_podcasts association table
     ownership_result = await db.execute(
         select(UserPodcast).where(
-            UserPodcast.podcast_id == podcast_id,
-            UserPodcast.user_id == user_id
+            UserPodcast.podcast_id == podcast_id, UserPodcast.user_id == user_id
         )
     )
     ownership = ownership_result.scalar_one_or_none()
@@ -718,7 +697,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         # Fetch host caster to get its caster_ref_id
         host_caster_query = select(Caster).where(
             Caster.caster_id.in_(podcast.eligible_host_casters),
-            Caster.podcast_id == podcast.podcast_id
+            Caster.podcast_id == podcast.podcast_id,
         )
         host_result = await db.execute(host_caster_query)
         host_caster = host_result.scalars().first()
@@ -729,7 +708,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         # Fetch guest casters to get their caster_ref_ids
         guest_casters_query = select(Caster).where(
             Caster.caster_id.in_(podcast.eligible_guest_casters),
-            Caster.podcast_id == podcast.podcast_id
+            Caster.podcast_id == podcast.podcast_id,
         )
         guest_result = await db.execute(guest_casters_query)
         guest_casters = guest_result.scalars().all()
@@ -744,11 +723,12 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
 
     # Check if content_areas relationship is already loaded
     state = inspect(podcast)
-    if 'content_areas' in state.unloaded:
+    if "content_areas" in state.unloaded:
         # Not loaded - fetch explicitly
         result = await db.execute(
-            select(PodcastContentArea.content_area_id)
-            .where(PodcastContentArea.podcast_id == podcast.podcast_id)
+            select(PodcastContentArea.content_area_id).where(
+                PodcastContentArea.podcast_id == podcast.podcast_id
+            )
         )
         content_area_ids = [row[0] for row in result.all()]
     else:
@@ -757,8 +737,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
 
     # Get episode statistics
     stats_query = select(func.count(Episode.episode_id)).where(
-        Episode.podcast_id == podcast.podcast_id,
-        Episode.status == 'completed'
+        Episode.podcast_id == podcast.podcast_id, Episode.status == "completed"
     )
     completed_result = await db.execute(stats_query)
     completed_count = completed_result.scalar() or 0
@@ -766,17 +745,19 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
     # Get count of public episodes (completed AND is_public=true)
     public_query = select(func.count(Episode.episode_id)).where(
         Episode.podcast_id == podcast.podcast_id,
-        Episode.status == 'completed',
-        Episode.is_public == True  # noqa: E712
+        Episode.status == "completed",
+        Episode.is_public == True,  # noqa: E712
     )
     public_result = await db.execute(public_query)
     public_count = public_result.scalar() or 0
 
     # Get last completed episode date
-    last_episode_query = select(Episode.completed_date).where(
-        Episode.podcast_id == podcast.podcast_id,
-        Episode.status == 'completed'
-    ).order_by(Episode.completed_date.desc()).limit(1)
+    last_episode_query = (
+        select(Episode.completed_date)
+        .where(Episode.podcast_id == podcast.podcast_id, Episode.status == "completed")
+        .order_by(Episode.completed_date.desc())
+        .limit(1)
+    )
     last_date_result = await db.execute(last_episode_query)
     last_date = last_date_result.scalar()
 
@@ -786,7 +767,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         publicCount=public_count,
         draft=0,
         generating=0,
-        lastGeneratedDate=last_date.isoformat() if last_date else None
+        lastGeneratedDate=last_date.isoformat() if last_date else None,
     )
 
     return PodcastResponse(
@@ -809,7 +790,7 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
         episodeStats=episode_stats,
         isActive=podcast.is_active,
         createdDate=podcast.created_date,
-        archivedAt=podcast.archived_at
+        archivedAt=podcast.archived_at,
     )
 
 
@@ -818,7 +799,7 @@ async def create_podcast_casters(
     podcast: Podcast,
     host_ref_id: int,
     guest_ref_ids: list[int],
-    tts_provider: str = "chatterbox"
+    tts_provider: str = "chatterbox",
 ) -> None:
     """Create Caster instances for podcast from caster references.
 
@@ -831,35 +812,39 @@ async def create_podcast_casters(
     """
     # Create host caster
     host_ref = await get_caster_ref_by_id(db, host_ref_id)
+    if host_ref is None:
+        raise HTTPException(404, f"Host caster reference {host_ref_id} not found")
     host_caster = Caster(
         podcast_id=podcast.podcast_id,
         caster_ref_id=host_ref_id,
         caster_name=host_ref.caster_name,
         caster_bio=host_ref.caster_bio,
-        role='host',
+        role="host",
         personality_traits=host_ref.personality_traits,
         expertise_areas=host_ref.expertise_areas,
         voice_provider=tts_provider,
         voice_filename=host_ref.voice_filename,
         language_code=host_ref.language_code,
-        is_active=True
+        is_active=True,
     )
     db.add(host_caster)
 
     # Create guest casters
     for guest_ref_id in guest_ref_ids:
         guest_ref = await get_caster_ref_by_id(db, guest_ref_id)
+        if guest_ref is None:
+            raise HTTPException(404, f"Guest caster reference {guest_ref_id} not found")
         guest_caster = Caster(
             podcast_id=podcast.podcast_id,
             caster_ref_id=guest_ref_id,
             caster_name=guest_ref.caster_name,
             caster_bio=guest_ref.caster_bio,
-            role='guest',
+            role="guest",
             personality_traits=guest_ref.personality_traits,
             expertise_areas=guest_ref.expertise_areas,
             voice_provider=tts_provider,
             voice_filename=guest_ref.voice_filename,
             language_code=guest_ref.language_code,
-            is_active=True
+            is_active=True,
         )
         db.add(guest_caster)

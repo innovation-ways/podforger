@@ -8,7 +8,7 @@ Handles:
 """
 
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -52,7 +52,7 @@ class TierService:
             .where(
                 Subscription.user_id == user_id,
                 Subscription.status == "active",
-                Subscription.current_period_end > datetime.utcnow()
+                Subscription.current_period_end > datetime.utcnow(),
             )
             .limit(1)
         )
@@ -61,7 +61,7 @@ class TierService:
         subscription = result.scalar_one_or_none()
 
         if subscription:
-            return subscription.tier  # 'pro' or 'creator'
+            return cast(str, subscription.tier)  # 'pro' or 'creator'
         else:
             return "free"  # Default tier
 
@@ -75,16 +75,12 @@ class TierService:
         Returns:
             TierConfiguration object or None if not found
         """
-        stmt = (
-            select(TierConfiguration)
-            .where(
-                TierConfiguration.tier_name == tier_name,
-                TierConfiguration.is_active == True
-            )
+        stmt = select(TierConfiguration).where(
+            TierConfiguration.tier_name == tier_name, TierConfiguration.is_active
         )
 
         result = await self.db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(TierConfiguration | None, result.scalar_one_or_none())
 
     async def get_user_tier_config(self, user_id: int) -> TierConfiguration:
         """
@@ -107,11 +103,7 @@ class TierService:
 
         return tier_config
 
-    async def check_feature_access(
-        self,
-        user_id: int,
-        feature: str
-    ) -> bool:
+    async def check_feature_access(self, user_id: int, feature: str) -> bool:
         """
         Check if user has access to a specific feature.
 
@@ -140,7 +132,7 @@ class TierService:
         """
         stmt = (
             select(TierConfiguration)
-            .where(TierConfiguration.is_active == True)
+            .where(TierConfiguration.is_active)
             .order_by(TierConfiguration.sort_order)
         )
 
@@ -174,20 +166,22 @@ class TierService:
 
         tier_data = []
         for tier in tiers:
-            tier_data.append({
-                "tier_name": tier.tier_name,
-                "display_name": tier.display_name,
-                "description": tier.description,
-                "monthly_minutes_quota": tier.monthly_minutes_quota,
-                "max_podcasts": tier.max_podcasts,
-                "max_episode_duration_minutes": tier.max_episode_duration_minutes,
-                "retention_days": tier.retention_days,
-                "features": {
-                    "can_publish_publicly": tier.can_publish_publicly,
-                    "has_analytics": tier.has_analytics,
-                    "has_youtube_integration": tier.has_youtube_integration,
-                    "has_rss_feeds": tier.has_rss_feeds,
+            tier_data.append(
+                {
+                    "tier_name": tier.tier_name,
+                    "display_name": tier.display_name,
+                    "description": tier.description,
+                    "monthly_minutes_quota": tier.monthly_minutes_quota,
+                    "max_podcasts": tier.max_podcasts,
+                    "max_episode_duration_minutes": tier.max_episode_duration_minutes,
+                    "retention_days": tier.retention_days,
+                    "features": {
+                        "can_publish_publicly": tier.can_publish_publicly,
+                        "has_analytics": tier.has_analytics,
+                        "has_youtube_integration": tier.has_youtube_integration,
+                        "has_rss_feeds": tier.has_rss_feeds,
+                    },
                 }
-            })
+            )
 
         return {"tiers": tier_data}

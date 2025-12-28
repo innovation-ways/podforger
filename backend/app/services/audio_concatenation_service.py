@@ -29,6 +29,7 @@ logger = structlog.get_logger(__name__)
 @dataclass
 class SegmentInfo:
     """Container for segment audio URI and type for concatenation"""
+
     uri: str
     segment_type: str
 
@@ -46,6 +47,7 @@ SEGMENT_DELAY_CONFIG_MAP: dict[str, str] = {
 
 class ConcatenationError(Exception):
     """Audio concatenation error"""
+
     pass
 
 
@@ -124,9 +126,7 @@ class AudioConcatenationService:
 
         for segment_type, config_key in SEGMENT_DELAY_CONFIG_MAP.items():
             delay_ms = await config_service.get_config_value(
-                module="tts",
-                config_key=config_key,
-                default=0
+                module="tts", config_key=config_key, default=0
             )
             # Ensure we have an integer
             delays[segment_type] = int(delay_ms) if delay_ms else 0
@@ -183,9 +183,7 @@ class AudioConcatenationService:
         for segment in segments:
             audio_uri = segment.audio_file_path
             if not audio_uri:
-                raise ConcatenationError(
-                    f"Segment {segment.segment_id} has no audio file"
-                )
+                raise ConcatenationError(f"Segment {segment.segment_id} has no audio file")
 
             # Check for processed version (supports both .wav and .mp3)
             final_uri = None
@@ -203,10 +201,7 @@ class AudioConcatenationService:
                 # No extension found, use as-is
                 final_uri = self._normalize_uri(audio_uri)
 
-            segment_infos.append(SegmentInfo(
-                uri=final_uri,
-                segment_type=segment.segment_type
-            ))
+            segment_infos.append(SegmentInfo(uri=final_uri, segment_type=segment.segment_type))
 
         logger.info(
             "concatenation_started",
@@ -245,8 +240,8 @@ class AudioConcatenationService:
             # Extract duration
             final_duration = await self.storage.get_audio_duration(final_uri)
 
-            # Generate public URL
-            public_url = self.storage.generate_public_url(final_uri)
+            # Generate public URL (stored in episode via audio_file_path)
+            _public_url = self.storage.generate_public_url(final_uri)
 
             # Update episode with audio metadata
             episode.audio_file_path = final_uri
@@ -268,18 +263,18 @@ class AudioConcatenationService:
             # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
             from app.services.episode_service import EpisodeService
             from app.services.episode_state_machine import EpisodeStatus
+
             episode_service = EpisodeService(self.db)
             try:
                 await episode_service.transition_state(
-                    episode_id=episode_id,
-                    new_state=EpisodeStatus.FAILED.value
+                    episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                 )
             except Exception as transition_error:
                 # If transition fails, fall back to direct update
                 logger.warning(
                     "transition_state_failed_fallback_to_direct",
                     episode_id=episode_id,
-                    error=str(transition_error)
+                    error=str(transition_error),
                 )
                 episode.status = "failed"
                 await self.db.commit()
@@ -289,7 +284,7 @@ class AudioConcatenationService:
                 episode_id=episode_id,
                 error=str(e),
             )
-            raise ConcatenationError(f"Concatenation failed for episode {episode_id}: {e}")
+            raise ConcatenationError(f"Concatenation failed for episode {episode_id}: {e}") from e
 
     async def _concatenate_with_crossfades(
         self,
@@ -334,10 +329,14 @@ class AudioConcatenationService:
 
                 cmd = [
                     "ffmpeg",
-                    "-i", str(input_file),
-                    "-af", f"adelay={delay_ms}:all=1",
-                    "-codec:a", "libmp3lame",
-                    "-b:a", "192k",
+                    "-i",
+                    str(input_file),
+                    "-af",
+                    f"adelay={delay_ms}:all=1",
+                    "-codec:a",
+                    "libmp3lame",
+                    "-b:a",
+                    "192k",
                     "-y",
                     str(output_file),
                 ]
@@ -382,7 +381,7 @@ class AudioConcatenationService:
 
             for i in range(1, len(delayed_labels)):
                 is_last = i == len(delayed_labels) - 1
-                current_label = "out" if is_last else f"a{i-1}{i}"
+                current_label = "out" if is_last else f"a{i - 1}{i}"
                 crossfade_parts.append(
                     f"[{last_label}][{delayed_labels[i]}]acrossfade=d={crossfade_seconds}[{current_label}]"
                 )
@@ -399,10 +398,14 @@ class AudioConcatenationService:
             cmd = [
                 "ffmpeg",
                 *[arg for f in temp_files for arg in ["-i", str(f)]],
-                "-filter_complex", filter_complex,
-                "-map", f"[{last_label}]",
-                "-codec:a", "libmp3lame",  # MP3 encoder
-                "-b:a", "192k",  # 192 kbps bitrate
+                "-filter_complex",
+                filter_complex,
+                "-map",
+                f"[{last_label}]",
+                "-codec:a",
+                "libmp3lame",  # MP3 encoder
+                "-b:a",
+                "192k",  # 192 kbps bitrate
                 "-y",
                 str(output_file),
             ]
@@ -415,7 +418,7 @@ class AudioConcatenationService:
             )
 
             # Run FFmpeg
-            result = subprocess.run(
+            subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
@@ -438,13 +441,13 @@ class AudioConcatenationService:
                 "ffmpeg_concatenation_failed",
                 error=e.stderr,
             )
-            raise RuntimeError(f"FFmpeg concatenation failed: {e.stderr}")
+            raise RuntimeError(f"FFmpeg concatenation failed: {e.stderr}") from None
 
         except FileNotFoundError:
             logger.error("ffmpeg_not_found")
             raise RuntimeError(
                 "FFmpeg not installed. Please install: sudo apt-get install -y ffmpeg"
-            )
+            ) from None
 
         finally:
             # Cleanup temp directory and all files
@@ -488,10 +491,7 @@ class AudioConcatenationService:
             return False
 
         # Check segment types are in expected order
-        expected_sequence = ["intro", "news", "main_transition"]
-        actual_sequence = [seg.segment_type for seg in segments[:3]]
-
-        # Allow flexibility in middle segments (topic, quick_transition)
+        # Note: We allow flexibility in middle segments (topic, quick_transition)
         # But ensure intro is first and outro is last
         if segments[0].segment_type != "intro":
             logger.warning(
@@ -527,7 +527,7 @@ class AudioConcatenationService:
                 check=True,
             )
 
-            logger.info("ffmpeg_version_detected", version=result.stdout.split('\n')[0])
+            logger.info("ffmpeg_version_detected", version=result.stdout.split("\n")[0])
 
             # Check for acrossfade filter
             result_filters = subprocess.run(
@@ -545,6 +545,6 @@ class AudioConcatenationService:
         except FileNotFoundError:
             raise RuntimeError(
                 "FFmpeg not installed. Install with: sudo apt-get install -y ffmpeg"
-            )
+            ) from None
         except subprocess.CalledProcessError as e:
-            raise RuntimeError(f"FFmpeg validation failed: {e.stderr}")
+            raise RuntimeError(f"FFmpeg validation failed: {e.stderr}") from None

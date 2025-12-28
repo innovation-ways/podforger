@@ -4,6 +4,7 @@ Integration tests for Feedback API (F080).
 Tests complete HTTP workflows for feedback submission and retrieval.
 Tests both anonymous and authenticated endpoints.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,8 +24,8 @@ class TestFeedbackSubmit:
             json={
                 "feedbackType": "feedback",
                 "email": "anon@example.com",
-                "message": "This is anonymous feedback"
-            }
+                "message": "This is anonymous feedback",
+            },
         )
 
         assert response.status_code == 201
@@ -40,10 +41,7 @@ class TestFeedbackSubmit:
         response = await client.post(
             "/api/v1/feedback",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={
-                "feedbackType": "feedback",
-                "message": "Feedback from logged in user"
-            }
+            json={"feedbackType": "feedback", "message": "Feedback from logged in user"},
         )
 
         assert response.status_code == 201
@@ -61,8 +59,8 @@ class TestFeedbackSubmit:
                 "subject": "Join Creator Tier",
                 "message": "I want early access to creator features",
                 "productInterest": "creator_tier",
-                "sourcePage": "/pricing"
-            }
+                "sourcePage": "/pricing",
+            },
         )
 
         assert response.status_code == 201
@@ -80,8 +78,8 @@ class TestFeedbackSubmit:
                 json={
                     "feedbackType": feedback_type,
                     "email": f"{feedback_type}@example.com",
-                    "message": f"Test message for {feedback_type}"
-                }
+                    "message": f"Test message for {feedback_type}",
+                },
             )
 
             assert response.status_code == 201, f"Failed for type: {feedback_type}"
@@ -90,11 +88,7 @@ class TestFeedbackSubmit:
     async def test_submit_feedback_missing_email_anonymous(self, client: AsyncClient):
         """Test anonymous submission requires email."""
         response = await client.post(
-            "/api/v1/feedback",
-            json={
-                "feedbackType": "feedback",
-                "message": "Missing email"
-            }
+            "/api/v1/feedback", json={"feedbackType": "feedback", "message": "Missing email"}
         )
 
         # Should fail - email required for anonymous
@@ -105,11 +99,7 @@ class TestFeedbackSubmit:
         """Test email validation."""
         response = await client.post(
             "/api/v1/feedback",
-            json={
-                "feedbackType": "feedback",
-                "email": "invalid-email",
-                "message": "Test message"
-            }
+            json={"feedbackType": "feedback", "email": "invalid-email", "message": "Test message"},
         )
 
         assert response.status_code == 422
@@ -119,11 +109,7 @@ class TestFeedbackSubmit:
         """Test message is required."""
         response = await client.post(
             "/api/v1/feedback",
-            json={
-                "feedbackType": "feedback",
-                "email": "user@example.com",
-                "message": ""
-            }
+            json={"feedbackType": "feedback", "email": "user@example.com", "message": ""},
         )
 
         assert response.status_code == 422
@@ -133,11 +119,7 @@ class TestFeedbackSubmit:
         """Test message max length validation."""
         response = await client.post(
             "/api/v1/feedback",
-            json={
-                "feedbackType": "feedback",
-                "email": "user@example.com",
-                "message": "x" * 10001
-            }
+            json={"feedbackType": "feedback", "email": "user@example.com", "message": "x" * 10001},
         )
 
         assert response.status_code == 422
@@ -147,10 +129,7 @@ class TestFeedbackSubmit:
         """Test feedbackType is required."""
         response = await client.post(
             "/api/v1/feedback",
-            json={
-                "email": "user@example.com",
-                "message": "Missing feedback type"
-            }
+            json={"email": "user@example.com", "message": "Missing feedback type"},
         )
 
         assert response.status_code == 422
@@ -169,8 +148,8 @@ class TestFeedbackRateLimiting:
                 json={
                     "feedbackType": "feedback",
                     "email": f"test{i}@example.com",
-                    "message": f"Feedback {i + 1}"
-                }
+                    "message": f"Feedback {i + 1}",
+                },
             )
             assert response.status_code == 201, f"Submission {i + 1} failed"
 
@@ -180,8 +159,8 @@ class TestFeedbackRateLimiting:
             json={
                 "feedbackType": "feedback",
                 "email": "test6@example.com",
-                "message": "Feedback 6 - should be blocked"
-            }
+                "message": "Feedback 6 - should be blocked",
+            },
         )
 
         assert response.status_code == 429
@@ -198,8 +177,7 @@ class TestUserFeedback:
     ):
         """Test getting user's feedback when none exist."""
         response = await client.get(
-            "/api/v1/feedback/my",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/feedback/my", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -220,14 +198,13 @@ class TestUserFeedback:
             email=regular_user.email,
             message="User's feedback",
             ip_address="127.0.0.1",
-            user_id=regular_user.user_id
+            user_id=regular_user.user_id,
         )
         session.add(feedback)
         await session.commit()
 
         response = await client.get(
-            "/api/v1/feedback/my",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/feedback/my", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -247,7 +224,7 @@ class TestUserFeedback:
                 email=regular_user.email,
                 message=f"Feedback {i + 1}",
                 ip_address="127.0.0.1",
-                user_id=regular_user.user_id
+                user_id=regular_user.user_id,
             )
             session.add(feedback)
         await session.commit()
@@ -255,7 +232,7 @@ class TestUserFeedback:
         # Get first page
         response = await client.get(
             "/api/v1/feedback/my?limit=10&offset=0",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -266,7 +243,7 @@ class TestUserFeedback:
         # Get second page
         response = await client.get(
             "/api/v1/feedback/my?limit=10&offset=10",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -292,14 +269,13 @@ class TestUserFeedback:
             message="Testing camelCase",
             ip_address="127.0.0.1",
             user_id=regular_user.user_id,
-            product_interest="test_product"
+            product_interest="test_product",
         )
         session.add(feedback)
         await session.commit()
 
         response = await client.get(
-            "/api/v1/feedback/my",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/feedback/my", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -317,8 +293,13 @@ class TestUserFeedback:
 
     @pytest.mark.asyncio
     async def test_get_my_feedback_isolation(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        admin_user: User, admin_token: str, session: AsyncSession
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        admin_user: User,
+        admin_token: str,
+        session: AsyncSession,
     ):
         """Test users only see their own feedback."""
         # Create feedback for regular user
@@ -327,7 +308,7 @@ class TestUserFeedback:
             email=regular_user.email,
             message="User's feedback",
             ip_address="127.0.0.1",
-            user_id=regular_user.user_id
+            user_id=regular_user.user_id,
         )
         session.add(user_feedback)
 
@@ -337,15 +318,14 @@ class TestUserFeedback:
             email=admin_user.email,
             message="Admin's feedback",
             ip_address="127.0.0.1",
-            user_id=admin_user.user_id
+            user_id=admin_user.user_id,
         )
         session.add(admin_feedback)
         await session.commit()
 
         # Regular user should only see their own
         response = await client.get(
-            "/api/v1/feedback/my",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/feedback/my", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200

@@ -63,9 +63,7 @@ class TestCoverImageService:
         """Test validation passes for valid JPEG image."""
         # Should not raise
         await service.validate_cover_image(
-            image_bytes=valid_jpeg_image,
-            content_type="image/jpeg",
-            max_size_mb=4
+            image_bytes=valid_jpeg_image, content_type="image/jpeg", max_size_mb=4
         )
 
     @pytest.mark.asyncio
@@ -73,9 +71,7 @@ class TestCoverImageService:
         """Test validation passes for valid PNG image."""
         # Should not raise
         await service.validate_cover_image(
-            image_bytes=valid_png_image,
-            content_type="image/png",
-            max_size_mb=4
+            image_bytes=valid_png_image, content_type="image/png", max_size_mb=4
         )
 
     @pytest.mark.asyncio
@@ -83,9 +79,7 @@ class TestCoverImageService:
         """Test validation fails for unsupported content type."""
         with pytest.raises(InvalidImageError) as exc_info:
             await service.validate_cover_image(
-                image_bytes=valid_jpeg_image,
-                content_type="image/gif",
-                max_size_mb=4
+                image_bytes=valid_jpeg_image, content_type="image/gif", max_size_mb=4
             )
         assert "Unsupported image type" in str(exc_info.value)
 
@@ -103,7 +97,7 @@ class TestCoverImageService:
             await service.validate_cover_image(
                 image_bytes=large_bytes,
                 content_type="image/jpeg",
-                max_size_mb=0.001  # Very small limit
+                max_size_mb=0.001,  # Very small limit
             )
         assert "exceeds maximum" in str(exc_info.value)
 
@@ -114,9 +108,7 @@ class TestCoverImageService:
 
         with pytest.raises(InvalidImageError) as exc_info:
             await service.validate_cover_image(
-                image_bytes=corrupted_bytes,
-                content_type="image/jpeg",
-                max_size_mb=4
+                image_bytes=corrupted_bytes, content_type="image/jpeg", max_size_mb=4
             )
         assert "corrupted or invalid" in str(exc_info.value)
 
@@ -125,9 +117,7 @@ class TestCoverImageService:
         """Test validation fails for image below minimum dimensions."""
         with pytest.raises(InvalidImageError) as exc_info:
             await service.validate_cover_image(
-                image_bytes=small_image,
-                content_type="image/jpeg",
-                max_size_mb=4
+                image_bytes=small_image, content_type="image/jpeg", max_size_mb=4
             )
         assert "below minimum dimensions" in str(exc_info.value)
 
@@ -264,7 +254,7 @@ class TestCropAndResize:
             crop_y=100,
             crop_width=400,
             crop_height=400,
-            target_size=(200, 200)
+            target_size=(200, 200),
         )
 
         img = Image.open(io.BytesIO(result))
@@ -272,10 +262,7 @@ class TestCropAndResize:
 
     def test_crop_and_resize_without_crop_params(self, source_image):
         """Test resizing without cropping."""
-        result = crop_and_resize(
-            image_bytes=source_image,
-            target_size=(300, 300)
-        )
+        result = crop_and_resize(image_bytes=source_image, target_size=(300, 300))
 
         img = Image.open(io.BytesIO(result))
         assert img.size == (300, 300)
@@ -284,11 +271,7 @@ class TestCropAndResize:
         """Test crop fails with negative coordinates."""
         with pytest.raises(InvalidImageError) as exc_info:
             crop_and_resize(
-                image_bytes=source_image,
-                crop_x=-10,
-                crop_y=0,
-                crop_width=100,
-                crop_height=100
+                image_bytes=source_image, crop_x=-10, crop_y=0, crop_width=100, crop_height=100
             )
         assert "cannot be negative" in str(exc_info.value)
 
@@ -296,11 +279,7 @@ class TestCropAndResize:
         """Test crop fails when bounds exceed image dimensions."""
         with pytest.raises(InvalidImageError) as exc_info:
             crop_and_resize(
-                image_bytes=source_image,
-                crop_x=700,
-                crop_y=500,
-                crop_width=200,
-                crop_height=200
+                image_bytes=source_image, crop_x=700, crop_y=500, crop_width=200, crop_height=200
             )
         assert "exceed image dimensions" in str(exc_info.value)
 
@@ -319,9 +298,7 @@ class TestOptimizeImageSize:
     def test_optimize_image_size_jpeg(self, jpeg_image):
         """Test JPEG optimization."""
         result = optimize_image_size(
-            image_bytes=jpeg_image,
-            content_type="image/jpeg",
-            target_size_mb=1.0
+            image_bytes=jpeg_image, content_type="image/jpeg", target_size_mb=1.0
         )
 
         # Result should be valid JPEG
@@ -336,9 +313,7 @@ class TestOptimizeImageSize:
         png_bytes = buffer.getvalue()
 
         result = optimize_image_size(
-            image_bytes=png_bytes,
-            content_type="image/png",
-            target_size_mb=1.0
+            image_bytes=png_bytes, content_type="image/png", target_size_mb=1.0
         )
 
         # Result should be valid PNG
@@ -348,9 +323,7 @@ class TestOptimizeImageSize:
     def test_optimize_image_size_unknown_format(self, jpeg_image):
         """Test optimization returns original for unknown format."""
         result = optimize_image_size(
-            image_bytes=jpeg_image,
-            content_type="image/bmp",
-            target_size_mb=1.0
+            image_bytes=jpeg_image, content_type="image/bmp", target_size_mb=1.0
         )
 
         # Should return original bytes unchanged
@@ -372,11 +345,7 @@ class TestValidateCoverImageStandalone:
     async def test_validate_cover_image_standalone_without_db(self, valid_image):
         """Test standalone validation without database session."""
         # Should not raise
-        await validate_cover_image(
-            db=None,
-            image_bytes=valid_image,
-            content_type="image/jpeg"
-        )
+        await validate_cover_image(db=None, image_bytes=valid_image, content_type="image/jpeg")
 
     @pytest.mark.asyncio
     async def test_validate_cover_image_standalone_with_db(self, valid_image):
@@ -387,9 +356,7 @@ class TestValidateCoverImageStandalone:
             mock_config.return_value = 4  # 4MB max size
 
             await validate_cover_image(
-                db=mock_db,
-                image_bytes=valid_image,
-                content_type="image/jpeg"
+                db=mock_db, image_bytes=valid_image, content_type="image/jpeg"
             )
 
             mock_config.assert_called_once_with(mock_db, "global", "max_cover_image_size_mb", 4)
@@ -399,7 +366,5 @@ class TestValidateCoverImageStandalone:
         """Test standalone validation fails for invalid image."""
         with pytest.raises(InvalidImageError):
             await validate_cover_image(
-                db=None,
-                image_bytes=b"not an image",
-                content_type="image/jpeg"
+                db=None, image_bytes=b"not an image", content_type="image/jpeg"
             )

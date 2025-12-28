@@ -14,7 +14,8 @@ Features:
 """
 
 from datetime import UTC
-from typing import Any
+from types import EllipsisType
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import and_, func, select
@@ -110,7 +111,7 @@ class PodcastService:
                 user_id=user_id,
             )
             raise ValueError(
-                f"Duration must be between {self.MIN_DURATION} and " f"{self.MAX_DURATION} minutes"
+                f"Duration must be between {self.MIN_DURATION} and {self.MAX_DURATION} minutes"
             )
 
         # Create podcast first (we need the podcast_id to create casters)
@@ -142,7 +143,7 @@ class PodcastService:
                 "host_casters_created",
                 podcast_id=podcast.podcast_id,
                 caster_ref_ids=eligible_host_casters,
-                caster_ids=host_caster_ids
+                caster_ids=host_caster_ids,
             )
 
         if eligible_guest_casters:
@@ -154,7 +155,7 @@ class PodcastService:
                 "guest_casters_created",
                 podcast_id=podcast.podcast_id,
                 caster_ref_ids=eligible_guest_casters,
-                caster_ids=guest_caster_ids
+                caster_ids=guest_caster_ids,
             )
 
         # Create ownership entry in UserPodcast
@@ -176,10 +177,7 @@ class PodcastService:
         return podcast
 
     async def _process_caster_refs(
-        self,
-        caster_ids_or_refs: list[int],
-        podcast_id: int,
-        role: str
+        self, caster_ids_or_refs: list[int], podcast_id: int, role: str
     ) -> list[int]:
         """
         Process caster IDs (existing casters or caster references) and create/update
@@ -214,10 +212,7 @@ class PodcastService:
             # First, check if this ID is an existing caster_id for this podcast
             existing_by_caster_id = await self.session.execute(
                 select(Caster).where(
-                    and_(
-                        Caster.caster_id == id_value,
-                        Caster.podcast_id == podcast_id
-                    )
+                    and_(Caster.caster_id == id_value, Caster.podcast_id == podcast_id)
                 )
             )
             existing_caster = existing_by_caster_id.scalar_one_or_none()
@@ -233,37 +228,28 @@ class PodcastService:
                     caster_id=existing_caster.caster_id,
                     caster_ref_id=existing_caster.caster_ref_id,
                     podcast_id=podcast_id,
-                    role=role
+                    role=role,
                 )
                 continue
 
             # Not an existing caster_id, try to find it as a caster_ref_id
             result = await self.session.execute(
                 select(CasterRef).where(
-                    and_(
-                        CasterRef.caster_ref_id == id_value,
-                        CasterRef.is_active == True
-                    )
+                    and_(CasterRef.caster_ref_id == id_value, CasterRef.is_active)
                 )
             )
             caster_ref = result.scalar_one_or_none()
 
             if not caster_ref:
                 logger.warning(
-                    "invalid_caster_id_or_ref",
-                    id_value=id_value,
-                    role=role,
-                    podcast_id=podcast_id
+                    "invalid_caster_id_or_ref", id_value=id_value, role=role, podcast_id=podcast_id
                 )
                 raise ValueError(f"Caster reference {id_value} not found or inactive")
 
             # Check if a caster already exists for this podcast+caster_ref combination
             existing_by_ref = await self.session.execute(
                 select(Caster).where(
-                    and_(
-                        Caster.podcast_id == podcast_id,
-                        Caster.caster_ref_id == id_value
-                    )
+                    and_(Caster.podcast_id == podcast_id, Caster.caster_ref_id == id_value)
                 )
             )
             existing_caster = existing_by_ref.scalar_one_or_none()
@@ -278,7 +264,7 @@ class PodcastService:
                     "reusing_existing_caster",
                     caster_id=existing_caster.caster_id,
                     caster_ref_id=id_value,
-                    podcast_id=podcast_id
+                    podcast_id=podcast_id,
                 )
             else:
                 # Create a new caster from the reference template
@@ -303,16 +289,13 @@ class PodcastService:
                     caster_id=new_caster.caster_id,
                     caster_ref_id=id_value,
                     podcast_id=podcast_id,
-                    role=role
+                    role=role,
                 )
 
         return created_caster_ids
 
     async def _cleanup_old_casters(
-        self,
-        podcast_id: int,
-        new_caster_ids: list[int],
-        role: str
+        self, podcast_id: int, new_caster_ids: list[int], role: str
     ) -> None:
         """
         Deactivate old casters that are no longer in the eligible list.
@@ -328,8 +311,8 @@ class PodcastService:
                 and_(
                     Caster.podcast_id == podcast_id,
                     Caster.role == role,
-                    Caster.is_active == True,
-                    ~Caster.caster_id.in_(new_caster_ids) if new_caster_ids else True
+                    Caster.is_active,
+                    ~Caster.caster_id.in_(new_caster_ids) if new_caster_ids else True,
                 )
             )
         )
@@ -338,10 +321,7 @@ class PodcastService:
         for caster in old_casters:
             caster.is_active = False
             logger.info(
-                "caster_deactivated",
-                caster_id=caster.caster_id,
-                podcast_id=podcast_id,
-                role=role
+                "caster_deactivated", caster_id=caster.caster_id, podcast_id=podcast_id, role=role
             )
 
     async def get_podcast(self, podcast_id: int) -> Podcast | None:
@@ -357,12 +337,9 @@ class PodcastService:
         result = await self.session.execute(
             select(Podcast)
             .options(selectinload(Podcast.content_areas))
-            .where(
-                Podcast.podcast_id == podcast_id,
-                Podcast.status != 'deleted'
-            )
+            .where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
         )
-        return result.scalar_one_or_none()
+        return cast(Podcast | None, result.scalar_one_or_none())
 
     async def check_user_access(
         self, user_id: int, podcast_id: int, required_role: str = "viewer"
@@ -412,7 +389,7 @@ class PodcastService:
                 and_(UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id)
             )
         )
-        return result.scalar_one_or_none()
+        return cast(str | None, result.scalar_one_or_none())
 
     async def list_podcasts(
         self,
@@ -439,7 +416,7 @@ class PodcastService:
             }
         """
         # Build query - always exclude deleted podcasts
-        query = select(Podcast).where(Podcast.status != 'deleted')
+        query = select(Podcast).where(Podcast.status != "deleted")
         filters = []
 
         # Filter by user ownership via UserPodcast
@@ -456,7 +433,7 @@ class PodcastService:
             query = query.where(and_(*filters))
 
         # Get total count - always exclude deleted podcasts
-        count_query = select(func.count()).select_from(Podcast).where(Podcast.status != 'deleted')
+        count_query = select(func.count()).select_from(Podcast).where(Podcast.status != "deleted")
         if user_id is not None:
             count_query = count_query.join(
                 UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id
@@ -478,11 +455,11 @@ class PodcastService:
 
         # Add episode statistics for each podcast
         from app.models.episode import Episode
+
         for podcast in items:
             # Count completed episodes (total)
             stats_query = select(func.count(Episode.episode_id)).where(
-                Episode.podcast_id == podcast.podcast_id,
-                Episode.status == 'completed'
+                Episode.podcast_id == podcast.podcast_id, Episode.status == "completed"
             )
             completed_result = await self.session.execute(stats_query)
             completed_count = completed_result.scalar() or 0
@@ -490,28 +467,30 @@ class PodcastService:
             # Count public episodes (is_public = true AND status = completed)
             public_query = select(func.count(Episode.episode_id)).where(
                 Episode.podcast_id == podcast.podcast_id,
-                Episode.status == 'completed',
-                Episode.is_public == True
+                Episode.status == "completed",
+                Episode.is_public,
             )
             public_result = await self.session.execute(public_query)
             public_count = public_result.scalar() or 0
 
             # Get last completed episode date
-            last_episode_query = select(Episode.completed_date).where(
-                Episode.podcast_id == podcast.podcast_id,
-                Episode.status == 'completed'
-            ).order_by(Episode.completed_date.desc()).limit(1)
+            last_episode_query = (
+                select(Episode.completed_date)
+                .where(Episode.podcast_id == podcast.podcast_id, Episode.status == "completed")
+                .order_by(Episode.completed_date.desc())
+                .limit(1)
+            )
             last_date_result = await self.session.execute(last_episode_query)
             last_date = last_date_result.scalar()
 
             # Add episode_stats as a dynamic attribute
             podcast.episode_stats = {
-                'total': completed_count,
-                'published': public_count,  # Count of episodes with is_public=true
-                'publicCount': public_count,  # Alias for frontend compatibility
-                'draft': 0,
-                'generating': 0,
-                'last_generated_date': last_date.isoformat() if last_date else None
+                "total": completed_count,
+                "published": public_count,  # Count of episodes with is_public=true
+                "publicCount": public_count,  # Alias for frontend compatibility
+                "draft": 0,
+                "generating": 0,
+                "last_generated_date": last_date.isoformat() if last_date else None,
             }
 
         logger.info(
@@ -530,7 +509,7 @@ class PodcastService:
         podcast_id: int,
         title: str | None = None,
         description: str | None = None,
-        description_llm: str | None = ...,  # Use Ellipsis to distinguish "not provided" from None
+        description_llm: str | None | EllipsisType = ...,  # Use Ellipsis to distinguish "not provided" from None
         language_code: str | None = None,
         target_duration_minutes: int | float | None = None,
         topic_focus: str | None = None,
@@ -604,8 +583,7 @@ class PodcastService:
                     podcast_id=podcast_id,
                 )
                 raise ValueError(
-                    f"Duration must be between {self.MIN_DURATION} and "
-                    f"{self.MAX_DURATION} minutes"
+                    f"Duration must be between {self.MIN_DURATION} and {self.MAX_DURATION} minutes"
                 )
             podcast.target_duration_minutes = target_duration_minutes
 
@@ -628,7 +606,7 @@ class PodcastService:
                 "host_casters_updated",
                 podcast_id=podcast_id,
                 caster_ref_ids=eligible_host_casters,
-                caster_ids=host_caster_ids
+                caster_ids=host_caster_ids,
             )
 
         if eligible_guest_casters is not None:
@@ -643,7 +621,7 @@ class PodcastService:
                 "guest_casters_updated",
                 podcast_id=podcast_id,
                 caster_ref_ids=eligible_guest_casters,
-                caster_ids=guest_caster_ids
+                caster_ids=guest_caster_ids,
             )
 
         # F058: Validate publication schedule based on frequency
@@ -672,17 +650,24 @@ class PodcastService:
 
             if freq == "daily":
                 if "time_of_day" not in normalized_schedule:
-                    raise ValueError("time_of_day field is required for daily schedule (HH:MM format)")
+                    raise ValueError(
+                        "time_of_day field is required for daily schedule (HH:MM format)"
+                    )
             elif freq == "weekly":
-                if "day_of_week" not in normalized_schedule or "time_of_day" not in normalized_schedule:
-                    raise ValueError("Weekly schedule requires both 'day_of_week' and 'time_of_day' fields")
+                if (
+                    "day_of_week" not in normalized_schedule
+                    or "time_of_day" not in normalized_schedule
+                ):
+                    raise ValueError(
+                        "Weekly schedule requires both 'day_of_week' and 'time_of_day' fields"
+                    )
             elif freq == "manual":
                 # Manual frequency should have empty schedule
                 if normalized_schedule and normalized_schedule != {}:
                     logger.warning(
                         "manual_frequency_with_schedule",
                         podcast_id=podcast_id,
-                        schedule=normalized_schedule
+                        schedule=normalized_schedule,
                     )
 
             podcast.publication_schedule = normalized_schedule
@@ -709,29 +694,32 @@ class PodcastService:
         # Handle is_active toggle
         if is_active is not None:
             podcast.is_active = is_active
-            logger.info(
-                "podcast_active_status_changed",
-                podcast_id=podcast_id,
-                is_active=is_active
-            )
+            logger.info("podcast_active_status_changed", podcast_id=podcast_id, is_active=is_active)
 
         # Handle segment_mix update
         if segment_mix is not None:
             podcast.segment_mix = segment_mix
             logger.info(
-                "podcast_segment_mix_updated",
-                podcast_id=podcast_id,
-                segment_mix=segment_mix
+                "podcast_segment_mix_updated", podcast_id=podcast_id, segment_mix=segment_mix
             )
 
         await self.session.commit()
 
         # Re-fetch the podcast to ensure all attributes reflect database values
         # This is important to get database-transformed values (e.g., INTEGER truncation)
-        await self.session.refresh(podcast, attribute_names=['target_duration_minutes', 'content_areas'])
+        await self.session.refresh(
+            podcast, attribute_names=["target_duration_minutes", "content_areas"]
+        )
 
         # Debug: Check if content_areas are loaded after refresh
-        logger.debug("update_podcast_refresh", podcast_id=podcast_id, content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0, content_areas_ids=[ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else [])
+        logger.debug(
+            "update_podcast_refresh",
+            podcast_id=podcast_id,
+            content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0,
+            content_areas_ids=[ca.content_area_id for ca in podcast.content_areas]
+            if podcast.content_areas
+            else [],
+        )
 
         logger.info("podcast_updated", podcast_id=podcast_id)
         return podcast
@@ -911,19 +899,13 @@ class PodcastService:
         count_result = await self.session.execute(
             select(func.count())
             .select_from(Podcast)
-            .where(
-                Podcast.user_id == user_id,
-                Podcast.status != 'deleted'
-            )
+            .where(Podcast.user_id == user_id, Podcast.status != "deleted")
         )
         count = count_result.scalar() or 0
 
         logger.debug("podcast_count_retrieved", user_id=user_id, count=count)
 
-        return {
-            "count": count,
-            "has_podcasts": count > 0
-        }
+        return {"count": count, "has_podcasts": count > 0}
 
     # ========== F058: Enhanced Podcast View API ==========
 
@@ -935,7 +917,7 @@ class PodcastService:
         crop_x: int | None = None,
         crop_y: int | None = None,
         crop_width: int | None = None,
-        crop_height: int | None = None
+        crop_height: int | None = None,
     ) -> None:
         """
         Upload cover image with optional crop (F058).
@@ -965,14 +947,19 @@ class PodcastService:
         await service.validate_cover_image(image_bytes, content_type)
 
         # Crop and resize if crop params provided
-        if crop_x is not None and crop_y is not None and crop_width is not None and crop_height is not None:
+        if (
+            crop_x is not None
+            and crop_y is not None
+            and crop_width is not None
+            and crop_height is not None
+        ):
             processed_bytes = crop_and_resize(
                 image_bytes,
                 crop_x=crop_x,
                 crop_y=crop_y,
                 crop_width=crop_width,
                 crop_height=crop_height,
-                target_size=(1200, 1200)
+                target_size=(1200, 1200),
             )
         else:
             # Just resize to 1200x1200
@@ -980,6 +967,7 @@ class PodcastService:
 
         # Store in database and update timestamp for cache busting
         from datetime import datetime
+
         podcast.cover_image = processed_bytes
         podcast.cover_image_content_type = content_type
         podcast.updated_at = datetime.now(UTC)
@@ -991,7 +979,7 @@ class PodcastService:
             podcast_id=podcast_id,
             content_type=content_type,
             size_bytes=len(processed_bytes),
-            cropped=(crop_x is not None)
+            cropped=(crop_x is not None),
         )
 
     async def get_cover_image(self, podcast_id: int) -> tuple[bytes, str]:
@@ -1048,15 +1036,11 @@ class PodcastService:
         """
         from sqlalchemy.orm import selectinload
 
-
         # Load podcast with eager loading (exclude deleted)
         result = await self.session.execute(
             select(Podcast)
             .options(selectinload(Podcast.content_areas))
-            .where(
-                Podcast.podcast_id == podcast_id,
-                Podcast.status != 'deleted'
-            )
+            .where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
         )
         podcast = result.scalar_one_or_none()
 
@@ -1080,12 +1064,12 @@ class PodcastService:
             podcast_id=podcast_id,
             caster_count=len(casters),
             content_area_count=len(podcast.content_areas),
-            episode_count=stats["episode_count"]
+            episode_count=stats["episode_count"],
         )
 
         return {
             "podcast": podcast,
             "casters": casters,
             "content_areas": list(podcast.content_areas),
-            "stats": stats
+            "stats": stats,
         }

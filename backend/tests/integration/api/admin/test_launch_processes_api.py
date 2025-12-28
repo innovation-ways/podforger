@@ -10,6 +10,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -50,7 +51,9 @@ class TestAuthorization:
 
     async def test_launch_classify_requires_admin(self, client_user: AsyncClient):
         """Should return 403 for non-admin users."""
-        response = await client_user.post("/api/v1/admin/launch-processes/classify", json={"podcast_id": 1})
+        response = await client_user.post(
+            "/api/v1/admin/launch-processes/classify", json={"podcast_id": 1}
+        )
         assert response.status_code == 403
 
 
@@ -63,10 +66,7 @@ class TestListEndpoints:
         # Create test source
         factory = TestDataFactory()
         await factory.create_rss_source(
-            session,
-            rss_name="Tech News",
-            feed_url="https://example.com/feed",
-            is_active=True
+            session, rss_name="Tech News", feed_url="https://example.com/feed", is_active=True
         )
 
         # Commit so API can see the data
@@ -79,16 +79,14 @@ class TestListEndpoints:
         assert isinstance(data, list)
         assert len(data) >= 1
 
-    async def test_list_active_podcasts(self, client_admin: AsyncClient, session: AsyncSession, regular_user):
+    async def test_list_active_podcasts(
+        self, client_admin: AsyncClient, session: AsyncSession, regular_user
+    ):
         """Should list active podcasts."""
         # Create test podcast
         factory = TestDataFactory()
         await factory.create_podcast(
-            session,
-            user=regular_user,
-            title="Test Podcast",
-            description="Test",
-            is_active=True
+            session, user=regular_user, title="Test Podcast", description="Test", is_active=True
         )
 
         # Commit so API can see the data
@@ -106,23 +104,21 @@ class TestListEndpoints:
 class TestRSSFetchEndpoint:
     """Tests for RSS fetch launch endpoint."""
 
-    async def test_launch_rss_fetch_all_sources(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_launch_rss_fetch_all_sources(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should launch RSS fetch for all active sources."""
         # Create active source
         factory = TestDataFactory()
         await factory.create_rss_source(
-            session,
-            rss_name="News Feed",
-            feed_url="https://example.com/feed",
-            is_active=True
+            session, rss_name="News Feed", feed_url="https://example.com/feed", is_active=True
         )
 
         # Commit so API can see the data
         await session.commit()
 
         response = await client_admin.post(
-            "/api/v1/admin/launch-processes/rss-fetch",
-            json={"source_ids": None}
+            "/api/v1/admin/launch-processes/rss-fetch", json={"source_ids": None}
         )
 
         assert response.status_code == 202
@@ -131,7 +127,9 @@ class TestRSSFetchEndpoint:
         assert "taskIds" in data
         assert "sourceCount" in data
 
-    async def test_launch_rss_fetch_specific_sources(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_launch_rss_fetch_specific_sources(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should launch RSS fetch for specific sources."""
         # Create sources
         factory = TestDataFactory()
@@ -141,7 +139,7 @@ class TestRSSFetchEndpoint:
                 session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
-                is_active=True
+                is_active=True,
             )
 
             # Commit so API can see the data
@@ -150,19 +148,19 @@ class TestRSSFetchEndpoint:
 
         source_ids = [s.rss_id for s in sources]
         response = await client_admin.post(
-            "/api/v1/admin/launch-processes/rss-fetch",
-            json={"source_ids": source_ids}
+            "/api/v1/admin/launch-processes/rss-fetch", json={"source_ids": source_ids}
         )
 
         assert response.status_code == 202
         data = response.json()
         assert data["sourceCount"] == 2
 
-    async def test_launch_rss_fetch_no_sources(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_launch_rss_fetch_no_sources(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should return 404 when no active sources found."""
         response = await client_admin.post(
-            "/api/v1/admin/launch-processes/rss-fetch",
-            json={"source_ids": [999999]}
+            "/api/v1/admin/launch-processes/rss-fetch", json={"source_ids": [999999]}
         )
 
         assert response.status_code == 404
@@ -172,11 +170,13 @@ class TestRSSFetchEndpoint:
 class TestClassificationEndpoint:
     """Tests for classification launch endpoint."""
 
-    async def test_launch_classification_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_launch_classification_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should launch classification for podcast."""
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/classify",
-            json={"podcastId": sample_podcast.podcast_id, "limit": 100}
+            json={"podcastId": sample_podcast.podcast_id, "limit": 100},
         )
 
         assert response.status_code == 202
@@ -188,8 +188,7 @@ class TestClassificationEndpoint:
     async def test_launch_classification_podcast_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent podcast."""
         response = await client_admin.post(
-            "/api/v1/admin/launch-processes/classify",
-            json={"podcastId": 999999, "limit": 100}
+            "/api/v1/admin/launch-processes/classify", json={"podcastId": 999999, "limit": 100}
         )
 
         assert response.status_code == 404
@@ -199,13 +198,15 @@ class TestClassificationEndpoint:
 class TestEpisodeGenerationEndpoint:
     """Tests for episode generation launch endpoint."""
 
-    async def test_launch_episode_generation_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_launch_episode_generation_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should launch episode generation for podcast."""
         today = date.today().isoformat()
 
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/generate-episode",
-            json={"podcastId": sample_podcast.podcast_id, "date": today}
+            json={"podcastId": sample_podcast.podcast_id, "date": today},
         )
 
         assert response.status_code == 202
@@ -221,7 +222,7 @@ class TestEpisodeGenerationEndpoint:
 
         response = await client_admin.post(
             "/api/v1/admin/launch-processes/generate-episode",
-            json={"podcastId": 999999, "date": today}
+            json={"podcastId": 999999, "date": today},
         )
 
         assert response.status_code == 404

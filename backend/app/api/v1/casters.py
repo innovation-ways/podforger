@@ -44,11 +44,7 @@ class CasterResponse(BaseModel):
     is_active: bool
     created_date: datetime
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class CasterList(BaseModel):
@@ -59,10 +55,7 @@ class CasterList(BaseModel):
     page: int
     page_size: int
 
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
 # Endpoints
@@ -102,7 +95,7 @@ async def create_caster(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"Invalid personality_traits JSON: {e}",
-            )
+            ) from None
 
     # Initialize services
     voice_service = VoiceFileService(
@@ -136,7 +129,7 @@ async def create_caster(
     except ValueError as e:
         caster_operations_total.labels(operation="create", status="failure").inc()
         logger.warning("caster_creation_failed", error=str(e), user_id=current_user.id)
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
 
 
 @router.get(
@@ -184,7 +177,7 @@ async def get_caster_avatar(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Response | RedirectResponse:
     """
     Get caster avatar image with fallback chain.
 
@@ -200,9 +193,7 @@ async def get_caster_avatar(
 
     # Query caster with caster_ref relationship loaded
     query = (
-        select(Caster)
-        .where(Caster.caster_id == caster_id)
-        .options(selectinload(Caster.caster_ref))
+        select(Caster).where(Caster.caster_id == caster_id).options(selectinload(Caster.caster_ref))
     )
     result = await session.execute(query)
     caster = result.scalar_one_or_none()
@@ -210,8 +201,7 @@ async def get_caster_avatar(
     if not caster:
         logger.warning("caster_not_found", caster_id=caster_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Caster {caster_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
         )
 
     # Fallback 1: Direct caster avatar
@@ -221,7 +211,7 @@ async def get_caster_avatar(
         return Response(
             content=caster.avatar,
             media_type=content_type,
-            headers={"Cache-Control": "public, max-age=3600"}  # Cache for 1 hour
+            headers={"Cache-Control": "public, max-age=3600"},  # Cache for 1 hour
         )
 
     # Fallback 2: Caster reference avatar
@@ -231,14 +221,13 @@ async def get_caster_avatar(
         return Response(
             content=caster.caster_ref.avatar,
             media_type=content_type,
-            headers={"Cache-Control": "public, max-age=3600"}  # Cache for 1 hour
+            headers={"Cache-Control": "public, max-age=3600"},  # Cache for 1 hour
         )
 
     # Fallback 3: Redirect to default avatar
     logger.info("serving_caster_avatar", caster_id=caster_id, source="default")
     return RedirectResponse(
-        url="/assets/default_caster_logo.png",
-        status_code=status.HTTP_307_TEMPORARY_REDIRECT
+        url="/assets/default_caster_logo.png", status_code=status.HTTP_307_TEMPORARY_REDIRECT
     )
 
 
@@ -278,7 +267,7 @@ async def update_caster(
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail=f"Invalid personality_traits JSON: {e}",
-            )
+            ) from None
 
     # Initialize services
     voice_service = VoiceFileService(
@@ -311,10 +300,12 @@ async def update_caster(
     except ValueError as e:
         if "not found" in str(e):
             logger.warning("caster_not_found", caster_id=caster_id, user_id=current_user.id)
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         else:
             logger.warning("caster_update_failed", caster_id=caster_id, error=str(e))
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+            ) from e
 
 
 @router.delete(
@@ -347,7 +338,7 @@ async def delete_caster(
 
     except ValueError as e:
         logger.warning("caster_not_found", caster_id=caster_id, user_id=current_user.id)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
 
 @router.get(
@@ -393,4 +384,4 @@ async def list_casters(
 
     except ValueError as e:
         logger.warning("caster_list_failed", error=str(e))
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e

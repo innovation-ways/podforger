@@ -29,7 +29,9 @@ class TestNotificationCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service
+            ):
                 await notification_cleanup_task(payload)
 
         # Verify default retention
@@ -46,7 +48,9 @@ class TestNotificationCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service
+            ):
                 await notification_cleanup_task(payload)
 
         # Verify custom retention
@@ -63,7 +67,9 @@ class TestNotificationCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service
+            ):
                 await notification_cleanup_task(payload)
 
         # Verify service was called
@@ -80,7 +86,9 @@ class TestNotificationCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.UserNotificationService", return_value=mock_service
+            ):
                 await notification_cleanup_task(payload)
 
         # Task should complete without error
@@ -101,7 +109,9 @@ class TestScheduleHistoryCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service
+            ):
                 await schedule_history_cleanup_task(payload)
 
         # Verify default retention
@@ -118,7 +128,9 @@ class TestScheduleHistoryCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service
+            ):
                 await schedule_history_cleanup_task(payload)
 
         # Verify custom retention
@@ -135,7 +147,9 @@ class TestScheduleHistoryCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service
+            ):
                 await schedule_history_cleanup_task(payload)
 
         # Verify service was called
@@ -152,7 +166,9 @@ class TestScheduleHistoryCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service
+            ):
                 await schedule_history_cleanup_task(payload)
 
         # Task should complete without error
@@ -169,7 +185,9 @@ class TestScheduleHistoryCleanupTask:
 
         with patch("app.tasks.cleanup_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service):
+            with patch(
+                "app.tasks.cleanup_tasks.ScheduleRunHistoryService", return_value=mock_service
+            ):
                 await schedule_history_cleanup_task(payload)
 
         # Verify large retention value is passed correctly

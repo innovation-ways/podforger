@@ -110,15 +110,15 @@ class TestResearchTopic:
         """Test full research pipeline succeeds."""
         mock_db.get = AsyncMock(return_value=sample_topic)
 
-        with patch.object(
-            TopicResearchService, "_get_existing_results", return_value=[]
-        ), patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="This is a summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(TopicResearchService, "_get_existing_results", return_value=[]),
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="This is a summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -148,15 +148,15 @@ class TestResearchTopic:
         """Test research creates TopicResearchJob record."""
         mock_db.get = AsyncMock(return_value=sample_topic)
 
-        with patch.object(
-            TopicResearchService, "_get_existing_results", return_value=[]
-        ), patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(TopicResearchService, "_get_existing_results", return_value=[]),
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -182,9 +182,7 @@ class TestResearchTopic:
     @pytest.mark.asyncio
     async def test_research_disabled_skips(self, mock_db):
         """Test research skipped when research_enabled=false."""
-        with patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with patch("app.services.topic_research_service.ConfigService") as MockConfigService:
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -201,20 +199,19 @@ class TestResearchTopic:
             mock_db.get.assert_not_called()
 
     @pytest.mark.asyncio
-    async def test_research_existing_results_skips(
-        self, mock_db, sample_topic
-    ):
+    async def test_research_existing_results_skips(self, mock_db, sample_topic):
         """Test research skipped when results exist (no force_refresh)."""
         mock_db.get = AsyncMock(return_value=sample_topic)
         existing_results = [MagicMock(spec=TopicSearchResult)]
 
-        with patch.object(
-            TopicResearchService,
-            "_get_existing_results",
-            return_value=existing_results,
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_get_existing_results",
+                return_value=existing_results,
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -236,13 +233,14 @@ class TestResearchTopic:
         """Test force_refresh re-researches existing topic."""
         mock_db.get = AsyncMock(return_value=sample_topic)
 
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -266,22 +264,17 @@ class TestResearchTopic:
             assert mock_tavily_client.search.called
 
     @pytest.mark.asyncio
-    async def test_research_tavily_error_graceful(
-        self, mock_db, sample_topic
-    ):
+    async def test_research_tavily_error_graceful(self, mock_db, sample_topic):
         """Test Tavily error marks job failed but doesn't raise."""
         mock_db.get = AsyncMock(return_value=sample_topic)
 
         mock_tavily = AsyncMock()
-        mock_tavily.search = AsyncMock(
-            side_effect=TavilyAPIError("API error")
-        )
+        mock_tavily.search = AsyncMock(side_effect=TavilyAPIError("API error"))
 
-        with patch.object(
-            TopicResearchService, "_get_existing_results", return_value=[]
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(TopicResearchService, "_get_existing_results", return_value=[]),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -309,9 +302,7 @@ class TestResearchTopic:
         """Test error raised when topic not found."""
         mock_db.get = AsyncMock(return_value=None)
 
-        with patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with patch("app.services.topic_research_service.ConfigService") as MockConfigService:
             mock_config_instance = AsyncMock()
             mock_config_instance.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -383,17 +374,16 @@ class TestGenerateSummary:
         topic_title = "AI Regulation"
         topic_description = "Test description"
 
-        with patch.object(
-            service.prompt_service,
-            "get_prompt",
-            return_value="Summarize this content...",
-        ) as mock_get_prompt, patch(
-            "app.services.topic_research_service.OllamaClient"
-        ) as MockOllama:
+        with (
+            patch.object(
+                service.prompt_service,
+                "get_prompt",
+                return_value="Summarize this content...",
+            ) as mock_get_prompt,
+            patch("app.services.topic_research_service.OllamaClient") as MockOllama,
+        ):
             mock_llm = AsyncMock()
-            mock_llm.chat_completion = AsyncMock(
-                return_value={"content": "This is the summary."}
-            )
+            mock_llm.chat_completion = AsyncMock(return_value={"content": "This is the summary."})
             MockOllama.return_value = mock_llm
 
             summary = await service._generate_summary(
@@ -419,17 +409,16 @@ class TestGenerateSummary:
 
         long_content = "X" * 10000  # 10K chars
 
-        with patch.object(
-            service.prompt_service,
-            "get_prompt",
-            return_value="Prompt",
-        ) as mock_get_prompt, patch(
-            "app.services.topic_research_service.OllamaClient"
-        ) as MockOllama:
+        with (
+            patch.object(
+                service.prompt_service,
+                "get_prompt",
+                return_value="Prompt",
+            ) as mock_get_prompt,
+            patch("app.services.topic_research_service.OllamaClient") as MockOllama,
+        ):
             mock_llm = AsyncMock()
-            mock_llm.chat_completion = AsyncMock(
-                return_value={"content": "Summary"}
-            )
+            mock_llm.chat_completion = AsyncMock(return_value={"content": "Summary"})
             MockOllama.return_value = mock_llm
 
             await service._generate_summary(
@@ -569,9 +558,7 @@ class TestProcessSearchResult:
         return extractor
 
     @pytest.mark.asyncio
-    async def test_process_search_result_stores_result(
-        self, mock_db, mock_content_extractor
-    ):
+    async def test_process_search_result_stores_result(self, mock_db, mock_content_extractor):
         """Test _process_search_result stores TopicSearchResult."""
         topic_id = 1
         topic_title = "Test"
@@ -606,6 +593,4 @@ class TestProcessSearchResult:
             # Verify result was added to session
             mock_db.add.assert_called_once()
             mock_db.commit.assert_called_once()
-            mock_content_extractor.extract_content.assert_called_once_with(
-                "https://example.com"
-            )
+            mock_content_extractor.extract_content.assert_called_once_with("https://example.com")

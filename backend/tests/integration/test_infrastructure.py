@@ -24,8 +24,7 @@ def setup_test_environment():
 
     # Get test database URL
     TEST_DATABASE_URL = os.getenv(
-        "TEST_DATABASE_URL",
-        "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
+        "TEST_DATABASE_URL", "postgresql+asyncpg://podforger:test@localhost:5433/podforger_test"
     )
 
     # CRITICAL: Set DATABASE_URL for app code
@@ -65,23 +64,18 @@ def validate_and_setup_database():
 
             # Check for tables
             async with engine.begin() as conn:
-                result = await conn.execute(text(
-                    "SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'"
-                ))
+                result = await conn.execute(
+                    text("SELECT COUNT(*) FROM pg_tables WHERE schemaname = 'public'")
+                )
                 table_count = result.scalar()
 
                 if table_count == 0:
-                    raise RuntimeError(
-                        "No tables found in database. "
-                        "Run: alembic upgrade head"
-                    )
+                    raise RuntimeError("No tables found in database. Run: alembic upgrade head")
 
             # Check for alembic_version
             async with engine.begin() as conn:
                 try:
-                    result = await conn.execute(text(
-                        "SELECT version_num FROM alembic_version"
-                    ))
+                    result = await conn.execute(text("SELECT version_num FROM alembic_version"))
                     version = result.scalar()
                     if not version:
                         print("   ⚠️  Warning: alembic_version is empty")
@@ -159,9 +153,9 @@ def initialize_integration_tests():
     Called once at pytest session start, before any fixtures or tests run.
     Completes all async work BEFORE pytest-asyncio takes control.
     """
-    print("\n" + "="*70)
+    print("\n" + "=" * 70)
     print("🔧 Initializing Integration Test Environment")
-    print("="*70)
+    print("=" * 70)
 
     # Step 1: Setup environment
     test_db_url = setup_test_environment()
@@ -169,6 +163,7 @@ def initialize_integration_tests():
 
     # Step 2: Reload app configuration with test settings
     from app.core import config as config_module
+
     config_module.settings = config_module.Settings()
     print("   App config: Reloaded")
 
@@ -205,6 +200,7 @@ def initialize_integration_tests():
     # Step 4: Import models (after engine is configured)
     from app.core.database import Base
     import app.models  # noqa: F401
+
     print("   Models: Loaded")
 
     # Step 5: Validate database
@@ -215,8 +211,8 @@ def initialize_integration_tests():
     # Tests that need prompts should seed them explicitly
     print("   Prompt templates: Skipped (seed explicitly if needed)")
 
-    print("="*70)
+    print("=" * 70)
     print("✅ Integration Test Environment Ready")
-    print("="*70 + "\n")
+    print("=" * 70 + "\n")
 
     return True

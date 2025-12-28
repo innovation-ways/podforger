@@ -6,6 +6,7 @@ Supports both authenticated and anonymous submissions with rate limiting.
 
 See: docs/design/DD-F080-Feedback-System.md
 """
+
 from typing import Any
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
@@ -31,7 +32,7 @@ class FeedbackSubmission(Base):
         Integer,
         primary_key=True,
         autoincrement=True,
-        comment="Unique feedback submission identifier"
+        comment="Unique feedback submission identifier",
     )
 
     # User Association (nullable for anonymous)
@@ -40,35 +41,18 @@ class FeedbackSubmission(Base):
         ForeignKey("users.user_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
-        comment="User ID if authenticated, NULL for anonymous"
+        comment="User ID if authenticated, NULL for anonymous",
     )
 
     # Core Fields
     feedback_type = Column(
-        String(50),
-        nullable=False,
-        comment="Type: feedback, newsletter, waitlist, contact, issue"
+        String(50), nullable=False, comment="Type: feedback, newsletter, waitlist, contact, issue"
     )
-    email = Column(
-        String(255),
-        nullable=False,
-        index=True,
-        comment="Contact email address"
-    )
-    subject = Column(
-        String(500),
-        nullable=True,
-        comment="Optional subject line"
-    )
-    message = Column(
-        Text,
-        nullable=False,
-        comment="Feedback message content"
-    )
+    email = Column(String(255), nullable=False, index=True, comment="Contact email address")
+    subject = Column(String(500), nullable=True, comment="Optional subject line")
+    message = Column(Text, nullable=False, comment="Feedback message content")
     product_interest = Column(
-        String(100),
-        nullable=True,
-        comment="Product interest for waitlist (e.g., 'creator_tier')"
+        String(100), nullable=True, comment="Product interest for waitlist (e.g., 'creator_tier')"
     )
 
     # Admin Management
@@ -78,29 +62,15 @@ class FeedbackSubmission(Base):
         default="new",
         server_default="new",
         index=True,
-        comment="Workflow status: new, in_review, responded, resolved, archived, spam"
+        comment="Workflow status: new, in_review, responded, resolved, archived, spam",
     )
-    admin_notes = Column(
-        Text,
-        nullable=True,
-        comment="Admin notes and comments"
-    )
+    admin_notes = Column(Text, nullable=True, comment="Admin notes and comments")
 
     # Rate Limiting & Debugging
-    ip_address = Column(
-        String(45),
-        nullable=False,
-        comment="Client IP address (supports IPv6)"
-    )
-    user_agent = Column(
-        String(500),
-        nullable=True,
-        comment="Browser user agent string"
-    )
+    ip_address = Column(String(45), nullable=False, comment="Client IP address (supports IPv6)")
+    user_agent = Column(String(500), nullable=True, comment="Browser user agent string")
     source_page = Column(
-        String(500),
-        nullable=True,
-        comment="Page URL where feedback was submitted"
+        String(500), nullable=True, comment="Page URL where feedback was submitted"
     )
 
     # Timestamps
@@ -109,14 +79,14 @@ class FeedbackSubmission(Base):
         nullable=False,
         server_default=func.now(),
         index=True,
-        comment="Submission timestamp"
+        comment="Submission timestamp",
     )
     updated_date = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
-        comment="Last update timestamp"
+        comment="Last update timestamp",
     )
 
     # Relationship
@@ -143,7 +113,7 @@ class FeedbackSubmission(Base):
         STATUS_RESPONDED,
         STATUS_RESOLVED,
         STATUS_ARCHIVED,
-        STATUS_SPAM
+        STATUS_SPAM,
     ]
 
     def __init__(
@@ -162,7 +132,7 @@ class FeedbackSubmission(Base):
         source_page: str | None = None,
         created_date: Any | None = None,
         updated_date: Any | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ):
         """Initialize a FeedbackSubmission with Python-level defaults."""
         super().__init__(
@@ -180,7 +150,7 @@ class FeedbackSubmission(Base):
             source_page=source_page,
             created_date=created_date,
             updated_date=updated_date,
-            **kwargs
+            **kwargs,
         )
 
     def __repr__(self) -> str:

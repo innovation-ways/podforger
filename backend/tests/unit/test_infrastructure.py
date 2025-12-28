@@ -1,6 +1,7 @@
 """
 Sample unit test to verify infrastructure works without database.
 """
+
 import pytest
 
 
@@ -12,8 +13,8 @@ def test_simple_unit_test():
 def test_mock_db_session_fixture(mock_db_session):
     """Test that mock_db_session fixture works."""
     assert mock_db_session is not None
-    assert hasattr(mock_db_session, 'add')
-    assert hasattr(mock_db_session, 'commit')
+    assert hasattr(mock_db_session, "add")
+    assert hasattr(mock_db_session, "commit")
 
 
 def test_podcast_factory_fixture(podcast_factory):

@@ -10,6 +10,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,10 +65,7 @@ class TestSecurityValidation:
     async def test_sql_injection_in_search(self, client_admin: AsyncClient):
         """Should handle SQL injection attempts in search parameter."""
         malicious = "'; DROP TABLE rss_sources; --"
-        response = await client_admin.get(
-            "/api/v1/admin/rss-sources",
-            params={"q": malicious}
-        )
+        response = await client_admin.get("/api/v1/admin/rss-sources", params={"q": malicious})
         assert response.status_code in [200, 400, 422]  # Should handle safely
 
     async def test_xss_prevention_in_feed_name(self, client_admin: AsyncClient):
@@ -75,11 +73,7 @@ class TestSecurityValidation:
         xss = "<script>alert('xss')</script>"
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
-            json={
-                "name": xss,
-                "feed_url": "https://example.com/feed",
-                "is_active": True
-            }
+            json={"name": xss, "feed_url": "https://example.com/feed", "is_active": True},
         )
 
         # Should either reject (422) or sanitize
@@ -101,7 +95,7 @@ class TestRSSSourcesListEndpoint:
                 session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
-                is_active=True
+                is_active=True,
             )
 
             # Commit so API can see the data
@@ -116,13 +110,14 @@ class TestRSSSourcesListEndpoint:
     async def test_list_rss_sources_pagination(self, client_admin: AsyncClient):
         """Should paginate RSS sources correctly."""
         response = await client_admin.get(
-            "/api/v1/admin/rss-sources",
-            params={"page": 1, "limit": 10}
+            "/api/v1/admin/rss-sources", params={"page": 1, "limit": 10}
         )
 
         assert response.status_code == 200
 
-    async def test_list_rss_sources_filter_by_active(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_list_rss_sources_filter_by_active(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should filter RSS sources by is_active."""
         # Create active and inactive sources
         factory = TestDataFactory()
@@ -131,16 +126,13 @@ class TestRSSSourcesListEndpoint:
                 session,
                 rss_name=f"Feed {i}",
                 feed_url=f"https://example.com/feed{i}",
-                is_active=i == 0  # Only first is active
+                is_active=i == 0,  # Only first is active
             )
 
             # Commit so API can see the data
             await session.commit()
 
-        response = await client_admin.get(
-            "/api/v1/admin/rss-sources",
-            params={"is_active": True}
-        )
+        response = await client_admin.get("/api/v1/admin/rss-sources", params={"is_active": True})
 
         assert response.status_code == 200
 
@@ -153,10 +145,7 @@ class TestRSSSourcesGetEndpoint:
         """Should get RSS source by ID."""
         factory = TestDataFactory()
         source = await factory.create_rss_source(
-            session,
-            rss_name="Tech News",
-            feed_url="https://technews.com/feed",
-            is_active=True
+            session, rss_name="Tech News", feed_url="https://technews.com/feed", is_active=True
         )
 
         # Commit so API can see the data
@@ -182,11 +171,7 @@ class TestRSSSourcesCreateEndpoint:
         """Should create RSS source."""
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
-            json={
-                "name": "New Feed",
-                "feed_url": "https://newfeed.com/rss",
-                "is_active": True
-            }
+            json={"name": "New Feed", "feed_url": "https://newfeed.com/rss", "is_active": True},
         )
 
         assert response.status_code == 201
@@ -200,7 +185,7 @@ class TestRSSSourcesCreateEndpoint:
             json={
                 "name": "Incomplete"
                 # Missing required feed_url
-            }
+            },
         )
 
         assert response.status_code == 422
@@ -209,11 +194,7 @@ class TestRSSSourcesCreateEndpoint:
         """Should validate RSS feed URL format."""
         response = await client_admin.post(
             "/api/v1/admin/rss-sources",
-            json={
-                "name": "Bad URL",
-                "feed_url": "not-a-valid-url",
-                "is_active": True
-            }
+            json={"name": "Bad URL", "feed_url": "not-a-valid-url", "is_active": True},
         )
 
         # Should either reject (422) or accept (depends on validation)
@@ -224,14 +205,13 @@ class TestRSSSourcesCreateEndpoint:
 class TestRSSSourcesUpdateEndpoint:
     """Tests for update RSS source endpoint."""
 
-    async def test_update_rss_source_success(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_update_rss_source_success(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should update RSS source."""
         factory = TestDataFactory()
         source = await factory.create_rss_source(
-            session,
-            rss_name="Original Name",
-            feed_url="https://original.com/feed",
-            is_active=True
+            session, rss_name="Original Name", feed_url="https://original.com/feed", is_active=True
         )
 
         # Commit so API can see the data
@@ -242,8 +222,8 @@ class TestRSSSourcesUpdateEndpoint:
             json={
                 "name": "Updated Name",
                 "feed_url": "https://updated.com/feed",
-                "is_active": False
-            }
+                "is_active": False,
+            },
         )
 
         assert response.status_code == 200
@@ -252,10 +232,7 @@ class TestRSSSourcesUpdateEndpoint:
 
     async def test_update_rss_source_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent RSS source."""
-        response = await client_admin.put(
-            "/api/v1/admin/rss-sources/999999",
-            json={"name": "Test"}
-        )
+        response = await client_admin.put("/api/v1/admin/rss-sources/999999", json={"name": "Test"})
 
         assert response.status_code == 404
 
@@ -264,14 +241,13 @@ class TestRSSSourcesUpdateEndpoint:
 class TestRSSSourcesDeleteEndpoint:
     """Tests for delete RSS source endpoint."""
 
-    async def test_delete_rss_source_success(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_delete_rss_source_success(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should delete RSS source."""
         factory = TestDataFactory()
         source = await factory.create_rss_source(
-            session,
-            rss_name="To Delete",
-            feed_url="https://delete.com/feed",
-            is_active=True
+            session, rss_name="To Delete", feed_url="https://delete.com/feed", is_active=True
         )
 
         # Commit so API can see the data
@@ -286,14 +262,13 @@ class TestRSSSourcesDeleteEndpoint:
         response = await client_admin.delete("/api/v1/admin/rss-sources/999999")
         assert response.status_code == 404
 
-    async def test_delete_rss_source_cascade(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_delete_rss_source_cascade(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should handle cascade deletes correctly."""
         factory = TestDataFactory()
         source = await factory.create_rss_source(
-            session,
-            rss_name="Cascade Test",
-            feed_url="https://cascade.com/feed",
-            is_active=True
+            session, rss_name="Cascade Test", feed_url="https://cascade.com/feed", is_active=True
         )
 
         # Commit so API can see the data

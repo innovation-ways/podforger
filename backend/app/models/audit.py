@@ -19,9 +19,7 @@ class AuditLog(Base):
     log_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # User & Context
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     action_type = Column(String(100), nullable=False)
     resource_type = Column(String(100), nullable=True)
     resource_id = Column(Integer, nullable=True)
@@ -36,9 +34,7 @@ class AuditLog(Base):
     error_message = Column(Text, nullable=True)
 
     # Timestamp
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<AuditLog(id={self.log_id}, action='{self.action_type}', user_id={self.user_id})>"
@@ -59,22 +55,16 @@ class SecurityIncident(Base):
     source_ip = Column(String(45), nullable=True)
 
     # User Context
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
 
     # Resolution
     status = Column(String(20), nullable=False, server_default="open")
-    resolved_by = Column(
-        Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True
-    )
+    resolved_by = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
     resolved_date = Column(TIMESTAMP(timezone=True), nullable=True)
     resolution_notes = Column(Text, nullable=True)
 
     # Timestamp
-    detected_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    detected_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<SecurityIncident(id={self.incident_id}, type='{self.incident_type}', severity={self.severity})>"
@@ -101,9 +91,9 @@ class Metric(Base):
     source = Column(String(100), nullable=True)
 
     # Timestamp
-    recorded_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    recorded_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
-        return f"<Metric(id={self.metric_id}, name='{self.metric_name}', value={self.metric_value})>"
+        return (
+            f"<Metric(id={self.metric_id}, name='{self.metric_name}', value={self.metric_value})>"
+        )

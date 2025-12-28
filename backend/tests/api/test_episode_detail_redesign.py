@@ -113,9 +113,7 @@ async def test_podcast(session: AsyncSession, test_user: User):
 
     # Create UserPodcast relationship
     user_podcast = UserPodcast(
-        user_id=test_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast)
 
@@ -141,9 +139,7 @@ async def private_podcast(session: AsyncSession, test_user: User):
 
     # Create UserPodcast relationship
     user_podcast = UserPodcast(
-        user_id=test_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast)
 
@@ -202,7 +198,9 @@ async def test_casters(session: AsyncSession, test_podcast: Podcast):
 
 
 @pytest_asyncio.fixture
-async def test_episode_with_segments(session: AsyncSession, test_podcast: Podcast, test_casters: list):
+async def test_episode_with_segments(
+    session: AsyncSession, test_podcast: Podcast, test_casters: list
+):
     """Create episode with segments and caster assignments."""
     # Create episode
     episode = Episode(
@@ -248,17 +246,79 @@ async def test_episode_with_segments(session: AsyncSession, test_podcast: Podcas
 async def caster_with_avatar(session: AsyncSession, test_podcast: Podcast):
     """Create caster with direct avatar image."""
     # Create small test image (1x1 pixel PNG)
-    test_avatar = bytes([
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,  # PNG signature
-        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,  # IHDR chunk
-        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,  # 1x1 pixels
-        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
-        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,  # IDAT chunk
-        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
-        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
-        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,  # IEND chunk
-        0x44, 0xAE, 0x42, 0x60, 0x82,
-    ])
+    test_avatar = bytes(
+        [
+            0x89,
+            0x50,
+            0x4E,
+            0x47,
+            0x0D,
+            0x0A,
+            0x1A,
+            0x0A,  # PNG signature
+            0x00,
+            0x00,
+            0x00,
+            0x0D,
+            0x49,
+            0x48,
+            0x44,
+            0x52,  # IHDR chunk
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x00,
+            0x00,
+            0x00,
+            0x01,  # 1x1 pixels
+            0x08,
+            0x02,
+            0x00,
+            0x00,
+            0x00,
+            0x90,
+            0x77,
+            0x53,
+            0xDE,
+            0x00,
+            0x00,
+            0x00,
+            0x0C,
+            0x49,
+            0x44,
+            0x41,  # IDAT chunk
+            0x54,
+            0x08,
+            0xD7,
+            0x63,
+            0xF8,
+            0xFF,
+            0xFF,
+            0x3F,
+            0x00,
+            0x05,
+            0xFE,
+            0x02,
+            0xFE,
+            0xDC,
+            0xCC,
+            0x59,
+            0xE7,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x49,
+            0x45,
+            0x4E,  # IEND chunk
+            0x44,
+            0xAE,
+            0x42,
+            0x60,
+            0x82,
+        ]
+    )
 
     caster = Caster(
         podcast_id=test_podcast.podcast_id,
@@ -282,17 +342,79 @@ async def caster_with_avatar(session: AsyncSession, test_podcast: Podcast):
 async def caster_with_ref_avatar(session: AsyncSession, test_podcast: Podcast):
     """Create caster with avatar from caster_ref."""
     # Create caster reference with avatar
-    test_avatar = bytes([
-        0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,  # PNG signature
-        0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
-        0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-        0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53,
-        0xDE, 0x00, 0x00, 0x00, 0x0C, 0x49, 0x44, 0x41,
-        0x54, 0x08, 0xD7, 0x63, 0xF8, 0xFF, 0xFF, 0x3F,
-        0x00, 0x05, 0xFE, 0x02, 0xFE, 0xDC, 0xCC, 0x59,
-        0xE7, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4E,
-        0x44, 0xAE, 0x42, 0x60, 0x82,
-    ])
+    test_avatar = bytes(
+        [
+            0x89,
+            0x50,
+            0x4E,
+            0x47,
+            0x0D,
+            0x0A,
+            0x1A,
+            0x0A,  # PNG signature
+            0x00,
+            0x00,
+            0x00,
+            0x0D,
+            0x49,
+            0x48,
+            0x44,
+            0x52,
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x08,
+            0x02,
+            0x00,
+            0x00,
+            0x00,
+            0x90,
+            0x77,
+            0x53,
+            0xDE,
+            0x00,
+            0x00,
+            0x00,
+            0x0C,
+            0x49,
+            0x44,
+            0x41,
+            0x54,
+            0x08,
+            0xD7,
+            0x63,
+            0xF8,
+            0xFF,
+            0xFF,
+            0x3F,
+            0x00,
+            0x05,
+            0xFE,
+            0x02,
+            0xFE,
+            0xDC,
+            0xCC,
+            0x59,
+            0xE7,
+            0x00,
+            0x00,
+            0x00,
+            0x00,
+            0x49,
+            0x45,
+            0x4E,
+            0x44,
+            0xAE,
+            0x42,
+            0x60,
+            0x82,
+        ]
+    )
 
     caster_ref = CasterRef(
         ref_name="Reference Caster",
@@ -449,9 +571,7 @@ class TestAdjacentEpisodesEndpoint:
         assert data["next"] is None
 
     @pytest.mark.asyncio
-    async def test_get_adjacent_episodes_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_get_adjacent_episodes_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test adjacent episodes for non-existent episode.
 
@@ -623,9 +743,7 @@ class TestEpisodeCastersEndpoint:
         assert data["casters"] == {}
 
     @pytest.mark.asyncio
-    async def test_get_episode_casters_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_get_episode_casters_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test casters for non-existent episode.
 
@@ -752,9 +870,7 @@ class TestCasterAvatarEndpoint:
         assert response.headers["location"] == "/assets/default_caster_logo.png"
 
     @pytest.mark.asyncio
-    async def test_get_caster_avatar_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_get_caster_avatar_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test avatar for non-existent caster.
 
@@ -847,9 +963,7 @@ class TestEpisodeDetailRedesignIntegration:
 
             # Move to next episode
             next_episode_id = data["next"]["episode_id"]
-            current_episode = next(
-                ep for ep in test_episodes if ep.episode_id == next_episode_id
-            )
+            current_episode = next(ep for ep in test_episodes if ep.episode_id == next_episode_id)
             navigation_count += 1
 
         # Should have navigated through episodes 2, 3, 4

@@ -34,7 +34,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": True, "targetMinutes": 15},
                     "outro": {"included": True, "targetMinutes": 1},
                 }
-            }
+            },
         )
         # 2 + 10 + 15 + 1 = 28
         assert podcast.get_calculated_duration_minutes() == 28
@@ -53,7 +53,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": True, "targetMinutes": 4},
                     "outro": {"included": False, "targetMinutes": 0},
                 }
-            }
+            },
         )
         # Only topics enabled: 4 minutes
         assert podcast.get_calculated_duration_minutes() == 4
@@ -72,7 +72,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": True, "targetMinutes": 8},
                     "outro": {"included": True, "targetMinutes": 0.5},
                 }
-            }
+            },
         )
         # 1 + 8 + 0.5 = 9.5 -> ceil = 10
         assert podcast.get_calculated_duration_minutes() == 10
@@ -91,7 +91,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": True, "targetMinutes": 4},
                     "outro": {"included": False, "targetMinutes": 0},
                 }
-            }
+            },
         )
         # 0.5 + 4 = 4.5 -> ceil = 5
         assert podcast.get_calculated_duration_minutes() == 5
@@ -118,7 +118,7 @@ class TestGetCalculatedDurationMinutes:
                     ],
                     "outroSegment": {"enabled": True, "targetDuration": 1},
                 }
-            }
+            },
         )
         # 2 + 10 + 5 + 5 + 5 + 1 = 28
         assert podcast.get_calculated_duration_minutes() == 28
@@ -139,7 +139,7 @@ class TestGetCalculatedDurationMinutes:
                     ],
                     "outroSegment": {"enabled": False, "targetDuration": 1},
                 }
-            }
+            },
         )
         assert podcast.get_calculated_duration_minutes() == 4
 
@@ -161,7 +161,7 @@ class TestGetCalculatedDurationMinutes:
                     ],
                     "outroSegment": {"enabled": True, "targetDuration": 1},
                 }
-            }
+            },
         )
         # 1 + 5 + 3 + 1 = 10
         assert podcast.get_calculated_duration_minutes() == 10
@@ -177,18 +177,14 @@ class TestGetCalculatedDurationMinutes:
             title="Test",
             language_code="en",
             target_duration_minutes=15,
-            segment_mix=None
+            segment_mix=None,
         )
         assert podcast.get_calculated_duration_minutes() == 15
 
     def test_empty_segment_mix_falls_back_to_target_duration(self):
         """Test fallback when segment_mix is empty dict."""
         podcast = Podcast(
-            user_id=1,
-            title="Test",
-            language_code="en",
-            target_duration_minutes=25,
-            segment_mix={}
+            user_id=1, title="Test", language_code="en", target_duration_minutes=25, segment_mix={}
         )
         assert podcast.get_calculated_duration_minutes() == 25
 
@@ -199,7 +195,7 @@ class TestGetCalculatedDurationMinutes:
             title="Test",
             language_code="en",
             target_duration_minutes=20,
-            segment_mix={"totalDurationMinutes": 30}  # No 'segments' key
+            segment_mix={"totalDurationMinutes": 30},  # No 'segments' key
         )
         assert podcast.get_calculated_duration_minutes() == 20
 
@@ -217,7 +213,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": False, "targetMinutes": 15},
                     "outro": {"included": False, "targetMinutes": 1},
                 }
-            }
+            },
         )
         # All disabled, should fall back to target_duration_minutes
         assert podcast.get_calculated_duration_minutes() == 20
@@ -229,7 +225,7 @@ class TestGetCalculatedDurationMinutes:
             title="Test",
             language_code="en",
             target_duration_minutes=None,
-            segment_mix=None
+            segment_mix=None,
         )
         assert podcast.get_calculated_duration_minutes() == 20
 
@@ -251,7 +247,7 @@ class TestGetCalculatedDurationMinutes:
                     "topics": {"included": True, "targetMinutes": 10},
                     "outro": {"included": True, "targetMinutes": 0},  # Zero duration
                 }
-            }
+            },
         )
         # 0 + 5 + 10 + 0 = 15
         assert podcast.get_calculated_duration_minutes() == 15
@@ -270,7 +266,7 @@ class TestGetCalculatedDurationMinutes:
                     "topicSegments": [],  # Empty array
                     "outroSegment": {"enabled": True, "targetDuration": 1},
                 }
-            }
+            },
         )
         # 2 + 10 + 1 = 13
         assert podcast.get_calculated_duration_minutes() == 13
@@ -290,7 +286,7 @@ class TestGetCalculatedDurationMinutes:
                     # Format B keys (should be ignored)
                     "introSegment": {"enabled": True, "targetDuration": 10},
                 }
-            }
+            },
         )
         # Should use Format A: 2 + 5 = 7
         assert podcast.get_calculated_duration_minutes() == 7

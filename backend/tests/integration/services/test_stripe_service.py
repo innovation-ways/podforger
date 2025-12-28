@@ -81,9 +81,7 @@ class TestStripeServiceSubscriptionManagement:
     @patch("app.services.stripe_service.Subscription")
     @patch("app.services.stripe_service.Customer")
     @patch("app.services.stripe_service.PaymentMethod")
-    async def test_create_subscription(
-        self, mock_payment_method, mock_customer, mock_subscription
-    ):
+    async def test_create_subscription(self, mock_payment_method, mock_customer, mock_subscription):
         """Test creating a Stripe subscription."""
         mock_payment_method.attach.return_value = MagicMock(id="pm_test")
         mock_customer.modify.return_value = MagicMock(id="cus_test")
@@ -277,9 +275,7 @@ class TestStripeServiceInvoices:
 
     @patch("app.services.stripe_service.Invoice")
     @patch("stripe.InvoiceItem")
-    async def test_create_invoice_item_and_pay_card_error(
-        self, mock_item, mock_invoice
-    ):
+    async def test_create_invoice_item_and_pay_card_error(self, mock_item, mock_invoice):
         """Test handling card errors during invoice payment."""
         mock_item.create.return_value = MagicMock(id="ii_test")
         mock_invoice.create.return_value = MagicMock(id="inv_test")
@@ -350,11 +346,9 @@ class TestStripeServiceWebhooks:
     @patch("stripe.Webhook")
     def test_verify_webhook_signature_invalid(self, mock_webhook):
         """Test handling invalid webhook signature."""
-        mock_webhook.construct_event.side_effect = (
-            stripe.error.SignatureVerificationError(
-                message="Invalid signature",
-                sig_header="invalid",
-            )
+        mock_webhook.construct_event.side_effect = stripe.error.SignatureVerificationError(
+            message="Invalid signature",
+            sig_header="invalid",
         )
 
         service = StripeService(api_key="sk_test_123")
@@ -411,9 +405,7 @@ class TestStripeServiceRefunds:
     @patch("stripe.Refund")
     async def test_create_refund_error(self, mock_refund):
         """Test handling refund errors."""
-        mock_refund.create.side_effect = stripe.error.StripeError(
-            message="Charge already refunded"
-        )
+        mock_refund.create.side_effect = stripe.error.StripeError(message="Charge already refunded")
 
         service = StripeService(api_key="sk_test_123")
 

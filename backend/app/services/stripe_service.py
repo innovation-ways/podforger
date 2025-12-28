@@ -286,7 +286,9 @@ class StripeService:
             stripe.error.StripeError: On Stripe API errors
         """
         try:
-            logger.info(f"Setting default payment method {payment_method_id} for customer {customer_id}")
+            logger.info(
+                f"Setting default payment method {payment_method_id} for customer {customer_id}"
+            )
 
             customer = Customer.modify(
                 customer_id,
@@ -326,7 +328,9 @@ class StripeService:
             stripe.error.StripeError: On other Stripe errors
         """
         try:
-            logger.info(f"Creating invoice for customer {customer_id}: {description} (${amount_cents/100:.2f})")
+            logger.info(
+                f"Creating invoice for customer {customer_id}: {description} (${amount_cents / 100:.2f})"
+            )
 
             # Create invoice item
             stripe.InvoiceItem.create(
@@ -464,9 +468,7 @@ class StripeService:
             stripe.error.SignatureVerificationError: On signature verification failure
         """
         try:
-            event = stripe.Webhook.construct_event(
-                payload, signature, secret
-            )
+            event = stripe.Webhook.construct_event(payload, signature, secret)
             logger.info(f"Verified webhook event: {event.type} ({event.id})")
             return event
 
@@ -642,7 +644,7 @@ class StripeService:
             stripe.error.StripeError: On Stripe API errors
         """
         try:
-            logger.info(f"Creating refund for charge {charge_id}: ${amount_cents/100:.2f}")
+            logger.info(f"Creating refund for charge {charge_id}: ${amount_cents / 100:.2f}")
 
             refund = stripe.Refund.create(
                 charge=charge_id,

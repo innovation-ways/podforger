@@ -10,6 +10,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,10 +65,7 @@ class TestSecurityValidation:
     async def test_sql_injection_in_search(self, client_admin: AsyncClient):
         """Should handle SQL injection attempts in search parameter."""
         malicious = "'; DROP TABLE casters; --"
-        response = await client_admin.get(
-            "/api/v1/admin/casters",
-            params={"q": malicious}
-        )
+        response = await client_admin.get("/api/v1/admin/casters", params={"q": malicious})
         assert response.status_code == 200  # Should handle safely
 
     async def test_xss_prevention_in_caster_name(self, client_admin: AsyncClient, sample_podcast):
@@ -82,8 +80,8 @@ class TestSecurityValidation:
                 "role": "host",
                 "voice_provider": "VibeVoice",
                 "voice_filename": "test.wav",
-                "language_code": "en"
-            }
+                "language_code": "en",
+            },
         )
 
         # Should either reject (422) or sanitize
@@ -96,7 +94,9 @@ class TestSecurityValidation:
 class TestCastersListEndpoint:
     """Tests for casters list endpoint."""
 
-    async def test_list_casters_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_list_casters_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should list casters with pagination."""
         # Create test casters
         factory = TestDataFactory()
@@ -110,7 +110,7 @@ class TestCastersListEndpoint:
                 voice_provider="VibeVoice",
                 voice_filename=f"voice_{i}.wav",
                 language_code="en",
-                is_active=True
+                is_active=True,
             )
 
             # Commit so API can see the data
@@ -125,16 +125,15 @@ class TestCastersListEndpoint:
 
     async def test_list_casters_pagination(self, client_admin: AsyncClient):
         """Should paginate casters correctly."""
-        response = await client_admin.get(
-            "/api/v1/admin/casters",
-            params={"page": 1, "limit": 5}
-        )
+        response = await client_admin.get("/api/v1/admin/casters", params={"page": 1, "limit": 5})
 
         assert response.status_code == 200
         data = response.json()
         assert len(data["items"]) <= 5
 
-    async def test_list_casters_filter_by_role(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_list_casters_filter_by_role(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should filter casters by role."""
         # Create casters with different roles
         factory = TestDataFactory()
@@ -148,16 +147,13 @@ class TestCastersListEndpoint:
                 voice_provider="VibeVoice",
                 voice_filename="test.wav",
                 language_code="en",
-                is_active=True
+                is_active=True,
             )
 
             # Commit so API can see the data
             await session.commit()
 
-        response = await client_admin.get(
-            "/api/v1/admin/casters",
-            params={"role": "host"}
-        )
+        response = await client_admin.get("/api/v1/admin/casters", params={"role": "host"})
 
         assert response.status_code == 200
 
@@ -166,7 +162,9 @@ class TestCastersListEndpoint:
 class TestCastersGetEndpoint:
     """Tests for get caster endpoint."""
 
-    async def test_get_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_get_caster_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should get caster by ID."""
         factory = TestDataFactory()
         caster = await factory.create_caster(
@@ -178,7 +176,7 @@ class TestCastersGetEndpoint:
             voice_provider="VibeVoice",
             voice_filename="test.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
 
         # Commit so API can see the data
@@ -213,8 +211,8 @@ class TestCastersCreateEndpoint:
                 "voice_provider": "VibeVoice",
                 "voice_filename": "new_voice.wav",
                 "language_code": "en",
-                "is_active": True
-            }
+                "is_active": True,
+            },
         )
 
         assert response.status_code == 201
@@ -229,7 +227,7 @@ class TestCastersCreateEndpoint:
             json={
                 "caster_name": "Incomplete"
                 # Missing required fields
-            }
+            },
         )
 
         assert response.status_code == 422
@@ -239,7 +237,9 @@ class TestCastersCreateEndpoint:
 class TestCastersUpdateEndpoint:
     """Tests for update caster endpoint."""
 
-    async def test_update_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_update_caster_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should update caster."""
         factory = TestDataFactory()
         caster = await factory.create_caster(
@@ -251,7 +251,7 @@ class TestCastersUpdateEndpoint:
             voice_provider="VibeVoice",
             voice_filename="original.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
 
         # Commit so API can see the data
@@ -259,10 +259,7 @@ class TestCastersUpdateEndpoint:
 
         response = await client_admin.put(
             f"/api/v1/admin/casters/{caster.caster_id}",
-            json={
-                "caster_name": "Updated Name",
-                "caster_bio": "Updated bio"
-            }
+            json={"caster_name": "Updated Name", "caster_bio": "Updated bio"},
         )
 
         assert response.status_code == 200
@@ -272,8 +269,7 @@ class TestCastersUpdateEndpoint:
     async def test_update_caster_not_found(self, client_admin: AsyncClient):
         """Should return 404 for non-existent caster."""
         response = await client_admin.put(
-            "/api/v1/admin/casters/999999",
-            json={"caster_name": "Test"}
+            "/api/v1/admin/casters/999999", json={"caster_name": "Test"}
         )
 
         assert response.status_code == 404
@@ -283,7 +279,9 @@ class TestCastersUpdateEndpoint:
 class TestCastersDeleteEndpoint:
     """Tests for delete caster endpoint."""
 
-    async def test_delete_caster_success(self, client_admin: AsyncClient, session: AsyncSession, sample_podcast):
+    async def test_delete_caster_success(
+        self, client_admin: AsyncClient, session: AsyncSession, sample_podcast
+    ):
         """Should delete caster."""
         factory = TestDataFactory()
         caster = await factory.create_caster(
@@ -295,7 +293,7 @@ class TestCastersDeleteEndpoint:
             voice_provider="VibeVoice",
             voice_filename="delete.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
 
         # Commit so API can see the data

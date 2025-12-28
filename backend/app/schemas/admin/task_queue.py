@@ -9,7 +9,7 @@ Schemas for:
 from datetime import datetime
 from typing import Any
 
-from croniter import croniter
+from croniter import croniter  # type: ignore[import-untyped]
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from pydantic.alias_generators import to_camel
 
@@ -45,11 +45,7 @@ class TaskQueueResponse(BaseModel):
     completed_at: datetime | None = None
     created_date: datetime
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class TaskQueueListResponse(BaseModel):
@@ -75,11 +71,7 @@ class TaskQueueCancelResponse(BaseModel):
     previous_status: str
     message: str
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 class TaskQueueRetryRequest(BaseModel):
@@ -96,11 +88,7 @@ class TaskQueueRetryResponse(BaseModel):
     new_task_id: int
     message: str
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
 # ============================================================================
@@ -173,17 +161,18 @@ class ScheduledTaskResponse(BaseModel):
     payload: dict[str, Any] = Field(validation_alias="payload_template")
     is_active: bool = Field(serialization_alias="isActive")
     description: str | None = None
-    next_run_at: datetime | None = Field(None, validation_alias="next_run", serialization_alias="nextRunAt")
-    last_run_at: datetime | None = Field(None, validation_alias="last_run", serialization_alias="lastRunAt")
+    next_run_at: datetime | None = Field(
+        None, validation_alias="next_run", serialization_alias="nextRunAt"
+    )
+    last_run_at: datetime | None = Field(
+        None, validation_alias="last_run", serialization_alias="lastRunAt"
+    )
     run_count: int = Field(default=0, serialization_alias="runCount")
     last_task_id: int | None = Field(None, serialization_alias="lastTaskId")
     created_date: datetime = Field(serialization_alias="createdDate")
     updated_date: datetime = Field(serialization_alias="updatedDate")
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 class ScheduledTaskListResponse(BaseModel):
@@ -204,8 +193,4 @@ class ScheduledTaskTestExecuteResponse(BaseModel):
     task_type: str
     payload: dict[str, Any]
 
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True,
-        alias_generator=to_camel
-    )
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)

@@ -18,9 +18,7 @@ async def get_or_create_content_area(session, slug: str, **kwargs):
     """Get existing content area or create if not exists."""
     from app.models import ContentArea
 
-    result = await session.execute(
-        select(ContentArea).where(ContentArea.slug == slug)
-    )
+    result = await session.execute(select(ContentArea).where(ContentArea.slug == slug))
     content_area = result.scalar_one_or_none()
     if content_area:
         return content_area
@@ -42,8 +40,7 @@ class TestPodcastCreation:
         service = PodcastService(session)
 
         podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="Tech News Daily"
+            user_id=regular_user.user_id, title="Tech News Daily"
         )
 
         assert podcast is not None
@@ -65,7 +62,7 @@ class TestPodcastCreation:
             description="Daily tech news podcast",
             language_code="en",
             target_duration_minutes=20,
-            topic_focus="Technology, startups, AI"
+            topic_focus="Technology, startups, AI",
         )
 
         assert podcast.title == "Tech News Daily"
@@ -75,7 +72,9 @@ class TestPodcastCreation:
         assert podcast.topic_focus == "Technology, startups, AI"
 
     @pytest.mark.asyncio
-    async def test_create_podcast_creates_ownership_entry(self, session: AsyncSession, regular_user):
+    async def test_create_podcast_creates_ownership_entry(
+        self, session: AsyncSession, regular_user
+    ):
         """Test that creating podcast creates UserPodcast entry with owner role."""
         from app.services.podcast_service import PodcastService
         from app.models.associations import UserPodcast
@@ -83,16 +82,13 @@ class TestPodcastCreation:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="My Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="My Podcast")
 
         # Verify UserPodcast ownership entry exists
         result = await session.execute(
             select(UserPodcast).where(
                 UserPodcast.user_id == regular_user.user_id,
-                UserPodcast.podcast_id == podcast.podcast_id
+                UserPodcast.podcast_id == podcast.podcast_id,
             )
         )
         user_podcast = result.scalar_one_or_none()
@@ -116,7 +112,7 @@ class TestPodcastCreation:
             name="Technology & AI",
             description="Technology and AI news",
             icon_name="tech",
-            is_active=True
+            is_active=True,
         )
 
         # Create caster_ref entries for testing
@@ -128,7 +124,7 @@ class TestPodcastCreation:
             expertise_areas=["Technology", "AI"],
             voice_filename="en-Frank_man",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         caster_ref2 = CasterRef(
             content_area_slug="tech-ai",
@@ -138,7 +134,7 @@ class TestPodcastCreation:
             expertise_areas=["Tech Reviews", "Innovation"],
             voice_filename="en-Alice_woman",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         session.add_all([caster_ref1, caster_ref2])
         await session.flush()
@@ -148,7 +144,7 @@ class TestPodcastCreation:
             user_id=regular_user.user_id,
             title="Podcast with Casters",
             eligible_host_casters=[caster_ref1.caster_ref_id],
-            eligible_guest_casters=[caster_ref2.caster_ref_id]
+            eligible_guest_casters=[caster_ref2.caster_ref_id],
         )
 
         # Verify casters were created for this podcast
@@ -171,9 +167,7 @@ class TestPodcastValidation:
 
         with pytest.raises(ValueError, match="Invalid language code"):
             await service.create_podcast(
-                user_id=regular_user.user_id,
-                title="Podcast",
-                language_code="invalid"
+                user_id=regular_user.user_id, title="Podcast", language_code="invalid"
             )
 
     @pytest.mark.asyncio
@@ -185,9 +179,7 @@ class TestPodcastValidation:
 
         with pytest.raises(ValueError, match="Duration must be between"):
             await service.create_podcast(
-                user_id=regular_user.user_id,
-                title="Podcast",
-                target_duration_minutes=3
+                user_id=regular_user.user_id, title="Podcast", target_duration_minutes=3
             )
 
     @pytest.mark.asyncio
@@ -199,9 +191,7 @@ class TestPodcastValidation:
 
         with pytest.raises(ValueError, match="Duration must be between"):
             await service.create_podcast(
-                user_id=regular_user.user_id,
-                title="Podcast",
-                target_duration_minutes=200
+                user_id=regular_user.user_id, title="Podcast", target_duration_minutes=200
             )
 
     @pytest.mark.asyncio
@@ -213,9 +203,7 @@ class TestPodcastValidation:
 
         with pytest.raises(ValueError, match="Caster.*not found"):
             await service.create_podcast(
-                user_id=regular_user.user_id,
-                title="Podcast",
-                eligible_host_casters=[99999]
+                user_id=regular_user.user_id, title="Podcast", eligible_host_casters=[99999]
             )
 
 
@@ -255,10 +243,7 @@ class TestPodcastRetrieval:
 
         # Create 3 podcasts for user
         for i in range(3):
-            await service.create_podcast(
-                user_id=regular_user.user_id,
-                title=f"Podcast {i}"
-            )
+            await service.create_podcast(user_id=regular_user.user_id, title=f"Podcast {i}")
 
         result = await service.list_podcasts(user_id=regular_user.user_id)
 
@@ -274,17 +259,10 @@ class TestPodcastRetrieval:
 
         # Create 25 podcasts
         for i in range(25):
-            await service.create_podcast(
-                user_id=regular_user.user_id,
-                title=f"Podcast {i}"
-            )
+            await service.create_podcast(user_id=regular_user.user_id, title=f"Podcast {i}")
 
         # Get first page
-        result = await service.list_podcasts(
-            user_id=regular_user.user_id,
-            page=1,
-            page_size=10
-        )
+        result = await service.list_podcasts(user_id=regular_user.user_id, page=1, page_size=10)
 
         assert len(result["items"]) == 10
         assert result["total_count"] == 25
@@ -300,23 +278,16 @@ class TestPodcastRetrieval:
 
         # Create 3 active and 2 inactive podcasts
         for i in range(3):
-            await service.create_podcast(
-                user_id=regular_user.user_id,
-                title=f"Active Podcast {i}"
-            )
+            await service.create_podcast(user_id=regular_user.user_id, title=f"Active Podcast {i}")
 
         for i in range(2):
             podcast = await service.create_podcast(
-                user_id=regular_user.user_id,
-                title=f"Inactive Podcast {i}"
+                user_id=regular_user.user_id, title=f"Inactive Podcast {i}"
             )
             await service.delete_podcast(podcast.podcast_id)  # soft delete
 
         # Get only active podcasts
-        result = await service.list_podcasts(
-            user_id=regular_user.user_id,
-            is_active=True
-        )
+        result = await service.list_podcasts(user_id=regular_user.user_id, is_active=True)
 
         assert len(result["items"]) == 3
 
@@ -331,21 +302,18 @@ class TestPodcastOwnership:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="My Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="My Podcast")
 
         has_access = await service.check_user_access(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            required_role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, required_role="owner"
         )
 
         assert has_access is True
 
     @pytest.mark.asyncio
-    async def test_check_user_access_non_owner(self, session: AsyncSession, regular_user, user_podcast):
+    async def test_check_user_access_non_owner(
+        self, session: AsyncSession, regular_user, user_podcast
+    ):
         """Test ownership check for non-owner returns False."""
         from app.services.podcast_service import PodcastService
         from app.models.user import User
@@ -358,7 +326,7 @@ class TestPodcastOwnership:
             first_name="Other",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
         session.add(other_user)
         await session.commit()
@@ -367,9 +335,7 @@ class TestPodcastOwnership:
         service = PodcastService(session)
 
         has_access = await service.check_user_access(
-            user_id=other_user.user_id,
-            podcast_id=user_podcast.podcast_id,
-            required_role="owner"
+            user_id=other_user.user_id, podcast_id=user_podcast.podcast_id, required_role="owner"
         )
 
         assert has_access is False
@@ -388,7 +354,7 @@ class TestPodcastOwnership:
             first_name="Editor",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
         session.add(editor_user)
         await session.commit()
@@ -397,29 +363,22 @@ class TestPodcastOwnership:
         service = PodcastService(session)
 
         podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="Collaborative Podcast"
+            user_id=regular_user.user_id, title="Collaborative Podcast"
         )
 
         await service.add_user_to_podcast(
-            podcast_id=podcast.podcast_id,
-            user_id=editor_user.user_id,
-            role="editor"
+            podcast_id=podcast.podcast_id, user_id=editor_user.user_id, role="editor"
         )
 
         # Verify editor has editor access
         has_editor_access = await service.check_user_access(
-            user_id=editor_user.user_id,
-            podcast_id=podcast.podcast_id,
-            required_role="editor"
+            user_id=editor_user.user_id, podcast_id=podcast.podcast_id, required_role="editor"
         )
         assert has_editor_access is True
 
         # Verify editor does NOT have owner access
         has_owner_access = await service.check_user_access(
-            user_id=editor_user.user_id,
-            podcast_id=podcast.podcast_id,
-            required_role="owner"
+            user_id=editor_user.user_id, podcast_id=podcast.podcast_id, required_role="owner"
         )
         assert has_owner_access is False
 
@@ -437,7 +396,7 @@ class TestPodcastOwnership:
             first_name="Viewer",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
         session.add(viewer_user)
         await session.commit()
@@ -445,22 +404,15 @@ class TestPodcastOwnership:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="Podcast")
 
         await service.add_user_to_podcast(
-            podcast_id=podcast.podcast_id,
-            user_id=viewer_user.user_id,
-            role="viewer"
+            podcast_id=podcast.podcast_id, user_id=viewer_user.user_id, role="viewer"
         )
 
         # Verify viewer has viewer access
         has_viewer_access = await service.check_user_access(
-            user_id=viewer_user.user_id,
-            podcast_id=podcast.podcast_id,
-            required_role="viewer"
+            user_id=viewer_user.user_id, podcast_id=podcast.podcast_id, required_role="viewer"
         )
         assert has_viewer_access is True
 
@@ -471,14 +423,10 @@ class TestPodcastOwnership:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="My Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="My Podcast")
 
         role = await service.get_user_podcast_role(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id
         )
 
         assert role == "owner"
@@ -497,7 +445,7 @@ class TestPodcastOwnership:
             first_name="Editor",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
         session.add(editor_user)
         await session.commit()
@@ -505,29 +453,21 @@ class TestPodcastOwnership:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="Podcast")
 
         # Add editor
         await service.add_user_to_podcast(
-            podcast_id=podcast.podcast_id,
-            user_id=editor_user.user_id,
-            role="editor"
+            podcast_id=podcast.podcast_id, user_id=editor_user.user_id, role="editor"
         )
 
         # Remove editor
         await service.remove_user_from_podcast(
-            podcast_id=podcast.podcast_id,
-            user_id=editor_user.user_id
+            podcast_id=podcast.podcast_id, user_id=editor_user.user_id
         )
 
         # Verify editor no longer has access
         has_access = await service.check_user_access(
-            user_id=editor_user.user_id,
-            podcast_id=podcast.podcast_id,
-            required_role="viewer"
+            user_id=editor_user.user_id, podcast_id=podcast.podcast_id, required_role="viewer"
         )
         assert has_access is False
 
@@ -538,16 +478,12 @@ class TestPodcastOwnership:
 
         service = PodcastService(session)
 
-        podcast = await service.create_podcast(
-            user_id=regular_user.user_id,
-            title="Podcast"
-        )
+        podcast = await service.create_podcast(user_id=regular_user.user_id, title="Podcast")
 
         # Try to remove owner (should fail)
         with pytest.raises(ValueError, match="Cannot remove last owner"):
             await service.remove_user_from_podcast(
-                podcast_id=podcast.podcast_id,
-                user_id=regular_user.user_id
+                podcast_id=podcast.podcast_id, user_id=regular_user.user_id
             )
 
 
@@ -562,8 +498,7 @@ class TestPodcastUpdate:
         service = PodcastService(session)
 
         updated = await service.update_podcast(
-            podcast_id=user_podcast.podcast_id,
-            title="Updated Title"
+            podcast_id=user_podcast.podcast_id, title="Updated Title"
         )
 
         assert updated.title == "Updated Title"
@@ -580,7 +515,7 @@ class TestPodcastUpdate:
             podcast_id=user_podcast.podcast_id,
             title="Updated Title",
             target_duration_minutes=30,
-            topic_focus="New focus"
+            topic_focus="New focus",
         )
 
         assert updated.title == "Updated Title"
@@ -603,7 +538,7 @@ class TestPodcastUpdate:
             name="Technology & AI",
             description="Technology and AI news",
             icon_name="tech",
-            is_active=True
+            is_active=True,
         )
 
         # Create caster_ref entries for testing
@@ -615,7 +550,7 @@ class TestPodcastUpdate:
             expertise_areas=["Technology", "AI"],
             voice_filename="en-Frank_man",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         caster_ref2 = CasterRef(
             content_area_slug="tech-ai",
@@ -625,7 +560,7 @@ class TestPodcastUpdate:
             expertise_areas=["Tech Reviews", "Innovation"],
             voice_filename="en-Alice_woman",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         session.add_all([caster_ref1, caster_ref2])
         await session.flush()
@@ -633,7 +568,7 @@ class TestPodcastUpdate:
         # Update podcast with caster_ref_id values (not caster_id)
         updated = await service.update_podcast(
             podcast_id=user_podcast.podcast_id,
-            eligible_host_casters=[caster_ref1.caster_ref_id, caster_ref2.caster_ref_id]
+            eligible_host_casters=[caster_ref1.caster_ref_id, caster_ref2.caster_ref_id],
         )
 
         assert len(updated.eligible_host_casters) == 2
@@ -646,10 +581,7 @@ class TestPodcastUpdate:
         service = PodcastService(session)
 
         with pytest.raises(ValueError, match="not found"):
-            await service.update_podcast(
-                podcast_id=99999,
-                title="Updated Title"
-            )
+            await service.update_podcast(podcast_id=99999, title="Updated Title")
 
     @pytest.mark.asyncio
     async def test_update_validates_language_code(self, session: AsyncSession, user_podcast):
@@ -660,8 +592,7 @@ class TestPodcastUpdate:
 
         with pytest.raises(ValueError, match="Invalid language code"):
             await service.update_podcast(
-                podcast_id=user_podcast.podcast_id,
-                language_code="invalid"
+                podcast_id=user_podcast.podcast_id, language_code="invalid"
             )
 
 
@@ -710,7 +641,7 @@ class TestPodcastStatistics:
                 episode_number=i + 1,
                 title=f"Episode {i}",
                 status="completed",
-                audio_duration_seconds=1800  # 30 minutes
+                audio_duration_seconds=1800,  # 30 minutes
             )
             session.add(episode)
         await session.commit()
@@ -744,9 +675,9 @@ class TestF058CoverImageOperations:
         from PIL import Image
         from io import BytesIO
 
-        img = Image.new('RGB', (1000, 1000), color='red')
+        img = Image.new("RGB", (1000, 1000), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         return buffer.getvalue()
 
     @pytest.mark.asyncio
@@ -760,7 +691,7 @@ class TestF058CoverImageOperations:
         await service.upload_cover_image(
             podcast_id=user_podcast.podcast_id,
             image_bytes=valid_jpeg_bytes,
-            content_type="image/jpeg"
+            content_type="image/jpeg",
         )
 
         # Verify stored
@@ -777,9 +708,9 @@ class TestF058CoverImageOperations:
         from io import BytesIO
 
         # Create 2000x2000 image
-        img = Image.new('RGB', (2000, 2000), color='blue')
+        img = Image.new("RGB", (2000, 2000), color="blue")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         large_image_bytes = buffer.getvalue()
 
         service = PodcastService(session)
@@ -792,7 +723,7 @@ class TestF058CoverImageOperations:
             crop_x=500,
             crop_y=500,
             crop_width=1000,
-            crop_height=1000
+            crop_height=1000,
         )
 
         # Verify stored and resized to 1200x1200
@@ -804,7 +735,9 @@ class TestF058CoverImageOperations:
         assert img.size == (1200, 1200)
 
     @pytest.mark.asyncio
-    async def test_upload_cover_image_invalid_content_type(self, session: AsyncSession, user_podcast, valid_jpeg_bytes):
+    async def test_upload_cover_image_invalid_content_type(
+        self, session: AsyncSession, user_podcast, valid_jpeg_bytes
+    ):
         """Should reject invalid content type"""
         from app.services.podcast_service import PodcastService
         from app.services.cover_image_service import InvalidImageError
@@ -815,7 +748,7 @@ class TestF058CoverImageOperations:
             await service.upload_cover_image(
                 podcast_id=user_podcast.podcast_id,
                 image_bytes=valid_jpeg_bytes,
-                content_type="image/gif"
+                content_type="image/gif",
             )
 
     @pytest.mark.asyncio
@@ -829,7 +762,7 @@ class TestF058CoverImageOperations:
         await service.upload_cover_image(
             podcast_id=user_podcast.podcast_id,
             image_bytes=valid_jpeg_bytes,
-            content_type="image/jpeg"
+            content_type="image/jpeg",
         )
 
         # Retrieve
@@ -857,7 +790,9 @@ class TestF058EnhancedPodcastDetail:
     """Test F058 enhanced podcast detail with eager loading"""
 
     @pytest.mark.asyncio
-    async def test_get_enhanced_detail_with_casters(self, session: AsyncSession, user_podcast, sample_casters):
+    async def test_get_enhanced_detail_with_casters(
+        self, session: AsyncSession, user_podcast, sample_casters
+    ):
         """Should return podcast with eager-loaded casters"""
         from app.services.podcast_service import PodcastService
 
@@ -898,9 +833,7 @@ class TestF058EnhancedPodcastDetail:
 
         # Create UserPodcast ownership entry
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -960,7 +893,7 @@ class TestF058PublicationScheduleValidation:
         await service.update_podcast(
             podcast_id=user_podcast.podcast_id,
             episode_frequency="daily",
-            publication_schedule={"time_of_day": "09:00"}
+            publication_schedule={"time_of_day": "09:00"},
         )
 
         podcast = await service.get_podcast(user_podcast.podcast_id)
@@ -978,7 +911,7 @@ class TestF058PublicationScheduleValidation:
             await service.update_podcast(
                 podcast_id=user_podcast.podcast_id,
                 episode_frequency="daily",
-                publication_schedule={"day_of_week": "monday"}  # Missing time_of_day
+                publication_schedule={"day_of_week": "monday"},  # Missing time_of_day
             )
 
     @pytest.mark.asyncio
@@ -992,7 +925,7 @@ class TestF058PublicationScheduleValidation:
         await service.update_podcast(
             podcast_id=user_podcast.podcast_id,
             episode_frequency="weekly",
-            publication_schedule={"day_of_week": "monday", "time_of_day": "09:00"}
+            publication_schedule={"day_of_week": "monday", "time_of_day": "09:00"},
         )
 
         podcast = await service.get_podcast(user_podcast.podcast_id)
@@ -1008,9 +941,7 @@ class TestF058PublicationScheduleValidation:
 
         # Set to manual
         await service.update_podcast(
-            podcast_id=user_podcast.podcast_id,
-            episode_frequency="manual",
-            publication_schedule={}
+            podcast_id=user_podcast.podcast_id, episode_frequency="manual", publication_schedule={}
         )
 
         podcast = await service.get_podcast(user_podcast.podcast_id)
@@ -1036,5 +967,5 @@ class TestF058PublicationScheduleValidation:
         with pytest.raises(ValueError, match="Maximum.*content areas"):
             await service.update_podcast(
                 podcast_id=user_podcast.podcast_id,
-                content_area_ids=[area.content_area_id for area in areas]
+                content_area_ids=[area.content_area_id for area in areas],
             )

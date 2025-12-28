@@ -3,6 +3,7 @@ Unit tests for ConfigService (DD-F004 Phase 2).
 
 Tests configuration storage, retrieval, and type conversion.
 """
+
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -28,28 +29,19 @@ async def seed_config(db_session: AsyncSession):
     """Seed test configuration values"""
     configs = [
         PodforgerConfig(
-            module="global",
-            config_key="test_integer",
-            config_value="42",
-            value_type="integer"
+            module="global", config_key="test_integer", config_value="42", value_type="integer"
         ),
         PodforgerConfig(
-            module="global",
-            config_key="test_string",
-            config_value="hello",
-            value_type="string"
+            module="global", config_key="test_string", config_value="hello", value_type="string"
         ),
         PodforgerConfig(
-            module="global",
-            config_key="test_boolean",
-            config_value="true",
-            value_type="boolean"
+            module="global", config_key="test_boolean", config_value="true", value_type="boolean"
         ),
         PodforgerConfig(
             module="global",
             config_key="test_json",
             config_value='["item1", "item2"]',
-            value_type="json"
+            value_type="json",
         ),
     ]
     for config in configs:
@@ -106,7 +98,7 @@ class TestConfigService:
             module="test_module",
             config_key="new_key",
             config_value="new_value",
-            value_type="string"
+            value_type="string",
         )
 
         # Verify created
@@ -118,10 +110,7 @@ class TestConfigService:
         """Should update existing config value"""
         # Update existing integer
         await service.set_config_value(
-            module="global",
-            config_key="test_integer",
-            config_value="100",
-            value_type="integer"
+            module="global", config_key="test_integer", config_value="100", value_type="integer"
         )
 
         # Verify updated
@@ -174,10 +163,7 @@ class TestStandaloneConfigFunctions:
         """Should work with standalone function"""
         # Seed config
         config = PodforgerConfig(
-            module="global",
-            config_key="standalone_test",
-            config_value="42",
-            value_type="integer"
+            module="global", config_key="standalone_test", config_value="42", value_type="integer"
         )
         db_session.add(config)
         await db_session.commit()
@@ -194,7 +180,7 @@ class TestStandaloneConfigFunctions:
             module="test",
             config_key="func_test",
             config_value="test_value",
-            value_type="string"
+            value_type="string",
         )
 
         # Verify
@@ -210,7 +196,7 @@ class TestStandaloneConfigFunctions:
                 module="test_module",
                 config_key=f"key_{i}",
                 config_value=str(i),
-                value_type="integer"
+                value_type="integer",
             )
             db_session.add(config)
         await db_session.commit()

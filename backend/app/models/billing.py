@@ -11,7 +11,6 @@ This module contains SQLAlchemy models for:
 - StripeWebhookEvent: Webhook event audit log
 """
 
-
 import sqlalchemy as sa
 from sqlalchemy import (
     Boolean,
@@ -40,6 +39,7 @@ class SubscriptionPlan(Base):
 
     F082: Added plan_group_id to link monthly/annual variants of the same tier.
     """
+
     __tablename__ = "subscription_plans"
 
     plan_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -54,7 +54,9 @@ class SubscriptionPlan(Base):
     stripe_product_id = Column(String(255), nullable=True)
     is_active = Column(Boolean, nullable=False, server_default="true", index=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     # F082: Plan grouping for monthly/annual variants
     # NULL for standalone plans (e.g., free tier)
@@ -72,12 +74,15 @@ class SubscriptionPlan(Base):
         Index("idx_subscription_plans_name", "name"),
         Index("idx_subscription_plans_active", "is_active"),
         # F082: Partial index for efficient grouping queries
-        Index("idx_subscription_plans_group", "plan_group_id",
-              postgresql_where=sa.text("plan_group_id IS NOT NULL")),
+        Index(
+            "idx_subscription_plans_group",
+            "plan_group_id",
+            postgresql_where=sa.text("plan_group_id IS NOT NULL"),
+        ),
     )
 
     def __repr__(self) -> str:
-        return f"<SubscriptionPlan(name='{self.name}', price=${self.price_cents/100:.2f})>"
+        return f"<SubscriptionPlan(name='{self.name}', price=${self.price_cents / 100:.2f})>"
 
 
 class TierConfiguration(Base):
@@ -88,6 +93,7 @@ class TierConfiguration(Base):
     Separates feature limits from pricing (SubscriptionPlan handles pricing).
     Expected volume: 3-5 rows (free, pro, creator, etc.).
     """
+
     __tablename__ = "tier_configurations"
 
     id = Column(Integer, primary_key=True, autoincrement=True)
@@ -111,7 +117,9 @@ class TierConfiguration(Base):
     is_active = Column(Boolean, nullable=False, server_default="true", index=True)
     sort_order = Column(Integer, nullable=False, server_default="0")
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     # Check constraints and indexes
     __table_args__ = (
@@ -132,11 +140,23 @@ class Subscription(Base):
     One subscription per user (enforced by unique constraint on user_id).
     Expected volume: ~10K rows (1 per user).
     """
+
     __tablename__ = "subscriptions"
 
     subscription_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
-    plan_id = Column(Integer, ForeignKey("subscription_plans.plan_id", ondelete="RESTRICT"), nullable=False, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.user_id", ondelete="CASCADE"),
+        nullable=False,
+        unique=True,
+        index=True,
+    )
+    plan_id = Column(
+        Integer,
+        ForeignKey("subscription_plans.plan_id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     stripe_subscription_id = Column(String(255), nullable=True, unique=True, index=True)
     stripe_customer_id = Column(String(255), nullable=False, index=True)
     status = Column(String(50), nullable=False, server_default="active")
@@ -147,7 +167,9 @@ class Subscription(Base):
     canceled_at = Column(DateTime(timezone=True), nullable=True)
     locked_price_cents = Column(Integer, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     # Relationships
     user = relationship("User", back_populates="subscription")
@@ -161,7 +183,7 @@ class Subscription(Base):
     __table_args__ = (
         CheckConstraint(
             "status IN ('active', 'past_due', 'canceled', 'incomplete', 'trialing', 'unpaid')",
-            name="valid_status"
+            name="valid_status",
         ),
         CheckConstraint("current_period_end > current_period_start", name="period_dates_valid"),
         Index("idx_subscriptions_user", "user_id"),
@@ -183,11 +205,19 @@ class PaymentMethod(Base):
     NO full card numbers or CVV (PCI DSS compliant).
     Expected volume: ~20K rows (2-3 per user with Pro subscription).
     """
+
     __tablename__ = "payment_methods"
 
     payment_method_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id = Column(Integer, ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"), nullable=True, index=True)
+    user_id = Column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    subscription_id = Column(
+        Integer,
+        ForeignKey("subscriptions.subscription_id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+    )
     stripe_payment_method_id = Column(String(255), nullable=False, unique=True, index=True)
     payment_type = Column(String(50), nullable=False, server_default="card")
     card_brand = Column(String(50), nullable=True)
@@ -196,7 +226,9 @@ class PaymentMethod(Base):
     card_exp_year = Column(Integer, nullable=True)
     is_default = Column(Boolean, nullable=False, server_default="false")
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    updated_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     # Relationships
     user = relationship("User", back_populates="payment_methods")
@@ -204,9 +236,14 @@ class PaymentMethod(Base):
 
     # Check constraints
     __table_args__ = (
-        CheckConstraint("payment_type IN ('card', 'bank_account', 'paypal')", name="valid_payment_type"),
+        CheckConstraint(
+            "payment_type IN ('card', 'bank_account', 'paypal')", name="valid_payment_type"
+        ),
         CheckConstraint("card_last4 ~ '^[0-9]{4}$' OR card_last4 IS NULL", name="valid_last4"),
-        CheckConstraint("card_exp_month >= 1 AND card_exp_month <= 12 OR card_exp_month IS NULL", name="valid_exp_month"),
+        CheckConstraint(
+            "card_exp_month >= 1 AND card_exp_month <= 12 OR card_exp_month IS NULL",
+            name="valid_exp_month",
+        ),
         Index("idx_payment_methods_user", "user_id"),
         Index("idx_payment_methods_subscription", "subscription_id"),
         Index("idx_payment_methods_stripe_pm", "stripe_payment_method_id"),
@@ -224,11 +261,19 @@ class Invoice(Base):
     Links to Stripe invoice for full details.
     Expected volume: ~120K rows/year (1 per user per month + a la carte).
     """
+
     __tablename__ = "invoices"
 
     invoice_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True)
-    subscription_id = Column(Integer, ForeignKey("subscriptions.subscription_id", ondelete="SET NULL"), nullable=True, index=True)
+    user_id = Column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    subscription_id = Column(
+        Integer,
+        ForeignKey("subscriptions.subscription_id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     stripe_invoice_id = Column(String(255), nullable=False, unique=True, index=True)
     invoice_type = Column(String(50), nullable=False, server_default="subscription")
     amount_total_cents = Column(Integer, nullable=False)
@@ -247,8 +292,13 @@ class Invoice(Base):
 
     # Check constraints
     __table_args__ = (
-        CheckConstraint("invoice_type IN ('subscription', 'a_la_carte', 'refund')", name="valid_invoice_type"),
-        CheckConstraint("status IN ('draft', 'open', 'paid', 'void', 'uncollectible', 'refunded', 'partially_refunded', 'disputed_lost')", name="valid_invoice_status"),
+        CheckConstraint(
+            "invoice_type IN ('subscription', 'a_la_carte', 'refund')", name="valid_invoice_type"
+        ),
+        CheckConstraint(
+            "status IN ('draft', 'open', 'paid', 'void', 'uncollectible', 'refunded', 'partially_refunded', 'disputed_lost')",
+            name="valid_invoice_status",
+        ),
         CheckConstraint("amount_total_cents >= 0", name="amount_non_negative"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="valid_currency_format"),
         Index("idx_invoices_user", "user_id"),
@@ -259,7 +309,9 @@ class Invoice(Base):
     )
 
     def __repr__(self) -> str:
-        return f"<Invoice({self.invoice_type}, ${self.amount_total_cents/100:.2f}, {self.status})>"
+        return (
+            f"<Invoice({self.invoice_type}, ${self.amount_total_cents / 100:.2f}, {self.status})>"
+        )
 
 
 class UsageRecord(Base):
@@ -275,15 +327,20 @@ class UsageRecord(Base):
 
     Expected volume: ~500K rows/year (quota + purchases + consumption).
     """
+
     __tablename__ = "usage_records"
 
     usage_record_id = Column(Integer, primary_key=True, autoincrement=True)
     user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
-    invoice_id = Column(Integer, ForeignKey("invoices.invoice_id", ondelete="SET NULL"), nullable=True)
+    invoice_id = Column(
+        Integer, ForeignKey("invoices.invoice_id", ondelete="SET NULL"), nullable=True
+    )
     record_type = Column(String(20), nullable=False)
     minutes = Column(Integer, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=True)
-    episode_id = Column(Integer, ForeignKey("episodes.episode_id", ondelete="SET NULL"), nullable=True)
+    episode_id = Column(
+        Integer, ForeignKey("episodes.episode_id", ondelete="SET NULL"), nullable=True
+    )
     description = Column(Text, nullable=True)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
@@ -297,25 +354,33 @@ class UsageRecord(Base):
         "ConsumptionRecord",
         foreign_keys="ConsumptionRecord.usage_record_id",
         back_populates="usage_record",
-        cascade="all, delete-orphan"
+        cascade="all, delete-orphan",
     )
 
     # Check constraints and indexes (F049 optimized)
     __table_args__ = (
         CheckConstraint(
             "record_type IN ('monthly_quota', 'purchase', 'consumption', 'expired', 'manual_grant')",
-            name="valid_record_type"
+            name="valid_record_type",
         ),
         CheckConstraint(
             "(record_type IN ('consumption', 'expired') AND minutes < 0) OR (record_type NOT IN ('consumption', 'expired') AND minutes > 0)",
-            name="consumption_negative"
+            name="consumption_negative",
         ),
         # Composite index for quota queries (F049)
         Index("idx_usage_records_user_type", "user_id", "record_type"),
         # Partial index for expiration queries
-        Index("idx_usage_records_expires_at", "expires_at", postgresql_where=sa.text("expires_at IS NOT NULL")),
+        Index(
+            "idx_usage_records_expires_at",
+            "expires_at",
+            postgresql_where=sa.text("expires_at IS NOT NULL"),
+        ),
         # Partial index for idempotency checks
-        Index("idx_usage_records_episode_id", "episode_id", postgresql_where=sa.text("episode_id IS NOT NULL")),
+        Index(
+            "idx_usage_records_episode_id",
+            "episode_id",
+            postgresql_where=sa.text("episode_id IS NOT NULL"),
+        ),
         # Created timestamp index for history queries
         Index("idx_usage_records_created", "created_at"),
     )
@@ -332,6 +397,7 @@ class StripeWebhookEvent(Base):
     Prevents duplicate processing via unique constraint on stripe_event_id.
     Expected volume: ~50K rows/year (subscription updates, payments, etc.).
     """
+
     __tablename__ = "stripe_webhook_events"
 
     webhook_event_id = Column(Integer, primary_key=True, autoincrement=True)
@@ -342,7 +408,9 @@ class StripeWebhookEvent(Base):
     processed = Column(Boolean, nullable=False, server_default="false", index=True)
     processing_error = Column(Text, nullable=True)
     processed_at = Column(DateTime(timezone=True), nullable=True)
-    received_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), index=True)
+    received_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), index=True
+    )
 
     # Check constraints
     __table_args__ = (

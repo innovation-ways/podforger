@@ -32,8 +32,8 @@ class TestF070UsersTableModifications:
         )
         row = result.fetchone()
         assert row is not None, "google_id column not found in users table"
-        assert row[1] == 'character varying'  # VARCHAR
-        assert row[2] == 'YES'  # Nullable
+        assert row[1] == "character varying"  # VARCHAR
+        assert row[2] == "YES"  # Nullable
 
     async def test_google_id_unique_index_exists(self, db_session: AsyncSession):
         """Verify unique partial index on google_id column."""
@@ -57,7 +57,7 @@ class TestF070UsersTableModifications:
             """)
         )
         row = result.fetchone()
-        assert row[0] == 'YES'
+        assert row[0] == "YES"
 
 
 class TestF070PasswordResetTokensTable:
@@ -71,7 +71,7 @@ class TestF070PasswordResetTokensTable:
                 WHERE schemaname = 'public' AND tablename = 'password_reset_tokens'
             """)
         )
-        assert result.scalar() == 'password_reset_tokens'
+        assert result.scalar() == "password_reset_tokens"
 
     async def test_columns_exist(self, db_session: AsyncSession):
         """Verify all required columns exist."""
@@ -85,9 +85,7 @@ class TestF070PasswordResetTokensTable:
         )
         columns = [row[0] for row in result.fetchall()]
 
-        expected_columns = [
-            'token_id', 'user_id', 'token', 'expires_at', 'used_at', 'created_at'
-        ]
+        expected_columns = ["token_id", "user_id", "token", "expires_at", "used_at", "created_at"]
         for col in expected_columns:
             assert col in columns, f"Column {col} not found in password_reset_tokens"
 
@@ -102,7 +100,7 @@ class TestF070PasswordResetTokensTable:
         )
         indexes = [row[0] for row in result.fetchall()]
         # Check for unique index on token
-        has_token_unique = any('token' in idx for idx in indexes)
+        has_token_unique = any("token" in idx for idx in indexes)
 
         # Also check constraints
         result2 = await db_session.execute(
@@ -112,7 +110,7 @@ class TestF070PasswordResetTokensTable:
             """)
         )
         constraints = [row[0] for row in result2.fetchall()]
-        has_token_constraint = any('token' in c for c in constraints)
+        has_token_constraint = any("token" in c for c in constraints)
 
         assert has_token_unique or has_token_constraint, "Token unique constraint not found"
 
@@ -141,15 +139,13 @@ class TestF070PasswordResetTokensTable:
         indexes = [row[0] for row in result.fetchall()]
 
         # Check for essential indexes
-        assert any('token' in idx for idx in indexes), "Token index not found"
-        assert any('user_id' in idx for idx in indexes), "user_id index not found"
+        assert any("token" in idx for idx in indexes), "Token index not found"
+        assert any("user_id" in idx for idx in indexes), "user_id index not found"
 
     async def test_insert_valid_token(self, db_session: AsyncSession):
         """Test inserting a valid password reset token."""
         # First get a valid user_id
-        user_result = await db_session.execute(
-            text("SELECT user_id FROM users LIMIT 1")
-        )
+        user_result = await db_session.execute(text("SELECT user_id FROM users LIMIT 1"))
         user = user_result.fetchone()
 
         if user:
@@ -159,7 +155,7 @@ class TestF070PasswordResetTokensTable:
                     INSERT INTO password_reset_tokens (user_id, token, expires_at)
                     VALUES (:user_id, :token, NOW() + INTERVAL '1 hour')
                 """),
-                {"user_id": user[0], "token": "test_token_f070_" + str(user[0])}
+                {"user_id": user[0], "token": "test_token_f070_" + str(user[0])},
             )
             await db_session.commit()
 
@@ -205,7 +201,7 @@ class TestF070UserSessionsModifications:
         )
         row = result.fetchone()
         assert row is not None, "csrf_token column not found in user_sessions"
-        assert row[1] == 'YES'  # Should be nullable
+        assert row[1] == "YES"  # Should be nullable
 
     async def test_session_token_length_increased(self, db_session: AsyncSession):
         """Verify session_token column length increased for NextAuth.js tokens."""
@@ -233,7 +229,7 @@ class TestF070UserSessionsModifications:
         )
         constraints = result.fetchall()
         # Should have a constraint limiting session_type values
-        has_constraint = any('session_type' in str(c) for c in constraints)
+        has_constraint = any("session_type" in str(c) for c in constraints)
 
         # Alternative: check if the constraint exists via pg_constraint
         result2 = await db_session.execute(
@@ -244,10 +240,11 @@ class TestF070UserSessionsModifications:
             """)
         )
         pg_constraints = [row[0] for row in result2.fetchall()]
-        has_pg_constraint = any('session' in c and 'type' in c for c in pg_constraints)
+        has_pg_constraint = any("session" in c and "type" in c for c in pg_constraints)
 
-        assert has_constraint or has_pg_constraint or len(pg_constraints) > 0, \
+        assert has_constraint or has_pg_constraint or len(pg_constraints) > 0, (
             "session_type check constraint not found"
+        )
 
 
 class TestF070MigrationDowngrade:

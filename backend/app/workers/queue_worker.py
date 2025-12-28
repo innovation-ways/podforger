@@ -12,6 +12,7 @@ Configuration:
 import asyncio
 import signal
 import sys
+from typing import Any, cast
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -69,14 +70,12 @@ class QueueWorker:
         self._max_concurrent_tasks_override = max_concurrent_tasks
         self.max_concurrent_tasks = max_concurrent_tasks or DEFAULT_MAX_CONCURRENT_TASKS
         self.should_stop = False
-        self.running_tasks: dict[int, asyncio.Task] = {}
+        self.running_tasks: dict[int, asyncio.Task[None]] = {}
 
         # Database setup
         db_url = database_url or settings.DATABASE_URL
         self.engine = create_async_engine(db_url, echo=False)
-        self.async_session = sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self.async_session = sessionmaker(self.engine, class_=AsyncSession, expire_on_commit=False)
 
         # Task services
         self.task_queue_service: TaskQueueService | None = None
@@ -123,7 +122,7 @@ class QueueWorker:
             )
             self.max_concurrent_tasks = DEFAULT_MAX_CONCURRENT_TASKS
 
-    async def start(self):
+    async def start(self) -> None:
         """
         Start the worker process.
 
@@ -157,7 +156,7 @@ class QueueWorker:
         finally:
             await self.shutdown()
 
-    async def _run_worker_loop(self):
+    async def _run_worker_loop(self) -> None:
         """
         Main worker polling loop.
 
@@ -188,10 +187,8 @@ class QueueWorker:
 
                     if task:
                         # Execute task asynchronously
-                        task_future = asyncio.create_task(
-                            self._execute_task(task)
-                        )
-                        self.running_tasks[task.task_id] = task_future
+                        task_future = asyncio.create_task(self._execute_task(task))
+                        self.running_tasks[cast(int, task.task_id)] = task_future
 
                         logger.info(
                             "queue_worker_task_started",
@@ -218,15 +215,15 @@ class QueueWorker:
 
         logger.info("queue_worker_loop_stopped", worker_id=self.worker_id)
 
-    async def _execute_task(self, task: TaskQueue):
+    async def _execute_task(self, task: TaskQueue) -> None:
         """
         Execute a single task.
 
         Args:
             task: Task object from database
         """
-        task_id = task.task_id
-        task_type = task.task_type
+        task_id: int = cast(int, task.task_id)
+        task_type: str = cast(str, task.task_type)
 
         try:
             async with self.async_session() as session:
@@ -234,6 +231,7 @@ class QueueWorker:
 
                 # Get the task executor function from registry
                 from app.tasks.registry import get_task_executor
+
                 executor_func = get_task_executor(task_type)
 
                 if executor_func is None:
@@ -262,7 +260,7 @@ class QueueWorker:
                     task_timeout = 300  # 5 minutes default
                 try:
                     await asyncio.wait_for(
-                        executor_func(task.task_payload),
+                        executor_func(cast(dict[str, Any], task.task_payload)),
                         timeout=task_timeout,
                     )
 
@@ -309,7 +307,7 @@ class QueueWorker:
             if task_id in self.running_tasks:
                 del self.running_tasks[task_id]
 
-    async def _cleanup_completed_tasks(self):
+    async def _cleanup_completed_tasks(self) -> None:
         """
         Remove completed tasks from running_tasks dictionary.
         """
@@ -323,7 +321,7 @@ class QueueWorker:
         for task_id in completed_task_ids:
             del self.running_tasks[task_id]
 
-    def _signal_handler(self, signum, frame):
+    def _signal_handler(self, signum: int, frame: object) -> None:
         """
         Handle shutdown signals.
 
@@ -339,7 +337,7 @@ class QueueWorker:
         )
         self.should_stop = True
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """
         Graceful shutdown of worker.
 
@@ -360,7 +358,7 @@ class QueueWorker:
             )
 
             # Wrap gather in a coroutine to defer evaluation for test mocking
-            async def wait_all_tasks():
+            async def wait_all_tasks() -> None:
                 await asyncio.gather(*self.running_tasks.values())
 
             try:
@@ -381,7 +379,7 @@ class QueueWorker:
         logger.info("queue_worker_shutdown_complete", worker_id=self.worker_id)
 
 
-async def main():
+async def main() -> None:
     """
     Main entry point for queue worker process.
 

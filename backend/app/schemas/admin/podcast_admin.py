@@ -48,12 +48,12 @@ class PodcastAdminCreateRequest(BaseModel):
 
     # Relations
     content_area_ids: list[int] = Field(..., min_length=1, description="Content area IDs")
-    rss_source_ids: list[int] | None = Field(default_factory=list, description="RSS source IDs")
+    rss_source_ids: list[int] | None = Field(default_factory=lambda: [], description="RSS source IDs")
     eligible_host_casters: list[int] | None = Field(
-        default_factory=list, description="Eligible host caster IDs"
+        default_factory=lambda: [], description="Eligible host caster IDs"
     )
     eligible_guest_casters: list[int] | None = Field(
-        default_factory=list, description="Eligible guest caster IDs"
+        default_factory=lambda: [], description="Eligible guest caster IDs"
     )
 
     @field_validator("episode_frequency")
@@ -217,10 +217,10 @@ class PodcastAdminResponse(BaseModel):
 
     # Relations
     eligible_host_casters: list[int] | None = Field(
-        default_factory=list, description="Eligible host caster IDs"
+        default_factory=lambda: [], description="Eligible host caster IDs"
     )
     eligible_guest_casters: list[int] | None = Field(
-        default_factory=list, description="Eligible guest caster IDs"
+        default_factory=lambda: [], description="Eligible guest caster IDs"
     )
 
     # Metadata

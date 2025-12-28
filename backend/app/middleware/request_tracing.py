@@ -7,7 +7,8 @@ Automatically binds request_id to structlog context variables.
 
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
+from typing import cast
 
 import structlog
 from fastapi import Request, Response
@@ -41,9 +42,7 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         super().__init__(app)
         self.logger = structlog.get_logger(__name__)
 
-    async def dispatch(
-        self, request: Request, call_next: Callable
-    ) -> Response:
+    async def dispatch(self, request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         """
         Process HTTP request with tracing.
 

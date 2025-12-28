@@ -410,9 +410,7 @@ class TestTopicDiscoveryService:
         assert len(selected) == 3
 
     @pytest.mark.asyncio
-    async def test_podcast_scoped_topic_filtering(
-        self, session: AsyncSession
-    ):
+    async def test_podcast_scoped_topic_filtering(self, session: AsyncSession):
         """
         Test that topics are properly filtered by podcast_id.
 
@@ -638,9 +636,7 @@ class TestTopicDiscoveryService:
         assert topics[0].topic_source == "llm"
 
     @pytest.mark.asyncio
-    async def test_llm_error_fallback(
-        self, session: AsyncSession, sample_podcast: Podcast
-    ):
+    async def test_llm_error_fallback(self, session: AsyncSession, sample_podcast: Podcast):
         """Test fallback when LLM call fails."""
         from app.models.llm import LLMConfiguration
 
@@ -1137,9 +1133,7 @@ class TestTopicDiscoveryService:
         assert topics[0].relevance_score == 75  # Default from service
 
     @pytest.mark.asyncio
-    async def test_cluster_multiple_articles_with_similar_titles(
-        self, session: AsyncSession
-    ):
+    async def test_cluster_multiple_articles_with_similar_titles(self, session: AsyncSession):
         """Test clustering groups similar articles together."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1209,9 +1203,7 @@ class TestTopicDiscoveryService:
         assert len(selected) == 2
 
     @pytest.mark.asyncio
-    async def test_langfuse_trace_creation(
-        self, session: AsyncSession, sample_podcast: Podcast
-    ):
+    async def test_langfuse_trace_creation(self, session: AsyncSession, sample_podcast: Podcast):
         """Test that Langfuse trace is created for topic discovery."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1312,9 +1304,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
     """Integration tests for standalone topic discovery (topics-only podcasts)"""
 
     @pytest.mark.asyncio
-    async def test_discover_standalone_topics_integration(
-        self, session: AsyncSession
-    ):
+    async def test_discover_standalone_topics_integration(self, session: AsyncSession):
         """
         Integration test: Discover topics without articles for topics-only podcasts.
 
@@ -1341,9 +1331,10 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
             "tokens_output": 50,
         }
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
-             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama,
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-standalone")
 
             mock_instance = AsyncMock()
@@ -1367,9 +1358,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
                 assert topic.podcast_id == podcast.podcast_id
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_avoid_duplicates(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_avoid_duplicates(self, session: AsyncSession):
         """Test that standalone topic discovery avoids creating duplicates."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1404,9 +1393,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
         assert is_dup_different is False
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_get_recent_topics(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_get_recent_topics(self, session: AsyncSession):
         """Test _get_recent_topics helper method."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1432,30 +1419,31 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
             assert topic.podcast_id == podcast.podcast_id
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_respects_content_areas(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_respects_content_areas(self, session: AsyncSession):
         """Test that standalone topic generation uses content areas in prompt."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
 
         user = await factory.create_user(session, email="content_area_test@example.com")
-        podcast = await factory.create_podcast(session, user=user, title="Content Area Test Podcast")
+        podcast = await factory.create_podcast(
+            session, user=user, title="Content Area Test Podcast"
+        )
 
         captured_messages = None
 
         async def capture_chat(**kwargs):
             nonlocal captured_messages
-            captured_messages = kwargs.get('messages', [])
+            captured_messages = kwargs.get("messages", [])
             return {
                 "content": '{"title": "Tech Innovation", "description": "Latest tech trends"}',
                 "tokens_input": 100,
                 "tokens_output": 50,
             }
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
-             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama,
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-content-areas")
 
             mock_instance = AsyncMock()
@@ -1475,9 +1463,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
             assert "Technology" in prompt or "Innovation" in prompt or "Startups" in prompt
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_with_no_llm_config(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_with_no_llm_config(self, session: AsyncSession):
         """Test fallback when no LLM config is available."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1485,9 +1471,10 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
         user = await factory.create_user(session, email="no_llm_test@example.com")
         podcast = await factory.create_podcast(session, user=user, title="No LLM Test Podcast")
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
-             patch.object(service.llm_selector, "select_config", return_value=None):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service.llm_selector, "select_config", return_value=None),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-no-llm")
 
             topics = await service.discover_topics_without_articles(
@@ -1502,9 +1489,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
             assert "Tech & AI" in topics[0].topic_title
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_persisted_to_database(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_persisted_to_database(self, session: AsyncSession):
         """Test that standalone topics are properly persisted to database."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1518,9 +1503,10 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
             "tokens_output": 50,
         }
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
-             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama,
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-persist")
 
             mock_instance = AsyncMock()
@@ -1538,8 +1524,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
 
         result = await session.execute(
             select(Topic).where(
-                Topic.podcast_id == podcast.podcast_id,
-                Topic.source_article_count == 0
+                Topic.podcast_id == podcast.podcast_id, Topic.source_article_count == 0
             )
         )
         persisted_topics = result.scalars().all()
@@ -1548,9 +1533,7 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
         assert any(t.topic_title == "Database Persistence Test" for t in persisted_topics)
 
     @pytest.mark.asyncio
-    async def test_standalone_topics_langfuse_trace(
-        self, session: AsyncSession
-    ):
+    async def test_standalone_topics_langfuse_trace(self, session: AsyncSession):
         """Test that Langfuse trace is created with correct metadata for standalone discovery."""
         service = TopicDiscoveryService(session)
         factory = TestDataFactory()
@@ -1558,9 +1541,10 @@ class TestDiscoverTopicsWithoutArticlesIntegration:
         user = await factory.create_user(session, email="trace_test@example.com")
         podcast = await factory.create_podcast(session, user=user, title="Trace Test Podcast")
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse, \
-             patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama,
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-metadata")
 
             mock_instance = AsyncMock()

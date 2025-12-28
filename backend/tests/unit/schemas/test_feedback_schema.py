@@ -4,6 +4,7 @@ Unit tests for feedback schemas (F080).
 TDD RED Phase: Write failing tests first.
 Tests camelCase serialization and validation.
 """
+
 from datetime import datetime, timezone
 
 import pytest
@@ -17,10 +18,7 @@ class TestFeedbackCreateSchema:
         """Test FeedbackCreate with minimal valid data."""
         from app.schemas.feedback import FeedbackCreate
 
-        data = FeedbackCreate(
-            feedbackType="feedback",
-            message="This is my feedback"
-        )
+        data = FeedbackCreate(feedbackType="feedback", message="This is my feedback")
 
         assert data.feedback_type == "feedback"
         assert data.message == "This is my feedback"
@@ -39,7 +37,7 @@ class TestFeedbackCreateSchema:
             subject="Join Creator Tier",
             message="I want early access",
             productInterest="creator_tier",
-            sourcePage="/pricing"
+            sourcePage="/pricing",
         )
 
         assert data.feedback_type == "waitlist"
@@ -55,11 +53,7 @@ class TestFeedbackCreateSchema:
 
         # Invalid email should fail
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                feedbackType="feedback",
-                email="invalid-email",
-                message="Test"
-            )
+            FeedbackCreate(feedbackType="feedback", email="invalid-email", message="Test")
 
     def test_feedback_create_message_min_length(self):
         """Test message minimum length validation."""
@@ -67,10 +61,7 @@ class TestFeedbackCreateSchema:
 
         # Empty message should fail
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                feedbackType="feedback",
-                message=""
-            )
+            FeedbackCreate(feedbackType="feedback", message="")
 
     def test_feedback_create_message_max_length(self):
         """Test message maximum length validation."""
@@ -78,10 +69,7 @@ class TestFeedbackCreateSchema:
 
         # Message over 10000 chars should fail
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                feedbackType="feedback",
-                message="x" * 10001
-            )
+            FeedbackCreate(feedbackType="feedback", message="x" * 10001)
 
     def test_feedback_create_subject_max_length(self):
         """Test subject maximum length validation."""
@@ -89,29 +77,21 @@ class TestFeedbackCreateSchema:
 
         # Subject over 500 chars should fail
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                feedbackType="feedback",
-                message="Test",
-                subject="x" * 501
-            )
+            FeedbackCreate(feedbackType="feedback", message="Test", subject="x" * 501)
 
     def test_feedback_create_requires_feedback_type(self):
         """Test feedbackType is required."""
         from app.schemas.feedback import FeedbackCreate
 
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                message="Test message"
-            )
+            FeedbackCreate(message="Test message")
 
     def test_feedback_create_requires_message(self):
         """Test message is required."""
         from app.schemas.feedback import FeedbackCreate
 
         with pytest.raises(ValidationError):
-            FeedbackCreate(
-                feedbackType="feedback"
-            )
+            FeedbackCreate(feedbackType="feedback")
 
 
 class TestFeedbackUpdateSchema:
@@ -148,10 +128,7 @@ class TestFeedbackUpdateSchema:
         """Test FeedbackUpdate with both fields."""
         from app.schemas.feedback import FeedbackUpdate
 
-        data = FeedbackUpdate(
-            status="responded",
-            adminNotes="Sent email response"
-        )
+        data = FeedbackUpdate(status="responded", adminNotes="Sent email response")
 
         assert data.status == "responded"
         assert data.admin_notes == "Sent email response"
@@ -174,7 +151,7 @@ class TestFeedbackReadSchema:
             message="Test message",
             product_interest=None,
             status="new",
-            created_date=created
+            created_date=created,
         )
 
         # Get JSON serialization
@@ -202,7 +179,7 @@ class TestFeedbackReadSchema:
             feedback_type="issue",
             email="test@example.com",
             message="Bug report",
-            ip_address="127.0.0.1"
+            ip_address="127.0.0.1",
         )
         model.feedback_id = 1
         model.created_date = datetime(2025, 12, 6, 10, 0, 0, tzinfo=timezone.utc)
@@ -239,7 +216,7 @@ class TestFeedbackDetailResponseSchema:
             user_agent="Chrome/120.0",
             source_page="/dashboard",
             created_date=created,
-            updated_date=updated
+            updated_date=updated,
         )
 
         json_dict = data.model_dump(mode="json", by_alias=True)
@@ -265,10 +242,7 @@ class TestFeedbackSubmitResponseSchema:
         """Test FeedbackSubmitResponse structure."""
         from app.schemas.feedback import FeedbackSubmitResponse
 
-        data = FeedbackSubmitResponse(
-            feedback_id=42,
-            message="Thank you for your feedback!"
-        )
+        data = FeedbackSubmitResponse(feedback_id=42, message="Thank you for your feedback!")
 
         json_dict = data.model_dump(mode="json", by_alias=True)
 
@@ -294,7 +268,7 @@ class TestFeedbackListResponseSchema:
                 message="Message 1",
                 product_interest=None,
                 status="new",
-                created_date=created
+                created_date=created,
             ),
             FeedbackRead(
                 feedback_id=2,
@@ -304,16 +278,11 @@ class TestFeedbackListResponseSchema:
                 message="Message 2",
                 product_interest=None,
                 status="in_review",
-                created_date=created
-            )
+                created_date=created,
+            ),
         ]
 
-        data = FeedbackListResponse(
-            submissions=submissions,
-            total=100,
-            offset=20,
-            limit=10
-        )
+        data = FeedbackListResponse(submissions=submissions, total=100, offset=20, limit=10)
 
         assert len(data.submissions) == 2
         assert data.total == 100
@@ -346,21 +315,17 @@ class TestAdminFeedbackListResponseSchema:
                 user_agent=None,
                 source_page=None,
                 created_date=created,
-                updated_date=updated
+                updated_date=updated,
             )
         ]
 
         stats = {
             "byType": {"feedback": 10, "issue": 5},
-            "byStatus": {"new": 8, "in_review": 5, "resolved": 2}
+            "byStatus": {"new": 8, "in_review": 5, "resolved": 2},
         }
 
         data = AdminFeedbackListResponse(
-            submissions=submissions,
-            total=15,
-            offset=0,
-            limit=25,
-            stats=stats
+            submissions=submissions, total=15, offset=0, limit=25, stats=stats
         )
 
         assert len(data.submissions) == 1

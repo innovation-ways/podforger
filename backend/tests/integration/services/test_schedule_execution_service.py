@@ -46,27 +46,20 @@ async def test_execute_schedule_success(session: AsyncSession) -> None:
         hashed_password="test",
         first_name="Test",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
 
     # Create test podcast
     podcast = Podcast(
-        title="Test Podcast",
-        user_id=user.user_id,
-        target_duration_minutes=15,
-        status="active"
+        title="Test Podcast", user_id=user.user_id, target_duration_minutes=15, status="active"
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -76,7 +69,7 @@ async def test_execute_schedule_success(session: AsyncSession) -> None:
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
         cron_expression="0 9 * * *",
-        description="Daily episode"
+        description="Daily episode",
     )
 
     # Get the schedule
@@ -91,9 +84,7 @@ async def test_execute_schedule_success(session: AsyncSession) -> None:
     payload = {"podcast_id": podcast.podcast_id}
 
     result = await execution_service.execute_schedule(
-        schedule=schedule,
-        payload=payload,
-        current_time=current_time
+        schedule=schedule, payload=payload, current_time=current_time
     )
 
     # Verify success
@@ -103,9 +94,7 @@ async def test_execute_schedule_success(session: AsyncSession) -> None:
 
     # Verify run history created
     history_result = await session.execute(
-        select(ScheduleRunHistory).where(
-            ScheduleRunHistory.schedule_id == schedule_id
-        )
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
     )
     run_history = history_result.scalar_one()
     assert run_history.run_status == ScheduleRunHistory.STATUS_SUCCESS
@@ -139,7 +128,7 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
         hashed_password="test",
         first_name="Quota",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -149,17 +138,13 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
         title="Quota Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=60,  # Large duration
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -168,7 +153,7 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
     schedule_id = await scheduler.create_scheduled_task(
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
-        cron_expression="0 9 * * *"
+        cron_expression="0 9 * * *",
     )
 
     result = await session.execute(
@@ -180,16 +165,11 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
     with patch(
         "app.services.schedule_execution_service.ScheduleExecutionService._check_quota"
     ) as mock_quota:
-        mock_quota.return_value = {
-            "has_quota": False,
-            "required": 60,
-            "available": 10
-        }
+        mock_quota.return_value = {"has_quota": False, "required": 60, "available": 10}
 
         execution_service = ScheduleExecutionService(session)
         result = await execution_service.execute_schedule(
-            schedule=schedule,
-            payload={"podcast_id": podcast.podcast_id}
+            schedule=schedule, payload={"podcast_id": podcast.podcast_id}
         )
 
     # Verify skipped
@@ -198,9 +178,7 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
 
     # Verify run history created with quota status
     history_result = await session.execute(
-        select(ScheduleRunHistory).where(
-            ScheduleRunHistory.schedule_id == schedule_id
-        )
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
     )
     run_history = history_result.scalar_one()
     assert run_history.run_status == ScheduleRunHistory.STATUS_SKIPPED_QUOTA
@@ -209,7 +187,7 @@ async def test_execute_schedule_quota_insufficient(session: AsyncSession) -> Non
     notification_result = await session.execute(
         select(UserNotification).where(
             UserNotification.user_id == user.user_id,
-            UserNotification.notification_type == UserNotification.TYPE_QUOTA_INSUFFICIENT
+            UserNotification.notification_type == UserNotification.TYPE_QUOTA_INSUFFICIENT,
         )
     )
     notification = notification_result.scalar_one_or_none()
@@ -237,7 +215,7 @@ async def test_execute_schedule_failure_tracking(session: AsyncSession) -> None:
         hashed_password="test",
         first_name="Failure",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -247,17 +225,13 @@ async def test_execute_schedule_failure_tracking(session: AsyncSession) -> None:
         title="Failure Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -266,7 +240,7 @@ async def test_execute_schedule_failure_tracking(session: AsyncSession) -> None:
     schedule_id = await scheduler.create_scheduled_task(
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
-        cron_expression="0 9 * * *"
+        cron_expression="0 9 * * *",
     )
 
     result = await session.execute(
@@ -275,15 +249,12 @@ async def test_execute_schedule_failure_tracking(session: AsyncSession) -> None:
     schedule = result.scalar_one()
 
     # Mock task queue to fail
-    with patch(
-        "app.services.schedule_execution_service.TaskQueueService.enqueue"
-    ) as mock_enqueue:
+    with patch("app.services.schedule_execution_service.TaskQueueService.enqueue") as mock_enqueue:
         mock_enqueue.side_effect = Exception("Simulated enqueue failure")
 
         execution_service = ScheduleExecutionService(session)
         result = await execution_service.execute_schedule(
-            schedule=schedule,
-            payload={"podcast_id": podcast.podcast_id}
+            schedule=schedule, payload={"podcast_id": podcast.podcast_id}
         )
 
     # Verify failure result
@@ -298,9 +269,7 @@ async def test_execute_schedule_failure_tracking(session: AsyncSession) -> None:
 
     # Verify run history created with FAILED status
     history_result = await session.execute(
-        select(ScheduleRunHistory).where(
-            ScheduleRunHistory.schedule_id == schedule_id
-        )
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
     )
     run_history = history_result.scalar_one()
     assert run_history.run_status == ScheduleRunHistory.STATUS_FAILED
@@ -328,7 +297,7 @@ async def test_execute_schedule_auto_pause_after_three_failures(session: AsyncSe
         hashed_password="test",
         first_name="AutoPause",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -338,17 +307,13 @@ async def test_execute_schedule_auto_pause_after_three_failures(session: AsyncSe
         title="AutoPause Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -357,7 +322,7 @@ async def test_execute_schedule_auto_pause_after_three_failures(session: AsyncSe
     schedule_id = await scheduler.create_scheduled_task(
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
-        cron_expression="0 9 * * *"
+        cron_expression="0 9 * * *",
     )
 
     result = await session.execute(
@@ -370,15 +335,12 @@ async def test_execute_schedule_auto_pause_after_three_failures(session: AsyncSe
     await session.commit()
 
     # Mock task queue to fail
-    with patch(
-        "app.services.schedule_execution_service.TaskQueueService.enqueue"
-    ) as mock_enqueue:
+    with patch("app.services.schedule_execution_service.TaskQueueService.enqueue") as mock_enqueue:
         mock_enqueue.side_effect = Exception("Third failure")
 
         execution_service = ScheduleExecutionService(session)
         result = await execution_service.execute_schedule(
-            schedule=schedule,
-            payload={"podcast_id": podcast.podcast_id}
+            schedule=schedule, payload={"podcast_id": podcast.podcast_id}
         )
 
     # Verify auto-paused
@@ -395,7 +357,7 @@ async def test_execute_schedule_auto_pause_after_three_failures(session: AsyncSe
     notification_result = await session.execute(
         select(UserNotification).where(
             UserNotification.user_id == user.user_id,
-            UserNotification.notification_type == UserNotification.TYPE_SCHEDULE_PAUSED
+            UserNotification.notification_type == UserNotification.TYPE_SCHEDULE_PAUSED,
         )
     )
     notification = notification_result.scalar_one_or_none()
@@ -422,7 +384,7 @@ async def test_execute_schedule_success_resets_failures(session: AsyncSession) -
         hashed_password="test",
         first_name="Reset",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -432,17 +394,13 @@ async def test_execute_schedule_success_resets_failures(session: AsyncSession) -
         title="Reset Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -451,7 +409,7 @@ async def test_execute_schedule_success_resets_failures(session: AsyncSession) -
     schedule_id = await scheduler.create_scheduled_task(
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
-        cron_expression="0 9 * * *"
+        cron_expression="0 9 * * *",
     )
 
     result = await session.execute(
@@ -467,8 +425,7 @@ async def test_execute_schedule_success_resets_failures(session: AsyncSession) -
     # Execute successfully
     execution_service = ScheduleExecutionService(session)
     result = await execution_service.execute_schedule(
-        schedule=schedule,
-        payload={"podcast_id": podcast.podcast_id}
+        schedule=schedule, payload={"podcast_id": podcast.podcast_id}
     )
 
     # Verify success
@@ -500,7 +457,7 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
         hashed_password="test",
         first_name="Integration",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -510,17 +467,13 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
         title="Integration Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -529,7 +482,7 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
     schedule_id = await scheduler.create_scheduled_task(
         task_type="episode_generation",
         payload_template={"podcast_id": podcast.podcast_id},
-        cron_expression="0 9 * * *"
+        cron_expression="0 9 * * *",
     )
 
     # Set next_run to past
@@ -543,8 +496,7 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
     # Process due schedules with execution service
     current_time = datetime.now(UTC)
     count = await scheduler.process_due_schedules(
-        current_time=current_time,
-        use_execution_service=True
+        current_time=current_time, use_execution_service=True
     )
 
     # Verify processed
@@ -552,18 +504,14 @@ async def test_process_due_schedules_with_execution_service(session: AsyncSessio
 
     # Verify run history created
     history_result = await session.execute(
-        select(ScheduleRunHistory).where(
-            ScheduleRunHistory.schedule_id == schedule_id
-        )
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
     )
     run_history = history_result.scalar_one()
     assert run_history is not None
 
     # Verify task enqueued
     task_result = await session.execute(
-        select(TaskQueue).where(
-            TaskQueue.task_type == "episode_generation"
-        )
+        select(TaskQueue).where(TaskQueue.task_type == "episode_generation")
     )
     task = task_result.scalar_one()
     assert task.payload["podcast_id"] == podcast.podcast_id
@@ -594,7 +542,7 @@ async def test_process_due_schedules_expands_schedule_id_placeholder(session: As
         hashed_password="test",
         first_name="ScheduleId",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -604,17 +552,13 @@ async def test_process_due_schedules_expands_schedule_id_placeholder(session: As
         title="Schedule ID Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
 
     # Create user-podcast ownership
-    user_podcast = UserPodcast(
-        user_id=user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
-    )
+    user_podcast = UserPodcast(user_id=user.user_id, podcast_id=podcast.podcast_id, role="owner")
     session.add(user_podcast)
     await session.flush()
 
@@ -628,7 +572,7 @@ async def test_process_due_schedules_expands_schedule_id_placeholder(session: As
             "trigger": "scheduled",
             "scheduled_date": "{date}",  # This should also be expanded
         },
-        cron_expression="0 10 * * *"
+        cron_expression="0 10 * * *",
     )
 
     # Set next_run to past to make it due
@@ -642,8 +586,7 @@ async def test_process_due_schedules_expands_schedule_id_placeholder(session: As
     # Process due schedules
     current_time = datetime.now(UTC)
     count = await scheduler.process_due_schedules(
-        current_time=current_time,
-        use_execution_service=True
+        current_time=current_time, use_execution_service=True
     )
 
     # Verify processed
@@ -651,9 +594,7 @@ async def test_process_due_schedules_expands_schedule_id_placeholder(session: As
 
     # Verify task enqueued with expanded placeholders
     task_result = await session.execute(
-        select(TaskQueue).where(
-            TaskQueue.task_type == "scheduled_episode_creation"
-        )
+        select(TaskQueue).where(TaskQueue.task_type == "scheduled_episode_creation")
     )
     task = task_result.scalar_one()
 
@@ -688,7 +629,7 @@ async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) 
         hashed_password="test",
         first_name="DirectExec",
         last_name="User",
-        is_active=True
+        is_active=True,
     )
     session.add(user)
     await session.flush()
@@ -698,7 +639,7 @@ async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) 
         title="Direct Exec Test Podcast",
         user_id=user.user_id,
         target_duration_minutes=15,
-        status="active"
+        status="active",
     )
     session.add(podcast)
     await session.flush()
@@ -711,18 +652,14 @@ async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) 
             "source_id": 123,
             "schedule_id": "{schedule_id}",
         },
-        cron_expression="0 * * * *"
+        cron_expression="0 * * * *",
     )
 
     # Execute task directly
     await scheduler._execute_scheduled_task(schedule_id)
 
     # Verify task enqueued with expanded schedule_id
-    task_result = await session.execute(
-        select(TaskQueue).where(
-            TaskQueue.task_type == "rss_fetch"
-        )
-    )
+    task_result = await session.execute(select(TaskQueue).where(TaskQueue.task_type == "rss_fetch"))
     task = task_result.scalar_one()
 
     # Key assertion: {schedule_id} was expanded

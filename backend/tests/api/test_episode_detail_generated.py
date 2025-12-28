@@ -202,10 +202,18 @@ async def test_episode_complete(session: AsyncSession, test_podcast: Podcast):
     for i in range(7):
         segment = EpisodeSegment(
             episode_id=episode.episode_id,
-            segment_type=["intro", "news", "main_transition", "topic", "topic", "quick_transition", "outro"][i],
+            segment_type=[
+                "intro",
+                "news",
+                "main_transition",
+                "topic",
+                "topic",
+                "quick_transition",
+                "outro",
+            ][i],
             segment_order=i + 1,
-            script_text=f"Script for segment {i+1}",
-            audio_file_path=f"file:///output/episodes/ep5/segment_{i+1}.mp3",
+            script_text=f"Script for segment {i + 1}",
+            audio_file_path=f"file:///output/episodes/ep5/segment_{i + 1}.mp3",
             audio_duration_seconds=180,
             audio_file_size_bytes=1440000,
             status="completed",
@@ -216,8 +224,8 @@ async def test_episode_complete(session: AsyncSession, test_podcast: Podcast):
     for i in range(2):
         topic = Topic(
             podcast_id=test_podcast.podcast_id,
-            topic_title=f"AI Topic {i+1}",
-            topic_description=f"Description for AI topic {i+1}",
+            topic_title=f"AI Topic {i + 1}",
+            topic_description=f"Description for AI topic {i + 1}",
             topic_source="llm",
             relevance_score=88 + i * 3,
             source_article_count=3,
@@ -343,7 +351,9 @@ class TestEpisodeDetailEndpoint:
 
         # Validate audio stream URL
         assert "audio_stream_url" in data
-        assert data["audio_stream_url"] == f"/api/v1/episodes/{test_episode_complete.episode_id}/audio"
+        assert (
+            data["audio_stream_url"] == f"/api/v1/episodes/{test_episode_complete.episode_id}/audio"
+        )
 
         # Validate segments array
         assert "segments" in data
@@ -386,9 +396,7 @@ class TestEpisodeDetailEndpoint:
         assert article["rss_source"]["source_name"] == "TechCrunch"
 
     @pytest.mark.asyncio
-    async def test_get_episode_detail_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_get_episode_detail_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test episode not found scenario.
 
@@ -563,9 +571,7 @@ class TestEpisodeAudioStreamingEndpoint:
         assert len(response.content) <= 1024
 
     @pytest.mark.asyncio
-    async def test_stream_episode_audio_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_stream_episode_audio_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test audio streaming for non-existent episode.
 
@@ -848,9 +854,7 @@ class TestSegmentAudioStreamingEndpoint:
         assert response.status_code == 403
 
     @pytest.mark.asyncio
-    async def test_stream_segment_audio_not_found(
-        self, client: AsyncClient, auth_headers: dict
-    ):
+    async def test_stream_segment_audio_not_found(self, client: AsyncClient, auth_headers: dict):
         """
         Test segment audio streaming for non-existent segment.
 

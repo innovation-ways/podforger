@@ -133,8 +133,9 @@ class TestEngine:
 
         # Parse settings URL to extract components (without password)
         import re
+
         # Extract host, port, database from settings URL
-        settings_match = re.search(r'://[^:]+:[^@]+@([^/]+)/(.+?)(\?|$)', settings_url)
+        settings_match = re.search(r"://[^:]+:[^@]+@([^/]+)/(.+?)(\?|$)", settings_url)
         if settings_match:
             settings_host = settings_match.group(1)
             settings_db = settings_match.group(2)
@@ -155,11 +156,12 @@ class TestEngine:
         assert engine.pool is not None
 
         # Check if pool has size method (not available in NullPool)
-        if hasattr(engine.pool, 'size'):
+        if hasattr(engine.pool, "size"):
             assert engine.pool.size() >= 0
 
         # Pool should exist regardless of type
         from sqlalchemy.pool import Pool
+
         assert isinstance(engine.pool, Pool)
 
     def test_engine_is_async(self):
@@ -195,11 +197,11 @@ class TestSessionMaker:
         # expire_on_commit is set during session creation but not accessible
         # as a direct attribute on AsyncSession. Check via internal _expire_on_commit
         # or verify through the session factory's configuration
-        if hasattr(session, 'expire_on_commit'):
+        if hasattr(session, "expire_on_commit"):
             assert session.expire_on_commit is False
         else:
             # Check the session factory's kw configuration
-            assert async_session_maker.kw.get('expire_on_commit') is False
+            assert async_session_maker.kw.get("expire_on_commit") is False
 
 
 class TestGetDBFunction:

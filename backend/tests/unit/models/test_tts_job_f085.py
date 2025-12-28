@@ -12,7 +12,7 @@ class TestTTSJobProviderField:
     def test_tts_provider_has_column_defined(self):
         """Test tts_provider column exists on TTSJob model."""
         # Verify the column exists
-        assert hasattr(TTSJob, 'tts_provider')
+        assert hasattr(TTSJob, "tts_provider")
         # Verify the column has the right default value configured
         column = TTSJob.__table__.c.tts_provider
         assert column.default.arg == "vibevoice"
@@ -25,7 +25,7 @@ class TestTTSJobProviderField:
             script_text="Hello world",
             voice_files=["voice1.wav"],
             num_speakers=1,
-            tts_provider="vibevoice"
+            tts_provider="vibevoice",
         )
         assert job.tts_provider == "vibevoice"
 
@@ -36,7 +36,7 @@ class TestTTSJobProviderField:
             script_text="Hello world",
             voice_files=["voice1.wav"],
             num_speakers=1,
-            tts_provider="chatterbox"
+            tts_provider="chatterbox",
         )
         assert job.tts_provider == "chatterbox"
 
@@ -47,7 +47,7 @@ class TestTTSJobProviderField:
             script_text="Hello",
             voice_files=["v.wav"],
             num_speakers=1,
-            tts_provider="elevenlabs"
+            tts_provider="elevenlabs",
         )
         assert job.tts_provider == "elevenlabs"
 
@@ -58,7 +58,7 @@ class TestTTSJobProviderField:
             script_text="Hello",
             voice_files=["v.wav"],
             num_speakers=1,
-            tts_provider="openai"
+            tts_provider="openai",
         )
         assert job.tts_provider == "openai"
 
@@ -69,7 +69,7 @@ class TestTTSJobProviderField:
             script_text="Hello",
             voice_files=["v.wav"],
             num_speakers=1,
-            tts_provider="azure"
+            tts_provider="azure",
         )
         assert job.tts_provider == "azure"
 
@@ -80,7 +80,7 @@ class TestTTSJobProviderField:
             script_text="Hello",
             voice_files=["v.wav"],
             num_speakers=1,
-            tts_provider="custom"
+            tts_provider="custom",
         )
         assert job.tts_provider == "custom"
 
@@ -92,7 +92,7 @@ class TestTTSJobProviderField:
             voice_files=["voice1.wav"],
             num_speakers=1,
             tts_provider="chatterbox",
-            status="pending"
+            status="pending",
         )
 
         # Mark as processing
@@ -104,7 +104,7 @@ class TestTTSJobProviderField:
         job.mark_as_completed(
             audio_file_path="/output/test.wav",
             audio_duration_seconds=10.5,
-            audio_file_size_bytes=100000
+            audio_file_size_bytes=100000,
         )
         assert job.tts_provider == "chatterbox"
         assert job.status == "completed"
@@ -119,7 +119,7 @@ class TestTTSJobProviderField:
             tts_provider="chatterbox",
             status="pending",
             retry_count=0,
-            max_retries=3
+            max_retries=3,
         )
 
         # Mark as processing then failed
@@ -144,7 +144,7 @@ class TestTTSJobProviderRepr:
             script_text="Hello",
             voice_files=["v.wav"],
             num_speakers=1,
-            tts_provider="chatterbox"
+            tts_provider="chatterbox",
         )
         job.job_id = 123
 

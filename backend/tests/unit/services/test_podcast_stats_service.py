@@ -26,7 +26,9 @@ class TestPodcastStatsService:
         """Create a PodcastStatsService instance."""
         return PodcastStatsService(mock_db)
 
-    def _create_execute_result(self, scalar_value=None, scalar_one=None, scalars_all=None, all_rows=None):
+    def _create_execute_result(
+        self, scalar_value=None, scalar_one=None, scalars_all=None, all_rows=None
+    ):
         """Helper to create mock execute result."""
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = scalar_value
@@ -47,10 +49,12 @@ class TestPodcastStatsService:
         mock_podcast.subscriber_count = 500
         mock_podcast.total_play_count = 10000
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_one=50),  # Episode count
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalar_one=50),  # Episode count
+            ]
+        )
 
         result = await service.get_podcast_stats(podcast_id=1, user_id=10)
 
@@ -75,7 +79,9 @@ class TestPodcastStatsService:
         mock_podcast.podcast_id = 1
         mock_podcast.user_id = 99  # Different owner
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_podcast))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_podcast)
+        )
 
         with pytest.raises(ValueError, match="Access denied"):
             await service.get_podcast_stats(podcast_id=1, user_id=10)
@@ -89,10 +95,12 @@ class TestPodcastStatsService:
         mock_podcast.subscriber_count = 100
         mock_podcast.total_play_count = 0
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_one=0),  # Episode count
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalar_one=0),  # Episode count
+            ]
+        )
 
         result = await service.get_podcast_stats(podcast_id=1, user_id=10)
 
@@ -108,7 +116,9 @@ class TestPodcastStatsService:
         mock_podcast.subscriber_count = 100
         mock_podcast.total_play_count = 5000
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalars_all=[mock_podcast]))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalars_all=[mock_podcast])
+        )
 
         result = await service.get_my_public_podcasts_stats(user_id=10)
 
@@ -131,9 +141,7 @@ class TestPodcastStatsService:
         assert result["total_plays"] == 0
 
     @pytest.mark.asyncio
-    async def test_get_my_public_podcasts_stats_counts_only_public_episodes(
-        self, service, mock_db
-    ):
+    async def test_get_my_public_podcasts_stats_counts_only_public_episodes(self, service, mock_db):
         """Test that episode count only includes public episodes.
 
         Regression test: Previously, the episode count included all completed episodes
@@ -147,10 +155,12 @@ class TestPodcastStatsService:
         mock_podcast.total_play_count = 5000
 
         # First call returns podcast list, second call returns episode count (3 public episodes)
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalars_all=[mock_podcast]),  # Podcast list
-            self._create_execute_result(scalar_one=3),  # Episode count (only public)
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalars_all=[mock_podcast]),  # Podcast list
+                self._create_execute_result(scalar_one=3),  # Episode count (only public)
+            ]
+        )
 
         result = await service.get_my_public_podcasts_stats(user_id=10)
 
@@ -175,10 +185,12 @@ class TestPodcastStatsService:
         mock_episode.play_count = 250
         mock_episode.published_at = datetime.now(timezone.utc)
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalars_all=[mock_episode]),  # Episodes
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalars_all=[mock_episode]),  # Episodes
+            ]
+        )
 
         result = await service.get_episode_stats(podcast_id=1, user_id=10)
 
@@ -198,14 +210,14 @@ class TestPodcastStatsService:
         mock_row.date = datetime(2024, 1, 15, tzinfo=timezone.utc).date()
         mock_row.count = 10
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(all_rows=[mock_row]),  # Growth data
-        ])
-
-        result = await service.get_subscriber_growth(
-            podcast_id=1, user_id=10, days=30
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(all_rows=[mock_row]),  # Growth data
+            ]
         )
+
+        result = await service.get_subscriber_growth(podcast_id=1, user_id=10, days=30)
 
         assert "data" in result
         assert len(result["data"]) == 1
@@ -225,10 +237,12 @@ class TestPodcastStatsService:
         mock_episode.play_count = 1000
         mock_episode.published_at = datetime.now(timezone.utc)
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalars_all=[mock_episode]),  # Top episodes
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalars_all=[mock_episode]),  # Top episodes
+            ]
+        )
 
         result = await service.get_top_episodes(podcast_id=1, user_id=10, limit=10)
 

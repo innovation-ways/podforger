@@ -28,9 +28,7 @@ class TestPromptTemplateService:
         template.template_type = "classification"
         template.system_prompt = "You are a classification system."
         template.user_prompt_template = (
-            "Classify this article:\n"
-            "Title: {article_title}\n"
-            "Content: {article_content}"
+            "Classify this article:\nTitle: {article_title}\nContent: {article_content}"
         )
         template.variables = {"article_title": "str", "article_content": "str"}
         template.is_active = 1
@@ -43,9 +41,7 @@ class TestPromptTemplateService:
         return PromptTemplateService(mock_session)
 
     @pytest.mark.asyncio
-    async def test_get_prompt_loads_from_database(
-        self, service, mock_session, mock_template
-    ):
+    async def test_get_prompt_loads_from_database(self, service, mock_session, mock_template):
         """Test get_prompt loads template from database on first call."""
         # Arrange
         mock_result = MagicMock()
@@ -134,9 +130,7 @@ class TestPromptTemplateService:
         assert "You are a classification system." not in prompt
 
     @pytest.mark.asyncio
-    async def test_get_prompt_raises_error_for_missing_template(
-        self, service, mock_session
-    ):
+    async def test_get_prompt_raises_error_for_missing_template(self, service, mock_session):
         """Test get_prompt raises ValueError for missing template."""
         # Arrange
         mock_result = MagicMock()
@@ -174,9 +168,7 @@ class TestPromptTemplateService:
 
         # Act & Assert - missing article_content
         with pytest.raises(ValueError, match="Missing required variables"):
-            await service.get_prompt(
-                "article_classification", {"article_title": "Test"}
-            )
+            await service.get_prompt("article_classification", {"article_title": "Test"})
 
     @pytest.mark.asyncio
     async def test_get_prompt_handles_template_without_variables(
@@ -244,9 +236,7 @@ class TestPromptTemplateService:
             await service.get_prompt("article_classification", {"article_title": "Test"})
 
     @pytest.mark.asyncio
-    async def test_load_template_returns_template(
-        self, service, mock_session, mock_template
-    ):
+    async def test_load_template_returns_template(self, service, mock_session, mock_template):
         """Test _load_template returns CachedTemplate from database."""
         # Arrange
         mock_result = MagicMock()

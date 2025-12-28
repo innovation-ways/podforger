@@ -19,12 +19,7 @@ from app.services.tier_service import TierService
 class DowngradeService:
     """Service for handling tier downgrade side effects."""
 
-    def __init__(
-        self,
-        db: AsyncSession,
-        tier_service: TierService,
-        notification_service: Any
-    ):
+    def __init__(self, db: AsyncSession, tier_service: TierService, notification_service: Any):
         """
         Initialize DowngradeService.
 
@@ -37,12 +32,7 @@ class DowngradeService:
         self.tier_service = tier_service
         self.notification_service = notification_service
 
-    async def execute_downgrade(
-        self,
-        user_id: int,
-        from_tier: str,
-        to_tier: str
-    ) -> dict[str, Any]:
+    async def execute_downgrade(self, user_id: int, from_tier: str, to_tier: str) -> dict[str, Any]:
         """
         Execute downgrade side effects when user moves from higher to lower tier.
 
@@ -71,17 +61,11 @@ class DowngradeService:
 
         # If new tier has unlimited podcasts, no action needed
         if tier_config.max_podcasts is None:
-            return {
-                "marked_readonly": 0,
-                "unpublished": 0,
-                "affected_podcasts": []
-            }
+            return {"marked_readonly": 0, "unpublished": 0, "affected_podcasts": []}
 
         # Get user's podcasts ordered by creation date (oldest first)
         stmt = (
-            select(Podcast)
-            .where(Podcast.user_id == user_id)
-            .order_by(Podcast.created_date.asc())
+            select(Podcast).where(Podcast.user_id == user_id).order_by(Podcast.created_date.asc())
         )
         result = await self.db.execute(stmt)
         all_podcasts = list(result.scalars().all())
@@ -90,11 +74,7 @@ class DowngradeService:
 
         # If within limit, no action needed
         if total_podcasts <= tier_config.max_podcasts:
-            return {
-                "marked_readonly": 0,
-                "unpublished": 0,
-                "affected_podcasts": []
-            }
+            return {"marked_readonly": 0, "unpublished": 0, "affected_podcasts": []}
 
         # Calculate excess
         excess_count = total_podcasts - tier_config.max_podcasts
@@ -122,19 +102,17 @@ class DowngradeService:
                 from_tier=from_tier,
                 to_tier=to_tier,
                 affected_podcast_count=excess_count,
-                unpublished_count=unpublished_count
+                unpublished_count=unpublished_count,
             )
 
         return {
             "marked_readonly": excess_count,
             "unpublished": unpublished_count,
-            "affected_podcasts": affected_ids
+            "affected_podcasts": affected_ids,
         }
 
     async def get_affected_podcasts_preview(
-        self,
-        user_id: int,
-        target_tier: str
+        self, user_id: int, target_tier: str
     ) -> list[dict[str, Any]]:
         """
         Preview which podcasts would be affected by downgrade.
@@ -165,9 +143,7 @@ class DowngradeService:
             return []
 
         stmt = (
-            select(Podcast)
-            .where(Podcast.user_id == user_id)
-            .order_by(Podcast.created_date.asc())
+            select(Podcast).where(Podcast.user_id == user_id).order_by(Podcast.created_date.asc())
         )
         result = await self.db.execute(stmt)
         all_podcasts = list(result.scalars().all())
@@ -182,13 +158,15 @@ class DowngradeService:
 
         preview = []
         for podcast in excess_podcasts:
-            preview.append({
-                "id": podcast.podcast_id,
-                "name": podcast.title,
-                "created_at": podcast.created_date,
-                "is_public": podcast.is_public,
-                "will_be_readonly": True,
-                "will_be_unpublished": podcast.is_public
-            })
+            preview.append(
+                {
+                    "id": podcast.podcast_id,
+                    "name": podcast.title,
+                    "created_at": podcast.created_date,
+                    "is_public": podcast.is_public,
+                    "will_be_readonly": True,
+                    "will_be_unpublished": podcast.is_public,
+                }
+            )
 
         return preview

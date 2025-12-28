@@ -5,6 +5,7 @@ Generates time-limited, secure S3 presigned URLs for episode and segment audio
 downloads. URLs expire after 24 hours for security.
 """
 
+from typing import cast
 
 import boto3
 import structlog
@@ -81,9 +82,13 @@ class AudioFileService:
                 ExpiresIn=self.url_expiration_seconds,
             )
 
-            logger.info("download_url_generated", audio_path=audio_path, expires_in=self.url_expiration_seconds)
+            logger.info(
+                "download_url_generated",
+                audio_path=audio_path,
+                expires_in=self.url_expiration_seconds,
+            )
 
-            return presigned_url
+            return cast(str, presigned_url)
 
         except ClientError as e:
             logger.error("s3_presigned_url_generation_failed", audio_path=audio_path, error=str(e))

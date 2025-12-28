@@ -121,7 +121,9 @@ class TestOpenAIClient:
         mock_response.usage = Mock(prompt_tokens=2000, completion_tokens=300)
 
         # OpenAI client.chat.completions.create is async, so mock must be AsyncMock
-        with patch.object(client.client.chat.completions, "create", new=AsyncMock(return_value=mock_response)):
+        with patch.object(
+            client.client.chat.completions, "create", new=AsyncMock(return_value=mock_response)
+        ):
             # Act
             result = await client.chat_completion(
                 messages=[{"role": "user", "content": "Test prompt"}],
@@ -185,7 +187,9 @@ class TestAnthropicClient:
         mock_response.usage = Mock(input_tokens=1800, output_tokens=250)
 
         # Anthropic client.messages.create is async, so mock must be AsyncMock
-        with patch.object(client.client.messages, "create", new=AsyncMock(return_value=mock_response)):
+        with patch.object(
+            client.client.messages, "create", new=AsyncMock(return_value=mock_response)
+        ):
             # Act
             result = await client.chat_completion(
                 messages=[{"role": "user", "content": "Test prompt"}],

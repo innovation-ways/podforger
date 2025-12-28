@@ -1,4 +1,5 @@
 """User preferences Pydantic schemas for API."""
+
 from datetime import datetime
 from typing import Literal
 
@@ -17,11 +18,21 @@ class UserPreferencesRead(BaseModel):
     theme: ThemeType = "system"
 
     # Email notification preferences
-    email_on_episode_complete: bool = Field(True, alias="emailOnEpisodeComplete", serialization_alias="emailOnEpisodeComplete")
-    email_on_episode_error: bool = Field(True, alias="emailOnEpisodeError", serialization_alias="emailOnEpisodeError")
-    email_on_podcast_invite: bool = Field(True, alias="emailOnPodcastInvite", serialization_alias="emailOnPodcastInvite")
-    email_weekly_digest: bool = Field(False, alias="emailWeeklyDigest", serialization_alias="emailWeeklyDigest")
-    email_marketing: bool = Field(False, alias="emailMarketing", serialization_alias="emailMarketing")
+    email_on_episode_complete: bool = Field(
+        True, alias="emailOnEpisodeComplete", serialization_alias="emailOnEpisodeComplete"
+    )
+    email_on_episode_error: bool = Field(
+        True, alias="emailOnEpisodeError", serialization_alias="emailOnEpisodeError"
+    )
+    email_on_podcast_invite: bool = Field(
+        True, alias="emailOnPodcastInvite", serialization_alias="emailOnPodcastInvite"
+    )
+    email_weekly_digest: bool = Field(
+        False, alias="emailWeeklyDigest", serialization_alias="emailWeeklyDigest"
+    )
+    email_marketing: bool = Field(
+        False, alias="emailMarketing", serialization_alias="emailMarketing"
+    )
 
     # Timestamps
     created_date: datetime = Field(..., alias="createdDate", serialization_alias="createdDate")
@@ -76,7 +87,9 @@ class AvatarUploadResponse(BaseModel):
     success: bool
     message: str
     has_avatar: bool = Field(..., alias="hasAvatar", serialization_alias="hasAvatar")
-    avatar_updated_date: datetime = Field(..., alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
+    avatar_updated_date: datetime = Field(
+        ..., alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate"
+    )
 
     model_config = ConfigDict(populate_by_name=True, use_enum_values=True)
 
@@ -86,6 +99,8 @@ class AvatarInfoResponse(BaseModel):
 
     has_avatar: bool = Field(..., alias="hasAvatar", serialization_alias="hasAvatar")
     avatar_url: str | None = Field(None, alias="avatarUrl", serialization_alias="avatarUrl")
-    avatar_updated_date: datetime | None = Field(None, alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate")
+    avatar_updated_date: datetime | None = Field(
+        None, alias="avatarUpdatedDate", serialization_alias="avatarUpdatedDate"
+    )
 
     model_config = ConfigDict(populate_by_name=True)

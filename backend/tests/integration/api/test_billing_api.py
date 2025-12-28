@@ -203,9 +203,7 @@ class TestCreateSubscriptionEndpoint:
         assert data["status"] == "active"
         assert data["stripe_subscription_id"] == "sub_new_123"
 
-    async def test_create_subscription_requires_auth(
-        self, async_client: AsyncClient, db_session
-    ):
+    async def test_create_subscription_requires_auth(self, async_client: AsyncClient, db_session):
         """Test that endpoint requires authentication."""
         response = await async_client.post(
             "/api/v1/billing/subscriptions/create",
@@ -611,9 +609,7 @@ class TestPaymentMethodsEndpoints:
 class TestInvoicesEndpoints:
     """Tests for invoice-related endpoints."""
 
-    async def test_list_invoices_empty(
-        self, async_client: AsyncClient, db_session, auth_headers
-    ):
+    async def test_list_invoices_empty(self, async_client: AsyncClient, db_session, auth_headers):
         """Test listing invoices when none exist."""
         response = await async_client.get(
             "/api/v1/billing/invoices",
@@ -763,9 +759,7 @@ class TestInvoicesEndpoints:
         data = response.json()
         assert data["invoice_id"] == invoice.invoice_id
 
-    async def test_get_invoice_not_found(
-        self, async_client: AsyncClient, db_session, auth_headers
-    ):
+    async def test_get_invoice_not_found(self, async_client: AsyncClient, db_session, auth_headers):
         """Test getting non-existent invoice."""
         response = await async_client.get(
             "/api/v1/billing/invoices/99999",
@@ -788,9 +782,7 @@ class TestPortalSessionEndpoint:
         user_subscription,
     ):
         """Test creating customer portal session."""
-        mock_portal.return_value = MagicMock(
-            url="https://billing.stripe.com/session/test"
-        )
+        mock_portal.return_value = MagicMock(url="https://billing.stripe.com/session/test")
 
         response = await async_client.post(
             "/api/v1/billing/portal-session",
@@ -893,9 +885,7 @@ class TestCancelSubscriptionEndpoint:
         assert "detail" in data
         assert "no active" in data["detail"].lower() or "not found" in data["detail"].lower()
 
-    async def test_cancel_subscription_unauthorized(
-        self, async_client: AsyncClient, db_session
-    ):
+    async def test_cancel_subscription_unauthorized(self, async_client: AsyncClient, db_session):
         """Unauthenticated request should return 401."""
         # Act - No auth headers
         response = await async_client.post(
@@ -1026,6 +1016,7 @@ class TestCancelSubscriptionEndpoint:
 
         # Verify access_until matches period_end
         from datetime import datetime
+
         access_until = datetime.fromisoformat(data["access_until"].replace("Z", "+00:00"))
         period_end = user_subscription.current_period_end
 

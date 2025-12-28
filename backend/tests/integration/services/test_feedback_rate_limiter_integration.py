@@ -25,17 +25,13 @@ class TestFeedbackRateLimiting:
         """Create rate limiter instance."""
         return FeedbackRateLimiter()
 
-    async def test_first_feedback_allowed(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_first_feedback_allowed(self, session: AsyncSession, rate_limiter, factory):
         """Test that first feedback submission is allowed."""
         user = await factory.create_user(session)
         test_ip = "192.168.1.1"
 
         is_limited = await rate_limiter.is_rate_limited(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
 
         assert is_limited is False
@@ -57,23 +53,19 @@ class TestFeedbackRateLimiting:
                 message="Test message",
                 ip_address=test_ip,
                 user_id=user.id,
-                created_date=datetime.now(UTC)
+                created_date=datetime.now(UTC),
             )
             session.add(submission)
         await session.commit()
 
         # Next submission should be rate limited
         is_limited = await rate_limiter.is_rate_limited(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
 
         assert is_limited is True
 
-    async def test_rate_limit_resets_after_window(
-        self, session: AsyncSession, factory
-    ):
+    async def test_rate_limit_resets_after_window(self, session: AsyncSession, factory):
         """Test that rate limit resets after time window."""
         user = await factory.create_user(session)
         test_ip = "192.168.1.3"
@@ -87,7 +79,7 @@ class TestFeedbackRateLimiting:
                 message="This is old feedback",
                 ip_address=test_ip,
                 user_id=user.id,
-                created_date=datetime.now(UTC) - timedelta(hours=2)
+                created_date=datetime.now(UTC) - timedelta(hours=2),
             )
             session.add(submission)
         await session.commit()
@@ -95,9 +87,7 @@ class TestFeedbackRateLimiting:
         # Check rate limit with fresh limiter
         rate_limiter = FeedbackRateLimiter()
         is_limited = await rate_limiter.is_rate_limited(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
 
         # Should be allowed since old submissions are outside window
@@ -112,18 +102,14 @@ class TestFeedbackSubmissionTracking:
         """Create rate limiter instance."""
         return FeedbackRateLimiter()
 
-    async def test_record_submission(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_record_submission(self, session: AsyncSession, rate_limiter, factory):
         """Test recording a feedback submission."""
         user = await factory.create_user(session)
         test_ip = "192.168.1.4"
 
         # Get initial remaining
         initial_remaining = await rate_limiter.get_remaining_submissions(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
 
         # Create a submission in database
@@ -134,22 +120,18 @@ class TestFeedbackSubmissionTracking:
             message="Test message",
             ip_address=test_ip,
             user_id=user.id,
-            created_date=datetime.now(UTC)
+            created_date=datetime.now(UTC),
         )
         session.add(submission)
         await session.commit()
 
         final_remaining = await rate_limiter.get_remaining_submissions(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
 
         assert final_remaining == initial_remaining - 1
 
-    async def test_get_remaining_submissions(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_get_remaining_submissions(self, session: AsyncSession, rate_limiter, factory):
         """Test getting remaining submission count."""
         user = await factory.create_user(session)
         test_ip = "192.168.1.5"
@@ -163,15 +145,13 @@ class TestFeedbackSubmissionTracking:
                 message="Test message",
                 ip_address=test_ip,
                 user_id=user.id,
-                created_date=datetime.now(UTC)
+                created_date=datetime.now(UTC),
             )
             session.add(submission)
         await session.commit()
 
         remaining = await rate_limiter.get_remaining_submissions(
-            session=session,
-            user_id=user.id,
-            ip_address=test_ip
+            session=session, user_id=user.id, ip_address=test_ip
         )
         max_allowed = FeedbackRateLimiter.MAX_SUBMISSIONS_PER_HOUR
 
@@ -181,9 +161,7 @@ class TestFeedbackSubmissionTracking:
 class TestFeedbackRateLimitPerUser:
     """Tests for per-user rate limiting."""
 
-    async def test_different_users_have_separate_limits(
-        self, session: AsyncSession, factory
-    ):
+    async def test_different_users_have_separate_limits(self, session: AsyncSession, factory):
         """Test that different users have separate rate limits."""
         user1 = await factory.create_user(session, email="feedback1@test.com")
         user2 = await factory.create_user(session, email="feedback2@test.com")
@@ -200,16 +178,14 @@ class TestFeedbackRateLimitPerUser:
                 message="Test message",
                 ip_address=test_ip,
                 user_id=user1.id,
-                created_date=datetime.now(UTC)
+                created_date=datetime.now(UTC),
             )
             session.add(submission)
         await session.commit()
 
         # User2 should still have full quota
         remaining_user2 = await rate_limiter.get_remaining_submissions(
-            session=session,
-            user_id=user2.id,
-            ip_address=test_ip
+            session=session, user_id=user2.id, ip_address=test_ip
         )
         max_allowed = FeedbackRateLimiter.MAX_SUBMISSIONS_PER_HOUR
 
@@ -219,9 +195,7 @@ class TestFeedbackRateLimitPerUser:
 class TestAnonymousFeedbackRateLimiting:
     """Tests for anonymous feedback rate limiting by IP."""
 
-    async def test_anonymous_feedback_by_ip(
-        self, session: AsyncSession
-    ):
+    async def test_anonymous_feedback_by_ip(self, session: AsyncSession):
         """Test rate limiting anonymous feedback by IP address."""
         rate_limiter = FeedbackRateLimiter()
         test_ip = "192.168.1.100"
@@ -236,23 +210,19 @@ class TestAnonymousFeedbackRateLimiting:
                 message="Test message",
                 ip_address=test_ip,
                 user_id=None,
-                created_date=datetime.now(UTC)
+                created_date=datetime.now(UTC),
             )
             session.add(submission)
         await session.commit()
 
         # Next submission from same IP should be rate limited
         is_limited = await rate_limiter.is_rate_limited(
-            session=session,
-            user_id=None,
-            ip_address=test_ip
+            session=session, user_id=None, ip_address=test_ip
         )
 
         assert is_limited is True
 
-    async def test_different_ips_have_separate_limits(
-        self, session: AsyncSession
-    ):
+    async def test_different_ips_have_separate_limits(self, session: AsyncSession):
         """Test that different IPs have separate anonymous limits."""
         rate_limiter = FeedbackRateLimiter()
         ip1 = "10.0.0.1"
@@ -267,16 +237,14 @@ class TestAnonymousFeedbackRateLimiting:
                 message="Test message",
                 ip_address=ip1,
                 user_id=None,
-                created_date=datetime.now(UTC)
+                created_date=datetime.now(UTC),
             )
             session.add(submission)
         await session.commit()
 
         # IP2 should still be allowed
         is_limited = await rate_limiter.is_rate_limited(
-            session=session,
-            user_id=None,
-            ip_address=ip2
+            session=session, user_id=None, ip_address=ip2
         )
 
         assert is_limited is False

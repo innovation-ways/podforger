@@ -654,9 +654,7 @@ class TestTTSWorkerProcessJob:
         """Test job is retried on validation failure."""
         with patch("app.workers.tts_worker.create_async_engine"):
             with patch("app.workers.tts_worker.sessionmaker"):
-                worker = TTSWorker(
-                    worker_id="tts-worker-1", max_validation_attempts=3
-                )
+                worker = TTSWorker(worker_id="tts-worker-1", max_validation_attempts=3)
 
                 mock_session = AsyncMock()
                 mock_job = MagicMock()
@@ -690,9 +688,7 @@ class TestTTSWorkerProcessJob:
         """Test job fails after max validation attempts."""
         with patch("app.workers.tts_worker.create_async_engine"):
             with patch("app.workers.tts_worker.sessionmaker"):
-                worker = TTSWorker(
-                    worker_id="tts-worker-1", max_validation_attempts=3
-                )
+                worker = TTSWorker(worker_id="tts-worker-1", max_validation_attempts=3)
 
                 mock_session = AsyncMock()
                 mock_job = MagicMock()
@@ -765,9 +761,7 @@ class TestTTSWorkerProcessJob:
                 mock_job.language_code = "en"
                 mock_job.num_speakers = 1
 
-                worker._get_provider_for_job = AsyncMock(
-                    side_effect=ValueError("Unexpected error")
-                )
+                worker._get_provider_for_job = AsyncMock(side_effect=ValueError("Unexpected error"))
                 worker._update_worker_stats = AsyncMock()
 
                 await worker._process_job(mock_job, mock_session)
@@ -978,9 +972,7 @@ class TestTTSWorkerMain:
 
                         await main()
 
-                        mock_worker_class.assert_called_once_with(
-                            worker_id="env-tts-worker-1"
-                        )
+                        mock_worker_class.assert_called_once_with(worker_id="env-tts-worker-1")
 
     @pytest.mark.asyncio
     async def test_main_creates_worker_with_default_id_when_no_env(self):

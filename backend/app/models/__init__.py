@@ -6,35 +6,6 @@ Imports all SQLAlchemy models for registration with Base metadata.
 
 # Base class
 from app.core.database import Base
-from app.models.caster import Caster, CasterRole
-from app.models.caster_ref import CasterRef
-
-# Classification models
-from app.models.classification import ClassificationJob, RSSArticleClassification
-from app.models.content_area import ContentArea, ContentAreaRSSSource, PodcastContentArea
-from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
-from app.models.episode_status_mapping import EpisodeStatusMapping
-
-# LLM models
-from app.models.llm import LLMConfiguration
-from app.models.llm_extended import (
-    LLMUsageLog,
-    PromptTemplate,
-    TopicResearchJob,
-    TopicSearchResult,
-)
-
-# Core models
-from app.models.podcast import Podcast
-from app.models.podforger_config import PodforgerConfig
-
-# RSS models
-from app.models.rss import RSSArticle, RSSFetchJob, RSSSource
-from app.models.user import User, UserStatus
-from app.models.user_preference import UserPreference
-
-# Alias for compatibility
-ClassifiedArticle = RSSArticleClassification
 
 # Topic models
 # Association models
@@ -68,12 +39,42 @@ from app.models.billing import (
     TierConfiguration,
     UsageRecord,
 )
-from app.models.minute_package import MinutePackage
-from app.models.password_reset_token import PasswordResetToken
+from app.models.caster import Caster, CasterRole
+from app.models.caster_ref import CasterRef
+
+# Classification models
+from app.models.classification import ClassificationJob, RSSArticleClassification
+
+# Consumption tracking (F081)
+from app.models.consumption_record import ConsumptionRecord
+from app.models.content_area import ContentArea, ContentAreaRSSSource, PodcastContentArea
 from app.models.email_change_request import EmailChangeRequest
 
 # Email verification models
 from app.models.email_verification_event import EmailVerificationEvent
+from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
+from app.models.episode_status_mapping import EpisodeStatusMapping
+
+# Feedback models (F080)
+from app.models.feedback_submission import FeedbackSubmission
+
+# LLM models
+from app.models.llm import LLMConfiguration
+from app.models.llm_extended import (
+    LLMUsageLog,
+    PromptTemplate,
+    TopicResearchJob,
+    TopicSearchResult,
+)
+from app.models.minute_package import MinutePackage
+from app.models.password_reset_token import PasswordResetToken
+
+# Core models
+from app.models.podcast import Podcast
+from app.models.podforger_config import PodforgerConfig
+
+# RSS models
+from app.models.rss import RSSArticle, RSSFetchJob, RSSSource
 from app.models.schedule_run_history import ScheduleRunHistory
 from app.models.scheduled_task import ScheduledTask
 
@@ -84,19 +85,18 @@ from app.models.topic import EpisodeArticle, EpisodeTopic, PodcastTopic, Topic
 # TTS models
 from app.models.tts_job import TTSJob
 from app.models.tts_worker import TTSWorker
+from app.models.user import User, UserStatus
+from app.models.user_episode_view import UserEpisodeView
 
 # Notification models (DD-F060)
 from app.models.user_notification import UserNotification
 
-# Feedback models (F080)
-from app.models.feedback_submission import FeedbackSubmission
-
-# Consumption tracking (F081)
-from app.models.consumption_record import ConsumptionRecord
-
 # Public Library Subscriptions (F083)
 from app.models.user_podcast_subscription import UserPodcastSubscription
-from app.models.user_episode_view import UserEpisodeView
+from app.models.user_preference import UserPreference
+
+# Alias for compatibility
+ClassifiedArticle = RSSArticleClassification
 
 __all__ = [
     # Base

@@ -32,11 +32,13 @@ class MockLLMClient:
 
     def __init__(self, provider="ollama"):
         self.provider = provider
-        self.generate = AsyncMock(return_value={
-            "response": f"Test response from {provider}",
-            "prompt_eval_count": 100,
-            "eval_count": 50,
-        })
+        self.generate = AsyncMock(
+            return_value={
+                "response": f"Test response from {provider}",
+                "prompt_eval_count": 100,
+                "eval_count": 50,
+            }
+        )
 
 
 class MockTTSClient:
@@ -53,9 +55,7 @@ class MockS3Client:
     def __init__(self):
         self.upload_fileobj = MagicMock()
         self.download_fileobj = MagicMock()
-        self.generate_presigned_url = MagicMock(
-            return_value="https://example.com/file.mp3"
-        )
+        self.generate_presigned_url = MagicMock(return_value="https://example.com/file.mp3")
 
 
 def create_mock_http_response(status_code=200, json_data=None, content=None):

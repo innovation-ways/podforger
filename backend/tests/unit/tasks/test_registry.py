@@ -55,6 +55,7 @@ class TestTaskRegistration:
 
     def test_register_task_adds_to_registry(self):
         """Test decorator adds task to registry."""
+
         @register_task("test_task")
         async def test_func(payload: dict) -> None:
             pass
@@ -65,6 +66,7 @@ class TestTaskRegistration:
 
     def test_register_task_returns_original_function(self):
         """Test decorator returns the original function."""
+
         async def test_func(payload: dict) -> None:
             pass
 
@@ -75,6 +77,7 @@ class TestTaskRegistration:
 
     def test_register_multiple_tasks(self):
         """Test registering multiple different tasks."""
+
         @register_task("task_1")
         async def task_1(payload: dict) -> None:
             pass
@@ -91,6 +94,7 @@ class TestTaskRegistration:
 
     def test_register_task_with_same_type_overwrites(self):
         """Test registering task with same type overwrites previous."""
+
         @register_task("duplicate_task")
         async def first_func(payload: dict) -> None:
             pass
@@ -106,6 +110,7 @@ class TestTaskRegistration:
     def test_register_task_logs_registration(self):
         """Test task registration is logged."""
         with patch("app.tasks.registry.logger") as mock_logger:
+
             @register_task("logged_task")
             async def test_func(payload: dict) -> None:
                 pass
@@ -120,6 +125,7 @@ class TestTaskRegistration:
     def test_register_task_logs_warning_on_overwrite(self):
         """Test warning logged when overwriting existing task."""
         with patch("app.tasks.registry.logger") as mock_logger:
+
             @register_task("overwrite_task")
             async def first_func(payload: dict) -> None:
                 pass
@@ -156,6 +162,7 @@ class TestTaskRegistration:
 
     def test_register_task_with_special_characters(self):
         """Test task type can contain special characters."""
+
         @register_task("task:email:send")
         async def test_func(payload: dict) -> None:
             pass
@@ -164,6 +171,7 @@ class TestTaskRegistration:
 
     def test_register_task_case_sensitive(self):
         """Test task type is case sensitive."""
+
         @register_task("TaskOne")
         async def task_1(payload: dict) -> None:
             pass
@@ -188,6 +196,7 @@ class TestGetTaskExecutor:
 
     def test_get_task_executor_returns_registered_task(self):
         """Test retrieval of registered task."""
+
         @register_task("retrieval_test")
         async def test_func(payload: dict) -> None:
             pass
@@ -213,6 +222,7 @@ class TestGetTaskExecutor:
 
     def test_get_task_executor_multiple_tasks(self):
         """Test retrieving specific task from multiple registered tasks."""
+
         @register_task("task_a")
         async def task_a(payload: dict) -> None:
             pass
@@ -235,6 +245,7 @@ class TestGetTaskExecutor:
     @pytest.mark.asyncio
     async def test_get_task_executor_result_is_callable(self):
         """Test retrieved executor is callable."""
+
         @register_task("callable_check")
         async def test_func(payload: dict) -> None:
             pass
@@ -269,6 +280,7 @@ class TestListRegisteredTasks:
 
     def test_list_registered_tasks_single_task(self):
         """Test listing single registered task."""
+
         @register_task("single_task")
         async def test_func(payload: dict) -> None:
             pass
@@ -280,6 +292,7 @@ class TestListRegisteredTasks:
 
     def test_list_registered_tasks_multiple_tasks(self):
         """Test listing multiple registered tasks."""
+
         @register_task("task_1")
         async def task_1(payload: dict) -> None:
             pass
@@ -301,6 +314,7 @@ class TestListRegisteredTasks:
 
     def test_list_registered_tasks_returns_keys_only(self):
         """Test list returns task types, not functions."""
+
         @register_task("key_test")
         async def test_func(payload: dict) -> None:
             pass
@@ -313,6 +327,7 @@ class TestListRegisteredTasks:
 
     def test_list_registered_tasks_after_overwrite(self):
         """Test list doesn't contain duplicates after overwrite."""
+
         @register_task("overwrite_test")
         async def first_func(payload: dict) -> None:
             pass
@@ -337,6 +352,7 @@ class TestUnregisterTask:
 
     def test_unregister_task_removes_from_registry(self):
         """Test unregister removes task from registry."""
+
         @register_task("to_unregister")
         async def test_func(payload: dict) -> None:
             pass
@@ -353,6 +369,7 @@ class TestUnregisterTask:
 
     def test_unregister_task_returns_true_on_success(self):
         """Test unregister returns True when task exists."""
+
         @register_task("success_test")
         async def test_func(payload: dict) -> None:
             pass
@@ -369,6 +386,7 @@ class TestUnregisterTask:
 
     def test_unregister_task_logs_success(self):
         """Test unregister logs when successful."""
+
         @register_task("log_test")
         async def test_func(payload: dict) -> None:
             pass
@@ -395,6 +413,7 @@ class TestUnregisterTask:
 
     def test_unregister_task_multiple_times(self):
         """Test unregistering same task multiple times."""
+
         @register_task("multi_unregister")
         async def test_func(payload: dict) -> None:
             pass
@@ -409,6 +428,7 @@ class TestUnregisterTask:
 
     def test_unregister_task_does_not_affect_others(self):
         """Test unregistering one task doesn't affect others."""
+
         @register_task("task_keep")
         async def task_1(payload: dict) -> None:
             pass
@@ -435,6 +455,7 @@ class TestClearRegistry:
 
     def test_clear_registry_removes_all_tasks(self):
         """Test clear removes all registered tasks."""
+
         @register_task("task_1")
         async def task_1(payload: dict) -> None:
             pass
@@ -475,6 +496,7 @@ class TestClearRegistry:
 
     def test_clear_registry_allows_re_registration(self):
         """Test tasks can be re-registered after clearing."""
+
         @register_task("task_1")
         async def task_1(payload: dict) -> None:
             pass
@@ -496,6 +518,7 @@ class TestTaskRegistryIntegration:
 
     def test_full_workflow_register_retrieve_unregister(self):
         """Test complete workflow: register -> retrieve -> use -> unregister."""
+
         @register_task("workflow_task")
         async def workflow_func(payload: dict) -> None:
             pass
@@ -517,6 +540,7 @@ class TestTaskRegistryIntegration:
 
     def test_registry_isolation_between_tests(self):
         """Test registry is properly isolated between tests."""
+
         # This test verifies the clean_registry fixture works
         @register_task("isolation_test")
         async def test_func(payload: dict) -> None:
@@ -526,6 +550,7 @@ class TestTaskRegistryIntegration:
 
     def test_multiple_registrations_and_retrievals(self):
         """Test complex scenario with multiple operations."""
+
         # Register multiple tasks
         @register_task("email")
         async def send_email(payload: dict) -> None:
@@ -579,6 +604,7 @@ class TestTaskRegistryEdgeCases:
 
     def test_register_task_with_empty_string_type(self):
         """Test registering task with empty string as type."""
+
         @register_task("")
         async def test_func(payload: dict) -> None:
             pass
@@ -610,6 +636,7 @@ class TestTaskRegistryEdgeCases:
 
     def test_registry_survives_function_redefinition(self):
         """Test registry maintains references even if function is redefined."""
+
         @register_task("redefine_test")
         async def original_func(payload: dict) -> None:
             pass

@@ -231,9 +231,7 @@ async def test_check_single_episode_limit_one_processing(session, test_user, fre
 
 
 @pytest.mark.asyncio
-async def test_check_single_episode_limit_completed_episodes(
-    session, test_user, free_tier_config
-):
+async def test_check_single_episode_limit_completed_episodes(session, test_user, free_tier_config):
     """Test single episode limit check ignores completed episodes."""
     # Create a podcast
     podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
@@ -584,8 +582,8 @@ async def test_podcast_calculated_duration_uses_segment_mix_not_target_duration(
                 "topics": {"included": True, "targetMinutes": 4},
                 "outro": {"included": False, "targetMinutes": 0},
             },
-            "totalDurationMinutes": 20  # Also stale
-        }
+            "totalDurationMinutes": 20,  # Also stale
+        },
     )
     session.add(podcast)
     await session.commit()
@@ -625,13 +623,11 @@ async def test_quota_check_with_segment_mix_duration_allows_short_episode(
     calculated_duration = 4  # From segment_mix, not target_duration_minutes=20
 
     result = await quota_service.can_generate_episode(
-        user_id=test_user.id,
-        requested_duration_minutes=calculated_duration
+        user_id=test_user.id, requested_duration_minutes=calculated_duration
     )
 
     assert result["allowed"] is True, (
-        f"Expected allowed=True for 4-minute episode with 18 minutes available. "
-        f"Got: {result}"
+        f"Expected allowed=True for 4-minute episode with 18 minutes available. Got: {result}"
     )
     assert result["will_use_alacarte"] is True
 
@@ -657,8 +653,7 @@ async def test_quota_check_fails_when_stale_target_duration_used(
     stale_duration = 20
 
     result = await quota_service.can_generate_episode(
-        user_id=test_user.id,
-        requested_duration_minutes=stale_duration
+        user_id=test_user.id, requested_duration_minutes=stale_duration
     )
 
     # This SHOULD fail because 20 > 18 available (18 à la carte + 0 monthly)
@@ -669,9 +664,7 @@ async def test_quota_check_fails_when_stale_target_duration_used(
 
 
 @pytest.mark.asyncio
-async def test_podcast_calculated_duration_format_b_frontend(
-    session, test_user, free_tier_config
-):
+async def test_podcast_calculated_duration_format_b_frontend(session, test_user, free_tier_config):
     """
     Test calculated duration with Format B (frontend) segment_mix.
     """
@@ -690,7 +683,7 @@ async def test_podcast_calculated_duration_format_b_frontend(
                 ],
                 "outroSegment": {"enabled": True, "targetDuration": 1},
             }
-        }
+        },
     )
     session.add(podcast)
     await session.commit()

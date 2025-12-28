@@ -3,7 +3,8 @@ Langfuse Client for LLM Observability
 
 Provides tracing and monitoring for LLM operations and article selection decisions.
 """
-from typing import Any
+
+from typing import Any, cast
 
 import structlog
 from langfuse import Langfuse
@@ -20,12 +21,9 @@ class LangfuseClient:
     Provides context managers for tracing operations and logging decisions.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._client: Langfuse | None = None
-        self._enabled = bool(
-            settings.LANGFUSE_PUBLIC_KEY and
-            settings.LANGFUSE_SECRET_KEY
-        )
+        self._enabled = bool(settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY)
 
         if self._enabled:
             try:
@@ -34,23 +32,12 @@ class LangfuseClient:
                     secret_key=settings.LANGFUSE_SECRET_KEY,
                     host=settings.LANGFUSE_URL,
                 )
-                logger.info(
-                    "langfuse_initialized",
-                    host=settings.LANGFUSE_URL,
-                    enabled=True
-                )
+                logger.info("langfuse_initialized", host=settings.LANGFUSE_URL, enabled=True)
             except Exception as e:
-                logger.warning(
-                    "langfuse_initialization_failed",
-                    error=str(e),
-                    enabled=False
-                )
+                logger.warning("langfuse_initialization_failed", error=str(e), enabled=False)
                 self._enabled = False
         else:
-            logger.info(
-                "langfuse_disabled",
-                reason="missing_credentials"
-            )
+            logger.info("langfuse_disabled", reason="missing_credentials")
 
     @property
     def enabled(self) -> bool:
@@ -63,7 +50,7 @@ class LangfuseClient:
         user_id: str | None = None,
         metadata: dict[str, Any] | None = None,
         tags: list[str] | None = None,
-    ):
+    ) -> Any:
         """
         Create new trace for operation tracking
 
@@ -76,7 +63,7 @@ class LangfuseClient:
         Returns:
             Trace object if enabled, None otherwise
         """
-        if not self.enabled:
+        if not self.enabled or self._client is None:
             return None
 
         try:
@@ -87,11 +74,7 @@ class LangfuseClient:
                 tags=tags or [],
             )
         except Exception as e:
-            logger.error(
-                "langfuse_trace_creation_failed",
-                name=name,
-                error=str(e)
-            )
+            logger.error("langfuse_trace_creation_failed", name=name, error=str(e))
             return None
 
     def log_article_selection(
@@ -139,15 +122,13 @@ class LangfuseClient:
                     "langfuse_article_selection_logged",
                     trace_id=trace.id,
                     podcast_id=podcast_id,
-                    selected_count=selected_count
+                    selected_count=selected_count,
                 )
-                return trace.id
+                return cast(str, trace.id)
 
         except Exception as e:
             logger.error(
-                "langfuse_article_selection_logging_failed",
-                podcast_id=podcast_id,
-                error=str(e)
+                "langfuse_article_selection_logging_failed", podcast_id=podcast_id, error=str(e)
             )
 
         return None
@@ -193,18 +174,16 @@ class LangfuseClient:
             )
 
             if trace:
-                return trace.id
+                return cast(str, trace.id)
 
         except Exception as e:
             logger.error(
-                "langfuse_state_transition_logging_failed",
-                episode_id=episode_id,
-                error=str(e)
+                "langfuse_state_transition_logging_failed", episode_id=episode_id, error=str(e)
             )
 
         return None
 
-    def flush(self):
+    def flush(self) -> None:
         """Flush pending traces (call before shutdown)"""
         if self.enabled and self._client:
             try:

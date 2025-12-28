@@ -63,9 +63,7 @@ class TestSchedulerDaemonInit:
         """Test initialization creates async database engine."""
         with patch("app.workers.scheduler_daemon.create_async_engine") as mock_engine:
             with patch("app.workers.scheduler_daemon.sessionmaker"):
-                daemon = SchedulerDaemon(
-                    database_url="postgresql+asyncpg://test@localhost/test"
-                )
+                daemon = SchedulerDaemon(database_url="postgresql+asyncpg://test@localhost/test")
 
                 mock_engine.assert_called_once()
 
@@ -342,9 +340,7 @@ class TestSchedulerDaemonMain:
         """Test main creates daemon."""
         with patch("app.workers.scheduler_daemon.create_async_engine"):
             with patch("app.workers.scheduler_daemon.sessionmaker"):
-                with patch(
-                    "app.workers.scheduler_daemon.SchedulerDaemon"
-                ) as mock_daemon_class:
+                with patch("app.workers.scheduler_daemon.SchedulerDaemon") as mock_daemon_class:
                     mock_daemon = AsyncMock()
                     mock_daemon_class.return_value = mock_daemon
 
@@ -357,9 +353,7 @@ class TestSchedulerDaemonMain:
         """Test main starts the daemon."""
         with patch("app.workers.scheduler_daemon.create_async_engine"):
             with patch("app.workers.scheduler_daemon.sessionmaker"):
-                with patch(
-                    "app.workers.scheduler_daemon.SchedulerDaemon"
-                ) as mock_daemon_class:
+                with patch("app.workers.scheduler_daemon.SchedulerDaemon") as mock_daemon_class:
                     mock_daemon = AsyncMock()
                     mock_daemon_class.return_value = mock_daemon
 
@@ -372,9 +366,7 @@ class TestSchedulerDaemonMain:
         """Test main handles KeyboardInterrupt gracefully."""
         with patch("app.workers.scheduler_daemon.create_async_engine"):
             with patch("app.workers.scheduler_daemon.sessionmaker"):
-                with patch(
-                    "app.workers.scheduler_daemon.SchedulerDaemon"
-                ) as mock_daemon_class:
+                with patch("app.workers.scheduler_daemon.SchedulerDaemon") as mock_daemon_class:
                     mock_daemon = AsyncMock()
                     mock_daemon.start.side_effect = KeyboardInterrupt()
                     mock_daemon_class.return_value = mock_daemon
@@ -387,9 +379,7 @@ class TestSchedulerDaemonMain:
         """Test main exits with code 1 on exception."""
         with patch("app.workers.scheduler_daemon.create_async_engine"):
             with patch("app.workers.scheduler_daemon.sessionmaker"):
-                with patch(
-                    "app.workers.scheduler_daemon.SchedulerDaemon"
-                ) as mock_daemon_class:
+                with patch("app.workers.scheduler_daemon.SchedulerDaemon") as mock_daemon_class:
                     mock_daemon = AsyncMock()
                     mock_daemon.start.side_effect = Exception("Fatal error")
                     mock_daemon_class.return_value = mock_daemon

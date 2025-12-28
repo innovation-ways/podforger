@@ -21,10 +21,10 @@ class TestUserManagerInit:
         """Test __init__ sets password_helper with password_hash."""
         mock_user_db = MagicMock()
 
-        with patch('app.auth.user_manager.password_hash'):
+        with patch("app.auth.user_manager.password_hash"):
             manager = UserManager(mock_user_db)
 
-            assert hasattr(manager, 'password_helper')
+            assert hasattr(manager, "password_helper")
             assert isinstance(manager.password_helper, PasswordHelper)
 
     def test_init_sets_token_secrets(self):
@@ -133,7 +133,7 @@ class TestOnAfterRegister:
 
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await manager.on_after_register(mock_user)
 
             mock_logger.info.assert_called_once()
@@ -158,16 +158,13 @@ class TestOnAfterLogin:
 
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.datetime') as mock_datetime:
+        with patch("app.auth.user_manager.datetime") as mock_datetime:
             mock_now = datetime(2024, 1, 15, 12, 0, 0)
             mock_datetime.utcnow.return_value = mock_now
 
             await manager.on_after_login(mock_user)
 
-            mock_user_db.update.assert_called_once_with(
-                mock_user,
-                {"last_login": mock_now}
-            )
+            mock_user_db.update.assert_called_once_with(mock_user, {"last_login": mock_now})
 
     @pytest.mark.asyncio
     async def test_on_after_login_logs_event(self):
@@ -181,7 +178,7 @@ class TestOnAfterLogin:
 
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await manager.on_after_login(mock_user)
 
             mock_logger.info.assert_called_once()
@@ -204,7 +201,7 @@ class TestOnAfterForgotPassword:
         mock_user_db = MagicMock()
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await manager.on_after_forgot_password(mock_user, "reset_token_123")
 
             mock_logger.info.assert_called_once()
@@ -227,7 +224,7 @@ class TestOnAfterRequestVerify:
         mock_user_db = MagicMock()
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await manager.on_after_request_verify(mock_user, "verify_token_123")
 
             mock_logger.info.assert_called_once()
@@ -250,7 +247,7 @@ class TestOnAfterResetPassword:
         mock_user_db = MagicMock()
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await manager.on_after_reset_password(mock_user)
 
             mock_logger.info.assert_called_once()
@@ -276,7 +273,7 @@ class TestForgotPassword:
         manager = UserManager(mock_user_db)
 
         # Patch at the module where it's imported (inside the function)
-        with patch('fastapi_users.jwt.generate_jwt') as mock_generate_jwt:
+        with patch("fastapi_users.jwt.generate_jwt") as mock_generate_jwt:
             mock_generate_jwt.return_value = "test_reset_token"
 
             token = await manager.forgot_password(mock_user)
@@ -296,10 +293,12 @@ class TestForgotPassword:
         mock_user_db = MagicMock()
         manager = UserManager(mock_user_db)
 
-        with patch('fastapi_users.jwt.generate_jwt') as mock_generate_jwt:
+        with patch("fastapi_users.jwt.generate_jwt") as mock_generate_jwt:
             mock_generate_jwt.return_value = "test_reset_token"
 
-            with patch.object(manager, 'on_after_forgot_password', new_callable=AsyncMock) as mock_hook:
+            with patch.object(
+                manager, "on_after_forgot_password", new_callable=AsyncMock
+            ) as mock_hook:
                 await manager.forgot_password(mock_user)
 
                 mock_hook.assert_called_once_with(mock_user, "test_reset_token", None)
@@ -316,7 +315,7 @@ class TestForgotPassword:
         mock_user_db = MagicMock()
         manager = UserManager(mock_user_db)
 
-        with patch('fastapi_users.jwt.generate_jwt') as mock_generate_jwt:
+        with patch("fastapi_users.jwt.generate_jwt") as mock_generate_jwt:
             mock_generate_jwt.return_value = "test_token"
 
             await manager.forgot_password(mock_user)
@@ -470,10 +469,7 @@ class TestAuthenticate:
         result = await manager.authenticate(credentials)
 
         assert result is mock_user
-        mock_user_db.update.assert_called_once_with(
-            mock_user,
-            {"hashed_password": new_hash}
-        )
+        mock_user_db.update.assert_called_once_with(mock_user, {"hashed_password": new_hash})
 
     @pytest.mark.asyncio
     async def test_authenticate_returns_none_on_exception(self):
@@ -484,7 +480,7 @@ class TestAuthenticate:
         manager = UserManager(mock_user_db)
         manager.get_by_email = AsyncMock(side_effect=Exception("DB error"))
 
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             result = await manager.authenticate(credentials)
 
             assert result is None
@@ -529,7 +525,7 @@ class TestUserManagerIntegration:
 
         manager = UserManager(mock_user_db)
 
-        with patch('app.auth.user_manager.logger'):
+        with patch("app.auth.user_manager.logger"):
             await manager.on_after_register(mock_user)
 
             # Verify complete flow
@@ -556,7 +552,7 @@ class TestUserManagerIntegration:
 
         credentials = {"username": "user@example.com", "password": "password123"}
 
-        with patch('app.auth.user_manager.logger'):
+        with patch("app.auth.user_manager.logger"):
             # Authenticate
             result = await manager.authenticate(credentials)
             assert result is mock_user

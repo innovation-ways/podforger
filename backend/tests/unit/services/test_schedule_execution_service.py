@@ -22,13 +22,15 @@ class TestScheduleExecutionServiceInit:
         """Test service initialization creates required services."""
         mock_session = AsyncMock()
 
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ) as MockHistory, patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ) as MockNotification, patch(
-            "app.services.schedule_execution_service.TaskQueueService"
-        ) as MockQueue:
+        with (
+            patch(
+                "app.services.schedule_execution_service.ScheduleRunHistoryService"
+            ) as MockHistory,
+            patch(
+                "app.services.schedule_execution_service.UserNotificationService"
+            ) as MockNotification,
+            patch("app.services.schedule_execution_service.TaskQueueService") as MockQueue,
+        ):
             service = ScheduleExecutionService(mock_session)
 
             assert service.session == mock_session
@@ -53,12 +55,10 @@ class TestExecuteSchedule:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance with mocked dependencies."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -161,9 +161,7 @@ class TestExecuteSchedule:
         """Test schedule execution failure."""
         service.history_service.start_run = AsyncMock(return_value=mock_run)
         service.history_service.complete_run = AsyncMock()
-        service.queue_service.enqueue = AsyncMock(
-            side_effect=Exception("Queue error")
-        )
+        service.queue_service.enqueue = AsyncMock(side_effect=Exception("Queue error"))
         service._get_podcast = AsyncMock(return_value=mock_podcast)
         service._check_quota = AsyncMock(
             return_value={"has_quota": True, "required": 15, "available": 100}
@@ -184,9 +182,7 @@ class TestExecuteSchedule:
         """Test schedule auto-paused after repeated failures."""
         service.history_service.start_run = AsyncMock(return_value=mock_run)
         service.history_service.complete_run = AsyncMock()
-        service.queue_service.enqueue = AsyncMock(
-            side_effect=Exception("Queue error")
-        )
+        service.queue_service.enqueue = AsyncMock(side_effect=Exception("Queue error"))
         service._get_podcast = AsyncMock(return_value=mock_podcast)
         service._check_quota = AsyncMock(
             return_value={"has_quota": True, "required": 15, "available": 100}
@@ -216,12 +212,10 @@ class TestHandleQuotaSkip:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -242,9 +236,7 @@ class TestHandleQuotaSkip:
 
         quota_info = {"has_quota": False, "required": 15, "available": 5}
 
-        result = await service._handle_quota_skip(
-            mock_schedule, mock_run, mock_podcast, quota_info
-        )
+        result = await service._handle_quota_skip(mock_schedule, mock_run, mock_podcast, quota_info)
 
         assert result["status"] == "skipped_quota"
         service.history_service.complete_run.assert_called_once_with(
@@ -282,12 +274,10 @@ class TestHandleExecutionFailure:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -356,12 +346,10 @@ class TestGetPodcast:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -407,12 +395,10 @@ class TestCheckQuota:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -440,11 +426,10 @@ class TestCheckQuota:
         mock_podcast.user_id = 5
         mock_podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
 
-        with patch(
-            "app.services.quota_service.QuotaService"
-        ) as MockQuota, patch(
-            "app.core.config.settings"
-        ) as mock_settings:
+        with (
+            patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.core.config.settings") as mock_settings,
+        ):
             mock_settings.RTF_SCHEDULE_VALUE = 1.0
             mock_quota_instance = MockQuota.return_value
             mock_quota_instance.get_available_minutes = AsyncMock(return_value=100)
@@ -462,11 +447,10 @@ class TestCheckQuota:
         mock_podcast.user_id = 5
         mock_podcast.get_calculated_duration_minutes = MagicMock(return_value=20)
 
-        with patch(
-            "app.services.quota_service.QuotaService"
-        ) as MockQuota, patch(
-            "app.core.config.settings"
-        ) as mock_settings:
+        with (
+            patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.core.config.settings") as mock_settings,
+        ):
             mock_settings.RTF_SCHEDULE_VALUE = 1.5
             mock_quota_instance = MockQuota.return_value
             mock_quota_instance.get_available_minutes = AsyncMock(return_value=10)
@@ -485,9 +469,10 @@ class TestCheckQuota:
         mock_podcast.user_id = 5
         mock_podcast.target_duration_minutes = 15
 
-        with patch(
-            "app.services.quota_service.QuotaService"
-        ) as MockQuota, patch("app.core.config.settings"):
+        with (
+            patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.core.config.settings"),
+        ):
             mock_quota_instance = MockQuota.return_value
             mock_quota_instance.get_available_minutes = AsyncMock(
                 side_effect=Exception("Quota service error")
@@ -510,12 +495,10 @@ class TestNotifications:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 
@@ -567,12 +550,10 @@ class TestCurrentTimeHandling:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance."""
-        with patch(
-            "app.services.schedule_execution_service.ScheduleRunHistoryService"
-        ), patch(
-            "app.services.schedule_execution_service.UserNotificationService"
-        ), patch(
-            "app.services.schedule_execution_service.TaskQueueService"
+        with (
+            patch("app.services.schedule_execution_service.ScheduleRunHistoryService"),
+            patch("app.services.schedule_execution_service.UserNotificationService"),
+            patch("app.services.schedule_execution_service.TaskQueueService"),
         ):
             return ScheduleExecutionService(mock_session)
 

@@ -41,7 +41,7 @@ async def f093_episode_with_data(session: AsyncSession, test_user, factory):
         config_key="crossfade_ms",
         config_value="0",
         value_type="integer",
-        description="Crossfade duration for test"
+        description="Crossfade duration for test",
     )
     session.add(crossfade_config)
     await session.flush()
@@ -226,7 +226,7 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -265,7 +265,7 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -273,8 +273,7 @@ class TestEpisodeDetailF093:
 
         # Find the topic segment
         topic_segment = next(
-            (seg for seg in data["segments"] if seg["segmentType"] == "topic"),
-            None
+            (seg for seg in data["segments"] if seg["segmentType"] == "topic"), None
         )
 
         assert topic_segment is not None
@@ -283,7 +282,7 @@ class TestEpisodeDetailF093:
         # Check domain extraction worked
         high_relevance_ref = next(
             (ref for ref in references if ref["title"] == "AI Revolutionizes Medical Diagnostics"),
-            None
+            None,
         )
         assert high_relevance_ref is not None
         assert high_relevance_ref["domain"] == "techcrunch.com"
@@ -301,17 +300,14 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
         data = response.json()
 
         # Find the news segment
-        news_segment = next(
-            (seg for seg in data["segments"] if seg["segmentType"] == "news"),
-            None
-        )
+        news_segment = next((seg for seg in data["segments"] if seg["segmentType"] == "news"), None)
 
         assert news_segment is not None
         assert "newsArticles" in news_segment
@@ -342,7 +338,7 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -350,8 +346,7 @@ class TestEpisodeDetailF093:
 
         # Find intro segment
         intro_segment = next(
-            (seg for seg in data["segments"] if seg["segmentType"] == "intro"),
-            None
+            (seg for seg in data["segments"] if seg["segmentType"] == "intro"), None
         )
 
         assert intro_segment is not None
@@ -370,7 +365,7 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200
@@ -404,7 +399,7 @@ class TestEpisodeDetailF093:
 
         response = await client.get(
             f"/api/v1/episodes/{episode.episode_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 200

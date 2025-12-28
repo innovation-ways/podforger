@@ -187,10 +187,7 @@ class TestUserNotificationServiceCreate:
         with patch("app.services.user_notification_service.UserNotification") as MockNotification:
             MockNotification.return_value = mock_notification
             result = await service.create_notification(
-                user_id=10,
-                notification_type="info",
-                title="Test",
-                message="Test message"
+                user_id=10, notification_type="info", title="Test", message="Test message"
             )
 
         # Assert
@@ -212,7 +209,7 @@ class TestUserNotificationServiceCreate:
                 podcast_id=100,
                 podcast_title="Test Podcast",
                 reason="failure",
-                error_message="Database connection failed"
+                error_message="Database connection failed",
             )
 
         # Assert
@@ -224,10 +221,7 @@ class TestUserNotificationServiceCreate:
         with patch.object(service, "create_notification", return_value={"notification_id": 1}):
             # Act
             result = await service.create_schedule_paused_notification(
-                user_id=10,
-                podcast_id=100,
-                podcast_title="Test Podcast",
-                reason="quota_exhausted"
+                user_id=10, podcast_id=100, podcast_title="Test Podcast", reason="quota_exhausted"
             )
 
         # Assert
@@ -243,7 +237,7 @@ class TestUserNotificationServiceCreate:
                 podcast_id=100,
                 podcast_title="Test Podcast",
                 required_minutes=15,
-                available_minutes=5
+                available_minutes=5,
             )
 
         # Assert
@@ -259,7 +253,7 @@ class TestUserNotificationServiceCreate:
                 podcast_id=100,
                 podcast_title="Test Podcast",
                 episode_id=500,
-                error_message="Script generation failed"
+                error_message="Script generation failed",
             )
 
         # Assert
@@ -275,7 +269,7 @@ class TestUserNotificationServiceCreate:
                 podcast_id=100,
                 podcast_title="Test Podcast",
                 episode_id=500,
-                episode_title="Episode 1"
+                episode_title="Episode 1",
             )
 
         # Assert

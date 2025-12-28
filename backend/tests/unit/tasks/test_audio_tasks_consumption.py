@@ -53,9 +53,18 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     # Act
                                     await execute_full_episode_audio_pipeline(payload)
 
@@ -65,7 +74,7 @@ class TestPipelineConsumptionTracking:
             episode_id=123,
             minutes=10.0,  # 600 seconds / 60
             description="Episode 1: Test Episode",
-            episode_number=1
+            episode_number=1,
         )
 
     @pytest.mark.asyncio
@@ -96,8 +105,14 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.usage_service.UsageService",
+                                return_value=mock_usage_service,
+                            ):
                                 # Act
                                 await execute_full_episode_audio_pipeline(payload)
 
@@ -129,8 +144,14 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.usage_service.UsageService",
+                                return_value=mock_usage_service,
+                            ):
                                 # Act
                                 await execute_full_episode_audio_pipeline(payload)
 
@@ -162,14 +183,20 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
                             with patch("app.tasks.audio_tasks.logger", mock_logger):
                                 # Act
                                 await execute_full_episode_audio_pipeline(payload)
 
         # Assert - warning logged
-        warning_calls = [c for c in mock_logger.warning.call_args_list
-                        if "consumption_tracking_skipped" in str(c)]
+        warning_calls = [
+            c
+            for c in mock_logger.warning.call_args_list
+            if "consumption_tracking_skipped" in str(c)
+        ]
         assert len(warning_calls) > 0
 
     @pytest.mark.asyncio
@@ -203,16 +230,26 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     with patch("app.tasks.audio_tasks.logger", mock_logger):
                                         # Act
                                         await execute_full_episode_audio_pipeline(payload)
 
         # Assert - consumption logged
-        consumption_logs = [c for c in mock_logger.info.call_args_list
-                          if "consumption_tracked" in str(c)]
+        consumption_logs = [
+            c for c in mock_logger.info.call_args_list if "consumption_tracked" in str(c)
+        ]
         assert len(consumption_logs) > 0
 
     @pytest.mark.asyncio
@@ -246,9 +283,18 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     # Act
                                     await execute_full_episode_audio_pipeline(payload)
 
@@ -292,9 +338,18 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     # Act - call twice
                                     await execute_full_episode_audio_pipeline(payload)
                                     await execute_full_episode_audio_pipeline(payload)
@@ -335,9 +390,18 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     # Act
                                     await execute_full_episode_audio_pipeline(payload)
 
@@ -376,9 +440,18 @@ class TestPipelineConsumptionTracking:
                 with patch("app.tasks.audio_tasks.execute_episode_concatenation"):
                     with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
                         mock_maker.return_value.__aenter__.return_value = mock_session
-                        with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
-                            with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                                with patch("app.services.usage_service.UsageService", return_value=mock_usage_service):
+                        with patch(
+                            "app.services.episode_service.EpisodeService",
+                            return_value=mock_episode_service,
+                        ):
+                            with patch(
+                                "app.services.tier_service.TierService",
+                                return_value=mock_tier_service,
+                            ):
+                                with patch(
+                                    "app.services.usage_service.UsageService",
+                                    return_value=mock_usage_service,
+                                ):
                                     # Act
                                     await execute_full_episode_audio_pipeline(payload)
 

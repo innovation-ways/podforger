@@ -76,7 +76,7 @@ class LocalAudioStorageService:
             raise ValueError("Object key cannot be empty")
 
         # Validate characters (alphanumeric, dash, underscore, slash, dot)
-        if not re.match(r'^[a-zA-Z0-9/_.-]+$', key):
+        if not re.match(r"^[a-zA-Z0-9/_.-]+$", key):
             raise ValueError(f"Invalid characters in object key: {key}")
 
     async def upload_audio(
@@ -270,9 +270,12 @@ class LocalAudioStorageService:
             result = subprocess.run(
                 [
                     "ffprobe",
-                    "-v", "error",
-                    "-show_entries", "format=duration",
-                    "-of", "json",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "json",
                     str(file_path),
                 ],
                 capture_output=True,
@@ -298,4 +301,4 @@ class LocalAudioStorageService:
                 file_uri=file_uri,
                 error=str(e),
             )
-            raise RuntimeError(f"Failed to extract audio duration: {e}")
+            raise RuntimeError(f"Failed to extract audio duration: {e}") from e

@@ -36,7 +36,9 @@ class TestFetchJobService:
         session.rollback = AsyncMock()
         session.refresh = AsyncMock()
         session.execute = AsyncMock()
-        session.execute.return_value = Mock()  # Result methods (scalar, scalars, etc.) are NOT async
+        session.execute.return_value = (
+            Mock()
+        )  # Result methods (scalar, scalars, etc.) are NOT async
         session.flush = AsyncMock()
         return session
 
@@ -58,7 +60,7 @@ class TestFetchJobService:
             rss_name="Tech News",
             feed_url="https://example.com/feed.xml",
             rss_areas=["technology"],
-            is_active=True
+            is_active=True,
         )
         return source
 
@@ -73,33 +75,28 @@ class TestFetchJobService:
                     "url": "https://example.com/ai-breakthrough",
                     "summary": "Major AI development announced",
                     "author": "John Doe",
-                    "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc),
                 },
                 {
                     "title": "Quantum Computing Update",
                     "url": "https://example.com/quantum-update",
                     "summary": "New quantum processor revealed",
                     "author": "Jane Smith",
-                    "published_date": datetime(2025, 11, 15, 11, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, 11, 0, 0, tzinfo=timezone.utc),
                 },
                 {
                     "title": "Climate Tech News",
                     "url": "https://example.com/climate-tech",
                     "summary": "Carbon capture breakthrough",
                     "author": "Bob Johnson",
-                    "published_date": datetime(2025, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
-                }
-            ]
+                    "published_date": datetime(2025, 11, 15, 12, 0, 0, tzinfo=timezone.utc),
+                },
+            ],
         }
 
     @pytest.mark.asyncio
     async def test_successful_fetch_job_with_new_articles(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test successful fetch job execution with all new articles."""
         # Arrange
@@ -107,7 +104,7 @@ class TestFetchJobService:
             sample_rss_source,  # _get_source call
             None,  # _article_exists calls (3 times, all return None)
             None,
-            None
+            None,
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
@@ -116,7 +113,7 @@ class TestFetchJobService:
         mock_extractor.extract_content.side_effect = [
             {"content": "Full article content 1. " * 100, "word_count": 500},
             {"content": "Full article content 2. " * 100, "word_count": 550},
-            {"content": "Full article content 3. " * 100, "word_count": 600}
+            {"content": "Full article content 3. " * 100, "word_count": 600},
         ]
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -161,16 +158,14 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_feed_parse_error(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source
     ):
         """Test fetch job handles feed parsing errors."""
         # Arrange
         mock_session.execute.return_value.scalar_one_or_none.return_value = sample_rss_source
-        mock_parser.fetch_and_parse_feed.side_effect = Exception("Failed to fetch feed: Connection timeout")
+        mock_parser.fetch_and_parse_feed.side_effect = Exception(
+            "Failed to fetch feed: Connection timeout"
+        )
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
 
@@ -189,12 +184,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_with_duplicate_articles(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test fetch job correctly identifies and skips duplicate articles."""
         # Arrange
@@ -203,7 +193,7 @@ class TestFetchJobService:
             sample_rss_source,  # _get_source
             MagicMock(),  # First _article_exists returns article (duplicate)
             None,  # Second _article_exists returns None (new)
-            None   # Third _article_exists returns None (new)
+            None,  # Third _article_exists returns None (new)
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
@@ -211,7 +201,7 @@ class TestFetchJobService:
         # Only 2 extractions needed (duplicate is skipped)
         mock_extractor.extract_content.side_effect = [
             {"content": "Full content 2. " * 100, "word_count": 550},
-            {"content": "Full content 3. " * 100, "word_count": 600}
+            {"content": "Full content 3. " * 100, "word_count": 600},
         ]
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -231,12 +221,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_with_content_extraction_failures(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test fetch job handles content extraction failures."""
         # Arrange
@@ -244,7 +229,7 @@ class TestFetchJobService:
             sample_rss_source,  # _get_source
             None,  # All articles are new
             None,
-            None
+            None,
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
@@ -253,7 +238,7 @@ class TestFetchJobService:
         mock_extractor.extract_content.side_effect = [
             None,  # Extraction failed
             {"content": "Full content. " * 100, "word_count": 500},
-            None   # Extraction failed
+            None,  # Extraction failed
         ]
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -273,12 +258,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_with_integrity_error_race_condition(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test fetch job handles IntegrityError from race conditions."""
         # Arrange
@@ -286,7 +266,7 @@ class TestFetchJobService:
             sample_rss_source,  # _get_source
             None,  # All articles appear new initially
             None,
-            None
+            None,
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
@@ -294,7 +274,7 @@ class TestFetchJobService:
         mock_extractor.extract_content.side_effect = [
             {"content": "Content 1. " * 100, "word_count": 500},
             {"content": "Content 2. " * 100, "word_count": 550},
-            {"content": "Content 3. " * 100, "word_count": 600}
+            {"content": "Content 3. " * 100, "word_count": 600},
         ]
 
         # Simulate IntegrityError on second article creation (race condition)
@@ -326,20 +306,13 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_empty_feed(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source
     ):
         """Test fetch job handles empty feed gracefully."""
         # Arrange
         mock_session.execute.return_value.scalar_one_or_none.return_value = sample_rss_source
 
-        empty_feed = {
-            "title": "Empty Feed",
-            "entries": []
-        }
+        empty_feed = {"title": "Empty Feed", "entries": []}
         mock_parser.fetch_and_parse_feed.return_value = empty_feed
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -359,11 +332,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_progress_checkpoints(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source
     ):
         """Test fetch job commits progress every 5 articles."""
         # Arrange
@@ -376,10 +345,10 @@ class TestFetchJobService:
                     "url": f"https://example.com/article-{i}",
                     "summary": f"Summary {i}",
                     "author": "Author",
-                    "published_date": datetime(2025, 11, 15, i, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, i, 0, 0, tzinfo=timezone.utc),
                 }
                 for i in range(12)
-            ]
+            ],
         }
 
         # All articles are new
@@ -391,8 +360,7 @@ class TestFetchJobService:
 
         # All extractions succeed
         mock_extractor.extract_content.side_effect = [
-            {"content": f"Content {i}. " * 100, "word_count": 500}
-            for i in range(12)
+            {"content": f"Content {i}. " * 100, "word_count": 500} for i in range(12)
         ]
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -416,25 +384,21 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_updates_source_last_fetched_date(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test fetch job updates source last_fetched_date on completion."""
         # Arrange
         mock_session.execute.return_value.scalar_one_or_none.side_effect = [
             sample_rss_source,
-            None, None, None  # All articles are new
+            None,
+            None,
+            None,  # All articles are new
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
 
         mock_extractor.extract_content.side_effect = [
-            {"content": f"Content {i}. " * 100, "word_count": 500}
-            for i in range(3)
+            {"content": f"Content {i}. " * 100, "word_count": 500} for i in range(3)
         ]
 
         initial_last_fetched = sample_rss_source.last_fetched_date
@@ -452,11 +416,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_marks_job_as_failed_on_exception(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source
     ):
         """Test fetch job marks job as failed and stores error message on exception."""
         # Arrange
@@ -489,10 +449,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_get_source_returns_none_for_nonexistent_source(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor
+        self, mock_session, mock_parser, mock_extractor
     ):
         """Test _get_source returns None for non-existent source."""
         # Arrange
@@ -508,10 +465,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_article_exists_returns_true_for_existing_article(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor
+        self, mock_session, mock_parser, mock_extractor
     ):
         """Test _article_exists returns True when article exists."""
         # Arrange
@@ -528,10 +482,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_article_exists_returns_false_for_new_article(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor
+        self, mock_session, mock_parser, mock_extractor
     ):
         """Test _article_exists returns False when article doesn't exist."""
         # Arrange
@@ -547,10 +498,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_create_article_creates_article_with_correct_data(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor
+        self, mock_session, mock_parser, mock_extractor
     ):
         """Test _create_article creates article with correct data."""
         # Arrange
@@ -561,13 +509,10 @@ class TestFetchJobService:
             "url": "https://example.com/test",
             "summary": "Test summary",
             "author": "Test Author",
-            "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc)
+            "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc),
         }
 
-        content_data = {
-            "content": "Full article content. " * 100,
-            "word_count": 500
-        }
+        content_data = {"content": "Full article content. " * 100, "word_count": 500}
 
         # Track created article
         created_article = None
@@ -580,11 +525,7 @@ class TestFetchJobService:
         mock_session.add.side_effect = track_article
 
         # Act
-        article = await service._create_article(
-            source_id=1,
-            entry=entry,
-            content_data=content_data
-        )
+        article = await service._create_article(source_id=1, entry=entry, content_data=content_data)
 
         # Assert
         assert created_article is not None
@@ -604,11 +545,7 @@ class TestFetchJobService:
 
     @pytest.mark.asyncio
     async def test_fetch_job_with_mixed_results(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source
     ):
         """Test fetch job with mixed results: new, duplicate, and error articles."""
         # Arrange
@@ -620,30 +557,30 @@ class TestFetchJobService:
                     "url": "https://example.com/new-1",
                     "summary": "New article",
                     "author": "Author 1",
-                    "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, 10, 0, 0, tzinfo=timezone.utc),
                 },
                 {
                     "title": "Duplicate Article",
                     "url": "https://example.com/duplicate",
                     "summary": "Already exists",
                     "author": "Author 2",
-                    "published_date": datetime(2025, 11, 15, 11, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, 11, 0, 0, tzinfo=timezone.utc),
                 },
                 {
                     "title": "New Article 2",
                     "url": "https://example.com/new-2",
                     "summary": "Another new article",
                     "author": "Author 3",
-                    "published_date": datetime(2025, 11, 15, 12, 0, 0, tzinfo=timezone.utc)
+                    "published_date": datetime(2025, 11, 15, 12, 0, 0, tzinfo=timezone.utc),
                 },
                 {
                     "title": "New Article 3 (extraction fails)",
                     "url": "https://example.com/new-3",
                     "summary": "Extraction will fail",
                     "author": "Author 4",
-                    "published_date": datetime(2025, 11, 15, 13, 0, 0, tzinfo=timezone.utc)
-                }
-            ]
+                    "published_date": datetime(2025, 11, 15, 13, 0, 0, tzinfo=timezone.utc),
+                },
+            ],
         }
 
         # First is new, second is duplicate, third and fourth are new
@@ -652,7 +589,7 @@ class TestFetchJobService:
             None,  # First article: new
             MagicMock(),  # Second article: duplicate
             None,  # Third article: new
-            None   # Fourth article: new
+            None,  # Fourth article: new
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = mixed_feed
@@ -661,7 +598,7 @@ class TestFetchJobService:
         mock_extractor.extract_content.side_effect = [
             {"content": "Content 1. " * 100, "word_count": 500},  # First succeeds
             {"content": "Content 3. " * 100, "word_count": 500},  # Third succeeds
-            None  # Fourth fails
+            None,  # Fourth fails
         ]
 
         service = FetchJobService(mock_session, mock_parser, mock_extractor)
@@ -691,30 +628,27 @@ class TestFetchJobService:
         # Verify they are the default instances (not None)
         from app.services.rss_parser import RSSParser
         from app.services.content_extractor import ContentExtractor
+
         assert isinstance(service.parser, RSSParser)
         assert isinstance(service.extractor, ContentExtractor)
 
     @pytest.mark.asyncio
     async def test_fetch_job_creates_job_with_running_status(
-        self,
-        mock_session,
-        mock_parser,
-        mock_extractor,
-        sample_rss_source,
-        sample_feed_data
+        self, mock_session, mock_parser, mock_extractor, sample_rss_source, sample_feed_data
     ):
         """Test fetch job creates job record with 'running' status initially."""
         # Arrange
         mock_session.execute.return_value.scalar_one_or_none.side_effect = [
             sample_rss_source,
-            None, None, None
+            None,
+            None,
+            None,
         ]
 
         mock_parser.fetch_and_parse_feed.return_value = sample_feed_data
 
         mock_extractor.extract_content.side_effect = [
-            {"content": f"Content {i}. " * 100, "word_count": 500}
-            for i in range(3)
+            {"content": f"Content {i}. " * 100, "word_count": 500} for i in range(3)
         ]
 
         # Track job creation
@@ -723,12 +657,14 @@ class TestFetchJobService:
         def track_jobs(obj):
             if isinstance(obj, RSSFetchJob):
                 # Create a copy of the job state at this moment
-                created_jobs.append({
-                    "status": obj.status,
-                    "started_at": obj.started_at,
-                    "articles_fetched": obj.articles_fetched,
-                    "articles_new": obj.articles_new
-                })
+                created_jobs.append(
+                    {
+                        "status": obj.status,
+                        "started_at": obj.started_at,
+                        "articles_fetched": obj.articles_fetched,
+                        "articles_new": obj.articles_new,
+                    }
+                )
 
         mock_session.add.side_effect = track_jobs
 

@@ -32,6 +32,7 @@ def register_task(task_type: str) -> Callable:
     Returns:
         Decorator function
     """
+
     def decorator(func: Callable[[dict], Awaitable[None]]) -> Callable[[dict], Awaitable[None]]:
         if task_type in _TASK_REGISTRY:
             logger.warning(

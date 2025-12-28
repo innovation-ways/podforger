@@ -63,7 +63,7 @@ class TestScheduledEpisodeCreationTask:
             "schedule_id": 100,
             "scheduled_time": "09:00",
             "trigger": "scheduled",
-            "user_timezone": "UTC"
+            "user_timezone": "UTC",
         }
 
     # =========================================================================
@@ -79,9 +79,7 @@ class TestScheduledEpisodeCreationTask:
             await scheduled_episode_creation_task(payload)
 
     @pytest.mark.asyncio
-    async def test_podcast_not_found_returns_error(
-        self, mock_session, base_payload
-    ):
+    async def test_podcast_not_found_returns_error(self, mock_session, base_payload):
         """Test podcast not found returns error response."""
         mock_session.get.return_value = None
 
@@ -94,9 +92,7 @@ class TestScheduledEpisodeCreationTask:
         assert "not found" in result["message"].lower()
 
     @pytest.mark.asyncio
-    async def test_inactive_podcast_skipped(
-        self, mock_podcast, mock_session, base_payload
-    ):
+    async def test_inactive_podcast_skipped(self, mock_podcast, mock_session, base_payload):
         """Test inactive (archived) podcast is skipped."""
         mock_podcast.status = "archived"
         mock_session.get.return_value = mock_podcast
@@ -110,9 +106,7 @@ class TestScheduledEpisodeCreationTask:
         assert "archived" in result["message"]
 
     @pytest.mark.asyncio
-    async def test_readonly_podcast_skipped(
-        self, mock_podcast, mock_session, base_payload
-    ):
+    async def test_readonly_podcast_skipped(self, mock_podcast, mock_session, base_payload):
         """Test read-only podcast is skipped."""
         mock_podcast.read_only = True
         mock_session.get.return_value = mock_podcast
@@ -170,7 +164,7 @@ class TestScheduledEpisodeCreationTask:
         mock_quota_service.can_generate_episode.return_value = {
             "allowed": False,
             "available_minutes": 5,
-            "reason": "Insufficient quota"
+            "reason": "Insufficient quota",
         }
 
         mock_tier_service = AsyncMock()
@@ -203,7 +197,7 @@ class TestScheduledEpisodeCreationTask:
         mock_quota_service.can_generate_episode.return_value = {
             "allowed": False,
             "available_minutes": 5,
-            "reason": "Insufficient quota"
+            "reason": "Insufficient quota",
         }
 
         mock_tier_service = AsyncMock()
@@ -280,7 +274,7 @@ class TestLogRunHistory:
             episode_id=None,
             status=ScheduleRunHistory.STATUS_FAILED,
             started_at=datetime.now(timezone.utc),
-            error_message="Connection timeout"
+            error_message="Connection timeout",
         )
 
         mock_session.add.assert_called_once()
@@ -301,7 +295,7 @@ class TestLogRunHistory:
             episode_id=None,
             status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
             started_at=datetime.now(timezone.utc),
-            quota_info={"required_minutes": 15, "available_minutes": 5}
+            quota_info={"required_minutes": 15, "available_minutes": 5},
         )
 
         mock_session.add.assert_called_once()
@@ -336,7 +330,7 @@ class TestSendQuotaInsufficientEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 required_minutes=15,
-                available_minutes=5
+                available_minutes=5,
             )
 
             mock_alerting.send_alert.assert_called_once()
@@ -355,7 +349,7 @@ class TestSendQuotaInsufficientEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 required_minutes=15,
-                available_minutes=5
+                available_minutes=5,
             )
 
             mock_alerting.send_alert.assert_not_called()
@@ -384,7 +378,7 @@ class TestSendQuotaInsufficientEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 required_minutes=15,
-                available_minutes=5
+                available_minutes=5,
             )
 
             mock_alerting.send_alert.assert_not_called()
@@ -406,7 +400,7 @@ class TestSendSchedulePausedEmail:
                 user_id=None,
                 podcast_title="My Podcast",
                 error_message="Error occurred",
-                podcast_id=1
+                podcast_id=1,
             )
 
             mock_alerting.send_alert.assert_not_called()
@@ -434,7 +428,7 @@ class TestSendSchedulePausedEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 error_message="Persistent database error",
-                podcast_id=1
+                podcast_id=1,
             )
 
             mock_alerting.send_alert.assert_called_once()
@@ -453,7 +447,7 @@ class TestSendSchedulePausedEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 error_message="Error",
-                podcast_id=1
+                podcast_id=1,
             )
 
             mock_alerting.send_alert.assert_not_called()
@@ -480,7 +474,7 @@ class TestSendSchedulePausedEmail:
                 user_id=10,
                 podcast_title="My Podcast",
                 error_message="Error",
-                podcast_id=1
+                podcast_id=1,
             )
 
             mock_alerting.send_alert.assert_not_called()
@@ -552,7 +546,10 @@ class TestGenerateEpisodeContentTask:
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
                 with patch("app.tasks.episode_tasks.episode_context"):
                     with patch("app.tasks.episode_tasks.track_stage"):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_service):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_service,
+                        ):
                             result = await generate_episode_content_task({"episode_id": 500})
 
         assert result["status"] == "success"
@@ -667,9 +664,7 @@ class TestTransitionEpisodeStateTask:
         with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_service):
-                result = await transition_episode_state_task(
-                    episode_id=500, new_state="completed"
-                )
+                result = await transition_episode_state_task(episode_id=500, new_state="completed")
 
         assert result["status"] == "error"
 
@@ -780,13 +775,11 @@ class TestScheduledEpisodeCreationSuccessPath:
             "schedule_id": 100,
             "scheduled_time": "09:00",
             "trigger": "scheduled",
-            "user_timezone": "UTC"
+            "user_timezone": "UTC",
         }
 
     @pytest.mark.asyncio
-    async def test_successful_episode_creation(
-        self, mock_podcast, mock_user_podcast, base_payload
-    ):
+    async def test_successful_episode_creation(self, mock_podcast, mock_user_podcast, base_payload):
         """Test successful episode creation returns success response."""
         mock_session = AsyncMock()
         mock_session.add = MagicMock()
@@ -813,7 +806,7 @@ class TestScheduledEpisodeCreationSuccessPath:
         mock_quota_service = AsyncMock()
         mock_quota_service.can_generate_episode.return_value = {
             "allowed": True,
-            "available_minutes": 100
+            "available_minutes": 100,
         }
         mock_tier_service = AsyncMock()
 
@@ -829,8 +822,13 @@ class TestScheduledEpisodeCreationSuccessPath:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
                 with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
-                        with patch("app.services.task_queue_service.TaskQueueService", return_value=mock_task_queue):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_queue,
+                        ):
                             result = await scheduled_episode_creation_task(base_payload)
 
         assert result["status"] == "success"
@@ -868,7 +866,7 @@ class TestScheduledEpisodeCreationSuccessPath:
         mock_quota_service = AsyncMock()
         mock_quota_service.can_generate_episode.return_value = {
             "allowed": True,
-            "available_minutes": 100
+            "available_minutes": 100,
         }
         mock_tier_service = AsyncMock()
 
@@ -880,7 +878,9 @@ class TestScheduledEpisodeCreationSuccessPath:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
                 with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
                             mock_alerting.send_alert = AsyncMock()
                             result = await scheduled_episode_creation_task(base_payload)
@@ -922,7 +922,7 @@ class TestScheduledEpisodeCreationSuccessPath:
         mock_quota_service = AsyncMock()
         mock_quota_service.can_generate_episode.return_value = {
             "allowed": True,
-            "available_minutes": 100
+            "available_minutes": 100,
         }
         mock_tier_service = AsyncMock()
 
@@ -934,7 +934,9 @@ class TestScheduledEpisodeCreationSuccessPath:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
                 with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
-                    with patch("app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
                         with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
                             mock_alerting.send_alert = AsyncMock()
                             with patch("app.tasks.episode_tasks.UserNotification") as mock_notif:

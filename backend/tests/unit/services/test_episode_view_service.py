@@ -48,10 +48,12 @@ class TestEpisodeViewService:
         mock_episode.podcast_id = 20
         mock_episode.is_public = True
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup
-            self._create_execute_result(scalar_value=None),  # No existing view
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_episode),  # Episode lookup
+                self._create_execute_result(scalar_value=None),  # No existing view
+            ]
+        )
 
         view = await service.record_view(user_id=10, episode_id=1)
 
@@ -71,10 +73,12 @@ class TestEpisodeViewService:
         mock_view.view_count = 5
         mock_view.last_viewed_at = datetime.now(timezone.utc)
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup
-            self._create_execute_result(scalar_value=mock_view),  # Existing view
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_episode),  # Episode lookup
+                self._create_execute_result(scalar_value=mock_view),  # Existing view
+            ]
+        )
 
         view = await service.record_view(user_id=10, episode_id=1)
 
@@ -103,13 +107,19 @@ class TestEpisodeViewService:
         #    - _get_episode
         #    - _get_view
         # 3. _atomic_increment_play_counts (2 executes)
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup in record_play
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup in record_view
-            self._create_execute_result(scalar_value=None),  # No existing view in record_view
-            MagicMock(),  # Atomic increment episode play count
-            MagicMock(),  # Atomic increment podcast play count
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(
+                    scalar_value=mock_episode
+                ),  # Episode lookup in record_play
+                self._create_execute_result(
+                    scalar_value=mock_episode
+                ),  # Episode lookup in record_view
+                self._create_execute_result(scalar_value=None),  # No existing view in record_view
+                MagicMock(),  # Atomic increment episode play count
+                MagicMock(),  # Atomic increment podcast play count
+            ]
+        )
 
         view = await service.record_play(user_id=10, episode_id=1)
 
@@ -122,7 +132,9 @@ class TestEpisodeViewService:
         mock_view = MagicMock()
         mock_view.playback_position_seconds = 0
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_view))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_view)
+        )
 
         result = await service.update_playback_position(
             user_id=10, episode_id=1, position_seconds=300
@@ -149,7 +161,9 @@ class TestEpisodeViewService:
         mock_view = MagicMock()
         mock_view.completed = False
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_view))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_view)
+        )
 
         result = await service.mark_completed(user_id=10, episode_id=1)
 
@@ -175,10 +189,12 @@ class TestEpisodeViewService:
         mock_view.podcast = MagicMock()
         mock_view.podcast.title = "Test Podcast"
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_one=1),  # Count query
-            self._create_execute_result(scalars_all=[mock_view]),  # Items query
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_one=1),  # Count query
+                self._create_execute_result(scalars_all=[mock_view]),  # Items query
+            ]
+        )
 
         result = await service.get_view_history(user_id=10, page=1, per_page=20)
 
@@ -194,7 +210,9 @@ class TestEpisodeViewService:
         mock_view.episode_id = 10
         mock_view.playback_position_seconds = 120
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_view))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_view)
+        )
 
         result = await service.get_view_for_episode(user_id=10, episode_id=10)
 
@@ -215,13 +233,19 @@ class TestEpisodeViewService:
         #    - _get_episode
         #    - _get_view
         # 3. _atomic_increment_play_counts (2 executes)
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup in record_play
-            self._create_execute_result(scalar_value=mock_episode),  # Episode lookup in record_view
-            self._create_execute_result(scalar_value=None),  # No existing view
-            MagicMock(),  # Atomic increment episode
-            MagicMock(),  # Atomic increment podcast
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(
+                    scalar_value=mock_episode
+                ),  # Episode lookup in record_play
+                self._create_execute_result(
+                    scalar_value=mock_episode
+                ),  # Episode lookup in record_view
+                self._create_execute_result(scalar_value=None),  # No existing view
+                MagicMock(),  # Atomic increment episode
+                MagicMock(),  # Atomic increment podcast
+            ]
+        )
 
         await service.record_play(user_id=10, episode_id=1)
 
@@ -244,7 +268,9 @@ class TestEpisodeViewService:
         mock_view.podcast.title = "Test Podcast"
         mock_view.podcast.cover_image = None
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalars_all=[mock_view]))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalars_all=[mock_view])
+        )
 
         result = await service.get_continue_watching(user_id=10, limit=10)
 

@@ -66,7 +66,7 @@ class TestCasterReferenceService:
             expertise_areas=["AI", "cloud computing"],
             voice_filename="tech_host.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
@@ -91,7 +91,7 @@ class TestCasterReferenceService:
             avatar=b"\x89PNG\r\n\x1a\n" + b"\x00" * 100,  # Fake PNG data
             avatar_content_type="image/png",
             voice_sample=b"RIFF" + b"\x00" * 100,  # Fake WAV data
-            voice_sample_content_type="audio/wav"
+            voice_sample_content_type="audio/wav",
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
@@ -112,7 +112,7 @@ class TestCasterReferenceService:
             expertise_areas=[],
             voice_filename="retired.wav",
             language_code="en",
-            is_active=False
+            is_active=False,
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
@@ -286,8 +286,7 @@ class TestCasterReferenceService:
     ):
         """Test validation passes for existing active casters."""
         result = await validate_casters_exist(
-            session,
-            [sample_caster_ref.caster_ref_id, caster_with_avatar.caster_ref_id]
+            session, [sample_caster_ref.caster_ref_id, caster_with_avatar.caster_ref_id]
         )
 
         assert result is True
@@ -296,10 +295,7 @@ class TestCasterReferenceService:
         self, session: AsyncSession, sample_caster_ref: CasterRef
     ):
         """Test validation fails when some IDs don't exist."""
-        result = await validate_casters_exist(
-            session,
-            [sample_caster_ref.caster_ref_id, 999999]
-        )
+        result = await validate_casters_exist(session, [sample_caster_ref.caster_ref_id, 999999])
 
         assert result is False
 
@@ -308,8 +304,7 @@ class TestCasterReferenceService:
     ):
         """Test validation fails for inactive casters."""
         result = await validate_casters_exist(
-            session,
-            [sample_caster_ref.caster_ref_id, inactive_caster.caster_ref_id]
+            session, [sample_caster_ref.caster_ref_id, inactive_caster.caster_ref_id]
         )
 
         assert result is False
@@ -324,10 +319,7 @@ class TestCasterReferenceService:
         self, session: AsyncSession, sample_caster_ref: CasterRef
     ):
         """Test validation with single caster."""
-        result = await validate_casters_exist(
-            session,
-            [sample_caster_ref.caster_ref_id]
-        )
+        result = await validate_casters_exist(session, [sample_caster_ref.caster_ref_id])
 
         assert result is True
 
@@ -357,8 +349,14 @@ class TestCasterReferenceService:
         assert response.hasAvatar is True
         assert response.hasVoiceSample is True
         # URLs should be constructed
-        assert response.avatarUrl == f"https://api.example.com/casters/references/{caster_with_avatar.caster_ref_id}/avatar"
-        assert response.voiceSampleUrl == f"https://api.example.com/casters/references/{caster_with_avatar.caster_ref_id}/voice-sample"
+        assert (
+            response.avatarUrl
+            == f"https://api.example.com/casters/references/{caster_with_avatar.caster_ref_id}/avatar"
+        )
+        assert (
+            response.voiceSampleUrl
+            == f"https://api.example.com/casters/references/{caster_with_avatar.caster_ref_id}/voice-sample"
+        )
 
     async def test_build_caster_response_includes_all_fields(
         self, session: AsyncSession, sample_caster_ref: CasterRef
@@ -367,17 +365,17 @@ class TestCasterReferenceService:
         response = build_caster_response(sample_caster_ref, "https://api.example.com")
 
         # Check all fields are present
-        assert hasattr(response, 'casterRefId')
-        assert hasattr(response, 'contentAreaSlug')
-        assert hasattr(response, 'casterName')
-        assert hasattr(response, 'casterBio')
-        assert hasattr(response, 'personalityTraits')
-        assert hasattr(response, 'expertiseAreas')
-        assert hasattr(response, 'voiceFilename')
-        assert hasattr(response, 'languageCode')
-        assert hasattr(response, 'isActive')
-        assert hasattr(response, 'hasAvatar')
-        assert hasattr(response, 'hasVoiceSample')
+        assert hasattr(response, "casterRefId")
+        assert hasattr(response, "contentAreaSlug")
+        assert hasattr(response, "casterName")
+        assert hasattr(response, "casterBio")
+        assert hasattr(response, "personalityTraits")
+        assert hasattr(response, "expertiseAreas")
+        assert hasattr(response, "voiceFilename")
+        assert hasattr(response, "languageCode")
+        assert hasattr(response, "isActive")
+        assert hasattr(response, "hasAvatar")
+        assert hasattr(response, "hasVoiceSample")
 
     # =========================================================================
     # Edge Cases
@@ -403,7 +401,7 @@ class TestCasterReferenceService:
             expertise_areas=[],
             voice_filename="intl.wav",
             language_code="de",
-            is_active=True
+            is_active=True,
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)
@@ -432,7 +430,7 @@ class TestCasterReferenceService:
             expertise_areas=[],
             voice_filename="minimal.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster)

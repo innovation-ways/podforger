@@ -74,9 +74,13 @@ class TestCanTransition:
         machine = EpisodeStateMachine()
 
         states = [
-            "pending", "generating_content", "generating_topics",
-            "writing_script", "generating_audio", "processing_audio",
-            "concatenating_audio"
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
         ]
 
         for state in states:
@@ -86,9 +90,7 @@ class TestCanTransition:
         """Test invalid backward transition."""
         machine = EpisodeStateMachine()
 
-        assert machine.can_transition(
-            "generating_topics", "generating_content"
-        ) is False
+        assert machine.can_transition("generating_topics", "generating_content") is False
 
     def test_invalid_transition_from_completed(self):
         """Test completed is terminal."""
@@ -152,7 +154,7 @@ class TestTransition:
         assert machine.transition_history == [
             "generating_content",
             "generating_topics",
-            "writing_script"
+            "writing_script",
         ]
 
     def test_invalid_transition_raises_error(self):
@@ -244,8 +246,12 @@ class TestIsTerminalState:
         machine = EpisodeStateMachine()
 
         intermediate = [
-            "generating_content", "generating_topics", "writing_script",
-            "generating_audio", "processing_audio", "concatenating_audio"
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
         ]
 
         for state in intermediate:
@@ -301,9 +307,13 @@ class TestStateMachineWorkflows:
     def test_failure_at_any_stage(self):
         """Test failure can occur at any processing stage."""
         stages = [
-            "pending", "generating_content", "generating_topics",
-            "writing_script", "generating_audio", "processing_audio",
-            "concatenating_audio"
+            "pending",
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
         ]
 
         for stage in stages:
@@ -339,9 +349,7 @@ class TestStateMachineWorkflows:
         machine2.transition("pending", "failed")
 
         # Verify histories are independent
-        assert machine1.transition_history == [
-            "generating_content", "generating_topics"
-        ]
+        assert machine1.transition_history == ["generating_content", "generating_topics"]
         assert machine2.transition_history == ["failed"]
 
 

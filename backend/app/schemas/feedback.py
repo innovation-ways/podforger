@@ -6,6 +6,7 @@ All response schemas use camelCase serialization for frontend compatibility.
 
 See: docs/design/DD-F080-Feedback-System.md Section 4.2
 """
+
 from datetime import datetime
 from typing import Any
 
@@ -15,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 # Request Schemas
 # =============================================================================
 
+
 class FeedbackCreate(BaseModel):
     """
     Request schema for creating feedback submissions.
@@ -22,39 +24,32 @@ class FeedbackCreate(BaseModel):
     For authenticated users, email is auto-filled from their account.
     For anonymous users, email must be provided.
     """
+
     model_config = ConfigDict(populate_by_name=True)
 
     feedback_type: str = Field(
         ...,
         alias="feedbackType",
-        description="Type of feedback (feedback, newsletter, waitlist, contact, issue)"
+        description="Type of feedback (feedback, newsletter, waitlist, contact, issue)",
     )
     email: EmailStr | None = Field(
-        None,
-        description="Contact email (required for anonymous, optional for authenticated)"
+        None, description="Contact email (required for anonymous, optional for authenticated)"
     )
-    subject: str | None = Field(
-        None,
-        max_length=500,
-        description="Optional subject line"
-    )
+    subject: str | None = Field(None, max_length=500, description="Optional subject line")
     message: str = Field(
-        ...,
-        min_length=1,
-        max_length=10000,
-        description="Feedback message content"
+        ..., min_length=1, max_length=10000, description="Feedback message content"
     )
     product_interest: str | None = Field(
         None,
         alias="productInterest",
         max_length=100,
-        description="Product interest (for waitlist type, e.g., 'creator_tier')"
+        description="Product interest (for waitlist type, e.g., 'creator_tier')",
     )
     source_page: str | None = Field(
         None,
         alias="sourcePage",
         max_length=500,
-        description="Page URL where feedback was submitted"
+        description="Page URL where feedback was submitted",
     )
 
 
@@ -64,16 +59,14 @@ class FeedbackUpdate(BaseModel):
 
     Both fields are optional for partial updates.
     """
+
     model_config = ConfigDict(populate_by_name=True)
 
     status: str | None = Field(
-        None,
-        description="Workflow status: new, in_review, responded, resolved, archived, spam"
+        None, description="Workflow status: new, in_review, responded, resolved, archived, spam"
     )
     admin_notes: str | None = Field(
-        None,
-        alias="adminNotes",
-        description="Admin notes and comments"
+        None, alias="adminNotes", description="Admin notes and comments"
     )
 
 
@@ -81,16 +74,15 @@ class FeedbackUpdate(BaseModel):
 # Response Schemas
 # =============================================================================
 
+
 class FeedbackRead(BaseModel):
     """
     Response schema for user-facing feedback (limited fields).
 
     Uses camelCase serialization aliases for frontend compatibility.
     """
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     feedback_id: int = Field(..., serialization_alias="feedbackId")
     feedback_type: str = Field(..., serialization_alias="feedbackType")
@@ -108,10 +100,8 @@ class FeedbackDetailResponse(BaseModel):
 
     Includes admin-only fields: admin_notes, user_id, ip_address, user_agent, etc.
     """
-    model_config = ConfigDict(
-        from_attributes=True,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
     feedback_id: int = Field(..., serialization_alias="feedbackId")
     feedback_type: str = Field(..., serialization_alias="feedbackType")
@@ -135,6 +125,7 @@ class FeedbackDetailResponse(BaseModel):
 
 class FeedbackSubmitResponse(BaseModel):
     """Response after successfully submitting feedback."""
+
     model_config = ConfigDict(populate_by_name=True)
 
     feedback_id: int = Field(..., serialization_alias="feedbackId")
@@ -145,8 +136,10 @@ class FeedbackSubmitResponse(BaseModel):
 # List Response Schemas
 # =============================================================================
 
+
 class FeedbackListResponse(BaseModel):
     """Paginated list response for user's own feedback."""
+
     submissions: list[FeedbackRead]
     total: int = Field(..., description="Total count of submissions")
     offset: int = Field(..., description="Current offset")
@@ -155,11 +148,9 @@ class FeedbackListResponse(BaseModel):
 
 class AdminFeedbackListResponse(BaseModel):
     """Paginated list response for admin with stats."""
+
     submissions: list[FeedbackDetailResponse]
     total: int = Field(..., description="Total count of submissions")
     offset: int = Field(..., description="Current offset")
     limit: int = Field(..., description="Page size limit")
-    stats: dict[str, Any] = Field(
-        ...,
-        description="Statistics: {byType: {...}, byStatus: {...}}"
-    )
+    stats: dict[str, Any] = Field(..., description="Statistics: {byType: {...}, byStatus: {...}}")

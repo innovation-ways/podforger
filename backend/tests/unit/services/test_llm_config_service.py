@@ -34,6 +34,7 @@ def mock_db_session():
 @pytest.fixture
 def llm_config_factory():
     """Factory for creating test LLM configurations."""
+
     def _create_config(**kwargs):
         defaults = {
             "llm_config_id": 1,
@@ -82,6 +83,7 @@ class TestCreateLLMConfig:
 
         # Mock the session.add to capture the config
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -128,6 +130,7 @@ class TestCreateLLMConfig:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -159,6 +162,7 @@ class TestCreateLLMConfig:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -189,6 +193,7 @@ class TestCreateLLMConfig:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -279,6 +284,7 @@ class TestCreateValidation:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -340,6 +346,7 @@ class TestCreateValidation:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -401,6 +408,7 @@ class TestCreateValidation:
         service = LLMConfigService(mock_db_session)
 
         created_config = None
+
         def capture_config(config):
             nonlocal created_config
             created_config = config
@@ -433,17 +441,14 @@ class TestDuplicateDefaultConstraint:
 
         # Simulate IntegrityError on commit (duplicate default constraint)
         mock_db_session.commit.side_effect = IntegrityError(
-            "duplicate key",
-            "params",
-            "orig",
-            connection_invalidated=False
+            "duplicate key", "params", "orig", connection_invalidated=False
         )
 
         # Mock get_default_for_context to return existing default
         existing_default = llm_config_factory(
             config_name="Existing Default",
             usage_context="classification",
-            is_default_for_context=True
+            is_default_for_context=True,
         )
 
         mock_result = Mock()  # scalar_one_or_none is NOT async
@@ -452,15 +457,17 @@ class TestDuplicateDefaultConstraint:
 
         # Make the IntegrityError message contain the constraint name
         error = IntegrityError(
-            "duplicate key value violates unique constraint \"idx_llm_config_unique_default\"",
+            'duplicate key value violates unique constraint "idx_llm_config_unique_default"',
             "params",
             "orig",
-            connection_invalidated=False
+            connection_invalidated=False,
         )
         mock_db_session.commit.side_effect = error
 
         # Act & Assert
-        with pytest.raises(ValueError, match="default.*already exists.*classification.*Existing Default"):
+        with pytest.raises(
+            ValueError, match="default.*already exists.*classification.*Existing Default"
+        ):
             await service.create_llm_config(
                 config_name="New Default",
                 provider_name="openai",
@@ -479,10 +486,10 @@ class TestDuplicateDefaultConstraint:
 
         # Simulate different IntegrityError (e.g., unique config_name violation)
         error = IntegrityError(
-            "duplicate key value violates unique constraint \"llm_configurations_config_name_key\"",
+            'duplicate key value violates unique constraint "llm_configurations_config_name_key"',
             "params",
             "orig",
-            connection_invalidated=False
+            connection_invalidated=False,
         )
         mock_db_session.commit.side_effect = error
 
@@ -578,9 +585,7 @@ class TestGetConfigsByContext:
         assert result[2].priority == 3
 
     @pytest.mark.asyncio
-    async def test_get_configs_by_context_filters_active(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_get_configs_by_context_filters_active(self, mock_db_session, llm_config_factory):
         """Test that is_active filter works correctly."""
         # Arrange
         service = LLMConfigService(mock_db_session)
@@ -627,9 +632,7 @@ class TestGetDefaultForContext:
     """Tests for get_default_for_context method."""
 
     @pytest.mark.asyncio
-    async def test_get_default_for_context_found(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_get_default_for_context_found(self, mock_db_session, llm_config_factory):
         """Test retrieving default config for context."""
         # Arrange
         service = LLMConfigService(mock_db_session)
@@ -682,10 +685,7 @@ class TestUpdateLLMConfig:
         """Test updating config name."""
         # Arrange
         service = LLMConfigService(mock_db_session)
-        config = llm_config_factory(
-            llm_config_id=1,
-            config_name="Original Name"
-        )
+        config = llm_config_factory(llm_config_id=1, config_name="Original Name")
 
         # Mock get_llm_config - scalar_one_or_none is NOT async
         mock_result = Mock()  # NOT AsyncMock
@@ -718,9 +718,7 @@ class TestUpdateLLMConfig:
         assert result.provider_name == "anthropic"
 
     @pytest.mark.asyncio
-    async def test_update_invalid_provider_raises_error(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_update_invalid_provider_raises_error(self, mock_db_session, llm_config_factory):
         """Test updating to invalid provider raises ValueError."""
         # Arrange
         service = LLMConfigService(mock_db_session)
@@ -854,9 +852,7 @@ class TestUpdateLLMConfig:
         assert result.priority == 5
 
     @pytest.mark.asyncio
-    async def test_update_invalid_priority_raises_error(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_update_invalid_priority_raises_error(self, mock_db_session, llm_config_factory):
         """Test updating to invalid priority raises ValueError."""
         # Arrange
         service = LLMConfigService(mock_db_session)
@@ -885,16 +881,11 @@ class TestUpdateLLMConfig:
             await service.update_llm_config(99999, config_name="New Name")
 
     @pytest.mark.asyncio
-    async def test_update_duplicate_default_raises_error(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_update_duplicate_default_raises_error(self, mock_db_session, llm_config_factory):
         """Test updating to duplicate default raises ValueError."""
         # Arrange
         service = LLMConfigService(mock_db_session)
-        config = llm_config_factory(
-            usage_context="classification",
-            is_default_for_context=False
-        )
+        config = llm_config_factory(usage_context="classification", is_default_for_context=False)
 
         # Mock get_llm_config
         mock_result = Mock()  # scalar_one_or_none is NOT async
@@ -903,10 +894,10 @@ class TestUpdateLLMConfig:
 
         # Simulate IntegrityError on commit
         error = IntegrityError(
-            "duplicate key value violates unique constraint \"idx_llm_config_unique_default\"",
+            'duplicate key value violates unique constraint "idx_llm_config_unique_default"',
             "params",
             "orig",
-            connection_invalidated=False
+            connection_invalidated=False,
         )
         mock_db_session.commit.side_effect = error
 
@@ -922,10 +913,7 @@ class TestUpdateLLMConfig:
         # Arrange
         service = LLMConfigService(mock_db_session)
         config = llm_config_factory(
-            config_name="Original",
-            temperature=0.3,
-            max_tokens=2500,
-            priority=1
+            config_name="Original", temperature=0.3, max_tokens=2500, priority=1
         )
 
         mock_result = Mock()  # scalar_one_or_none is NOT async
@@ -934,11 +922,7 @@ class TestUpdateLLMConfig:
 
         # Act
         result = await service.update_llm_config(
-            1,
-            config_name="Updated",
-            temperature=0.7,
-            max_tokens=4000,
-            priority=2
+            1, config_name="Updated", temperature=0.7, max_tokens=4000, priority=2
         )
 
         # Assert
@@ -1027,16 +1011,13 @@ class TestListLLMConfigs:
         assert result["page_size"] == 10
 
     @pytest.mark.asyncio
-    async def test_list_filter_by_active_status(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_list_filter_by_active_status(self, mock_db_session, llm_config_factory):
         """Test filtering by is_active status."""
         # Arrange
         service = LLMConfigService(mock_db_session)
 
         active_configs = [
-            llm_config_factory(config_name=f"Active {i}", is_active=True)
-            for i in range(3)
+            llm_config_factory(config_name=f"Active {i}", is_active=True) for i in range(3)
         ]
 
         mock_count_result = Mock()  # scalar is NOT async
@@ -1061,8 +1042,7 @@ class TestListLLMConfigs:
         service = LLMConfigService(mock_db_session)
 
         openai_configs = [
-            llm_config_factory(provider_name="openai", config_name=f"OpenAI {i}")
-            for i in range(2)
+            llm_config_factory(provider_name="openai", config_name=f"OpenAI {i}") for i in range(2)
         ]
 
         mock_count_result = Mock()  # scalar is NOT async
@@ -1091,18 +1071,13 @@ class TestListLLMConfigs:
             await service.list_llm_configs(provider_name="invalid_provider")
 
     @pytest.mark.asyncio
-    async def test_list_filter_by_usage_context(
-        self, mock_db_session, llm_config_factory
-    ):
+    async def test_list_filter_by_usage_context(self, mock_db_session, llm_config_factory):
         """Test filtering by usage context."""
         # Arrange
         service = LLMConfigService(mock_db_session)
 
         classification_configs = [
-            llm_config_factory(
-                usage_context="classification",
-                config_name=f"Classification {i}"
-            )
+            llm_config_factory(usage_context="classification", config_name=f"Classification {i}")
             for i in range(3)
         ]
 
@@ -1142,7 +1117,7 @@ class TestListLLMConfigs:
                 provider_name="openai",
                 usage_context="classification",
                 is_active=True,
-                config_name="OpenAI Classification Active"
+                config_name="OpenAI Classification Active",
             )
         ]
 
@@ -1156,9 +1131,7 @@ class TestListLLMConfigs:
 
         # Act
         result = await service.list_llm_configs(
-            provider_name="openai",
-            usage_context="classification",
-            is_active=True
+            provider_name="openai", usage_context="classification", is_active=True
         )
 
         # Assert

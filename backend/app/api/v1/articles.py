@@ -28,9 +28,7 @@ router = APIRouter(prefix="/api/v1/articles", tags=["articles"])
 )
 async def get_unclassified_count(
     podcast_id: int = Query(
-        ...,
-        alias="podcastId",
-        description="Podcast ID to check unclassified articles for"
+        ..., alias="podcastId", description="Podcast ID to check unclassified articles for"
     ),
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

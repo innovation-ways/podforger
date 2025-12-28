@@ -110,6 +110,7 @@ class TestRSSParser:
         """Test that URL is validated for SSRF protection."""
         with patch("app.services.rss_parser.validate_url_safe") as mock_validate:
             from app.services.security.url_validator import SSRFValidationError
+
             mock_validate.side_effect = SSRFValidationError("Invalid URL")
 
             with pytest.raises(SSRFValidationError):

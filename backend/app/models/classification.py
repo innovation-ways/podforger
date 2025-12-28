@@ -115,15 +115,11 @@ class RSSArticleClassification(Base):
     extracted_topics = Column(PG_ARRAY(String), nullable=True)
 
     # Timestamps
-    classified_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    classified_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
-        UniqueConstraint(
-            "article_id", "podcast_id", name="uq_article_podcast_classification"
-        ),
+        UniqueConstraint("article_id", "podcast_id", name="uq_article_podcast_classification"),
         CheckConstraint(
             "status IN ('pending', 'completed', 'failed', 'error')",
             name="ck_rss_article_classifications_ck_classification_status",

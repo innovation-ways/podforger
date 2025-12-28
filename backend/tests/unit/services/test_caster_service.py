@@ -64,9 +64,7 @@ class TestCasterService:
         return CasterService(mock_session, mock_voice_service)
 
     @pytest.mark.asyncio
-    async def test_create_caster_success(
-        self, service, mock_session, mock_voice_file
-    ):
+    async def test_create_caster_success(self, service, mock_session, mock_voice_file):
         """Test create_caster creates caster with voice file."""
         # Arrange
         mock_session.refresh = AsyncMock()
@@ -87,9 +85,7 @@ class TestCasterService:
         mock_session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_create_caster_invalid_role_raises_error(
-        self, service, mock_voice_file
-    ):
+    async def test_create_caster_invalid_role_raises_error(self, service, mock_voice_file):
         """Test create_caster raises error for invalid role."""
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role"):
@@ -101,9 +97,7 @@ class TestCasterService:
             )
 
     @pytest.mark.asyncio
-    async def test_create_caster_invalid_language_code_raises_error(
-        self, service, mock_voice_file
-    ):
+    async def test_create_caster_invalid_language_code_raises_error(self, service, mock_voice_file):
         """Test create_caster raises error for invalid language code."""
         # Act & Assert - language code too long
         with pytest.raises(ValueError, match="Invalid language code"):
@@ -159,9 +153,7 @@ class TestCasterService:
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_update_caster_success(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_update_caster_success(self, service, mock_session, mock_caster):
         """Test update_caster updates caster fields."""
         # Arrange
         mock_result = MagicMock()
@@ -275,9 +267,7 @@ class TestCasterService:
         assert mock_caster.personality_traits == str(new_traits)
 
     @pytest.mark.asyncio
-    async def test_update_caster_updates_expertise_areas(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_update_caster_updates_expertise_areas(self, service, mock_session, mock_caster):
         """Test update_caster updates expertise areas."""
         # Arrange
         mock_result = MagicMock()
@@ -318,9 +308,7 @@ class TestCasterService:
             await service.delete_caster(caster_id=999)
 
     @pytest.mark.asyncio
-    async def test_list_casters_returns_paginated_results(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_list_casters_returns_paginated_results(self, service, mock_session, mock_caster):
         """Test list_casters returns paginated results."""
         # Arrange
         mock_count_result = MagicMock()
@@ -341,9 +329,7 @@ class TestCasterService:
         assert len(result["items"]) == 1
 
     @pytest.mark.asyncio
-    async def test_list_casters_filters_by_is_active(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_list_casters_filters_by_is_active(self, service, mock_session, mock_caster):
         """Test list_casters filters by is_active."""
         # Arrange
         mock_count_result = MagicMock()
@@ -361,9 +347,7 @@ class TestCasterService:
         assert result["total_count"] == 1
 
     @pytest.mark.asyncio
-    async def test_list_casters_filters_by_role(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_list_casters_filters_by_role(self, service, mock_session, mock_caster):
         """Test list_casters filters by role."""
         # Arrange
         mock_count_result = MagicMock()
@@ -381,9 +365,7 @@ class TestCasterService:
         assert result["total_count"] == 1
 
     @pytest.mark.asyncio
-    async def test_list_casters_filters_by_language_code(
-        self, service, mock_session, mock_caster
-    ):
+    async def test_list_casters_filters_by_language_code(self, service, mock_session, mock_caster):
         """Test list_casters filters by language_code."""
         # Arrange
         mock_count_result = MagicMock()
@@ -401,18 +383,14 @@ class TestCasterService:
         assert result["total_count"] == 1
 
     @pytest.mark.asyncio
-    async def test_list_casters_invalid_role_filter_raises_error(
-        self, service, mock_session
-    ):
+    async def test_list_casters_invalid_role_filter_raises_error(self, service, mock_session):
         """Test list_casters raises error for invalid role filter."""
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role filter"):
             await service.list_casters(role="invalid")
 
     @pytest.mark.asyncio
-    async def test_list_casters_pagination_offset(
-        self, service, mock_session
-    ):
+    async def test_list_casters_pagination_offset(self, service, mock_session):
         """Test list_casters calculates correct offset for pagination."""
         # Arrange
         mock_count_result = MagicMock()
@@ -456,9 +434,7 @@ class TestCasterService:
         assert content_type == "audio/wav"
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_caster_not_found_raises_error(
-        self, service, mock_session
-    ):
+    async def test_get_voice_sample_caster_not_found_raises_error(self, service, mock_session):
         """Test get_voice_sample raises error when caster not found."""
         # Arrange
         mock_result = MagicMock()
@@ -524,9 +500,7 @@ class TestCasterService:
             await service.get_voice_sample(caster_id=1)
 
     @pytest.mark.asyncio
-    async def test_create_caster_with_default_values(
-        self, service, mock_session, mock_voice_file
-    ):
+    async def test_create_caster_with_default_values(self, service, mock_session, mock_voice_file):
         """Test create_caster uses default values correctly."""
         # Arrange
         mock_session.refresh = AsyncMock()

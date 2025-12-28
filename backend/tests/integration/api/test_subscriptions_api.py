@@ -575,9 +575,12 @@ class TestSubscriptionUpgradeDowngrade:
         db_session.add(subscription)
         await db_session.commit()
 
-        with patch("app.services.stripe_service.StripeService.get_or_create_customer") as mock_customer, \
-             patch("app.services.stripe_service.StripeService.create_subscription") as mock_sub:
-
+        with (
+            patch(
+                "app.services.stripe_service.StripeService.get_or_create_customer"
+            ) as mock_customer,
+            patch("app.services.stripe_service.StripeService.create_subscription") as mock_sub,
+        ):
             mock_customer.return_value = MagicMock(id="cus_test_upgrade")
             mock_sub.return_value = MagicMock(
                 id="sub_upgraded",
@@ -680,7 +683,9 @@ class TestSubscriptionWebhookIntegration:
         }.get(key, default)
         mock_event.data.object = mock_subscription
 
-        with patch("app.services.stripe_service.StripeService.verify_webhook_signature") as mock_verify:
+        with patch(
+            "app.services.stripe_service.StripeService.verify_webhook_signature"
+        ) as mock_verify:
             mock_verify.return_value = mock_event
 
             with patch("app.core.config.settings.STRIPE_WEBHOOK_SECRET", "whsec_test"):
@@ -736,7 +741,9 @@ class TestSubscriptionWebhookIntegration:
             "amount_paid": 2999,
         }
 
-        with patch("app.services.stripe_service.StripeService.verify_webhook_signature") as mock_verify:
+        with patch(
+            "app.services.stripe_service.StripeService.verify_webhook_signature"
+        ) as mock_verify:
             mock_verify.return_value = mock_event
 
             with patch("app.core.config.settings.STRIPE_WEBHOOK_SECRET", "whsec_test"):
@@ -818,7 +825,9 @@ class TestSubscriptionBillingIntervalSwitch:
         db_session.add(subscription)
         await db_session.commit()
 
-        with patch("app.services.subscription_service.SubscriptionService.switch_billing_interval") as mock_switch:
+        with patch(
+            "app.services.subscription_service.SubscriptionService.switch_billing_interval"
+        ) as mock_switch:
             mock_switch.return_value = {
                 "success": True,
                 "message": "Switched to annual",
@@ -890,7 +899,9 @@ class TestSubscriptionBillingIntervalSwitch:
         db_session.add(subscription)
         await db_session.commit()
 
-        with patch("app.services.subscription_service.SubscriptionService.switch_billing_interval") as mock_switch:
+        with patch(
+            "app.services.subscription_service.SubscriptionService.switch_billing_interval"
+        ) as mock_switch:
             mock_switch.return_value = {
                 "success": True,
                 "message": "Switch scheduled for period end",
@@ -972,6 +983,5 @@ class TestSubscriptionConcurrency:
 
             # At least one should succeed, others may get conflict/error
             success_count = sum(
-                1 for r in responses
-                if not isinstance(r, Exception) and r.status_code in [200, 400]
+                1 for r in responses if not isinstance(r, Exception) and r.status_code in [200, 400]
             )

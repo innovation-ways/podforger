@@ -16,15 +16,39 @@ class PublicPodcastSummary(BaseModel):
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
-    language_code: str = Field(..., description="ISO 639-1 language code", serialization_alias="languageCode")
-    topic_keywords: list[str] = Field(default_factory=list, description="Topic keywords", serialization_alias="topicKeywords")
-    owner_username: str | None = Field(None, description="Owner username (deprecated)", serialization_alias="ownerUsername")
-    owner_display_name: str | None = Field(None, description="Owner display name (first + last name)", serialization_alias="ownerDisplayName")
-    episode_count: int = Field(..., description="Total published episode count", serialization_alias="episodeCount")
-    target_duration_minutes: int | None = Field(None, description="Target episode duration in minutes", serialization_alias="targetDurationMinutes")
-    last_episode_date: datetime | None = Field(None, description="Date of most recent episode", serialization_alias="lastEpisodeDate")
-    created_at: datetime = Field(..., description="Creation timestamp", serialization_alias="createdAt")
-    is_public: bool = Field(..., description="Public visibility status (always True in this context)", serialization_alias="isPublic")
+    language_code: str = Field(
+        ..., description="ISO 639-1 language code", serialization_alias="languageCode"
+    )
+    topic_keywords: list[str] = Field(
+        default_factory=list, description="Topic keywords", serialization_alias="topicKeywords"
+    )
+    owner_username: str | None = Field(
+        None, description="Owner username (deprecated)", serialization_alias="ownerUsername"
+    )
+    owner_display_name: str | None = Field(
+        None,
+        description="Owner display name (first + last name)",
+        serialization_alias="ownerDisplayName",
+    )
+    episode_count: int = Field(
+        ..., description="Total published episode count", serialization_alias="episodeCount"
+    )
+    target_duration_minutes: int | None = Field(
+        None,
+        description="Target episode duration in minutes",
+        serialization_alias="targetDurationMinutes",
+    )
+    last_episode_date: datetime | None = Field(
+        None, description="Date of most recent episode", serialization_alias="lastEpisodeDate"
+    )
+    created_at: datetime = Field(
+        ..., description="Creation timestamp", serialization_alias="createdAt"
+    )
+    is_public: bool = Field(
+        ...,
+        description="Public visibility status (always True in this context)",
+        serialization_alias="isPublic",
+    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -52,15 +76,35 @@ class PublicPodcastDetail(BaseModel):
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
-    language_code: str = Field(..., description="ISO 639-1 language code", serialization_alias="languageCode")
-    target_duration_minutes: int = Field(..., description="Target episode duration in minutes", serialization_alias="targetDurationMinutes")
-    topic_focus: str | None = Field(None, description="Topic focus description", serialization_alias="topicFocus")
-    topic_keywords: list[str] = Field(default_factory=list, description="Topic keywords", serialization_alias="topicKeywords")
-    owner_username: str | None = Field(None, description="Owner username", serialization_alias="ownerUsername")
-    episode_count: int = Field(..., description="Total published episode count", serialization_alias="episodeCount")
-    created_at: datetime = Field(..., description="Creation timestamp", serialization_alias="createdAt")
-    last_episode_date: datetime | None = Field(None, description="Date of most recent episode", serialization_alias="lastEpisodeDate")
-    is_public: bool = Field(..., description="Public visibility status (always True)", serialization_alias="isPublic")
+    language_code: str = Field(
+        ..., description="ISO 639-1 language code", serialization_alias="languageCode"
+    )
+    target_duration_minutes: int = Field(
+        ...,
+        description="Target episode duration in minutes",
+        serialization_alias="targetDurationMinutes",
+    )
+    topic_focus: str | None = Field(
+        None, description="Topic focus description", serialization_alias="topicFocus"
+    )
+    topic_keywords: list[str] = Field(
+        default_factory=list, description="Topic keywords", serialization_alias="topicKeywords"
+    )
+    owner_username: str | None = Field(
+        None, description="Owner username", serialization_alias="ownerUsername"
+    )
+    episode_count: int = Field(
+        ..., description="Total published episode count", serialization_alias="episodeCount"
+    )
+    created_at: datetime = Field(
+        ..., description="Creation timestamp", serialization_alias="createdAt"
+    )
+    last_episode_date: datetime | None = Field(
+        None, description="Date of most recent episode", serialization_alias="lastEpisodeDate"
+    )
+    is_public: bool = Field(
+        ..., description="Public visibility status (always True)", serialization_alias="isPublic"
+    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -118,13 +162,19 @@ class PublicPodcastListResponse(BaseModel):
 class PublicPodcastSearchParams(BaseModel):
     """Query parameters for public podcast search and filtering."""
 
-    search: str | None = Field(None, max_length=200, description="Search term for title/description")
-    language: str | None = Field(None, pattern="^[a-z]{2}$", description="ISO 639-1 language code filter")
+    search: str | None = Field(
+        None, max_length=200, description="Search term for title/description"
+    )
+    language: str | None = Field(
+        None, pattern="^[a-z]{2}$", description="ISO 639-1 language code filter"
+    )
     topic: str | None = Field(None, max_length=100, description="Topic keyword filter")
     order_by: Literal["created_at", "title", "episode_count"] = Field(
         default="created_at", description="Sort field", alias="orderBy"
     )
-    order_direction: Literal["asc", "desc"] = Field(default="desc", description="Sort direction", alias="orderDirection")
+    order_direction: Literal["asc", "desc"] = Field(
+        default="desc", description="Sort direction", alias="orderDirection"
+    )
     limit: int = Field(default=20, ge=1, le=100, description="Page size (max 100)")
     offset: int = Field(default=0, ge=0, description="Pagination offset")
 
@@ -140,7 +190,7 @@ class PublicPodcastSearchParams(BaseModel):
                 "limit": 20,
                 "offset": 0,
             }
-        }
+        },
     )
 
 
@@ -153,12 +203,20 @@ class PublicEpisodeListItem(BaseModel):
     """Episode item for public podcast episode list."""
 
     episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
-    episode_number: int = Field(..., description="Episode number", serialization_alias="episodeNumber")
+    episode_number: int = Field(
+        ..., description="Episode number", serialization_alias="episodeNumber"
+    )
     title: str | None = Field(None, description="Episode title")
     description: str | None = Field(None, description="Episode description")
-    audio_duration_seconds: int | None = Field(None, description="Audio duration in seconds", serialization_alias="audioDurationSeconds")
-    published_at: datetime | None = Field(None, description="When episode was published", serialization_alias="publishedAt")
-    created_at: datetime = Field(..., description="Episode creation timestamp", serialization_alias="createdAt")
+    audio_duration_seconds: int | None = Field(
+        None, description="Audio duration in seconds", serialization_alias="audioDurationSeconds"
+    )
+    published_at: datetime | None = Field(
+        None, description="When episode was published", serialization_alias="publishedAt"
+    )
+    created_at: datetime = Field(
+        ..., description="Episode creation timestamp", serialization_alias="createdAt"
+    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -211,10 +269,18 @@ class PublicSegmentResponse(BaseModel):
     segment_id: int = Field(..., description="Segment ID", serialization_alias="segmentId")
     segment_type: str = Field(..., description="Segment type", serialization_alias="segmentType")
     segment_order: int = Field(..., description="Segment order", serialization_alias="segmentOrder")
-    script_text: str | None = Field(None, description="Segment script text", serialization_alias="scriptText")
-    participating_casters: list[int] = Field(default_factory=list, description="Caster IDs", serialization_alias="participatingCasters")
-    audio_duration_seconds: int | None = Field(None, description="Segment duration", serialization_alias="audioDurationSeconds")
-    topic_id: int | None = Field(None, description="Related topic ID", serialization_alias="topicId")
+    script_text: str | None = Field(
+        None, description="Segment script text", serialization_alias="scriptText"
+    )
+    participating_casters: list[int] = Field(
+        default_factory=list, description="Caster IDs", serialization_alias="participatingCasters"
+    )
+    audio_duration_seconds: int | None = Field(
+        None, description="Segment duration", serialization_alias="audioDurationSeconds"
+    )
+    topic_id: int | None = Field(
+        None, description="Related topic ID", serialization_alias="topicId"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -236,7 +302,9 @@ class PublicTopicResponse(BaseModel):
     topic_id: int = Field(..., description="Topic ID", serialization_alias="topicId")
     title: str = Field(..., description="Topic title")
     description: str | None = Field(None, description="Topic description")
-    research_sources: list[PublicResearchSource] = Field(default_factory=list, description="Research sources", serialization_alias="researchSources")
+    research_sources: list[PublicResearchSource] = Field(
+        default_factory=list, description="Research sources", serialization_alias="researchSources"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -247,14 +315,22 @@ class PublicEpisodeDetailResponse(BaseModel):
     episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     podcast_title: str = Field(..., description="Podcast title", serialization_alias="podcastTitle")
-    episode_number: int = Field(..., description="Episode number", serialization_alias="episodeNumber")
+    episode_number: int = Field(
+        ..., description="Episode number", serialization_alias="episodeNumber"
+    )
     title: str | None = Field(None, description="Episode title")
     description: str | None = Field(None, description="Episode description")
     status: str = Field(..., description="Episode status")
-    audio_duration_seconds: int | None = Field(None, description="Audio duration", serialization_alias="audioDurationSeconds")
-    published_at: datetime | None = Field(None, description="When published", serialization_alias="publishedAt")
+    audio_duration_seconds: int | None = Field(
+        None, description="Audio duration", serialization_alias="audioDurationSeconds"
+    )
+    published_at: datetime | None = Field(
+        None, description="When published", serialization_alias="publishedAt"
+    )
     created_at: datetime = Field(..., description="When created", serialization_alias="createdAt")
-    segments: list[PublicSegmentResponse] = Field(default_factory=list, description="Episode segments")
+    segments: list[PublicSegmentResponse] = Field(
+        default_factory=list, description="Episode segments"
+    )
     topics: list[PublicTopicResponse] = Field(default_factory=list, description="Episode topics")
 
     model_config = ConfigDict(
@@ -289,9 +365,15 @@ class LandingPageEpisode(BaseModel):
     episode_id: int = Field(..., description="Episode ID", serialization_alias="episodeId")
     title: str | None = Field(None, description="Episode title")
     description: str | None = Field(None, description="Episode description")
-    duration_seconds: int | None = Field(None, description="Audio duration in seconds", serialization_alias="durationSeconds")
-    audio_url: str | None = Field(None, description="Audio playback URL", serialization_alias="audioUrl")
-    published_at: datetime | None = Field(None, description="When episode was published", serialization_alias="publishedAt")
+    duration_seconds: int | None = Field(
+        None, description="Audio duration in seconds", serialization_alias="durationSeconds"
+    )
+    audio_url: str | None = Field(
+        None, description="Audio playback URL", serialization_alias="audioUrl"
+    )
+    published_at: datetime | None = Field(
+        None, description="When episode was published", serialization_alias="publishedAt"
+    )
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -314,10 +396,18 @@ class LandingPagePodcast(BaseModel):
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
     description: str | None = Field(None, description="Podcast description")
-    cover_image_url: str | None = Field(None, description="Cover image URL", serialization_alias="coverImageUrl")
-    subscriber_count: int = Field(0, description="Number of subscribers", serialization_alias="subscriberCount")
-    total_play_count: int = Field(0, description="Total play count", serialization_alias="totalPlayCount")
-    latest_episode: LandingPageEpisode | None = Field(None, description="Most recent completed episode", serialization_alias="latestEpisode")
+    cover_image_url: str | None = Field(
+        None, description="Cover image URL", serialization_alias="coverImageUrl"
+    )
+    subscriber_count: int = Field(
+        0, description="Number of subscribers", serialization_alias="subscriberCount"
+    )
+    total_play_count: int = Field(
+        0, description="Total play count", serialization_alias="totalPlayCount"
+    )
+    latest_episode: LandingPageEpisode | None = Field(
+        None, description="Most recent completed episode", serialization_alias="latestEpisode"
+    )
 
     model_config = ConfigDict(
         from_attributes=True,

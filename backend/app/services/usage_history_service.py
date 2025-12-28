@@ -9,6 +9,7 @@ Provides:
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -172,8 +173,8 @@ class UsageHistoryService:
                 period_start = datetime(now.year, now.month, 1, tzinfo=UTC)
                 period_end = (period_start + timedelta(days=32)).replace(day=1)
             else:
-                period_start = subscription.current_period_start  # type: ignore[assignment]
-                period_end = subscription.current_period_end  # type: ignore[assignment]
+                period_start = subscription.current_period_start
+                period_end = subscription.current_period_end
 
         return period_start, period_end
 
@@ -194,9 +195,7 @@ class UsageHistoryService:
             func.count().filter(UsageRecord.record_type == "consumption"),
             func.coalesce(
                 func.abs(
-                    func.sum(UsageRecord.minutes).filter(
-                        UsageRecord.record_type == "consumption"
-                    )
+                    func.sum(UsageRecord.minutes).filter(UsageRecord.record_type == "consumption")
                 ),
                 0,
             ),
@@ -398,7 +397,7 @@ class UsageHistoryService:
         result = await self.db.execute(stmt)
         count = result.scalar_one()
 
-        return count > 0
+        return cast(bool, count > 0)
 
     async def _build_event_description(
         self, record: UsageRecord
@@ -416,7 +415,9 @@ class UsageHistoryService:
 
         if record.record_type == "monthly_quota":
             # Extract tier from description or use default
-            description = str(record.description) if record.description else "Monthly quota allocation"
+            description = (
+                str(record.description) if record.description else "Monthly quota allocation"
+            )
             if "tier" in description.lower():
                 # Parse tier from description like "Pro tier monthly allocation"
                 parts = description.split()
@@ -439,10 +440,14 @@ class UsageHistoryService:
                         episode_title=str(episode.title),
                     )
                 else:
-                    description = str(record.description) if record.description else "Episode generation"
+                    description = (
+                        str(record.description) if record.description else "Episode generation"
+                    )
                     metadata = UsageEventMetadata(episode_id=record.episode_id)
             else:
-                description = str(record.description) if record.description else "Episode generation"
+                description = (
+                    str(record.description) if record.description else "Episode generation"
+                )
             return description, metadata
 
         elif record.record_type == "purchase":
@@ -454,7 +459,9 @@ class UsageHistoryService:
             return description, metadata
 
         elif record.record_type == "expired":
-            description = str(record.description) if record.description else "Unused minutes expired"
+            description = (
+                str(record.description) if record.description else "Unused minutes expired"
+            )
             return description, None
 
         elif record.record_type == "manual_grant":

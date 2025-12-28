@@ -41,7 +41,7 @@ async def rss_fetch_single_task(payload: dict) -> None:
             job_id=job.job_id,
             articles_new=job.articles_new,
             articles_duplicate=job.articles_duplicate,
-            articles_error=job.articles_error
+            articles_error=job.articles_error,
         )
 
 
@@ -65,7 +65,7 @@ async def rss_fetch_all_task(payload: dict) -> None:
 
     async with async_session_maker() as session:
         # Get all active RSS sources
-        query = select(RSSSource).where(RSSSource.is_active == True)
+        query = select(RSSSource).where(RSSSource.is_active)
         if limit:
             query = query.limit(limit)
 
@@ -88,7 +88,7 @@ async def rss_fetch_all_task(payload: dict) -> None:
                     "rss_fetch_source_completed",
                     source_id=source.rss_id,
                     source_name=source.rss_name,
-                    articles_new=job.articles_new
+                    articles_new=job.articles_new,
                 )
 
             except Exception as e:
@@ -97,7 +97,7 @@ async def rss_fetch_all_task(payload: dict) -> None:
                     "rss_fetch_source_failed",
                     source_id=source.rss_id,
                     source_name=source.rss_name,
-                    error=str(e)
+                    error=str(e),
                 )
                 # Continue with next source instead of failing entire job
 
@@ -105,5 +105,5 @@ async def rss_fetch_all_task(payload: dict) -> None:
             "rss_fetch_all_completed",
             total=len(sources),
             success=success_count,
-            failed=failure_count
+            failed=failure_count,
         )

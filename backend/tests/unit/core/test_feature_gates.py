@@ -175,15 +175,14 @@ class TestCheckQuota:
 
         mock_db = AsyncMock()
 
-        with patch("app.core.feature_gates.TierService") as MockTierService, \
-             patch("app.core.feature_gates.QuotaService") as MockQuotaService:
-
+        with (
+            patch("app.core.feature_gates.TierService") as MockTierService,
+            patch("app.core.feature_gates.QuotaService") as MockQuotaService,
+        ):
             mock_quota_service = MockQuotaService.return_value
-            mock_quota_service.can_create_podcast = AsyncMock(return_value={
-                "allowed": True,
-                "current_count": 2,
-                "max_allowed": 5
-            })
+            mock_quota_service.can_create_podcast = AsyncMock(
+                return_value={"allowed": True, "current_count": 2, "max_allowed": 5}
+            )
 
             dependency = check_quota("podcast_creation")
             result = await dependency(current_user=mock_user, db=mock_db)
@@ -200,16 +199,19 @@ class TestCheckQuota:
 
         mock_db = AsyncMock()
 
-        with patch("app.core.feature_gates.TierService") as MockTierService, \
-             patch("app.core.feature_gates.QuotaService") as MockQuotaService:
-
+        with (
+            patch("app.core.feature_gates.TierService") as MockTierService,
+            patch("app.core.feature_gates.QuotaService") as MockQuotaService,
+        ):
             mock_quota_service = MockQuotaService.return_value
-            mock_quota_service.can_create_podcast = AsyncMock(return_value={
-                "allowed": False,
-                "reason": "Podcast limit reached",
-                "current_count": 5,
-                "max_allowed": 5
-            })
+            mock_quota_service.can_create_podcast = AsyncMock(
+                return_value={
+                    "allowed": False,
+                    "reason": "Podcast limit reached",
+                    "current_count": 5,
+                    "max_allowed": 5,
+                }
+            )
 
             dependency = check_quota("podcast_creation")
 
@@ -230,25 +232,23 @@ class TestCheckEpisodeQuota:
 
         mock_db = AsyncMock()
 
-        with patch("app.core.feature_gates.TierService") as MockTierService, \
-             patch("app.core.feature_gates.QuotaService") as MockQuotaService:
-
+        with (
+            patch("app.core.feature_gates.TierService") as MockTierService,
+            patch("app.core.feature_gates.QuotaService") as MockQuotaService,
+        ):
             mock_quota_service = MockQuotaService.return_value
-            mock_quota_service.check_single_episode_limit = AsyncMock(return_value={
-                "allowed": True,
-                "processing_count": 0
-            })
-            mock_quota_service.can_generate_episode = AsyncMock(return_value={
-                "allowed": True,
-                "remaining_monthly_minutes": 100,
-                "will_use_alacarte": False
-            })
-
-            result = await check_episode_quota(
-                user_id=1,
-                requested_duration_minutes=30,
-                db=mock_db
+            mock_quota_service.check_single_episode_limit = AsyncMock(
+                return_value={"allowed": True, "processing_count": 0}
             )
+            mock_quota_service.can_generate_episode = AsyncMock(
+                return_value={
+                    "allowed": True,
+                    "remaining_monthly_minutes": 100,
+                    "will_use_alacarte": False,
+                }
+            )
+
+            result = await check_episode_quota(user_id=1, requested_duration_minutes=30, db=mock_db)
 
             assert result["allowed"] is True
 
@@ -259,22 +259,21 @@ class TestCheckEpisodeQuota:
 
         mock_db = AsyncMock()
 
-        with patch("app.core.feature_gates.TierService") as MockTierService, \
-             patch("app.core.feature_gates.QuotaService") as MockQuotaService:
-
+        with (
+            patch("app.core.feature_gates.TierService") as MockTierService,
+            patch("app.core.feature_gates.QuotaService") as MockQuotaService,
+        ):
             mock_quota_service = MockQuotaService.return_value
-            mock_quota_service.check_single_episode_limit = AsyncMock(return_value={
-                "allowed": False,
-                "reason": "Episode already processing",
-                "processing_count": 1
-            })
+            mock_quota_service.check_single_episode_limit = AsyncMock(
+                return_value={
+                    "allowed": False,
+                    "reason": "Episode already processing",
+                    "processing_count": 1,
+                }
+            )
 
             with pytest.raises(HTTPException) as exc_info:
-                await check_episode_quota(
-                    user_id=1,
-                    requested_duration_minutes=30,
-                    db=mock_db
-                )
+                await check_episode_quota(user_id=1, requested_duration_minutes=30, db=mock_db)
 
             assert exc_info.value.status_code == 429
             assert exc_info.value.detail["error"] == "SINGLE_EPISODE_LIMIT"
@@ -286,28 +285,26 @@ class TestCheckEpisodeQuota:
 
         mock_db = AsyncMock()
 
-        with patch("app.core.feature_gates.TierService") as MockTierService, \
-             patch("app.core.feature_gates.QuotaService") as MockQuotaService:
-
+        with (
+            patch("app.core.feature_gates.TierService") as MockTierService,
+            patch("app.core.feature_gates.QuotaService") as MockQuotaService,
+        ):
             mock_quota_service = MockQuotaService.return_value
-            mock_quota_service.check_single_episode_limit = AsyncMock(return_value={
-                "allowed": True,
-                "processing_count": 0
-            })
-            mock_quota_service.can_generate_episode = AsyncMock(return_value={
-                "allowed": False,
-                "reason": "Monthly quota exhausted",
-                "remaining_monthly_minutes": 0,
-                "remaining_alacarte_minutes": 0,
-                "will_use_alacarte": False
-            })
+            mock_quota_service.check_single_episode_limit = AsyncMock(
+                return_value={"allowed": True, "processing_count": 0}
+            )
+            mock_quota_service.can_generate_episode = AsyncMock(
+                return_value={
+                    "allowed": False,
+                    "reason": "Monthly quota exhausted",
+                    "remaining_monthly_minutes": 0,
+                    "remaining_alacarte_minutes": 0,
+                    "will_use_alacarte": False,
+                }
+            )
 
             with pytest.raises(HTTPException) as exc_info:
-                await check_episode_quota(
-                    user_id=1,
-                    requested_duration_minutes=30,
-                    db=mock_db
-                )
+                await check_episode_quota(user_id=1, requested_duration_minutes=30, db=mock_db)
 
             assert exc_info.value.status_code == 402
             assert exc_info.value.detail["error"] == "QUOTA_EXCEEDED"

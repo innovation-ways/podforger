@@ -320,9 +320,7 @@ class TestUserTierResponse:
             monthly_minutes=monthly_minutes,
             alacarte_minutes=60,
             alacarte_breakdown=AlacarteBreakdown(
-                total_purchased=60,
-                total_remaining=60,
-                packages=[]
+                total_purchased=60, total_remaining=60, packages=[]
             ),
             billing_period=billing_period,
             billing_interval="month",

@@ -25,6 +25,7 @@ class CachedTemplate:
     Avoids SQLAlchemy lazy-loading issues when cached templates
     are accessed outside the original async session context.
     """
+
     template_id: int
     template_name: str
     system_prompt: str | None
@@ -149,7 +150,7 @@ class PromptTemplateService:
         except KeyError as e:
             raise ValueError(
                 f"Variable substitution failed for template '{template_name}': {e}"
-            )
+            ) from e
 
         return "\n\n".join(prompt_parts)
 

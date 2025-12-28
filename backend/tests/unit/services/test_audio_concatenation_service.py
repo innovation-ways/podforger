@@ -373,9 +373,7 @@ class TestConcatenateWithCrossfades:
                 storage_service=mock_storage,
             )
 
-            segment_infos = [
-                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")
-            ]
+            segment_infos = [SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")]
 
             result = await service._concatenate_with_crossfades(segment_infos)
 
@@ -418,12 +416,13 @@ class TestConcatenateWithCrossfades:
 
             mock_run.return_value = MagicMock(returncode=0)
 
-            segment_infos = [
-                SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")
-            ]
+            segment_infos = [SegmentInfo(uri="s3://bucket/segment1.wav", segment_type="intro")]
             segment_delays = {"intro": 500}
 
-            with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
+            with patch(
+                "app.services.audio_concatenation_service.tempfile.mkdtemp",
+                return_value=str(temp_dir),
+            ):
                 result = await service._concatenate_with_crossfades(
                     segment_infos, segment_delays=segment_delays
                 )
@@ -478,7 +477,10 @@ class TestConcatenateWithCrossfades:
                 SegmentInfo(uri="s3://bucket/segment2.wav", segment_type="outro"),
             ]
 
-            with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
+            with patch(
+                "app.services.audio_concatenation_service.tempfile.mkdtemp",
+                return_value=str(temp_dir),
+            ):
                 result = await service._concatenate_with_crossfades(segment_infos)
 
                 # Verify FFmpeg was called
@@ -530,7 +532,10 @@ class TestConcatenateWithCrossfades:
             ]
             segment_delays = {"intro": 500, "news": 300, "outro": 500}
 
-            with patch("app.services.audio_concatenation_service.tempfile.mkdtemp", return_value=str(temp_dir)):
+            with patch(
+                "app.services.audio_concatenation_service.tempfile.mkdtemp",
+                return_value=str(temp_dir),
+            ):
                 result = await service._concatenate_with_crossfades(
                     segment_infos, segment_delays=segment_delays
                 )
@@ -559,10 +564,7 @@ class TestSegmentDelayConfig:
         """
         from app.services.audio_concatenation_service import SEGMENT_DELAY_CONFIG_MAP
 
-        expected_types = {
-            "intro", "news", "main_transition",
-            "topic", "quick_transition", "outro"
-        }
+        expected_types = {"intro", "news", "main_transition", "topic", "quick_transition", "outro"}
         assert set(SEGMENT_DELAY_CONFIG_MAP.keys()) == expected_types
 
     def test_segment_info_dataclass(self):
@@ -595,7 +597,9 @@ class TestSegmentDelayConfig:
             mock_storage = MagicMock()
 
             # Mock ConfigService to return delay values
-            with patch("app.services.audio_concatenation_service.ConfigService") as MockConfigService:
+            with patch(
+                "app.services.audio_concatenation_service.ConfigService"
+            ) as MockConfigService:
                 mock_config_service = AsyncMock()
                 mock_config_service.get_config_value = AsyncMock(return_value=500)
                 MockConfigService.return_value = mock_config_service
@@ -631,7 +635,9 @@ class TestSegmentDelayConfig:
             mock_storage = MagicMock()
 
             # Mock ConfigService to return None (not configured)
-            with patch("app.services.audio_concatenation_service.ConfigService") as MockConfigService:
+            with patch(
+                "app.services.audio_concatenation_service.ConfigService"
+            ) as MockConfigService:
                 mock_config_service = AsyncMock()
                 mock_config_service.get_config_value = AsyncMock(return_value=None)
                 MockConfigService.return_value = mock_config_service

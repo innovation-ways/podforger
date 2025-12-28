@@ -500,7 +500,9 @@ audit_log_operations_total = Counter(
 audit_log_filter_usage_total = Counter(
     "audit_log_filter_usage_total",
     "Filter usage patterns in audit log queries",
-    labelnames=["filter_type"],  # filter_type: user_id, action_type, resource_type, resource_id, date_range, search
+    labelnames=[
+        "filter_type"
+    ],  # filter_type: user_id, action_type, resource_type, resource_id, date_range, search
 )
 
 audit_log_api_duration_seconds = Histogram(

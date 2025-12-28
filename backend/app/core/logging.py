@@ -47,8 +47,7 @@ def configure_logging(environment: str = "development", stream: Any = None) -> N
     # Validate environment
     if environment not in ("development", "production"):
         raise ValueError(
-            f"Invalid environment '{environment}'. "
-            f"Must be 'development' or 'production'"
+            f"Invalid environment '{environment}'. Must be 'development' or 'production'"
         )
 
     # Use provided stream or default to stdout
@@ -58,16 +57,12 @@ def configure_logging(environment: str = "development", stream: Any = None) -> N
     shared_processors: list[Any] = [
         # Merge context variables (request_id, episode_id, etc.)
         structlog.contextvars.merge_contextvars,
-
         # Add log level to output
         structlog.stdlib.add_log_level,
-
         # Add logger name to output
         structlog.stdlib.add_logger_name,
-
         # Add ISO 8601 timestamp
         structlog.processors.TimeStamper(fmt="iso"),
-
         # Add stack info for exceptions
         structlog.processors.StackInfoRenderer(),
     ]
@@ -75,18 +70,15 @@ def configure_logging(environment: str = "development", stream: Any = None) -> N
     # Environment-specific processors
     if environment == "development":
         # Human-readable console output for development
-        processors = shared_processors + [
-            structlog.dev.ConsoleRenderer(colors=True)
-        ]
+        processors = shared_processors + [structlog.dev.ConsoleRenderer(colors=True)]
         log_level = logging.DEBUG
     else:
         # JSON output for production (easier to parse)
         processors = shared_processors + [
             # Format tracebacks as dicts for JSON
             structlog.processors.dict_tracebacks,
-
             # Render as JSON
-            structlog.processors.JSONRenderer()
+            structlog.processors.JSONRenderer(),
         ]
         log_level = logging.INFO
 

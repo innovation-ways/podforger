@@ -16,7 +16,7 @@ class TestConsumptionRecordModel:
             usage_record_id=100,
             source_type="monthly",
             source_usage_record_id=None,
-            minutes=60
+            minutes=60,
         )
         assert record.consumption_record_id == 1
         assert record.usage_record_id == 100
@@ -31,7 +31,7 @@ class TestConsumptionRecordModel:
             usage_record_id=100,
             source_type="alacarte",
             source_usage_record_id=50,
-            minutes=30
+            minutes=30,
         )
         assert record.consumption_record_id == 2
         assert record.usage_record_id == 100
@@ -42,30 +42,21 @@ class TestConsumptionRecordModel:
     def test_alacarte_has_source_usage_record_id(self):
         """Test that alacarte records can have source_usage_record_id."""
         record = ConsumptionRecord(
-            usage_record_id=1,
-            source_type="alacarte",
-            source_usage_record_id=2,
-            minutes=30
+            usage_record_id=1, source_type="alacarte", source_usage_record_id=2, minutes=30
         )
         assert record.source_usage_record_id == 2
 
     def test_monthly_has_null_source_usage_record_id(self):
         """Test that monthly records have NULL source_usage_record_id."""
         record = ConsumptionRecord(
-            usage_record_id=1,
-            source_type="monthly",
-            source_usage_record_id=None,
-            minutes=30
+            usage_record_id=1, source_type="monthly", source_usage_record_id=None, minutes=30
         )
         assert record.source_usage_record_id is None
 
     def test_repr(self):
         """Test string representation."""
         record = ConsumptionRecord(
-            consumption_record_id=1,
-            usage_record_id=100,
-            source_type="monthly",
-            minutes=60
+            consumption_record_id=1, usage_record_id=100, source_type="monthly", minutes=60
         )
         repr_str = repr(record)
         assert "ConsumptionRecord" in repr_str
@@ -79,7 +70,7 @@ class TestConsumptionRecordModel:
             usage_record_id=100,
             source_type="alacarte",
             source_usage_record_id=50,
-            minutes=30
+            minutes=30,
         )
         repr_str = repr(record)
         assert "ConsumptionRecord" in repr_str
@@ -89,29 +80,18 @@ class TestConsumptionRecordModel:
     def test_source_type_values(self):
         """Test valid source_type values."""
         # Monthly
-        monthly_record = ConsumptionRecord(
-            usage_record_id=1,
-            source_type="monthly",
-            minutes=60
-        )
+        monthly_record = ConsumptionRecord(usage_record_id=1, source_type="monthly", minutes=60)
         assert monthly_record.source_type == "monthly"
 
         # Alacarte
         alacarte_record = ConsumptionRecord(
-            usage_record_id=1,
-            source_type="alacarte",
-            source_usage_record_id=50,
-            minutes=30
+            usage_record_id=1, source_type="alacarte", source_usage_record_id=50, minutes=30
         )
         assert alacarte_record.source_type == "alacarte"
 
     def test_minutes_field(self):
         """Test minutes field stores positive values."""
-        record = ConsumptionRecord(
-            usage_record_id=1,
-            source_type="monthly",
-            minutes=120
-        )
+        record = ConsumptionRecord(usage_record_id=1, source_type="monthly", minutes=120)
         assert record.minutes == 120
 
 
@@ -125,14 +105,14 @@ class TestConsumptionRecordConstraints:
     def test_table_args_has_source_type_constraint(self):
         """Test that source_type constraint is defined."""
         table_args = ConsumptionRecord.__table_args__
-        constraint_names = [c.name for c in table_args if hasattr(c, 'name')]
+        constraint_names = [c.name for c in table_args if hasattr(c, "name")]
         # SQLAlchemy adds table prefix automatically
         assert any("valid_source_type" in name for name in constraint_names)
 
     def test_table_args_has_positive_minutes_constraint(self):
         """Test that positive_minutes constraint is defined."""
         table_args = ConsumptionRecord.__table_args__
-        constraint_names = [c.name for c in table_args if hasattr(c, 'name')]
+        constraint_names = [c.name for c in table_args if hasattr(c, "name")]
         # SQLAlchemy adds table prefix automatically
         assert any("positive_minutes" in name for name in constraint_names)
 

@@ -2,8 +2,9 @@
 
 Handles access and refresh token creation with expiration.
 """
+
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 from jose import JWTError, jwt
 
@@ -73,14 +74,10 @@ class JWTManager:
         now = datetime.utcnow()
         expire = now + expires_delta
 
-        payload = {
-            "sub": str(user_id),
-            "exp": expire,
-            "iat": now
-        }
+        payload = {"sub": str(user_id), "exp": expire, "iat": now}
 
         token = jwt.encode(payload, self.secret_key, algorithm=self.ALGORITHM)
-        return token
+        return cast(str, token)
 
     def verify_token(self, token: str) -> dict[str, Any]:
         """
@@ -104,6 +101,6 @@ class JWTManager:
         """
         try:
             payload = jwt.decode(token, self.secret_key, algorithms=[self.ALGORITHM])
-            return payload
+            return cast(dict[str, Any], payload)
         except JWTError as e:
-            raise JWTError(f"Invalid token: {str(e)}")
+            raise JWTError(f"Invalid token: {str(e)}") from e

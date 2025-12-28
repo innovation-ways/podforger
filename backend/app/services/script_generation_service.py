@@ -125,12 +125,14 @@ class ScriptGenerationService:
         # F095: Get podcast LLM instructions from episode's podcast
         podcast_llm_instructions = "N/A"
         episode = await self.db.get(Episode, episode_id)
-        if episode and hasattr(episode, 'podcast') and episode.podcast:
+        if episode and hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
         prompt = await self._build_news_prompt(
-            articles, casters, target_duration_minutes,
-            podcast_llm_instructions=podcast_llm_instructions
+            articles,
+            casters,
+            target_duration_minutes,
+            podcast_llm_instructions=podcast_llm_instructions,
         )
         script_data = await self._call_llm_for_script(
             prompt, casters, context={"segment_type": "news", "episode_id": episode_id}
@@ -191,8 +193,8 @@ class ScriptGenerationService:
             context={
                 "segment_type": "topic",
                 "topic_title": topic.topic_title,
-                "episode_id": episode_id
-            }
+                "episode_id": episode_id,
+            },
         )
 
         casters_used = script_data.get("casters_used", len(casters))
@@ -246,17 +248,20 @@ class ScriptGenerationService:
         # F095: Get podcast LLM instructions from episode's podcast
         podcast_llm_instructions = "N/A"
         episode = await self.db.get(Episode, episode_id)
-        if episode and hasattr(episode, 'podcast') and episode.podcast:
+        if episode and hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
         prompt = await self._build_transition_prompt(
-            transition_type, from_segment_type, to_segment_type, casters,
-            podcast_llm_instructions=podcast_llm_instructions
+            transition_type,
+            from_segment_type,
+            to_segment_type,
+            casters,
+            podcast_llm_instructions=podcast_llm_instructions,
         )
         script_data = await self._call_llm_for_script(
             prompt,
             casters[:1],  # Single caster
-            context={"segment_type": transition_type, "episode_id": episode_id}
+            context={"segment_type": transition_type, "episode_id": episode_id},
         )
 
         segment_type = (
@@ -328,7 +333,7 @@ class ScriptGenerationService:
 
         # F095: Get podcast LLM instructions
         podcast_llm_instructions = "N/A"
-        if hasattr(episode, 'podcast') and episode.podcast:
+        if hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
         return await self.prompt_service.get_prompt(
@@ -385,7 +390,7 @@ class ScriptGenerationService:
 
         # F095: Get podcast LLM instructions from topic's podcast
         podcast_llm_instructions = "N/A"
-        if hasattr(topic, 'podcast') and topic.podcast:
+        if hasattr(topic, "podcast") and topic.podcast:
             podcast_llm_instructions = topic.podcast.description_llm or "N/A"
 
         return await self.prompt_service.get_prompt(
@@ -436,7 +441,7 @@ class ScriptGenerationService:
 
         # F095: Get podcast LLM instructions
         podcast_llm_instructions = "N/A"
-        if hasattr(episode, 'podcast') and episode.podcast:
+        if hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
         return await self.prompt_service.get_prompt(
@@ -476,8 +481,8 @@ class ScriptGenerationService:
         return "\n".join(lines)
 
     async def _call_llm_for_script(
-        self, prompt: str, casters: list[Caster], context: dict = None
-    ) -> dict:
+        self, prompt: str, casters: list[Caster], context: dict[Any, Any] | None = None
+    ) -> dict[str, Any]:
         """
         Call LLM to generate script.
 
@@ -545,7 +550,7 @@ class ScriptGenerationService:
                     metadata={
                         "temperature": llm_config.temperature or 0.8,
                         "max_tokens": llm_config.max_tokens or 2000,
-                    }
+                    },
                 )
             except Exception as e:
                 logger.warning("langfuse_trace_creation_failed", error=str(e))
@@ -602,7 +607,7 @@ class ScriptGenerationService:
                             "cost_eur": cost,
                             "casters_used": min(casters_used, len(casters)),
                             "script_length": len(script),
-                        }
+                        },
                     )
                 except Exception as e:
                     logger.warning("langfuse_generation_end_failed", error=str(e))

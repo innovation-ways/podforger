@@ -26,9 +26,7 @@ class TestScheduleTimezoneConversion:
     """Test F096 schedule timezone conversion in API."""
 
     @pytest.fixture
-    async def podcast_with_duration(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def podcast_with_duration(self, session: AsyncSession, regular_user: User):
         """Create a podcast with segment_mix for duration calculation."""
         # Create podcast with 15-minute target duration
         podcast = Podcast(
@@ -44,9 +42,7 @@ class TestScheduleTimezoneConversion:
 
         # Create user-podcast association
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -55,9 +51,7 @@ class TestScheduleTimezoneConversion:
         return podcast
 
     @pytest.fixture
-    async def user_with_timezone(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def user_with_timezone(self, session: AsyncSession, regular_user: User):
         """Set user's timezone preference."""
         # Create or update user preferences with timezone
         result = await session.execute(
@@ -86,7 +80,7 @@ class TestScheduleTimezoneConversion:
         result = await session.execute(
             select(PodforgerConfig).where(
                 PodforgerConfig.module == "global",
-                PodforgerConfig.config_key == "rtf_schedule_value"
+                PodforgerConfig.config_key == "rtf_schedule_value",
             )
         )
         config = result.scalar_one_or_none()
@@ -100,7 +94,7 @@ class TestScheduleTimezoneConversion:
                 config_value="1.0",
                 value_type="float",
                 description="RTF value for schedule timing",
-                is_editable=True
+                is_editable=True,
             )
             session.add(config)
 
@@ -407,9 +401,7 @@ class TestScheduleTimezoneConversion:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -454,9 +446,7 @@ class TestScheduleTimezoneEdgeCases:
     """Test edge cases for F096 timezone conversion."""
 
     @pytest.fixture
-    async def podcast_basic(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def podcast_basic(self, session: AsyncSession, regular_user: User):
         """Create a basic podcast for testing."""
         podcast = Podcast(
             user_id=regular_user.user_id,
@@ -469,9 +459,7 @@ class TestScheduleTimezoneEdgeCases:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -484,7 +472,7 @@ class TestScheduleTimezoneEdgeCases:
         result = await session.execute(
             select(PodforgerConfig).where(
                 PodforgerConfig.module == "global",
-                PodforgerConfig.config_key == "rtf_schedule_value"
+                PodforgerConfig.config_key == "rtf_schedule_value",
             )
         )
         config = result.scalar_one_or_none()
@@ -498,7 +486,7 @@ class TestScheduleTimezoneEdgeCases:
                 config_value="1.0",
                 value_type="float",
                 description="RTF value for schedule timing",
-                is_editable=True
+                is_editable=True,
             )
             session.add(config)
 
@@ -600,9 +588,7 @@ class TestScheduleTimezoneEdgeCases:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -663,9 +649,7 @@ class TestScheduleTimezoneEdgeCases:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 

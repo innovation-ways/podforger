@@ -35,6 +35,7 @@ class QuotaService:
         self.tier_service = tier_service
         # Import here to avoid circular dependency
         from app.services.usage_service import UsageService
+
         self.usage_service = UsageService(db, tier_service)
 
     async def can_create_podcast(self, user_id: int) -> dict[str, Any]:
@@ -67,30 +68,24 @@ class QuotaService:
         # Check limit
         if tier_config.max_podcasts is None:
             # Unlimited
-            return {
-                "allowed": True,
-                "current_count": current_count,
-                "max_allowed": None
-            }
+            return {"allowed": True, "current_count": current_count, "max_allowed": None}
 
         if current_count >= tier_config.max_podcasts:
             return {
                 "allowed": False,
                 "reason": f"You have reached the maximum of {tier_config.max_podcasts} podcasts for your tier. Upgrade to Pro for unlimited podcasts.",
                 "current_count": current_count,
-                "max_allowed": tier_config.max_podcasts
+                "max_allowed": tier_config.max_podcasts,
             }
 
         return {
             "allowed": True,
             "current_count": current_count,
-            "max_allowed": tier_config.max_podcasts
+            "max_allowed": tier_config.max_podcasts,
         }
 
     async def can_generate_episode(
-        self,
-        user_id: int,
-        requested_duration_minutes: int
+        self, user_id: int, requested_duration_minutes: int
     ) -> dict[str, Any]:
         """
         Check if user can generate an episode of requested duration.
@@ -138,14 +133,14 @@ class QuotaService:
                     "reason": f"Insufficient minutes. You have {total_available} minutes available ({alacarte_minutes} a la carte + {monthly_remaining} monthly). Requested: {requested_duration_minutes} minutes.",
                     "will_use_alacarte": True,
                     "remaining_monthly_minutes": monthly_remaining,
-                    "remaining_alacarte_minutes": alacarte_minutes
+                    "remaining_alacarte_minutes": alacarte_minutes,
                 }
 
             return {
                 "allowed": True,
                 "will_use_alacarte": True,
                 "remaining_monthly_minutes": monthly_remaining,
-                "remaining_alacarte_minutes": alacarte_minutes
+                "remaining_alacarte_minutes": alacarte_minutes,
             }
 
         else:
@@ -156,7 +151,7 @@ class QuotaService:
                     "reason": f"Episode duration ({requested_duration_minutes} min) exceeds your tier limit ({tier_config.max_episode_duration_minutes} min). Purchase a la carte minutes or upgrade to Pro.",
                     "will_use_alacarte": False,
                     "remaining_monthly_minutes": monthly_remaining,
-                    "remaining_alacarte_minutes": 0
+                    "remaining_alacarte_minutes": 0,
                 }
 
             if requested_duration_minutes > monthly_remaining:
@@ -165,14 +160,14 @@ class QuotaService:
                     "reason": f"Insufficient monthly minutes. You have {monthly_remaining} minutes remaining this month. Requested: {requested_duration_minutes} minutes.",
                     "will_use_alacarte": False,
                     "remaining_monthly_minutes": monthly_remaining,
-                    "remaining_alacarte_minutes": 0
+                    "remaining_alacarte_minutes": 0,
                 }
 
             return {
                 "allowed": True,
                 "will_use_alacarte": False,
                 "remaining_monthly_minutes": monthly_remaining,
-                "remaining_alacarte_minutes": 0
+                "remaining_alacarte_minutes": 0,
             }
 
     async def _get_alacarte_balance(self, user_id: int) -> int:
@@ -241,10 +236,7 @@ class QuotaService:
         stmt = (
             select(func.count(Episode.episode_id))
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
-            .where(
-                Podcast.user_id == user_id,
-                Episode.status.in_(processing_statuses)
-            )
+            .where(Podcast.user_id == user_id, Episode.status.in_(processing_statuses))
         )
         result = await self.db.execute(stmt)
         processing_count = result.scalar_one()
@@ -297,7 +289,11 @@ class QuotaService:
         # Monthly usage
         monthly_used = await self._get_monthly_usage(user_id)
         monthly_remaining = tier_config.monthly_minutes_quota - monthly_used
-        percentage_used = (monthly_used / tier_config.monthly_minutes_quota) * 100 if tier_config.monthly_minutes_quota > 0 else 0
+        percentage_used = (
+            (monthly_used / tier_config.monthly_minutes_quota) * 100
+            if tier_config.monthly_minutes_quota > 0
+            else 0
+        )
 
         # A la carte balance
         alacarte_minutes = await self._get_alacarte_balance(user_id)
@@ -308,12 +304,8 @@ class QuotaService:
             period_start = datetime(now.year, now.month, 1)
             period_end = (period_start + timedelta(days=32)).replace(day=1)
         else:
-            stmt = (
-                select(Subscription)
-                .where(
-                    Subscription.user_id == user_id,
-                    Subscription.status == "active"
-                )
+            stmt = select(Subscription).where(
+                Subscription.user_id == user_id, Subscription.status == "active"
             )
             result = await self.db.execute(stmt)
             subscription = result.scalar_one_or_none()
@@ -324,17 +316,14 @@ class QuotaService:
             "tier": tier_name,
             "podcasts": {
                 "current": podcast_check["current_count"],
-                "max": podcast_check["max_allowed"]
+                "max": podcast_check["max_allowed"],
             },
             "monthly_minutes": {
                 "used": monthly_used,
                 "quota": tier_config.monthly_minutes_quota,
                 "remaining": monthly_remaining,
-                "percentage_used": round(percentage_used, 1)
+                "percentage_used": round(percentage_used, 1),
             },
             "alacarte_minutes": alacarte_minutes,
-            "billing_period": {
-                "start": period_start,
-                "end": period_end
-            }
+            "billing_period": {"start": period_start, "end": period_end},
         }

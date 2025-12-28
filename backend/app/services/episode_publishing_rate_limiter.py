@@ -8,7 +8,7 @@ to prevent abuse and ensure fair usage across subscription tiers.
 from datetime import UTC, datetime
 
 import structlog
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.audit import AuditLog
@@ -67,14 +67,11 @@ class EpisodePublishingRateLimiter:
         today_start = datetime.now(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
 
         # Count audit log entries for episode publishes today
-        query = (
-            select(func.count(AuditLog.log_id))
-            .where(
-                AuditLog.user_id == user_id,
-                AuditLog.resource_id == podcast_id,
-                AuditLog.action_type == "episode_published",
-                AuditLog.created_date >= today_start,
-            )
+        query = select(func.count(AuditLog.log_id)).where(
+            AuditLog.user_id == user_id,
+            AuditLog.resource_id == podcast_id,
+            AuditLog.action_type == "episode_published",
+            AuditLog.created_date >= today_start,
         )
 
         result = await self.db.execute(query)

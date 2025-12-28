@@ -5,7 +5,7 @@ Cron-style recurring task configuration for automated task execution.
 """
 
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, cast
 
 from sqlalchemy import Boolean, Column, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -27,108 +27,88 @@ class ScheduledTask(Base):
 
     Schema matches DD-03 specification.
     """
+
     __tablename__ = "scheduled_tasks"
 
     # Primary Key
-    schedule_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True
-    )
+    schedule_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Task Configuration
     task_type = Column(
-        String(100),
-        nullable=False,
-        index=True,
-        comment="Type of task to enqueue when triggered"
+        String(100), nullable=False, index=True, comment="Type of task to enqueue when triggered"
     )
     payload_template = Column(
         JSONB,
         nullable=False,
         server_default="{}",
-        comment="Payload template for enqueued tasks (supports placeholders)"
+        comment="Payload template for enqueued tasks (supports placeholders)",
     )
 
     # Schedule Configuration
     cron_expression = Column(
-        String(100),
-        nullable=False,
-        comment="Cron expression for schedule (e.g., '0 */6 * * *')"
+        String(100), nullable=False, comment="Cron expression for schedule (e.g., '0 */6 * * *')"
     )
     is_active = Column(
         Boolean,
         nullable=False,
         server_default="true",
         index=True,
-        comment="Whether this schedule is currently active"
+        comment="Whether this schedule is currently active",
     )
     description = Column(
-        Text,
-        nullable=True,
-        comment="Human-readable description of this scheduled task"
+        Text, nullable=True, comment="Human-readable description of this scheduled task"
     )
 
     # Execution Tracking
     last_run = Column(
-        DateTime(timezone=True),
-        nullable=True,
-        comment="When this schedule last triggered"
+        DateTime(timezone=True), nullable=True, comment="When this schedule last triggered"
     )
     next_run = Column(
         DateTime(timezone=True),
         nullable=True,
         index=True,
-        comment="When this schedule will next trigger"
+        comment="When this schedule will next trigger",
     )
     run_count = Column(
         Integer,
         nullable=False,
         server_default="0",
-        comment="Total number of times this schedule has triggered"
+        comment="Total number of times this schedule has triggered",
     )
-    last_task_id = Column(
-        Integer,
-        nullable=True,
-        comment="Task ID of last enqueued task"
-    )
+    last_task_id = Column(Integer, nullable=True, comment="Task ID of last enqueued task")
 
     # Timestamps
     created_date = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
-        comment="When this schedule was created"
+        comment="When this schedule was created",
     )
     updated_date = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
         onupdate=func.now(),
-        comment="When this schedule was last updated"
+        comment="When this schedule was last updated",
     )
 
     # DD-F060: Failure Tracking & Timezone
     pause_reason = Column(
-        String(50),
-        nullable=True,
-        comment="Reason for pause: manual, failure, quota_exhausted"
+        String(50), nullable=True, comment="Reason for pause: manual, failure, quota_exhausted"
     )
     last_error_message = Column(
-        Text,
-        nullable=True,
-        comment="Last error message if paused due to failure"
+        Text, nullable=True, comment="Last error message if paused due to failure"
     )
     consecutive_failures = Column(
         Integer,
         nullable=False,
         server_default="0",
-        comment="Count of consecutive failed executions"
+        comment="Count of consecutive failed executions",
     )
     user_timezone = Column(
         String(50),
         nullable=True,
-        comment="User's timezone for display purposes (e.g., America/New_York)"
+        comment="User's timezone for display purposes (e.g., America/New_York)",
     )
 
     # Relationships
@@ -136,7 +116,7 @@ class ScheduledTask(Base):
         "ScheduleRunHistory",
         back_populates="scheduled_task",
         cascade="all, delete-orphan",
-        order_by="desc(ScheduleRunHistory.created_date)"
+        order_by="desc(ScheduleRunHistory.created_date)",
     )
 
     # Pause reason constants
@@ -175,7 +155,7 @@ class ScheduledTask(Base):
             return False
         if self.next_run is None:
             return False
-        return self.next_run <= datetime.now(UTC)
+        return cast(bool, self.next_run <= datetime.now(UTC))
 
     @property
     def status_summary(self) -> str:
@@ -224,7 +204,7 @@ class ScheduledTask(Base):
         """
         self.consecutive_failures += 1
         self.last_error_message = error_message
-        return self.consecutive_failures >= 3
+        return cast(bool, self.consecutive_failures >= 3)
 
     def record_success(self) -> None:
         """Record a successful run, resetting failure counter."""

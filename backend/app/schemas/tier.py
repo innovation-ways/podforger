@@ -13,10 +13,8 @@ from pydantic.alias_generators import to_camel
 
 class TierFeatures(BaseModel):
     """Tier feature flags."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     can_publish_publicly: bool
     has_analytics: bool
@@ -26,10 +24,8 @@ class TierFeatures(BaseModel):
 
 class AlacartePackage(BaseModel):
     """Individual a la carte package details with remaining balance."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     usage_record_id: int
     original_minutes: int  # Amount purchased
@@ -42,10 +38,8 @@ class AlacartePackage(BaseModel):
 
 class AlacarteBreakdown(BaseModel):
     """Detailed breakdown of a la carte minutes with per-package tracking."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     total_purchased: int  # Sum of valid packages with remaining minutes
     total_remaining: int  # Sum of remaining across all packages
@@ -54,11 +48,8 @@ class AlacarteBreakdown(BaseModel):
 
 class TierDetails(BaseModel):
     """Tier configuration details."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     tier_name: str
     display_name: str
@@ -72,20 +63,16 @@ class TierDetails(BaseModel):
 
 class TierComparisonResponse(BaseModel):
     """Response for tier comparison endpoint."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     tiers: list[TierDetails]
 
 
 class PodcastQuota(BaseModel):
     """Podcast quota information."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     current: int
     max: int | None = None
@@ -93,10 +80,8 @@ class PodcastQuota(BaseModel):
 
 class MonthlyMinutesQuota(BaseModel):
     """Monthly minutes quota information."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     used: int
     quota: int
@@ -106,10 +91,8 @@ class MonthlyMinutesQuota(BaseModel):
 
 class BillingPeriod(BaseModel):
     """Billing period information."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     start: datetime
     end: datetime
@@ -117,10 +100,8 @@ class BillingPeriod(BaseModel):
 
 class UserTierResponse(BaseModel):
     """Response for user tier endpoint."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     tier: str
     tier_display_name: str
@@ -135,11 +116,8 @@ class UserTierResponse(BaseModel):
 
 class AffectedPodcast(BaseModel):
     """Podcast affected by downgrade."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        from_attributes=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True, from_attributes=True)
 
     id: int
     name: str
@@ -151,10 +129,8 @@ class AffectedPodcast(BaseModel):
 
 class DowngradePreviewResponse(BaseModel):
     """Response for downgrade preview endpoint."""
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True
-    )
+
+    model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
     current_tier: str
     target_tier: str

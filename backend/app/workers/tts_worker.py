@@ -82,9 +82,7 @@ class TTSWorker:
         # Database setup
         db_url = database_url or settings.DATABASE_URL
         self.engine = create_async_engine(db_url, echo=False)
-        self.async_session = sessionmaker(
-            self.engine, class_=AsyncSession, expire_on_commit=False
-        )
+        self.async_session = sessionmaker(self.engine, class_=AsyncSession, expire_on_commit=False)
 
         # Background tasks
         self.heartbeat_task: asyncio.Task | None = None
@@ -96,7 +94,7 @@ class TTSWorker:
             heartbeat_interval=heartbeat_interval,
         )
 
-    async def start(self):
+    async def start(self) -> None:
         """
         Start the TTS worker
 
@@ -130,7 +128,7 @@ class TTSWorker:
         finally:
             await self.shutdown()
 
-    async def _register_worker(self):
+    async def _register_worker(self) -> None:
         """
         Register worker in tts_workers table
 
@@ -183,7 +181,7 @@ class TTSWorker:
                 await session.rollback()
                 raise
 
-    async def _heartbeat_loop(self):
+    async def _heartbeat_loop(self) -> None:
         """
         Send periodic heartbeats to update worker status
 
@@ -234,7 +232,7 @@ class TTSWorker:
 
         logger.info("tts_worker_heartbeat_stopped", worker_id=self.worker_id)
 
-    async def _run_worker_loop(self):
+    async def _run_worker_loop(self) -> None:
         """
         Main worker polling loop
 
@@ -287,15 +285,15 @@ class TTSWorker:
                 select(TTSJob)
                 .where(TTSJob.status == "pending")
                 .order_by(
-                    TTSJob.priority.asc(),      # Lower priority value = higher priority
-                    TTSJob.submitted_at.asc()   # FIFO within same priority
+                    TTSJob.priority.asc(),  # Lower priority value = higher priority
+                    TTSJob.submitted_at.asc(),  # FIFO within same priority
                 )
                 .limit(1)
                 .with_for_update(skip_locked=True)  # Concurrent worker support
             )
 
             result = await session.execute(stmt)
-            job = result.scalar_one_or_none()
+            job: TTSJob | None = result.scalar_one_or_none()
 
             if job:
                 logger.info(
@@ -316,7 +314,7 @@ class TTSWorker:
             )
             return None
 
-    async def _process_job(self, job: TTSJob, session: AsyncSession):
+    async def _process_job(self, job: TTSJob, session: AsyncSession) -> None:
         """
         Process a single TTS job
 
@@ -484,7 +482,7 @@ class TTSWorker:
             {
                 "api_url": settings.AUDIO_API_URL,
                 "model_version": "7b",
-            }
+            },
         )
 
         return provider
@@ -493,7 +491,7 @@ class TTSWorker:
         self,
         session: AsyncSession,
         completed: bool,
-    ):
+    ) -> None:
         """
         Update worker statistics after job completion
 
@@ -572,10 +570,10 @@ class TTSWorker:
             >>> worker.calculate_retry_delay(10)
             300.0  # Capped at max_retry_delay
         """
-        delay = 2 ** retry_count
+        delay: float = float(2**retry_count)
         return min(delay, self.max_retry_delay)
 
-    def _signal_handler(self, signum, frame):
+    def _signal_handler(self, signum: int, frame: object) -> None:
         """
         Handle shutdown signals
 
@@ -591,7 +589,7 @@ class TTSWorker:
         )
         self.should_stop = True
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """
         Graceful shutdown of worker
 
@@ -638,7 +636,7 @@ class TTSWorker:
         logger.info("tts_worker_shutdown_complete", worker_id=self.worker_id)
 
 
-async def main():
+async def main() -> None:
     """
     Main entry point for TTS worker process
 

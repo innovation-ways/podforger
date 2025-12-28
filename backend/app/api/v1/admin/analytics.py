@@ -182,7 +182,7 @@ async def get_llm_costs(
     export: str | None = Query(None, description="Export format (csv)"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict | StreamingResponse:
     """
     Get LLM cost analytics with breakdown by provider.
 
@@ -305,7 +305,7 @@ async def get_llm_costs(
         analytics_operations.labels(endpoint="llm_costs", status="success").inc()
         analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
 
-        return response.model_dump(by_alias=True, mode='json')
+        return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
         # Re-raise HTTP exceptions (validation errors)
@@ -329,7 +329,7 @@ async def get_episode_stats(
     export: str | None = Query(None, description="Export format (csv)"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict | StreamingResponse:
     """
     Get episode generation statistics and performance metrics.
 
@@ -459,7 +459,7 @@ async def get_episode_stats(
         analytics_operations.labels(endpoint="episode_stats", status="success").inc()
         analytics_response_time.labels(endpoint="episode_stats").observe(time.time() - start_time)
 
-        return response.model_dump(by_alias=True, mode='json')
+        return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
         analytics_operations.labels(endpoint="episode_stats", status="error").inc()
@@ -481,7 +481,7 @@ async def get_rss_health(
     export: str | None = Query(None, description="Export format (csv)"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict | StreamingResponse:
     """
     Get RSS feed health monitoring and fetch statistics.
 
@@ -632,7 +632,7 @@ async def get_rss_health(
         analytics_operations.labels(endpoint="rss_health", status="success").inc()
         analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
 
-        return response.model_dump(by_alias=True, mode='json')
+        return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
         analytics_operations.labels(endpoint="rss_health", status="error").inc()
@@ -654,7 +654,7 @@ async def get_user_activity(
     export: str | None = Query(None, description="Export format (csv)"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
-):
+) -> dict | StreamingResponse:
     """
     Get user activity analytics and growth trends.
 
@@ -828,7 +828,7 @@ async def get_user_activity(
         analytics_operations.labels(endpoint="user_activity", status="success").inc()
         analytics_response_time.labels(endpoint="user_activity").observe(time.time() - start_time)
 
-        return response.model_dump(by_alias=True, mode='json')
+        return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
         analytics_operations.labels(endpoint="user_activity", status="error").inc()

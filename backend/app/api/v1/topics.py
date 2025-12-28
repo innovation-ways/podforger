@@ -31,7 +31,7 @@ router = APIRouter(prefix="/api/v1/podcasts", tags=["topics"])
 # Helper functions
 async def get_podcast_with_access_check(
     podcast_id: int, user: User, session: AsyncSession, required_role: str = "viewer"
-):
+) -> None:
     """
     Verify user has required access to podcast.
 
@@ -72,6 +72,7 @@ async def get_podcast_with_access_check(
 
 
 # Endpoints
+
 
 @router.post(
     "/{podcast_id}/topics",
@@ -217,9 +218,7 @@ async def get_topic(
 
     # Get topic
     result = await session.execute(
-        select(Topic)
-        .where(Topic.topic_id == topic_id)
-        .where(Topic.podcast_id == podcast_id)
+        select(Topic).where(Topic.topic_id == topic_id).where(Topic.podcast_id == podcast_id)
     )
     topic = result.scalar_one_or_none()
 
@@ -263,9 +262,7 @@ async def update_topic(
 
     # Get topic
     result = await session.execute(
-        select(Topic)
-        .where(Topic.topic_id == topic_id)
-        .where(Topic.podcast_id == podcast_id)
+        select(Topic).where(Topic.topic_id == topic_id).where(Topic.podcast_id == podcast_id)
     )
     topic = result.scalar_one_or_none()
 
@@ -321,7 +318,7 @@ async def delete_topic(
     topic_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> None:
     """Soft-delete a topic by archiving it."""
 
     # Verify podcast access
@@ -329,9 +326,7 @@ async def delete_topic(
 
     # Get topic
     result = await session.execute(
-        select(Topic)
-        .where(Topic.topic_id == topic_id)
-        .where(Topic.podcast_id == podcast_id)
+        select(Topic).where(Topic.topic_id == topic_id).where(Topic.podcast_id == podcast_id)
     )
     topic = result.scalar_one_or_none()
 

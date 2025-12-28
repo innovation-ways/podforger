@@ -297,7 +297,7 @@ async def test_track_consumption_idempotent(session, test_user):
         episode_number=1,  # Required field
         podcast_id=1,
         title="Test Episode",
-        status="completed"
+        status="completed",
     )
     session.add_all([podcast, episode])
     await session.commit()

@@ -49,8 +49,8 @@ class SegmentMix(BaseModel):
         "populate_by_name": True,
     }
 
-    @model_validator(mode='after')
-    def validate_segment_rules(self):
+    @model_validator(mode="after")
+    def validate_segment_rules(self) -> "SegmentMix":
         """Validate all 4 segment mix rules"""
         segs = self.segments
 
@@ -77,15 +77,15 @@ class SegmentMix(BaseModel):
         total_overhead = 0
         total_content = 0
 
-        for seg_type, seg_config in segs.items():
+        for _seg_type, seg_config in segs.items():
             if not seg_config.included:
                 continue
 
             if seg_config.estimatedMinutes:
-                total_overhead += seg_config.estimatedMinutes
+                total_overhead += int(seg_config.estimatedMinutes)
 
             if seg_config.targetMinutes:
-                total_content += seg_config.targetMinutes
+                total_content += int(seg_config.targetMinutes)
 
         # Get default overhead from config (assume 3 minutes if not specified)
         default_overhead = 3
@@ -115,9 +115,9 @@ class PublicationSchedule(BaseModel):
         "populate_by_name": True,
     }
 
-    @field_validator('days')
+    @field_validator("days")
     @classmethod
-    def validate_days(cls, v):
+    def validate_days(cls, v: list[int] | None) -> list[int] | None:
         """Validate each day is in ISO 8601 range (1-7)"""
         if v is not None:
             for day in v:
@@ -136,7 +136,7 @@ class PodcastCreateRequest(BaseModel):
         None,
         alias="descriptionLlm",
         max_length=5000,
-        description="Private AI generation instructions (not visible to public)"
+        description="Private AI generation instructions (not visible to public)",
     )
     language: str = Field(..., alias="language", min_length=2, max_length=10)
     coverImageData: str | None = Field(None, alias="coverImageData")
@@ -152,17 +152,17 @@ class PodcastCreateRequest(BaseModel):
         "populate_by_name": True,
     }
 
-    @field_validator('episodeFrequency')
+    @field_validator("episodeFrequency")
     @classmethod
-    def validate_frequency(cls, v):
+    def validate_frequency(cls, v: str) -> str:
         """Validate episode frequency enum"""
         valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
         if v not in valid:
             raise ValueError(f"episodeFrequency must be one of: {', '.join(valid)}")
         return v
 
-    @model_validator(mode='after')
-    def validate_schedule_for_frequency(self):
+    @model_validator(mode="after")
+    def validate_schedule_for_frequency(self) -> "PodcastCreateRequest":
         """Validate publication schedule matches frequency"""
         freq = self.episodeFrequency
         sched = self.publicationSchedule
@@ -209,25 +209,33 @@ class PodcastUpdateRequest(BaseModel):
         None,
         alias="descriptionLlm",
         max_length=5000,
-        description="Private AI generation instructions (not visible to public)"
+        description="Private AI generation instructions (not visible to public)",
     )
     language: str | None = Field(None, alias="language", min_length=2, max_length=10)
     coverImageData: str | None = Field(None, alias="coverImageData")
-    targetDurationMinutes: int | float | None = Field(None, alias="targetDurationMinutes", ge=5, le=120)
-    segmentMix: dict | None = Field(None, alias="segmentMix", description="Segment configuration (accepts both Format A and Format B)")
+    targetDurationMinutes: int | float | None = Field(
+        None, alias="targetDurationMinutes", ge=5, le=120
+    )
+    segmentMix: dict | None = Field(
+        None,
+        alias="segmentMix",
+        description="Segment configuration (accepts both Format A and Format B)",
+    )
     episodeFrequency: str | None = Field(None, alias="episodeFrequency")
     publicationSchedule: PublicationSchedule | None = Field(None, alias="publicationSchedule")
     hostCasterId: int | None = Field(None, alias="hostCasterId", ge=1)
     guestCasterIds: list[int] | None = Field(None, alias="guestCasterIds")
-    contentAreaIds: list[int] | None = Field(None, alias="contentAreaIds", min_length=1, max_length=5)
+    contentAreaIds: list[int] | None = Field(
+        None, alias="contentAreaIds", min_length=1, max_length=5
+    )
 
     model_config = {
         "populate_by_name": True,
     }
 
-    @field_validator('episodeFrequency')
+    @field_validator("episodeFrequency")
     @classmethod
-    def validate_frequency(cls, v):
+    def validate_frequency(cls, v: str | None) -> str | None:
         """Validate episode frequency enum"""
         if v is not None:
             valid = ["daily", "weekly", "weekly_custom", "monthly", "manual"]
@@ -251,7 +259,9 @@ class EpisodeStats(BaseModel):
 
     total: int = Field(0, description="Total number of completed episodes")
     published: int = Field(0, description="Number of published episodes (legacy, same as total)")
-    publicCount: int = Field(0, alias="publicCount", description="Number of public episodes (is_public=true)")
+    publicCount: int = Field(
+        0, alias="publicCount", description="Number of public episodes (is_public=true)"
+    )
     draft: int = Field(0, description="Number of draft episodes")
     generating: int = Field(0, description="Number of generating episodes")
     lastGeneratedDate: str | None = Field(None, alias="lastGeneratedDate")
@@ -270,9 +280,7 @@ class PodcastResponse(BaseModel):
     description: str | None = Field(None, alias="description")
     # F095: LLM Generation Instructions (private, not visible to public)
     descriptionLlm: str | None = Field(
-        None,
-        alias="descriptionLlm",
-        description="Private AI generation instructions (owner only)"
+        None, alias="descriptionLlm", description="Private AI generation instructions (owner only)"
     )
     language: str = Field(..., alias="language")
     coverImageUrl: str | None = Field(None, alias="coverImageUrl")

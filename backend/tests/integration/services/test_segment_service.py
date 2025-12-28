@@ -22,9 +22,9 @@ class TestF058SegmentAudioStreaming:
     @pytest.fixture
     def audio_bytes(self):
         """Create fake audio bytes (using image as placeholder)"""
-        img = Image.new('RGB', (100, 100), color='blue')
+        img = Image.new("RGB", (100, 100), color="blue")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         return buffer.getvalue()
 
     @pytest.mark.asyncio
@@ -36,7 +36,7 @@ class TestF058SegmentAudioStreaming:
         import tempfile
 
         # Create temp audio file
-        with tempfile.NamedTemporaryFile(mode='wb', delete=False, suffix='.mp3') as f:
+        with tempfile.NamedTemporaryFile(mode="wb", delete=False, suffix=".mp3") as f:
             f.write(audio_bytes)
             temp_path = f.name
 
@@ -48,7 +48,7 @@ class TestF058SegmentAudioStreaming:
                 segment_type="intro",
                 script_text="Test intro",
                 audio_file_path=temp_path,
-                audio_duration_seconds=30
+                audio_duration_seconds=30,
             )
             session.add(segment)
             await session.commit()
@@ -89,7 +89,7 @@ class TestF058SegmentAudioStreaming:
             segment_type="intro",
             script_text="Test intro",
             audio_file_path=None,
-            audio_duration_seconds=None
+            audio_duration_seconds=None,
         )
         session.add(segment)
         await session.commit()
@@ -113,7 +113,7 @@ class TestF058SegmentAudioStreaming:
             segment_type="intro",
             script_text="Test intro",
             audio_file_path="/nonexistent/audio.mp3",
-            audio_duration_seconds=30
+            audio_duration_seconds=30,
         )
         session.add(segment)
         await session.commit()

@@ -31,13 +31,13 @@ def get_valid_podcast_payload(host_caster_id: int, content_area_ids: list[int]) 
                 "intro": {"included": True, "estimatedMinutes": 1},
                 "news": {"included": True, "targetMinutes": 6},
                 "topics": {"included": True, "targetMinutes": 6},
-                "outro": {"included": True, "estimatedMinutes": 1}
-            }
+                "outro": {"included": True, "estimatedMinutes": 1},
+            },
         },
         "episodeFrequency": "manual",  # Use manual to avoid schedule requirement
         "hostCasterId": host_caster_id,
         "guestCasterIds": [],
-        "contentAreaIds": content_area_ids
+        "contentAreaIds": content_area_ids,
     }
 
 
@@ -91,14 +91,14 @@ class TestPodcastCRUDWorkflow:
         # 1. CREATE
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert create_response.status_code == 201, f"Expected 201, got {create_response.status_code}: {create_response.json()}"
+        assert create_response.status_code == 201, (
+            f"Expected 201, got {create_response.status_code}: {create_response.json()}"
+        )
         data = create_response.json()
         podcast_id = data["podcastId"]  # camelCase from wizard schema
         assert data["title"] == "Test Podcast"
@@ -106,8 +106,7 @@ class TestPodcastCRUDWorkflow:
 
         # 2. READ
         get_response = await client.get(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert get_response.status_code == 200
         get_data = get_response.json()
@@ -118,7 +117,7 @@ class TestPodcastCRUDWorkflow:
         update_response = await client.put(
             f"/api/v1/podcasts/{podcast_id}",
             json={"title": "Updated Podcast", "targetDurationMinutes": 30},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert update_response.status_code == 200
         update_data = update_response.json()
@@ -126,15 +125,13 @@ class TestPodcastCRUDWorkflow:
 
         # 4. DELETE
         delete_response = await client.delete(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert delete_response.status_code == 204
 
         # 5. VERIFY DELETED (soft delete - should exist but archived)
         verify_response = await client.get(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert verify_response.status_code == 200
         verify_data = verify_response.json()
@@ -156,19 +153,16 @@ class TestPodcastCRUDWorkflow:
         for i in range(5):
             payload = get_valid_podcast_payload(
                 host_caster_id=test_caster.caster_ref_id,
-                content_area_ids=[test_content_area.content_area_id]
+                content_area_ids=[test_content_area.content_area_id],
             )
             payload["title"] = f"Podcast {i}"
             await client.post(
-                "/api/v1/podcasts",
-                json=payload,
-                headers={"Authorization": f"Bearer {user_token}"}
+                "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
             )
 
         # List podcasts
         list_response = await client.get(
-            "/api/v1/podcasts",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert list_response.status_code == 200
         list_data = list_response.json()
@@ -188,60 +182,44 @@ class TestPodcastAuthorization:
 
     @pytest.mark.asyncio
     async def test_cannot_access_other_user_podcast(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        user_token: str,
-        other_user_podcast
+        self, client: AsyncClient, session: AsyncSession, user_token: str, other_user_podcast
     ):
         """Test that user cannot access another user's podcast."""
 
         response = await client.get(
             f"/api/v1/podcasts/{other_user_podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert response.status_code == 403
 
     @pytest.mark.asyncio
     async def test_cannot_update_other_user_podcast(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        user_token: str,
-        other_user_podcast
+        self, client: AsyncClient, session: AsyncSession, user_token: str, other_user_podcast
     ):
         """Test that user cannot update another user's podcast."""
 
         response = await client.put(
             f"/api/v1/podcasts/{other_user_podcast.podcast_id}",
             json={"title": "Hacked Title"},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert response.status_code == 403
 
     @pytest.mark.asyncio
     async def test_cannot_delete_other_user_podcast(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        user_token: str,
-        other_user_podcast
+        self, client: AsyncClient, session: AsyncSession, user_token: str, other_user_podcast
     ):
         """Test that user cannot delete another user's podcast."""
 
         response = await client.delete(
             f"/api/v1/podcasts/{other_user_podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert response.status_code == 403
 
     @pytest.mark.asyncio
     async def test_admin_can_access_all_podcasts(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        user_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, user_podcast
     ):
         """Test that admin can access any podcast via admin endpoint."""
         # Note: Regular /api/v1/podcasts/{id} enforces user ownership
@@ -249,7 +227,7 @@ class TestPodcastAuthorization:
 
         response = await client.get(
             f"/api/v1/admin/podcasts/{user_podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response.status_code == 200
 
@@ -269,14 +247,12 @@ class TestPodcastValidation:
 
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         del payload["title"]
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert response.status_code == 422
 
@@ -292,28 +268,21 @@ class TestPodcastValidation:
 
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         payload["targetDurationMinutes"] = 200  # Max is 120
 
         response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
         assert response.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_get_nonexistent_podcast_returns_404(
-        self,
-        client: AsyncClient,
-        user_token: str
-    ):
+    async def test_get_nonexistent_podcast_returns_404(self, client: AsyncClient, user_token: str):
         """Test getting non-existent podcast returns 404."""
 
         response = await client.get(
-            "/api/v1/podcasts/99999",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts/99999", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert response.status_code == 404
 
@@ -336,14 +305,14 @@ class TestPodcastCollaboration:
         # Create podcast
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert create_response.status_code == 201, f"Failed to create podcast: {create_response.json()}"
+        assert create_response.status_code == 201, (
+            f"Failed to create podcast: {create_response.json()}"
+        )
         podcast_id = create_response.json()["podcastId"]  # camelCase from wizard schema
 
         # Create second user
@@ -354,7 +323,7 @@ class TestPodcastCollaboration:
             first_name="Editor",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
 
         # Commit so API can see the data
@@ -364,18 +333,18 @@ class TestPodcastCollaboration:
         add_response = await client.post(
             f"/api/v1/podcasts/{podcast_id}/users",
             json={"user_id": editor_user.user_id, "role": "editor"},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert add_response.status_code == 201
 
         # Verify editor can access podcast
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         editor_token = jwt_manager.create_access_token(user_id=editor_user.user_id)
 
         access_response = await client.get(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {editor_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {editor_token}"}
         )
         assert access_response.status_code == 200
 
@@ -393,14 +362,14 @@ class TestPodcastCollaboration:
         # Create podcast
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert create_response.status_code == 201, f"Failed to create podcast: {create_response.json()}"
+        assert create_response.status_code == 201, (
+            f"Failed to create podcast: {create_response.json()}"
+        )
         podcast_id = create_response.json()["podcastId"]  # camelCase from wizard schema
 
         # Create and add editor
@@ -411,7 +380,7 @@ class TestPodcastCollaboration:
             first_name="Editor",
             last_name="User",
             is_active=True,
-            is_verified=True
+            is_verified=True,
         )
 
         # Commit so API can see the data
@@ -420,24 +389,24 @@ class TestPodcastCollaboration:
         await client.post(
             f"/api/v1/podcasts/{podcast_id}/users",
             json={"user_id": editor_user.user_id, "role": "editor"},
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         # Remove editor
         remove_response = await client.delete(
             f"/api/v1/podcasts/{podcast_id}/users/{editor_user.user_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert remove_response.status_code == 204
 
         # Verify editor no longer has access
         from app.auth.jwt_manager import JWTManager
+
         jwt_manager = JWTManager()
         editor_token = jwt_manager.create_access_token(user_id=editor_user.user_id)
 
         access_response = await client.get(
-            f"/api/v1/podcasts/{podcast_id}",
-            headers={"Authorization": f"Bearer {editor_token}"}
+            f"/api/v1/podcasts/{podcast_id}", headers={"Authorization": f"Bearer {editor_token}"}
         )
         assert access_response.status_code == 403
 
@@ -459,14 +428,14 @@ class TestPodcastStatistics:
         # Create podcast
         payload = get_valid_podcast_payload(
             host_caster_id=test_caster.caster_ref_id,
-            content_area_ids=[test_content_area.content_area_id]
+            content_area_ids=[test_content_area.content_area_id],
         )
         create_response = await client.post(
-            "/api/v1/podcasts",
-            json=payload,
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/podcasts", json=payload, headers={"Authorization": f"Bearer {user_token}"}
         )
-        assert create_response.status_code == 201, f"Failed to create podcast: {create_response.json()}"
+        assert create_response.status_code == 201, (
+            f"Failed to create podcast: {create_response.json()}"
+        )
         podcast_id = create_response.json()["podcastId"]  # camelCase from wizard schema
 
         # Create episodes
@@ -483,7 +452,7 @@ class TestPodcastStatistics:
                 podcast=podcast,
                 title=f"Episode {i}",
                 status="completed",
-                audio_duration_seconds=1800  # Correct field name from Episode model
+                audio_duration_seconds=1800,  # Correct field name from Episode model
             )
 
             # Commit so API can see the data
@@ -492,7 +461,7 @@ class TestPodcastStatistics:
         # Get statistics
         stats_response = await client.get(
             f"/api/v1/podcasts/{podcast_id}/stats",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
         assert stats_response.status_code == 200
         stats_data = stats_response.json()

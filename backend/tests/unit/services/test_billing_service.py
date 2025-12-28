@@ -19,7 +19,7 @@ class TestBillingServiceInit:
 
         service = BillingService()
 
-        assert hasattr(service, 'subscription_service')
+        assert hasattr(service, "subscription_service")
         assert isinstance(service.subscription_service, SubscriptionService)
 
 
@@ -30,6 +30,7 @@ class TestCreateInvoiceRecord:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -49,7 +50,7 @@ class TestCreateInvoiceRecord:
         period_end = period_start + timedelta(days=30)
 
         # Act
-        with patch('app.services.billing_service.Invoice') as MockInvoice:
+        with patch("app.services.billing_service.Invoice") as MockInvoice:
             mock_invoice = MagicMock()
             mock_invoice.invoice_id = 1
             mock_invoice.invoice_type = "subscription"
@@ -80,7 +81,7 @@ class TestCreateInvoiceRecord:
     @pytest.mark.asyncio
     async def test_create_invoice_record_a_la_carte(self, service, mock_db):
         """Verify a la carte invoice record is created successfully."""
-        with patch('app.services.billing_service.Invoice') as MockInvoice:
+        with patch("app.services.billing_service.Invoice") as MockInvoice:
             mock_invoice = MagicMock()
             mock_invoice.invoice_id = 2
             mock_invoice.invoice_type = "a_la_carte"
@@ -99,13 +100,13 @@ class TestCreateInvoiceRecord:
 
         MockInvoice.assert_called_once()
         call_kwargs = MockInvoice.call_args.kwargs
-        assert call_kwargs['invoice_type'] == "a_la_carte"
-        assert call_kwargs['subscription_id'] is None
+        assert call_kwargs["invoice_type"] == "a_la_carte"
+        assert call_kwargs["subscription_id"] is None
 
     @pytest.mark.asyncio
     async def test_create_invoice_record_defaults(self, service, mock_db):
         """Verify default values are applied."""
-        with patch('app.services.billing_service.Invoice') as MockInvoice:
+        with patch("app.services.billing_service.Invoice") as MockInvoice:
             mock_invoice = MagicMock()
             MockInvoice.return_value = mock_invoice
 
@@ -120,9 +121,9 @@ class TestCreateInvoiceRecord:
             )
 
         call_kwargs = MockInvoice.call_args.kwargs
-        assert call_kwargs['amount_tax_cents'] == 0
-        assert call_kwargs['currency'] == "USD"
-        assert call_kwargs['status'] == "open"
+        assert call_kwargs["amount_tax_cents"] == 0
+        assert call_kwargs["currency"] == "USD"
+        assert call_kwargs["status"] == "open"
 
 
 class TestGetInvoiceById:
@@ -132,6 +133,7 @@ class TestGetInvoiceById:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -168,6 +170,7 @@ class TestGetInvoiceByStripeId:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -209,6 +212,7 @@ class TestListUserInvoices:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -247,9 +251,7 @@ class TestListUserInvoices:
         mock_db.execute = AsyncMock(return_value=mock_result)
         mock_db.scalar = AsyncMock(return_value=0)
 
-        invoices, total = await service.list_user_invoices(
-            mock_db, user_id=1, status="paid"
-        )
+        invoices, total = await service.list_user_invoices(mock_db, user_id=1, status="paid")
 
         assert total == 0
         assert len(invoices) == 0
@@ -264,9 +266,7 @@ class TestListUserInvoices:
         mock_db.execute = AsyncMock(return_value=mock_result)
         mock_db.scalar = AsyncMock(return_value=100)
 
-        invoices, total = await service.list_user_invoices(
-            mock_db, user_id=1, limit=10, offset=20
-        )
+        invoices, total = await service.list_user_invoices(mock_db, user_id=1, limit=10, offset=20)
 
         # Total is full count
         assert total == 100
@@ -296,6 +296,7 @@ class TestPurchaseMinutes:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -310,11 +311,11 @@ class TestPurchaseMinutes:
     @pytest.mark.asyncio
     async def test_purchase_minutes_creates_usage_record(self, service, mock_db):
         """Verify usage record is created with correct attributes."""
-        with patch('app.services.billing_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.billing_service.UsageRecord") as MockUsageRecord:
             mock_usage_record = MagicMock()
             MockUsageRecord.return_value = mock_usage_record
 
-            with patch.object(service, 'create_invoice_record') as mock_create_invoice:
+            with patch.object(service, "create_invoice_record") as mock_create_invoice:
                 mock_invoice = MagicMock()
                 mock_create_invoice.return_value = mock_invoice
 
@@ -329,20 +330,20 @@ class TestPurchaseMinutes:
         # Verify usage record was created
         MockUsageRecord.assert_called_once()
         call_kwargs = MockUsageRecord.call_args.kwargs
-        assert call_kwargs['user_id'] == 1
-        assert call_kwargs['record_type'] == "purchase"
-        assert call_kwargs['minutes'] == 60
-        assert call_kwargs['expires_at'] is not None
+        assert call_kwargs["user_id"] == 1
+        assert call_kwargs["record_type"] == "purchase"
+        assert call_kwargs["minutes"] == 60
+        assert call_kwargs["expires_at"] is not None
         assert usage_record == mock_usage_record
 
     @pytest.mark.asyncio
     async def test_purchase_minutes_creates_invoice(self, service, mock_db):
         """Verify invoice is created for the purchase."""
-        with patch('app.services.billing_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.billing_service.UsageRecord") as MockUsageRecord:
             mock_usage_record = MagicMock()
             MockUsageRecord.return_value = mock_usage_record
 
-            with patch.object(service, 'create_invoice_record') as mock_create_invoice:
+            with patch.object(service, "create_invoice_record") as mock_create_invoice:
                 mock_invoice = MagicMock()
                 mock_create_invoice.return_value = mock_invoice
 
@@ -356,19 +357,19 @@ class TestPurchaseMinutes:
 
         mock_create_invoice.assert_called_once()
         call_kwargs = mock_create_invoice.call_args.kwargs
-        assert call_kwargs['invoice_type'] == "a_la_carte"
-        assert call_kwargs['amount_total_cents'] == 1000
-        assert call_kwargs['status'] == "paid"
+        assert call_kwargs["invoice_type"] == "a_la_carte"
+        assert call_kwargs["amount_total_cents"] == 1000
+        assert call_kwargs["status"] == "paid"
         assert invoice == mock_invoice
 
     @pytest.mark.asyncio
     async def test_purchase_minutes_expiration_is_one_year(self, service, mock_db):
         """Verify purchased minutes expire in 12 months."""
-        with patch('app.services.billing_service.UsageRecord') as MockUsageRecord:
+        with patch("app.services.billing_service.UsageRecord") as MockUsageRecord:
             mock_usage_record = MagicMock()
             MockUsageRecord.return_value = mock_usage_record
 
-            with patch.object(service, 'create_invoice_record') as mock_create_invoice:
+            with patch.object(service, "create_invoice_record") as mock_create_invoice:
                 mock_invoice = MagicMock()
                 mock_create_invoice.return_value = mock_invoice
 
@@ -383,7 +384,7 @@ class TestPurchaseMinutes:
                 after = datetime.utcnow()
 
         call_kwargs = MockUsageRecord.call_args.kwargs
-        expires_at = call_kwargs['expires_at']
+        expires_at = call_kwargs["expires_at"]
         # Expiration should be ~365 days from now
         expected_min = before + timedelta(days=364)
         expected_max = after + timedelta(days=366)
@@ -397,6 +398,7 @@ class TestCalculateRefundAmount:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -476,9 +478,7 @@ class TestCalculateRefundAmount:
         subscription.plan = None
 
         with pytest.raises(ValueError, match="plan not loaded"):
-            await service.calculate_refund_amount(
-                mock_db, user_id=1, subscription=subscription
-            )
+            await service.calculate_refund_amount(mock_db, user_id=1, subscription=subscription)
 
 
 class TestCreatePaymentMethodRecord:
@@ -488,6 +488,7 @@ class TestCreatePaymentMethodRecord:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -502,7 +503,7 @@ class TestCreatePaymentMethodRecord:
     @pytest.mark.asyncio
     async def test_create_payment_method_success(self, service, mock_db):
         """Verify payment method record is created successfully."""
-        with patch('app.services.billing_service.PaymentMethod') as MockPaymentMethod:
+        with patch("app.services.billing_service.PaymentMethod") as MockPaymentMethod:
             mock_pm = MagicMock()
             mock_pm.payment_method_id = 1
             MockPaymentMethod.return_value = mock_pm
@@ -529,7 +530,7 @@ class TestCreatePaymentMethodRecord:
     @pytest.mark.asyncio
     async def test_create_payment_method_with_defaults(self, service, mock_db):
         """Verify payment method created with minimal args uses defaults."""
-        with patch('app.services.billing_service.PaymentMethod') as MockPaymentMethod:
+        with patch("app.services.billing_service.PaymentMethod") as MockPaymentMethod:
             mock_pm = MagicMock()
             MockPaymentMethod.return_value = mock_pm
 
@@ -542,8 +543,8 @@ class TestCreatePaymentMethodRecord:
             )
 
         call_kwargs = MockPaymentMethod.call_args.kwargs
-        assert call_kwargs['is_default'] is False
-        assert call_kwargs['card_brand'] is None
+        assert call_kwargs["is_default"] is False
+        assert call_kwargs["card_brand"] is None
 
 
 class TestGetPaymentMethodById:
@@ -553,6 +554,7 @@ class TestGetPaymentMethodById:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -588,6 +590,7 @@ class TestGetPaymentMethodByStripeId:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -627,6 +630,7 @@ class TestListUserPaymentMethods:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -670,6 +674,7 @@ class TestSetDefaultPaymentMethod:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -697,7 +702,7 @@ class TestSetDefaultPaymentMethod:
         target_pm.user_id = 1
         target_pm.is_default = False
 
-        with patch.object(service, 'get_payment_method_by_id', return_value=target_pm):
+        with patch.object(service, "get_payment_method_by_id", return_value=target_pm):
             result = await service.set_default_payment_method(
                 mock_db, user_id=1, payment_method_id=2
             )
@@ -717,11 +722,9 @@ class TestSetDefaultPaymentMethod:
         mock_result.scalars.return_value = mock_scalars
         mock_db.execute = AsyncMock(return_value=mock_result)
 
-        with patch.object(service, 'get_payment_method_by_id', return_value=None):
+        with patch.object(service, "get_payment_method_by_id", return_value=None):
             with pytest.raises(ValueError, match="not found"):
-                await service.set_default_payment_method(
-                    mock_db, user_id=1, payment_method_id=999
-                )
+                await service.set_default_payment_method(mock_db, user_id=1, payment_method_id=999)
 
     @pytest.mark.asyncio
     async def test_set_default_payment_method_wrong_user(self, service, mock_db):
@@ -736,11 +739,9 @@ class TestSetDefaultPaymentMethod:
         target_pm = MagicMock()
         target_pm.user_id = 2
 
-        with patch.object(service, 'get_payment_method_by_id', return_value=target_pm):
+        with patch.object(service, "get_payment_method_by_id", return_value=target_pm):
             with pytest.raises(ValueError, match="does not belong"):
-                await service.set_default_payment_method(
-                    mock_db, user_id=1, payment_method_id=1
-                )
+                await service.set_default_payment_method(mock_db, user_id=1, payment_method_id=1)
 
 
 class TestDeletePaymentMethod:
@@ -750,6 +751,7 @@ class TestDeletePaymentMethod:
     def service(self):
         """Create BillingService instance."""
         from app.services.billing_service import BillingService
+
         return BillingService()
 
     @pytest.fixture
@@ -766,10 +768,8 @@ class TestDeletePaymentMethod:
         target_pm = MagicMock()
         target_pm.user_id = 1
 
-        with patch.object(service, 'get_payment_method_by_id', return_value=target_pm):
-            await service.delete_payment_method(
-                mock_db, payment_method_id=1, user_id=1
-            )
+        with patch.object(service, "get_payment_method_by_id", return_value=target_pm):
+            await service.delete_payment_method(mock_db, payment_method_id=1, user_id=1)
 
         mock_db.delete.assert_called_once_with(target_pm)
         mock_db.flush.assert_awaited_once()
@@ -777,11 +777,9 @@ class TestDeletePaymentMethod:
     @pytest.mark.asyncio
     async def test_delete_payment_method_not_found(self, service, mock_db):
         """Verify error raised when payment method not found."""
-        with patch.object(service, 'get_payment_method_by_id', return_value=None):
+        with patch.object(service, "get_payment_method_by_id", return_value=None):
             with pytest.raises(ValueError, match="not found"):
-                await service.delete_payment_method(
-                    mock_db, payment_method_id=999, user_id=1
-                )
+                await service.delete_payment_method(mock_db, payment_method_id=999, user_id=1)
 
     @pytest.mark.asyncio
     async def test_delete_payment_method_wrong_user(self, service, mock_db):
@@ -789,8 +787,6 @@ class TestDeletePaymentMethod:
         target_pm = MagicMock()
         target_pm.user_id = 2
 
-        with patch.object(service, 'get_payment_method_by_id', return_value=target_pm):
+        with patch.object(service, "get_payment_method_by_id", return_value=target_pm):
             with pytest.raises(ValueError, match="does not belong"):
-                await service.delete_payment_method(
-                    mock_db, payment_method_id=1, user_id=1
-                )
+                await service.delete_payment_method(mock_db, payment_method_id=1, user_id=1)

@@ -72,7 +72,7 @@ class RSSSourceCreate(BaseModel):
                 "fetch_interval_minutes": 60,
                 "is_active": True,
             }
-        }
+        },
     )
 
 
@@ -120,7 +120,7 @@ class RSSSourceUpdate(BaseModel):
                 "category": "Technology",
                 "fetch_interval_minutes": 120,
             }
-        }
+        },
     )
 
 
@@ -213,15 +213,16 @@ async def create_rss_source(
         await session.rollback()
         rss_source_operations_total.labels(operation="create", status="failure").inc()
         logger.warning("rss_source_creation_failed", error=str(e), user_id=current_user.id)
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
     except Exception as e:
         await session.rollback()
         rss_source_operations_total.labels(operation="create", status="failure").inc()
-        logger.error("rss_source_creation_error", error=str(e), user_id=current_user.id, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create RSS source"
+        logger.error(
+            "rss_source_creation_error", error=str(e), user_id=current_user.id, exc_info=True
         )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create RSS source"
+        ) from e
 
 
 @router.get(
@@ -286,17 +287,24 @@ async def update_rss_source(
         await session.rollback()
         if "not found" in str(e):
             logger.warning("rss_source_not_found", rss_id=rss_id, user_id=current_user.id)
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         else:
             logger.warning("rss_source_update_failed", rss_id=rss_id, error=str(e))
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+            ) from e
     except Exception as e:
         await session.rollback()
-        logger.error("rss_source_update_error", rss_id=rss_id, error=str(e), user_id=current_user.id, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update RSS source"
+        logger.error(
+            "rss_source_update_error",
+            rss_id=rss_id,
+            error=str(e),
+            user_id=current_user.id,
+            exc_info=True,
         )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update RSS source"
+        ) from e
 
 
 @router.delete(
@@ -325,14 +333,19 @@ async def delete_rss_source(
     except ValueError as e:
         await session.rollback()
         logger.warning("rss_source_not_found", rss_id=rss_id, user_id=current_user.id)
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
     except Exception as e:
         await session.rollback()
-        logger.error("rss_source_deletion_error", rss_id=rss_id, error=str(e), user_id=current_user.id, exc_info=True)
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to delete RSS source"
+        logger.error(
+            "rss_source_deletion_error",
+            rss_id=rss_id,
+            error=str(e),
+            user_id=current_user.id,
+            exc_info=True,
         )
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to delete RSS source"
+        ) from e
 
 
 @router.get(
@@ -397,19 +410,23 @@ async def trigger_fetch_all(
         for source in active_sources:
             try:
                 fetch_result = await service.trigger_manual_fetch(source.rss_id)
-                results.append({
-                    "rss_id": source.rss_id,
-                    "rss_name": source.rss_name,
-                    "status": "queued",
-                    "task_id": fetch_result["task_id"],
-                })
+                results.append(
+                    {
+                        "rss_id": source.rss_id,
+                        "rss_name": source.rss_name,
+                        "status": "queued",
+                        "task_id": fetch_result["task_id"],
+                    }
+                )
             except Exception as e:
-                results.append({
-                    "rss_id": source.rss_id,
-                    "rss_name": source.rss_name,
-                    "status": "failed",
-                    "error": str(e),
-                })
+                results.append(
+                    {
+                        "rss_id": source.rss_id,
+                        "rss_name": source.rss_name,
+                        "status": "failed",
+                        "error": str(e),
+                    }
+                )
 
         logger.info(
             "fetch_all_triggered_via_api",
@@ -430,8 +447,8 @@ async def trigger_fetch_all(
         logger.error("fetch_all_failed", error=str(e), user_id=current_user.id)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to trigger fetch for all sources: {str(e)}"
-        )
+            detail=f"Failed to trigger fetch for all sources: {str(e)}",
+        ) from e
 
 
 @router.post(
@@ -466,6 +483,8 @@ async def trigger_manual_fetch(
     except ValueError as e:
         logger.warning("manual_fetch_trigger_failed", rss_id=rss_id, error=str(e))
         if "not found" in str(e):
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         else:
-            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)
+            ) from e

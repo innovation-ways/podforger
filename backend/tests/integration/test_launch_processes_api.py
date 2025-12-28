@@ -156,9 +156,7 @@ class TestLaunchProcessesAPI:
         assert "taskId" in data
 
         # Verify task was queued
-        result = await session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == data["taskId"])
-        )
+        result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == data["taskId"]))
         task = result.scalar_one()
         assert task.task_type == "classify_batch"
         assert task.task_payload["podcast_id"] == sample_podcast.podcast_id
@@ -228,9 +226,7 @@ class TestLaunchProcessesAPI:
         assert "taskId" in data
 
         # Verify task was queued
-        result = await session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == data["taskId"])
-        )
+        result = await session.execute(select(TaskQueue).where(TaskQueue.task_id == data["taskId"]))
         task = result.scalar_one()
         assert task.task_type == "episode_full_generation"
         assert task.task_payload["podcast_id"] == sample_podcast.podcast_id
@@ -305,8 +301,6 @@ class TestLaunchProcessesAPI:
             if method == "GET":
                 response = await async_client.get(endpoint, headers=auth_headers)
             else:
-                response = await async_client.post(
-                    endpoint, headers=auth_headers, json=json_data
-                )
+                response = await async_client.post(endpoint, headers=auth_headers, json=json_data)
 
             assert response.status_code == 403, f"Expected 403 for {endpoint}"

@@ -9,7 +9,7 @@ import base64
 from datetime import datetime
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi import status as http_status
 from sqlalchemy import and_, select
 from sqlalchemy import func as sql_func
@@ -100,7 +100,9 @@ async def list_episodes(
     service = EpisodeService(db)
 
     # Check access
-    has_access = await service.check_podcast_access(current_user.user_id, podcast_id, required_role="viewer")
+    has_access = await service.check_podcast_access(
+        current_user.user_id, podcast_id, required_role="viewer"
+    )
     if not has_access:
         logger.warning("access_denied", user_id=current_user.user_id, podcast_id=podcast_id)
         # Audit access denied
@@ -111,7 +113,7 @@ async def list_episodes(
             resource_id=podcast_id,
             reason="User does not have viewer access to podcast",
         )
-    # episode_access_denied.labels(operation="list_episodes", reason="no_access").inc()
+        # episode_access_denied.labels(operation="list_episodes", reason="no_access").inc()
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this podcast",
@@ -120,9 +122,11 @@ async def list_episodes(
     # episode_access_granted.labels(operation="list_episodes", role="viewer").inc()
 
     # List episodes
-    if True:  # with episode_api_latency.labels(endpoint="/podcasts/{id}/episodes", method="GET").time():
+    if (
+        True
+    ):  # with episode_api_latency.labels(endpoint="/podcasts/{id}/episodes", method="GET").time():
         # Extract status value if EpisodeStatus enum, otherwise use as-is (for tests passing strings)
-        status_value = status.value if status and hasattr(status, 'value') else status
+        status_value = status.value if status and hasattr(status, "value") else status
         result = await service.list_episodes(
             podcast_id=podcast_id,
             page=page,
@@ -137,7 +141,13 @@ async def list_episodes(
         action_type="episode_list",
         resource_type="podcast",
         resource_id=podcast_id,
-        action_details={"page": page, "per_page": per_page, "status_filter": status, "is_public_filter": is_public, "result_count": len(result["items"])},
+        action_details={
+            "page": page,
+            "per_page": per_page,
+            "status_filter": status,
+            "is_public_filter": is_public,
+            "result_count": len(result["items"]),
+        },
     )
 
     return EpisodeListResponse(**result)
@@ -146,6 +156,7 @@ async def list_episodes(
 # F026: Public Library Browsing Page
 # NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
 # to prevent FastAPI from interpreting "/public" as an episode_id parameter
+
 
 @router.get(
     "/public",
@@ -156,8 +167,7 @@ async def list_episodes(
 )
 async def list_public_episodes(
     content_area: str | None = Query(
-        None,
-        description="Filter by content area slug (e.g., 'technology')"
+        None, description="Filter by content area slug (e.g., 'technology')"
     ),
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     per_page: int = Query(20, ge=1, le=50, description="Episodes per page (max 50)"),
@@ -190,7 +200,7 @@ async def list_public_episodes(
         user_id=current_user.user_id,
         page=page,
         per_page=per_page,
-        content_area=content_area
+        content_area=content_area,
     )
 
     # Step 1: Build base query with joins
@@ -198,18 +208,17 @@ async def list_public_episodes(
         select(Episode)
         .where(
             and_(
-                Episode.status == 'completed',
-                Episode.is_active == True,
-                Episode.is_public == True,
+                Episode.status == "completed",
+                Episode.is_active,
+                Episode.is_public,
             )
         )
         .join(Episode.podcast)
-        .where(Podcast.is_active == True)
+        .where(Podcast.is_active)
         .options(
             # Eager load podcast with content areas using consistent strategy
             # Using selectinload for both podcast and content_areas to avoid conflict
-            selectinload(Episode.podcast)
-            .selectinload(Podcast.content_areas)
+            selectinload(Episode.podcast).selectinload(Podcast.content_areas)
         )
     )
 
@@ -225,24 +234,18 @@ async def list_public_episodes(
             logger.warning("content_area_not_found", slug=content_area)
             raise HTTPException(
                 status_code=http_status.HTTP_404_NOT_FOUND,
-                detail=f"Content area '{content_area}' not found"
+                detail=f"Content area '{content_area}' not found",
             )
 
         # Add content area filter via junction table
-        query = query.join(
-            PodcastContentArea,
-            PodcastContentArea.podcast_id == Podcast.podcast_id
-        ).join(
-            ContentArea,
-            ContentArea.content_area_id == PodcastContentArea.content_area_id
-        ).where(
-            ContentArea.slug == content_area
+        query = (
+            query.join(PodcastContentArea, PodcastContentArea.podcast_id == Podcast.podcast_id)
+            .join(ContentArea, ContentArea.content_area_id == PodcastContentArea.content_area_id)
+            .where(ContentArea.slug == content_area)
         )
 
     # Step 3: Get total count for pagination
-    count_query = select(sql_func.count()).select_from(
-        query.distinct().subquery()
-    )
+    count_query = select(sql_func.count()).select_from(query.distinct().subquery())
     count_result = await db.execute(count_query)
     total = count_result.scalar() or 0
 
@@ -255,12 +258,10 @@ async def list_public_episodes(
     episodes = result.unique().scalars().all()
 
     # Step 5b: Fetch users for all podcasts (Podcast model has no user relationship)
-    user_ids = list(set(ep.podcast.user_id for ep in episodes))
+    user_ids = list({ep.podcast.user_id for ep in episodes})
     users_dict: dict[int, User] = {}
     if user_ids:
-        users_result = await db.execute(
-            select(User).where(User.id.in_(user_ids))
-        )
+        users_result = await db.execute(select(User).where(User.id.in_(user_ids)))
         users_dict = {u.id: u for u in users_result.scalars().all()}
 
     # Step 6: Build response items
@@ -269,17 +270,13 @@ async def list_public_episodes(
         # Convert cover image to Base64 data URL
         cover_image_url = None
         if episode.podcast.cover_image:
-            content_type = episode.podcast.cover_image_content_type or 'image/jpeg'
-            encoded = base64.b64encode(episode.podcast.cover_image).decode('utf-8')
+            content_type = episode.podcast.cover_image_content_type or "image/jpeg"
+            encoded = base64.b64encode(episode.podcast.cover_image).decode("utf-8")
             cover_image_url = f"data:{content_type};base64,{encoded}"
 
         # Build content areas list
         content_areas_list = [
-            ContentAreaItem(
-                content_area_id=ca.content_area_id,
-                name=ca.name,
-                slug=ca.slug
-            )
+            ContentAreaItem(content_area_id=ca.content_area_id, name=ca.name, slug=ca.slug)
             for ca in episode.podcast.content_areas
         ]
 
@@ -289,30 +286,30 @@ async def list_public_episodes(
             user_id=user.id if user else episode.podcast.user_id,
             first_name=user.first_name if user else "Unknown",
             last_name=user.last_name if user else "Creator",
-            full_name=f"{user.first_name} {user.last_name}" if user else "Unknown Creator"
+            full_name=f"{user.first_name} {user.last_name}" if user else "Unknown Creator",
         )
 
         # Build episode item
-        items.append(PublicEpisodeItem(
-            episode_id=episode.episode_id,
-            podcast_id=episode.podcast_id,
-            episode_number=episode.episode_number,
-            title=episode.title,
-            description=episode.description,
-            status=episode.status,
-            audio_file_path=episode.audio_file_path,
-            audio_duration_seconds=episode.audio_duration_seconds,
-            published_date=episode.published_date,
-
-            podcast=PodcastInfo(
-                podcast_id=episode.podcast.podcast_id,
-                title=episode.podcast.title,
-                cover_image_url=cover_image_url,
-                content_areas=content_areas_list
-            ),
-
-            creator=creator_info
-        ))
+        items.append(
+            PublicEpisodeItem(
+                episode_id=episode.episode_id,
+                podcast_id=episode.podcast_id,
+                episode_number=episode.episode_number,
+                title=episode.title,
+                description=episode.description,
+                status=episode.status,
+                audio_file_path=episode.audio_file_path,
+                audio_duration_seconds=episode.audio_duration_seconds,
+                published_date=episode.published_date,
+                podcast=PodcastInfo(
+                    podcast_id=episode.podcast.podcast_id,
+                    title=episode.podcast.title,
+                    cover_image_url=cover_image_url,
+                    content_areas=content_areas_list,
+                ),
+                creator=creator_info,
+            )
+        )
 
     # Step 7: Calculate pagination metadata
     pages = (total + per_page - 1) // per_page if total > 0 else 0  # Ceiling division
@@ -325,7 +322,7 @@ async def list_public_episodes(
         page=page,
         per_page=per_page,
         pages=pages,
-        items_count=len(items)
+        items_count=len(items),
     )
 
     return PublicEpisodeListResponse(
@@ -335,13 +332,14 @@ async def list_public_episodes(
         per_page=per_page,
         pages=pages,
         has_next=has_next,
-        has_prev=has_prev
+        has_prev=has_prev,
     )
 
 
 # F056: Recent Episodes Module endpoints
 # NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
 # to prevent FastAPI from interpreting "/recent" as an episode_id parameter
+
 
 @router.get(
     "/recent",
@@ -371,6 +369,7 @@ async def get_recent_episodes(
 # View tracking static routes - MUST be before /{episode_id} routes
 # NOTE: FastAPI matches routes in declaration order, NOT by specificity
 
+
 @router.get(
     "/continue-watching",
     summary="Get episodes to continue watching",
@@ -380,7 +379,7 @@ async def get_continue_watching(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     limit: int = Query(10, ge=1, le=50),
-):
+) -> dict:
     """
     Get episodes the user has started but not completed.
 
@@ -409,7 +408,7 @@ async def get_view_history(
     current_user: User = Depends(get_current_user),
     page: int = Query(1, ge=1),
     per_page: int = Query(20, ge=1, le=100, alias="perPage"),
-):
+) -> dict:
     """
     Get user's episode view history.
 
@@ -438,6 +437,7 @@ async def get_view_history(
 # NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
 # to prevent FastAPI from interpreting "/adjacent" path as an episode_id parameter
 
+
 @router.get(
     "/{episode_id}/adjacent",
     response_model=AdjacentEpisodesResponse,
@@ -458,7 +458,9 @@ async def get_adjacent_episodes(
 
     Requires user to have access to the episode's podcast (owner or public episode).
     """
-    logger.info("get_adjacent_episodes_request", episode_id=episode_id, user_id=current_user.user_id)
+    logger.info(
+        "get_adjacent_episodes_request", episode_id=episode_id, user_id=current_user.user_id
+    )
 
     service = EpisodeService(db)
 
@@ -467,10 +469,7 @@ async def get_adjacent_episodes(
         current_episode = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access (owner OR public episode)
     is_public = current_episode.get("is_public", False)
@@ -500,7 +499,7 @@ async def get_adjacent_episodes(
                 Episode.podcast_id == podcast_id,
                 Episode.episode_number < current_episode_number,
                 Episode.status == "completed",
-                Episode.is_active == True,
+                Episode.is_active,
             )
         )
         .order_by(Episode.episode_number.desc())
@@ -517,7 +516,7 @@ async def get_adjacent_episodes(
                 Episode.podcast_id == podcast_id,
                 Episode.episode_number > current_episode_number,
                 Episode.status == "completed",
-                Episode.is_active == True,
+                Episode.is_active,
             )
         )
         .order_by(Episode.episode_number.asc())
@@ -560,6 +559,7 @@ async def get_adjacent_episodes(
 # Episode Detail Redesign: Casters endpoint for segment display
 # NOTE: This endpoint MUST be defined BEFORE the /{episode_id} route
 
+
 @router.get(
     "/{episode_id}/casters",
     summary="Get episode casters",
@@ -569,7 +569,7 @@ async def get_episode_casters(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Get all casters participating in episode segments with full details.
 
@@ -593,10 +593,7 @@ async def get_episode_casters(
         episode_data = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access (owner OR public episode)
     is_public = episode_data.get("is_public", False)
@@ -616,9 +613,8 @@ async def get_episode_casters(
         )
 
     # Get all unique caster IDs from episode segments
-    segments_query = (
-        select(EpisodeSegment.participating_casters)
-        .where(EpisodeSegment.episode_id == episode_id)
+    segments_query = select(EpisodeSegment.participating_casters).where(
+        EpisodeSegment.episode_id == episode_id
     )
     segments_result = await db.execute(segments_query)
     all_caster_ids = set()
@@ -697,7 +693,7 @@ async def get_episode_detail(
         episode_data = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # F025: Check access (owner OR public)
     is_public = episode_data.get("is_public", False)
@@ -711,7 +707,7 @@ async def get_episode_detail(
             user_id=current_user.user_id,
             episode_id=episode_id,
             is_public=is_public,
-            has_podcast_access=has_podcast_access
+            has_podcast_access=has_podcast_access,
         )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
@@ -772,8 +768,7 @@ async def trigger_episode_generation(
     from app.models.podcast import Podcast
 
     stmt = select(Podcast).where(
-        Podcast.podcast_id == request.podcast_id,
-        Podcast.status != 'deleted'
+        Podcast.podcast_id == request.podcast_id, Podcast.status != "deleted"
     )
     result_podcast = await db.execute(stmt)
     podcast = result_podcast.scalar_one_or_none()
@@ -781,7 +776,7 @@ async def trigger_episode_generation(
     if not podcast:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {request.podcast_id} not found"
+            detail=f"Podcast {request.podcast_id} not found",
         )
 
     # Check if podcast is read-only (F048: downgraded user)
@@ -789,7 +784,7 @@ async def trigger_episode_generation(
         logger.warning(
             "episode_generation_blocked_readonly",
             podcast_id=request.podcast_id,
-            user_id=current_user.user_id
+            user_id=current_user.user_id,
         )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
@@ -797,24 +792,22 @@ async def trigger_episode_generation(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to generate episodes.",
                 "podcast_id": request.podcast_id,
-                "upgradeRequired": True
-            }
+                "upgradeRequired": True,
+            },
         )
 
     # Check episode generation quota using calculated duration from segment_mix
     # This ensures quota check uses actual configured duration, not stale target_duration_minutes
     requested_duration = podcast.get_calculated_duration_minutes()
     await check_episode_quota(
-        user_id=current_user.user_id,
-        requested_duration_minutes=requested_duration,
-        db=db
+        user_id=current_user.user_id, requested_duration_minutes=requested_duration, db=db
     )
 
     logger.info(
         "episode_quota_check_passed",
         user_id=current_user.user_id,
         podcast_id=request.podcast_id,
-        requested_duration=requested_duration
+        requested_duration=requested_duration,
     )
 
     # Trigger generation (with duplicate prevention check)
@@ -834,17 +827,15 @@ async def trigger_episode_generation(
                 "error": "EPISODE_GENERATION_IN_PROGRESS",
                 "message": str(e),
                 "podcast_id": request.podcast_id,
-            }
-        )
+            },
+        ) from e
 
     # Queue async task for actual episode generation using database task queue
     from app.services.task_queue_service import TaskQueueService
 
     task_queue_service = TaskQueueService(db)
     task_id = await task_queue_service.enqueue(
-        task_type="episode_generation",
-        payload={"episode_id": result["episode_id"]},
-        priority=5
+        task_type="episode_generation", payload={"episode_id": result["episode_id"]}, priority=5
     )
 
     logger.info(
@@ -895,7 +886,7 @@ async def get_episode_status(
         status_data = await service.get_episode_status_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Get episode to check podcast access
     episode_detail = await service.get_episode_detail(episode_id)
@@ -941,7 +932,7 @@ async def retry_episode(
         episode_detail = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access (editor required)
     has_access = await service.check_podcast_access(
@@ -959,7 +950,7 @@ async def retry_episode(
         result = await service.retry_episode(episode_id)
     except ValueError as e:
         logger.warning("retry_failed", episode_id=episode_id, error=str(e))
-        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return EpisodeRetryResponse(**result)
 
@@ -998,7 +989,7 @@ async def delete_episode(
             resource_type="episode",
             resource_id=episode_id,
         )
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access (editor required)
     has_access = await service.check_podcast_access(
@@ -1063,7 +1054,7 @@ async def get_episode_audio_url(
         episode_detail = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access
     has_access = await service.check_podcast_access(
@@ -1098,7 +1089,7 @@ async def get_episode_audio_url(
         raise HTTPException(
             status_code=http_status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to generate download URL",
-        )
+        ) from e
 
     return {
         "episode_id": episode_id,
@@ -1133,7 +1124,7 @@ async def get_episode_statistics(
         episode_detail = await service.get_episode_detail(episode_id)
     except ValueError as e:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     # Check access
     has_access = await service.check_podcast_access(
@@ -1151,7 +1142,7 @@ async def get_episode_statistics(
         stats = await service.calculate_episode_statistics(episode_id)
     except ValueError as e:
         logger.warning("statistics_calculation_failed", episode_id=episode_id, error=str(e))
-        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail=str(e)) from e
 
     return EpisodeStatisticsResponse(**stats)
 
@@ -1167,8 +1158,12 @@ async def get_all_episodes(
     per_page: int = Query(20, ge=1, le=100, description="Results per page"),
     podcast_id: int | None = Query(None, description="Filter by podcast ID"),
     status: str | None = Query(None, description="Filter by episode status"),
-    date_from: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter from date (YYYY-MM-DD)"),
-    date_to: str | None = Query(None, regex=r'^\d{4}-\d{2}-\d{2}$', description="Filter to date (YYYY-MM-DD)"),
+    date_from: str | None = Query(
+        None, regex=r"^\d{4}-\d{2}-\d{2}$", description="Filter from date (YYYY-MM-DD)"
+    ),
+    date_to: str | None = Query(
+        None, regex=r"^\d{4}-\d{2}-\d{2}$", description="Filter to date (YYYY-MM-DD)"
+    ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> EpisodeFilteredListResponse:
@@ -1203,12 +1198,13 @@ async def get_all_episodes(
         )
     except ValueError as e:
         logger.warning("invalid_filter_parameters", error=str(e))
-        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e))
+        raise HTTPException(status_code=http_status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return EpisodeFilteredListResponse(**result)
 
 
 # NEW: Audio Streaming Endpoints
+
 
 @router.get(
     "/{episode_id}/audio",
@@ -1220,7 +1216,7 @@ async def stream_episode_audio(
     request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Response:
     """
     Stream episode audio file.
 
@@ -1232,14 +1228,12 @@ async def stream_episode_audio(
     service = EpisodeService(db)
 
     # Check access (respecting is_public flag)
-    has_access = await service.check_episode_access(
-        current_user.user_id, episode_id
-    )
+    has_access = await service.check_episode_access(current_user.user_id, episode_id)
     if not has_access:
         logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You do not have access to this episode"
+            detail="You do not have access to this episode",
         )
 
     # Get episode raw audio file path from database (not the transformed URL)
@@ -1254,22 +1248,24 @@ async def stream_episode_audio(
     if audio_file_path is None:
         logger.warning("episode_not_found", episode_id=episode_id)
         raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=f"Episode {episode_id} not found"
+            status_code=http_status.HTTP_404_NOT_FOUND, detail=f"Episode {episode_id} not found"
         )
 
     # Check audio file exists
     if not audio_file_path:
         logger.warning("no_audio_file", episode_id=episode_id)
         raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Episode audio file not available"
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="Episode audio file not available"
         )
 
     # Stream audio file using raw file:// URI from database with range request support
     from app.services.audio_streaming_service import AudioStreamingService
 
-    audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
+    audio_service = AudioStreamingService(
+        base_path=settings.LOCAL_STORAGE_PATH
+        if hasattr(settings, "LOCAL_STORAGE_PATH")
+        else "/output"
+    )
 
     return await audio_service.stream_audio_file(audio_file_path, request=request)
 
@@ -1285,14 +1281,19 @@ async def stream_segment_audio(
     request: Request,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> Response:
     """
     Stream segment audio file.
 
     Supports range requests for seeking.
     Requires user to have access to the episode's podcast.
     """
-    logger.info("stream_segment_audio_request", episode_id=episode_id, segment_id=segment_id, user_id=current_user.user_id)
+    logger.info(
+        "stream_segment_audio_request",
+        episode_id=episode_id,
+        segment_id=segment_id,
+        user_id=current_user.user_id,
+    )
 
     from app.models.episode import EpisodeSegment
     from app.services.audio_streaming_service import AudioStreamingService
@@ -1305,40 +1306,41 @@ async def stream_segment_audio(
         logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You do not have access to this episode"
+            detail="You do not have access to this episode",
         )
 
     # Get segment
     from sqlalchemy import select
+
     result = await db.execute(
         select(EpisodeSegment).where(
-            EpisodeSegment.segment_id == segment_id,
-            EpisodeSegment.episode_id == episode_id
+            EpisodeSegment.segment_id == segment_id, EpisodeSegment.episode_id == episode_id
         )
     )
     segment = result.scalar_one_or_none()
 
     if not segment:
         logger.warning("segment_not_found", segment_id=segment_id, episode_id=episode_id)
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Segment not found"
-        )
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Segment not found")
 
     if not segment.audio_file_path:
         logger.warning("no_segment_audio", segment_id=segment_id)
         raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Segment audio file not available"
+            status_code=http_status.HTTP_404_NOT_FOUND, detail="Segment audio file not available"
         )
 
     # Stream segment audio with range request support
-    audio_service = AudioStreamingService(base_path=settings.LOCAL_STORAGE_PATH if hasattr(settings, 'LOCAL_STORAGE_PATH') else "/output")
+    audio_service = AudioStreamingService(
+        base_path=settings.LOCAL_STORAGE_PATH
+        if hasattr(settings, "LOCAL_STORAGE_PATH")
+        else "/output"
+    )
 
     return await audio_service.stream_audio_file(segment.audio_file_path, request=request)
 
 
 # F025: Public/Private Episode Publishing Control
+
 
 @router.post(
     "/{episode_id}/publish",
@@ -1377,12 +1379,7 @@ async def publish_episode(
     # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (
         select(Episode)
-        .where(
-            and_(
-                Episode.episode_id == episode_id,
-                Episode.is_active == True
-            )
-        )
+        .where(and_(Episode.episode_id == episode_id, Episode.is_active))
         .options(selectinload(Episode.podcast))
     )
     result = await db.execute(stmt)
@@ -1390,10 +1387,7 @@ async def publish_episode(
 
     if not episode:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Episode not found"
-        )
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Episode not found")
 
     # Step 2: Check ownership
     if episode.podcast.user_id != current_user.user_id:
@@ -1401,17 +1395,16 @@ async def publish_episode(
             "publish_access_denied_not_owner",
             episode_id=episode_id,
             user_id=current_user.user_id,
-            owner_id=episode.podcast.user_id
+            owner_id=episode.podcast.user_id,
         )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to publish this episode"
+            detail="You do not have permission to publish this episode",
         )
 
     # Step 3: Check tier access
     has_access = await tier_service.check_feature_access(
-        user_id=current_user.user_id,
-        feature="can_publish_publicly"
+        user_id=current_user.user_id, feature="can_publish_publicly"
     )
 
     if not has_access:
@@ -1420,7 +1413,7 @@ async def publish_episode(
             "publish_denied_tier_restriction",
             episode_id=episode_id,
             user_id=current_user.user_id,
-            tier=user_tier
+            tier=user_tier,
         )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
@@ -1429,24 +1422,20 @@ async def publish_episode(
                 "error_code": "TIER_RESTRICTION",
                 "current_tier": user_tier,
                 "required_tier": "pro",
-                "upgrade_url": "/pricing"
-            }
+                "upgrade_url": "/pricing",
+            },
         )
 
     # Step 4: Check episode status
     if episode.status != "completed":
-        logger.warning(
-            "publish_invalid_status",
-            episode_id=episode_id,
-            status=episode.status
-        )
+        logger.warning("publish_invalid_status", episode_id=episode_id, status=episode.status)
         raise HTTPException(
             status_code=http_status.HTTP_400_BAD_REQUEST,
             detail={
                 "detail": f"Only completed episodes can be published. Current status: {episode.status}",
                 "error_code": "INVALID_STATUS",
-                "current_status": episode.status
-            }
+                "current_status": episode.status,
+            },
         )
 
     # Step 5: Idempotency check
@@ -1456,7 +1445,7 @@ async def publish_episode(
             episode_id=episode.episode_id,
             is_public=True,
             published_at=episode.published_at,
-            message="Episode is already published"
+            message="Episode is already published",
         )
 
     # Step 6: Update episode
@@ -1469,7 +1458,7 @@ async def publish_episode(
         "episode_published",
         episode_id=episode_id,
         user_id=current_user.user_id,
-        podcast_id=episode.podcast_id
+        podcast_id=episode.podcast_id,
     )
 
     # Step 7: Audit log
@@ -1483,8 +1472,8 @@ async def publish_episode(
             "podcast_id": episode.podcast_id,
             "episode_title": episode.title,
             "tier": user_tier,
-            "admin_action": False
-        }
+            "admin_action": False,
+        },
     )
 
     # Step 8: Return response
@@ -1492,7 +1481,7 @@ async def publish_episode(
         episode_id=episode.episode_id,
         is_public=True,
         published_at=episode.published_at,
-        message="Episode published successfully"
+        message="Episode published successfully",
     )
 
 
@@ -1529,12 +1518,7 @@ async def unpublish_episode(
     # Step 1: Fetch episode with podcast relationship (eagerly loaded)
     stmt = (
         select(Episode)
-        .where(
-            and_(
-                Episode.episode_id == episode_id,
-                Episode.is_active == True
-            )
-        )
+        .where(and_(Episode.episode_id == episode_id, Episode.is_active))
         .options(selectinload(Episode.podcast))
     )
     result = await db.execute(stmt)
@@ -1542,15 +1526,12 @@ async def unpublish_episode(
 
     if not episode:
         logger.warning("episode_not_found", episode_id=episode_id)
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND,
-            detail="Episode not found"
-        )
+        raise HTTPException(status_code=http_status.HTTP_404_NOT_FOUND, detail="Episode not found")
 
     # Step 2: Check ownership or admin
     # Store podcast_user_id before refresh to avoid MissingGreenlet error
     podcast_user_id = episode.podcast.user_id
-    is_owner = (podcast_user_id == current_user.user_id)
+    is_owner = podcast_user_id == current_user.user_id
     is_admin = current_user.is_superuser
 
     if not (is_owner or is_admin):
@@ -1559,11 +1540,11 @@ async def unpublish_episode(
             episode_id=episode_id,
             user_id=current_user.user_id,
             owner_id=podcast_user_id,
-            is_admin=is_admin
+            is_admin=is_admin,
         )
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="You do not have permission to unpublish this episode"
+            detail="You do not have permission to unpublish this episode",
         )
 
     # Step 3: Idempotency check
@@ -1573,7 +1554,7 @@ async def unpublish_episode(
             episode_id=episode.episode_id,
             is_public=False,
             published_at=None,
-            message="Episode is already private"
+            message="Episode is already private",
         )
 
     # Step 4: Update episode
@@ -1587,7 +1568,7 @@ async def unpublish_episode(
         episode_id=episode_id,
         user_id=current_user.user_id,
         podcast_id=episode.podcast_id,
-        admin_action=is_admin
+        admin_action=is_admin,
     )
 
     # Step 5: Audit log
@@ -1600,8 +1581,8 @@ async def unpublish_episode(
             "podcast_id": episode.podcast_id,
             "episode_title": episode.title,
             "admin_action": is_admin,
-            "original_owner_id": podcast_user_id
-        }
+            "original_owner_id": podcast_user_id,
+        },
     )
 
     # Step 6: Return response
@@ -1609,11 +1590,12 @@ async def unpublish_episode(
         episode_id=episode.episode_id,
         is_public=False,
         published_at=None,
-        message="Episode unpublished successfully"
+        message="Episode unpublished successfully",
     )
 
 
 # F083: Public Library Subscriptions - Episode View/Play Tracking
+
 
 @router.post(
     "/{episode_id}/view",
@@ -1630,7 +1612,7 @@ async def record_episode_view(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Record an episode view.
 
@@ -1653,10 +1635,10 @@ async def record_episode_view(
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail=str(e),
-        )
+        ) from e
 
     # Return 201 for new views, 200 for existing
-    status_code = 201 if view.view_count == 1 else 200
+    _status_code = 201 if view.view_count == 1 else 200
 
     return {
         "viewId": view.view_id,
@@ -1682,7 +1664,7 @@ async def record_episode_play(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Record an episode play.
 
@@ -1704,7 +1686,7 @@ async def record_episode_play(
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
             detail=str(e),
-        )
+        ) from e
 
     return {
         "viewId": view.view_id,
@@ -1728,7 +1710,7 @@ async def update_playback_position(
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     position_seconds: int = Query(..., alias="positionSeconds", ge=0),
-):
+) -> dict:
     """
     Update playback position for an episode.
 
@@ -1772,7 +1754,7 @@ async def mark_episode_completed(
     episode_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Mark an episode as completed.
 

@@ -28,9 +28,7 @@ class TestPublicPodcastDiscovery:
         public = []
         for i in range(3):
             podcast = await factory.create_podcast(
-                session,
-                title=f"Public Podcast {i+1}",
-                is_public=True
+                session, title=f"Public Podcast {i + 1}", is_public=True
             )
             public.append(podcast)
 
@@ -38,9 +36,7 @@ class TestPublicPodcastDiscovery:
         private = []
         for i in range(2):
             podcast = await factory.create_podcast(
-                session,
-                title=f"Private Podcast {i+1}",
-                is_public=False
+                session, title=f"Private Podcast {i + 1}", is_public=False
             )
             private.append(podcast)
 
@@ -72,9 +68,7 @@ class TestPublicPodcastDiscovery:
 
         factory = TestDataFactory()
         public_podcast = await factory.create_podcast(
-            session,
-            title="Test Public Podcast",
-            is_public=True
+            session, title="Test Public Podcast", is_public=True
         )
 
         service = PublicPodcastService(session)
@@ -107,9 +101,7 @@ class TestPublicPodcastDiscovery:
 
         factory = TestDataFactory()
         private_podcast = await factory.create_podcast(
-            session,
-            title="Private Podcast",
-            is_public=False
+            session, title="Private Podcast", is_public=False
         )
 
         service = PublicPodcastService(session)
@@ -132,9 +124,9 @@ class TestPublicPodcastSearch:
         for i in range(2):
             podcast = await factory.create_podcast(
                 session,
-                title=f"Tech News Daily {i+1}",
+                title=f"Tech News Daily {i + 1}",
                 description="Daily technology news and updates",
-                is_public=True
+                is_public=True,
             )
             tech_podcasts.append(podcast)
 
@@ -143,7 +135,7 @@ class TestPublicPodcastSearch:
             session,
             title="Innovation Weekly",
             description="All about Tech News and innovation",
-            is_public=True
+            is_public=True,
         )
         tech_podcasts.append(podcast)
 
@@ -156,11 +148,7 @@ class TestPublicPodcastSearch:
 
         service = PublicPodcastService(session)
 
-        result = await service.search_public_podcasts(
-            search_query="Tech News",
-            limit=10,
-            offset=0
-        )
+        result = await service.search_public_podcasts(search_query="Tech News", limit=10, offset=0)
 
         assert result is not None
         assert "podcasts" in result
@@ -180,11 +168,7 @@ class TestPublicPodcastSearch:
 
         service = PublicPodcastService(session)
 
-        result = await service.search_public_podcasts(
-            language="en",
-            limit=10,
-            offset=0
-        )
+        result = await service.search_public_podcasts(language="en", limit=10, offset=0)
 
         assert result is not None
         assert "podcasts" in result
@@ -200,11 +184,7 @@ class TestPublicPodcastSearch:
 
         service = PublicPodcastService(session)
 
-        result = await service.search_public_podcasts(
-            topic="technology",
-            limit=10,
-            offset=0
-        )
+        result = await service.search_public_podcasts(topic="technology", limit=10, offset=0)
 
         assert result is not None
         assert "podcasts" in result
@@ -226,16 +206,16 @@ class TestPublicPodcastPagination:
         podcasts = []
         for i in range(5):
             podcast = await factory.create_podcast(
-                session,
-                title=f"Pagination Test Podcast {i+1}",
-                is_public=True
+                session, title=f"Pagination Test Podcast {i + 1}", is_public=True
             )
             podcasts.append(podcast)
 
         return podcasts
 
     @pytest.mark.asyncio
-    async def test_pagination_with_limit_and_offset(self, session: AsyncSession, pagination_test_podcasts):
+    async def test_pagination_with_limit_and_offset(
+        self, session: AsyncSession, pagination_test_podcasts
+    ):
         """Test pagination works correctly with limit and offset."""
         from app.services.public_podcast_service import PublicPodcastService
 
@@ -264,10 +244,7 @@ class TestPublicPodcastPagination:
         service = PublicPodcastService(session)
 
         result = await service.get_public_podcasts(
-            limit=10,
-            offset=0,
-            order_by="created_at",
-            order_direction="desc"
+            limit=10, offset=0, order_by="created_at", order_direction="desc"
         )
 
         assert result is not None
@@ -320,9 +297,7 @@ class TestPublicPodcastEpisodeCountRegression:
     """
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_counts_only_public_episodes(
-        self, session: AsyncSession
-    ):
+    async def test_get_public_podcasts_counts_only_public_episodes(self, session: AsyncSession):
         """Test that episode count only includes public episodes (is_public=True).
 
         Regression test: Previously, get_public_podcasts counted all completed
@@ -361,8 +336,7 @@ class TestPublicPodcastEpisodeCountRegression:
 
         # Find our test podcast
         test_podcast = next(
-            (p for p in result["podcasts"] if p["title"] == "Innovation Ways Podcast"),
-            None
+            (p for p in result["podcasts"] if p["title"] == "Innovation Ways Podcast"), None
         )
 
         assert test_podcast is not None

@@ -75,10 +75,10 @@ class TestRegisterSendsVerificationEmail:
         import inspect
 
         # Check BrevoEmailService has send_verification_email method
-        assert hasattr(BrevoEmailService, 'send_verification_email')
+        assert hasattr(BrevoEmailService, "send_verification_email")
 
         # Verify it's an async method
-        method = getattr(BrevoEmailService, 'send_verification_email')
+        method = getattr(BrevoEmailService, "send_verification_email")
         assert inspect.iscoroutinefunction(method)
 
         # Verify the register function imports and uses BrevoEmailService
@@ -93,9 +93,9 @@ class TestRegisterSendsVerificationEmail:
         has_brevo_import = False
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
-                if node.module and 'brevo_email_service' in node.module:
+                if node.module and "brevo_email_service" in node.module:
                     for alias in node.names:
-                        if alias.name == 'BrevoEmailService':
+                        if alias.name == "BrevoEmailService":
                             has_brevo_import = True
                             break
 
@@ -157,6 +157,7 @@ class TestRegisterSendsVerificationEmail:
 
             # Introspect the method signature
             import inspect
+
             sig = inspect.signature(BrevoEmailService.send_verification_email)
             params = list(sig.parameters.keys())
 

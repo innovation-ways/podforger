@@ -32,8 +32,7 @@ class TestGetUserPreferences:
         returns camelCase fields (emailWeeklyDigest).
         """
         response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -60,8 +59,7 @@ class TestGetUserPreferences:
     ):
         """Test that preferences have correct default values."""
         response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -91,7 +89,7 @@ class TestUpdateUserPreferences:
             json={
                 "email_weekly_digest": True,
                 "email_marketing": True,
-            }
+            },
         )
 
         assert response.status_code == 200
@@ -112,7 +110,7 @@ class TestUpdateUserPreferences:
             json={
                 "emailWeeklyDigest": False,
                 "emailMarketing": False,
-            }
+            },
         )
 
         assert response.status_code == 200
@@ -129,8 +127,7 @@ class TestUpdateUserPreferences:
         """Test updating email_on_episode_complete preference."""
         # First get current value
         get_response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         original_value = get_response.json()["emailOnEpisodeComplete"]
 
@@ -139,7 +136,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_on_episode_complete": new_value}
+            json={"email_on_episode_complete": new_value},
         )
 
         assert response.status_code == 200
@@ -148,8 +145,7 @@ class TestUpdateUserPreferences:
 
         # Verify persistence by fetching again
         verify_response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert verify_response.json()["emailOnEpisodeComplete"] is new_value
 
@@ -157,7 +153,7 @@ class TestUpdateUserPreferences:
         await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_on_episode_complete": original_value}
+            json={"email_on_episode_complete": original_value},
         )
 
     @pytest.mark.asyncio
@@ -168,7 +164,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_on_episode_error": False}
+            json={"email_on_episode_error": False},
         )
 
         assert response.status_code == 200
@@ -183,7 +179,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_on_podcast_invite": False}
+            json={"email_on_podcast_invite": False},
         )
 
         assert response.status_code == 200
@@ -198,7 +194,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"theme": "light"}
+            json={"theme": "light"},
         )
 
         assert response.status_code == 200
@@ -213,7 +209,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"theme": "dark"}
+            json={"theme": "dark"},
         )
 
         assert response.status_code == 200
@@ -228,7 +224,7 @@ class TestUpdateUserPreferences:
         response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"theme": "system"}
+            json={"theme": "system"},
         )
 
         assert response.status_code == 200
@@ -248,7 +244,7 @@ class TestUpdateUserPreferences:
                 "email_on_episode_complete": False,
                 "email_weekly_digest": True,
                 "email_marketing": True,
-            }
+            },
         )
 
         assert response.status_code == 200
@@ -262,10 +258,7 @@ class TestUpdateUserPreferences:
     @pytest.mark.asyncio
     async def test_update_requires_authentication(self, client: AsyncClient):
         """Test that preference update requires authentication."""
-        response = await client.patch(
-            "/api/v1/users/me/preferences",
-            json={"theme": "dark"}
-        )
+        response = await client.patch("/api/v1/users/me/preferences", json={"theme": "dark"})
         assert response.status_code in [401, 403]
 
 
@@ -286,15 +279,14 @@ class TestPreferencesPersistence:
         update_response = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_weekly_digest": True}
+            json={"email_weekly_digest": True},
         )
         assert update_response.status_code == 200
         assert update_response.json()["emailWeeklyDigest"] is True
 
         # Fetch preferences again to verify persistence
         get_response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert get_response.status_code == 200
         assert get_response.json()["emailWeeklyDigest"] is True
@@ -303,15 +295,14 @@ class TestPreferencesPersistence:
         update_response2 = await client.patch(
             "/api/v1/users/me/preferences",
             headers={"Authorization": f"Bearer {user_token}"},
-            json={"email_weekly_digest": False}
+            json={"email_weekly_digest": False},
         )
         assert update_response2.status_code == 200
         assert update_response2.json()["emailWeeklyDigest"] is False
 
         # Verify again
         get_response2 = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         assert get_response2.status_code == 200
         assert get_response2.json()["emailWeeklyDigest"] is False
@@ -331,13 +322,12 @@ class TestPreferencesPersistence:
                 "email_on_podcast_invite": True,
                 "email_weekly_digest": True,
                 "email_marketing": True,
-            }
+            },
         )
 
         # Verify
         response = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         data = response.json()
 
@@ -357,13 +347,12 @@ class TestPreferencesPersistence:
                 "email_on_podcast_invite": False,
                 "email_weekly_digest": False,
                 "email_marketing": False,
-            }
+            },
         )
 
         # Verify
         response2 = await client.get(
-            "/api/v1/users/me/preferences",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
         )
         data2 = response2.json()
 
@@ -385,12 +374,11 @@ class TestPreferencesPersistence:
             await client.patch(
                 "/api/v1/users/me/preferences",
                 headers={"Authorization": f"Bearer {user_token}"},
-                json={"theme": theme}
+                json={"theme": theme},
             )
 
             # Verify persistence
             response = await client.get(
-                "/api/v1/users/me/preferences",
-                headers={"Authorization": f"Bearer {user_token}"}
+                "/api/v1/users/me/preferences", headers={"Authorization": f"Bearer {user_token}"}
             )
             assert response.json()["theme"] == theme

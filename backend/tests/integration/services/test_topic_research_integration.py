@@ -115,13 +115,14 @@ class TestTopicResearchIntegration:
         self, db_session, sample_topic, mock_tavily_client, mock_content_extractor
     ):
         """Test full pipeline creates job and results in database."""
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="This is a generated summary.",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="This is a generated summary.",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -147,9 +148,7 @@ class TestTopicResearchIntegration:
 
             # Verify results were created
             result = await db_session.execute(
-                select(TopicSearchResult).where(
-                    TopicSearchResult.topic_id == sample_topic.topic_id
-                )
+                select(TopicSearchResult).where(TopicSearchResult.topic_id == sample_topic.topic_id)
             )
             results = list(result.scalars().all())
             assert len(results) == 2
@@ -170,22 +169,21 @@ class TestTopicResearchIntegration:
         async def tracking_commit():
             # Get the job and record its status
             result = await db_session.execute(
-                select(TopicResearchJob).where(
-                    TopicResearchJob.topic_id == sample_topic.topic_id
-                )
+                select(TopicResearchJob).where(TopicResearchJob.topic_id == sample_topic.topic_id)
             )
             job = result.scalar_one_or_none()
             if job:
                 statuses_seen.append(job.status)
             await original_commit()
 
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -212,13 +210,14 @@ class TestTopicResearchIntegration:
         self, db_session, sample_topic, mock_tavily_client, mock_content_extractor
     ):
         """Test results are properly linked to topic."""
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -239,9 +238,7 @@ class TestTopicResearchIntegration:
 
             # Verify all results have correct topic_id
             result = await db_session.execute(
-                select(TopicSearchResult).where(
-                    TopicSearchResult.topic_id == sample_topic.topic_id
-                )
+                select(TopicSearchResult).where(TopicSearchResult.topic_id == sample_topic.topic_id)
             )
             results = list(result.scalars().all())
 
@@ -253,13 +250,14 @@ class TestTopicResearchIntegration:
         self, db_session, sample_topic, mock_tavily_client, mock_content_extractor
     ):
         """Test duplicate research prevented without force_refresh."""
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -286,9 +284,7 @@ class TestTopicResearchIntegration:
 
             # Verify only 2 results (from first research)
             result = await db_session.execute(
-                select(TopicSearchResult).where(
-                    TopicSearchResult.topic_id == sample_topic.topic_id
-                )
+                select(TopicSearchResult).where(TopicSearchResult.topic_id == sample_topic.topic_id)
             )
             results = list(result.scalars().all())
             assert len(results) == 2
@@ -298,13 +294,14 @@ class TestTopicResearchIntegration:
         self, db_session, sample_topic, mock_tavily_client, mock_content_extractor
     ):
         """Test get_research_for_script with real database data."""
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Generated script-ready summary.",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Generated script-ready summary.",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -339,9 +336,7 @@ class TestTopicResearchErrorHandling:
     @pytest.mark.asyncio
     async def test_research_with_disabled_config(self, db_session, sample_topic):
         """Test research skipped when disabled in config."""
-        with patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with patch("app.services.topic_research_service.ConfigService") as MockConfigService:
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {
@@ -364,13 +359,14 @@ class TestTopicResearchErrorHandling:
         failing_extractor = AsyncMock()
         failing_extractor.extract_content = AsyncMock(return_value=None)
 
-        with patch.object(
-            TopicResearchService,
-            "_generate_summary",
-            return_value="Summary from snippet only",
-        ), patch(
-            "app.services.topic_research_service.ConfigService"
-        ) as MockConfigService:
+        with (
+            patch.object(
+                TopicResearchService,
+                "_generate_summary",
+                return_value="Summary from snippet only",
+            ),
+            patch("app.services.topic_research_service.ConfigService") as MockConfigService,
+        ):
             mock_config = AsyncMock()
             mock_config.get_config_value = AsyncMock(
                 side_effect=lambda module, key, default=None: {

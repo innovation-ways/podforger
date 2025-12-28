@@ -1,6 +1,8 @@
 """User management API routes."""
+
 from datetime import datetime
 from io import BytesIO
+from typing import Any
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.responses import Response
@@ -22,11 +24,12 @@ from app.schemas.user import (
     UserRead,
     UserUpdate,
 )
-from app.schemas.user_preference import UserPreferencesReplace, UserPreferencesUpdate as UserPreferencesUpdateValidated
 from app.schemas.user_deletion import (
     DeleteAccountRequest,
     DeleteAccountResponse,
 )
+from app.schemas.user_preference import UserPreferencesReplace
+from app.schemas.user_preference import UserPreferencesUpdate as UserPreferencesUpdateValidated
 from app.services.email_change_service import EmailChangeService
 from app.services.user_deletion_service import UserDeletionService
 
@@ -39,27 +42,24 @@ router = APIRouter(prefix="/users", tags=["Users"])
 # NOTE: These must be defined BEFORE including FastAPI-Users routes
 # to override the default /users/me endpoint
 
+
 @router.get("/me", response_model=UserRead)
 async def get_current_user_with_preferences(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserRead:
     """
     Get current user with preferences included.
 
     This endpoint uses NextAuth.js cookie-based authentication.
     """
     # Load user with preferences relationship
-    stmt = (
-        select(User)
-        .options(selectinload(User.preferences))
-        .where(User.id == user.id)
-    )
+    stmt = select(User).options(selectinload(User.preferences)).where(User.id == user.id)
     result = await db.execute(stmt)
     user_with_prefs = result.scalar_one()
 
-    return user_with_prefs
+    return UserRead.model_validate(user_with_prefs)
 
 
 @router.get("/me/profile", response_model=UserRead)
@@ -67,7 +67,7 @@ async def get_user_profile(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserRead:
     """
     Get current user profile with all details and preferences.
 
@@ -75,15 +75,11 @@ async def get_user_profile(
     Uses NextAuth.js cookie-based authentication.
     """
     # Load user with preferences relationship
-    stmt = (
-        select(User)
-        .options(selectinload(User.preferences))
-        .where(User.id == user.id)
-    )
+    stmt = select(User).options(selectinload(User.preferences)).where(User.id == user.id)
     result = await db.execute(stmt)
     user_with_prefs = result.scalar_one()
 
-    return user_with_prefs
+    return UserRead.model_validate(user_with_prefs)
 
 
 @router.patch("/me/profile", response_model=UserRead)
@@ -92,7 +88,7 @@ async def update_user_profile(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserRead:
     """
     Update current user profile.
 
@@ -110,15 +106,11 @@ async def update_user_profile(
     await db.refresh(user)
 
     # Load user with preferences relationship
-    stmt = (
-        select(User)
-        .options(selectinload(User.preferences))
-        .where(User.id == user.id)
-    )
+    stmt = select(User).options(selectinload(User.preferences)).where(User.id == user.id)
     result = await db.execute(stmt)
     user_with_prefs = result.scalar_one()
 
-    return user_with_prefs
+    return UserRead.model_validate(user_with_prefs)
 
 
 # ============================================================================
@@ -129,7 +121,9 @@ async def update_user_profile(
 class ChangePasswordRequest(BaseModel):
     """Schema for changing password."""
 
-    current_password: str = Field(..., min_length=1, description="Current password for verification")
+    current_password: str = Field(
+        ..., min_length=1, description="Current password for verification"
+    )
     new_password: str = Field(..., min_length=12, max_length=128, description="New password")
 
 
@@ -146,7 +140,7 @@ async def change_password(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> ChangePasswordResponse:
     """
     Change the current user's password.
 
@@ -197,7 +191,7 @@ async def get_user_preferences(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserPreferencesRead:
     """Get current user's preferences. Uses NextAuth.js cookie-based authentication."""
     stmt = select(UserPreference).where(UserPreference.user_id == user.id)
     result = await db.execute(stmt)
@@ -218,7 +212,7 @@ async def get_user_preferences(
         await db.commit()
         await db.refresh(preferences)
 
-    return preferences
+    return UserPreferencesRead.model_validate(preferences)
 
 
 @router.patch("/me/preferences", response_model=UserPreferencesRead)
@@ -227,7 +221,7 @@ async def update_user_preferences(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserPreferencesRead:
     """Update current user's preferences. Uses NextAuth.js cookie-based authentication."""
     stmt = select(UserPreference).where(UserPreference.user_id == user.id)
     result = await db.execute(stmt)
@@ -246,7 +240,7 @@ async def update_user_preferences(
     await db.commit()
     await db.refresh(preferences)
 
-    return preferences
+    return UserPreferencesRead.model_validate(preferences)
 
 
 @router.put("/me/preferences", response_model=UserPreferencesRead)
@@ -255,7 +249,7 @@ async def replace_user_preferences(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserPreferencesRead:
     """
     Replace current user's preferences (full update).
 
@@ -282,7 +276,7 @@ async def replace_user_preferences(
     await db.commit()
     await db.refresh(preferences)
 
-    return preferences
+    return UserPreferencesRead.model_validate(preferences)
 
 
 @router.get("/me/activity", response_model_by_alias=True)
@@ -290,7 +284,7 @@ async def get_user_activity(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> dict[str, Any]:
     """
     Get current user's activity statistics.
 
@@ -302,7 +296,8 @@ async def get_user_activity(
 
     service = UserProfileService(db)
     stats = await service.get_user_activity_stats(user_id=user.user_id)
-    return UserActivityStats.model_validate(stats)
+    activity_stats = UserActivityStats.model_validate(stats)
+    return activity_stats.model_dump()
 
 
 # ============================================================================
@@ -315,7 +310,7 @@ async def get_user_schedules(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> UserScheduleListResponse:
     """
     Get all schedules across all user's podcasts (DD-F060).
 
@@ -332,12 +327,8 @@ async def get_user_schedules(
     from app.models.scheduled_task import ScheduledTask
 
     # Get all podcast IDs owned by user
-    owned_podcasts_stmt = (
-        select(UserPodcast.podcast_id)
-        .where(
-            UserPodcast.user_id == user.id,
-            UserPodcast.role == "owner"
-        )
+    owned_podcasts_stmt = select(UserPodcast.podcast_id).where(
+        UserPodcast.user_id == user.id, UserPodcast.role == "owner"
     )
     owned_result = await db.execute(owned_podcasts_stmt)
     owned_podcast_ids = [row[0] for row in owned_result.fetchall()]
@@ -371,10 +362,7 @@ async def get_user_schedules(
     podcast_info = {}
     if user_schedules:
         podcast_ids = list({pid for _, pid in user_schedules})
-        podcasts_stmt = (
-            select(Podcast)
-            .where(Podcast.podcast_id.in_(podcast_ids))
-        )
+        podcasts_stmt = select(Podcast).where(Podcast.podcast_id.in_(podcast_ids))
         podcasts_result = await db.execute(podcasts_stmt)
         for podcast in podcasts_result.scalars().all():
             podcast_info[podcast.podcast_id] = {
@@ -398,7 +386,7 @@ async def get_user_schedules(
                 next_run=schedule.next_run,
                 last_run=schedule.last_run,
                 run_count=schedule.run_count,
-                created_date=schedule.created_date,
+                created_at=schedule.created_date,
                 pause_reason=schedule.pause_reason,
                 last_error_message=schedule.last_error_message,
                 consecutive_failures=schedule.consecutive_failures or 0,
@@ -409,23 +397,21 @@ async def get_user_schedules(
             )
         )
 
-    return UserScheduleListResponse(
-        schedules=response_schedules,
-        total=len(response_schedules)
-    )
+    return UserScheduleListResponse(schedules=response_schedules, total=len(response_schedules))
 
 
 # ============================================================================
 # Avatar Management Endpoints
 # ============================================================================
 
+
 @router.post("/me/avatar", response_model=AvatarUploadResponse)
 async def upload_avatar(
     file: UploadFile = File(...),
-    request: Request = None,
+    request: Request | None = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> AvatarUploadResponse:
     """
     Upload user avatar image.
 
@@ -434,7 +420,7 @@ async def upload_avatar(
     Uses NextAuth.js cookie-based authentication.
     """
     # Validate file type
-    if not file.content_type or not file.content_type.startswith('image/'):
+    if not file.content_type or not file.content_type.startswith("image/"):
         raise HTTPException(status_code=400, detail="File must be an image")
 
     # Validate file size (5MB max)
@@ -447,12 +433,12 @@ async def upload_avatar(
         image = Image.open(BytesIO(contents))
 
         # Convert RGBA to RGB if necessary (for JPEG compatibility)
-        if image.mode in ('RGBA', 'LA', 'P'):
+        if image.mode in ("RGBA", "LA", "P"):
             # Create white background
-            background = Image.new('RGB', image.size, (255, 255, 255))
-            if image.mode == 'P':
-                image = image.convert('RGBA')
-            background.paste(image, mask=image.split()[-1] if image.mode == 'RGBA' else None)
+            background = Image.new("RGB", image.size, (255, 255, 255))
+            if image.mode == "P":
+                image = image.convert("RGBA")
+            background.paste(image, mask=image.split()[-1] if image.mode == "RGBA" else None)
             image = background
 
         # Resize to 512x512 (high quality)
@@ -460,12 +446,12 @@ async def upload_avatar(
 
         # Save to bytes
         output = BytesIO()
-        image.save(output, format='JPEG', quality=90, optimize=True)
+        image.save(output, format="JPEG", quality=90, optimize=True)
         avatar_bytes = output.getvalue()
 
         # Update user avatar in database
         user.avatar_data = avatar_bytes
-        user.avatar_mime_type = 'image/jpeg'
+        user.avatar_mime_type = "image/jpeg"
         user.avatar_updated_date = datetime.utcnow()
 
         await db.commit()
@@ -475,7 +461,7 @@ async def upload_avatar(
             success=True,
             message="Avatar uploaded successfully",
             has_avatar=True,
-            avatar_updated_date=user.avatar_updated_date
+            avatar_updated_date=user.avatar_updated_date,
         )
 
     except Exception as e:
@@ -487,7 +473,7 @@ async def get_avatar(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> Response:
     """
     Get user avatar image.
 
@@ -505,11 +491,15 @@ async def get_avatar(
 
     return Response(
         content=user_with_avatar.avatar_data,
-        media_type=user_with_avatar.avatar_mime_type or 'image/jpeg',
+        media_type=user_with_avatar.avatar_mime_type or "image/jpeg",
         headers={
-            'Cache-Control': 'public, max-age=3600',
-            'Last-Modified': user_with_avatar.avatar_updated_date.strftime('%a, %d %b %Y %H:%M:%S GMT') if user_with_avatar.avatar_updated_date else ''
-        }
+            "Cache-Control": "public, max-age=3600",
+            "Last-Modified": user_with_avatar.avatar_updated_date.strftime(
+                "%a, %d %b %Y %H:%M:%S GMT"
+            )
+            if user_with_avatar.avatar_updated_date
+            else "",
+        },
     )
 
 
@@ -518,7 +508,7 @@ async def get_avatar_info(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> AvatarInfoResponse:
     """
     Get avatar metadata without downloading the image.
 
@@ -533,7 +523,7 @@ async def get_avatar_info(
     return AvatarInfoResponse(
         has_avatar=user_data.has_avatar,
         avatar_url="/api/v1/users/me/avatar" if user_data.has_avatar else None,
-        avatar_updated_date=user_data.avatar_updated_date
+        avatar_updated_date=user_data.avatar_updated_date,
     )
 
 
@@ -542,7 +532,7 @@ async def delete_avatar(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Delete user avatar.
 
@@ -558,18 +548,17 @@ async def delete_avatar(
 
     await db.commit()
 
-    return {
-        "success": True,
-        "message": "Avatar deleted successfully"
-    }
+    return {"success": True, "message": "Avatar deleted successfully"}
 
 
 # ============================================================================
 # Email Change Endpoints
 # ============================================================================
 
+
 class EmailChangeRequest(BaseModel):
     """Schema for requesting email change."""
+
     new_email: EmailStr
 
 
@@ -579,7 +568,7 @@ async def request_email_change(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Request an email change for the current user.
 
@@ -622,7 +611,7 @@ async def request_email_change(
 async def verify_email_change(
     token: str,
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Verify an email change using the verification token.
 
@@ -658,7 +647,7 @@ async def verify_email_change(
 async def cancel_email_change(
     token: str,
     db: AsyncSession = Depends(get_db),
-):
+) -> dict:
     """
     Cancel an email change using the cancellation token.
 
@@ -706,7 +695,7 @@ async def delete_account(
     request: Request,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> DeleteAccountResponse:
     """
     Soft delete the current user's account (F092).
 

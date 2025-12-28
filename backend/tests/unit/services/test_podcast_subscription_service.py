@@ -50,11 +50,13 @@ class TestPodcastSubscriptionService:
         mock_podcast.user_id = 99  # Different from subscriber
 
         # Set up sequential return values for execute calls
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_value=None),  # No existing subscription
-            MagicMock(),  # Atomic increment
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalar_value=None),  # No existing subscription
+                MagicMock(),  # Atomic increment
+            ]
+        )
 
         subscription = await service.subscribe(user_id=10, podcast_id=1)
 
@@ -77,7 +79,9 @@ class TestPodcastSubscriptionService:
         mock_podcast.podcast_id = 1
         mock_podcast.is_public = False
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_podcast))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_podcast)
+        )
 
         with pytest.raises(ValueError, match="Cannot subscribe to private podcast"):
             await service.subscribe(user_id=10, podcast_id=1)
@@ -90,7 +94,9 @@ class TestPodcastSubscriptionService:
         mock_podcast.is_public = True
         mock_podcast.user_id = 10  # Same as subscriber
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_podcast))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_podcast)
+        )
 
         with pytest.raises(ValueError, match="Cannot subscribe to your own podcast"):
             await service.subscribe(user_id=10, podcast_id=1)
@@ -106,11 +112,13 @@ class TestPodcastSubscriptionService:
         mock_existing = MagicMock()
         mock_existing.is_active = False
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_value=mock_existing),  # Existing subscription
-            MagicMock(),  # Atomic increment
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalar_value=mock_existing),  # Existing subscription
+                MagicMock(),  # Atomic increment
+            ]
+        )
 
         subscription = await service.subscribe(user_id=10, podcast_id=1)
 
@@ -128,10 +136,14 @@ class TestPodcastSubscriptionService:
         mock_existing = MagicMock()
         mock_existing.is_active = True
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_value=mock_existing),  # Existing active subscription
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(
+                    scalar_value=mock_existing
+                ),  # Existing active subscription
+            ]
+        )
 
         subscription = await service.subscribe(user_id=10, podcast_id=1)
 
@@ -146,10 +158,12 @@ class TestPodcastSubscriptionService:
         mock_subscription.is_active = True
         mock_subscription.podcast_id = 1
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_subscription),  # Subscription lookup
-            MagicMock(),  # Atomic decrement
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_subscription),  # Subscription lookup
+                MagicMock(),  # Atomic decrement
+            ]
+        )
 
         result = await service.unsubscribe(user_id=10, podcast_id=1)
 
@@ -181,12 +195,16 @@ class TestPodcastSubscriptionService:
         mock_subscription.podcast.cover_image = None
         mock_subscription.podcast.subscriber_count = 100
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_one=1),  # Count query
-            self._create_execute_result(scalars_all=[mock_subscription]),  # Items query
-            self._create_execute_result(scalar_one=5),  # Episode count query
-            self._create_execute_result(scalar_value=datetime.now(timezone.utc)),  # Latest episode date
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_one=1),  # Count query
+                self._create_execute_result(scalars_all=[mock_subscription]),  # Items query
+                self._create_execute_result(scalar_one=5),  # Episode count query
+                self._create_execute_result(
+                    scalar_value=datetime.now(timezone.utc)
+                ),  # Latest episode date
+            ]
+        )
 
         result = await service.get_subscriptions(user_id=10, page=1, per_page=20)
 
@@ -214,7 +232,9 @@ class TestPodcastSubscriptionService:
         mock_subscription = MagicMock()
         mock_subscription.is_active = True
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_subscription))
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_subscription)
+        )
 
         result = await service.is_subscribed(user_id=10, podcast_id=1)
 
@@ -236,11 +256,11 @@ class TestPodcastSubscriptionService:
         mock_subscription.notification_enabled = True
         mock_subscription.is_active = True
 
-        mock_db.execute = AsyncMock(return_value=self._create_execute_result(scalar_value=mock_subscription))
-
-        result = await service.update_notification_settings(
-            user_id=10, podcast_id=1, enabled=False
+        mock_db.execute = AsyncMock(
+            return_value=self._create_execute_result(scalar_value=mock_subscription)
         )
+
+        result = await service.update_notification_settings(user_id=10, podcast_id=1, enabled=False)
 
         assert result is True
         assert mock_subscription.notification_enabled is False
@@ -254,11 +274,13 @@ class TestPodcastSubscriptionService:
         mock_podcast.is_public = True
         mock_podcast.user_id = 99
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
-            self._create_execute_result(scalar_value=None),  # No existing subscription
-            MagicMock(),  # Atomic increment
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_podcast),  # Podcast lookup
+                self._create_execute_result(scalar_value=None),  # No existing subscription
+                MagicMock(),  # Atomic increment
+            ]
+        )
 
         await service.subscribe(user_id=10, podcast_id=1)
 
@@ -272,10 +294,12 @@ class TestPodcastSubscriptionService:
         mock_subscription.is_active = True
         mock_subscription.podcast_id = 1
 
-        mock_db.execute = AsyncMock(side_effect=[
-            self._create_execute_result(scalar_value=mock_subscription),  # Subscription lookup
-            MagicMock(),  # Atomic decrement
-        ])
+        mock_db.execute = AsyncMock(
+            side_effect=[
+                self._create_execute_result(scalar_value=mock_subscription),  # Subscription lookup
+                MagicMock(),  # Atomic decrement
+            ]
+        )
 
         await service.unsubscribe(user_id=10, podcast_id=1)
 

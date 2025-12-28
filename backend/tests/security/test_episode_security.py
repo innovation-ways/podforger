@@ -165,7 +165,10 @@ async def test_viewer_cannot_delete(
 
     # Create episode
     episode = Episode(
-        podcast_id=secure_podcast.podcast_id, episode_number=1, title="Protected", status="completed"
+        podcast_id=secure_podcast.podcast_id,
+        episode_number=1,
+        title="Protected",
+        status="completed",
     )
     db_session.add(episode)
     await db_session.commit()

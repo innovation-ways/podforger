@@ -60,9 +60,7 @@ class TestUsageHistoryService:
     # =========================================================================
 
     @pytest.mark.asyncio
-    async def test_get_usage_history_returns_events_in_descending_order(
-        self, service, mock_db
-    ):
+    async def test_get_usage_history_returns_events_in_descending_order(self, service, mock_db):
         """Events should be returned newest first (descending by created_at)."""
         now = datetime.now(timezone.utc)
 
@@ -101,22 +99,34 @@ class TestUsageHistoryService:
         ]
 
         # Setup mocks
-        service._get_events_with_balance = AsyncMock(return_value=[
-            # Events returned in descending order with balance
-            (records[2], 288),  # 240 - 12 + 60 = 288
-            (records[1], 228),  # 240 - 12 = 228
-            (records[0], 240),  # Initial grant
-        ])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
-            expiring_soon=None,
-        ))
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                # Events returned in descending order with balance
+                (records[2], 288),  # 240 - 12 + 60 = 288
+                (records[1], 228),  # 240 - 12 = 228
+                (records[0], 240),  # Initial grant
+            ]
+        )
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
+                expiring_soon=None,
+            )
+        )
         service._check_has_more = AsyncMock(return_value=False)
-        service._build_event_description = AsyncMock(side_effect=[
-            ("Starter Pack (60 min)", UsageEventMetadata(package_name="Starter Pack (60 min)", invoice_id=10)),
-            ("Episode: Test Episode 1", UsageEventMetadata(episode_id=100, episode_title="Test Episode 1")),
-            ("Pro tier monthly allocation", UsageEventMetadata(tier="pro")),
-        ])
+        service._build_event_description = AsyncMock(
+            side_effect=[
+                (
+                    "Starter Pack (60 min)",
+                    UsageEventMetadata(package_name="Starter Pack (60 min)", invoice_id=10),
+                ),
+                (
+                    "Episode: Test Episode 1",
+                    UsageEventMetadata(episode_id=100, episode_title="Test Episode 1"),
+                ),
+                ("Pro tier monthly allocation", UsageEventMetadata(tier="pro")),
+            ]
+        )
 
         result = await service.get_usage_history(user_id=1, limit=50)
 
@@ -128,64 +138,68 @@ class TestUsageHistoryService:
         assert result.events[2].id == 1
 
     @pytest.mark.asyncio
-    async def test_get_usage_history_calculates_running_balance_correctly(
-        self, service, mock_db
-    ):
+    async def test_get_usage_history_calculates_running_balance_correctly(self, service, mock_db):
         """Running balance should reflect cumulative sum at each point in time."""
         now = datetime.now(timezone.utc)
 
         # Mock events with calculated running balances
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=3,
-                    record_type="consumption",
-                    minutes=-15,
-                    created_at=now,
-                    description="Episode: Test",
-                    episode_id=101,
-                    invoice_id=None,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=3,
+                        record_type="consumption",
+                        minutes=-15,
+                        created_at=now,
+                        description="Episode: Test",
+                        episode_id=101,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    225,  # 240 - 15 = 225
                 ),
-                225,  # 240 - 15 = 225
-            ),
-            (
-                MagicMock(
-                    usage_record_id=2,
-                    record_type="consumption",
-                    minutes=-10,
-                    created_at=now - timedelta(days=1),
-                    description="Episode: Test 2",
-                    episode_id=100,
-                    invoice_id=None,
-                    expires_at=None,
+                (
+                    MagicMock(
+                        usage_record_id=2,
+                        record_type="consumption",
+                        minutes=-10,
+                        created_at=now - timedelta(days=1),
+                        description="Episode: Test 2",
+                        episode_id=100,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    240,  # After monthly quota, before first consumption
                 ),
-                240,  # After monthly quota, before first consumption
-            ),
-            (
-                MagicMock(
-                    usage_record_id=1,
-                    record_type="monthly_quota",
-                    minutes=240,
-                    created_at=now - timedelta(days=5),
-                    description="Pro tier monthly allocation",
-                    episode_id=None,
-                    invoice_id=None,
-                    expires_at=None,
+                (
+                    MagicMock(
+                        usage_record_id=1,
+                        record_type="monthly_quota",
+                        minutes=240,
+                        created_at=now - timedelta(days=5),
+                        description="Pro tier monthly allocation",
+                        episode_id=None,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    240,  # Initial grant
                 ),
-                240,  # Initial grant
-            ),
-        ])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=2, minutes_used=25),
-            expiring_soon=None,
-        ))
+            ]
+        )
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=2, minutes_used=25),
+                expiring_soon=None,
+            )
+        )
         service._check_has_more = AsyncMock(return_value=False)
-        service._build_event_description = AsyncMock(side_effect=[
-            ("Episode: Test", UsageEventMetadata(episode_id=101, episode_title="Test")),
-            ("Episode: Test 2", UsageEventMetadata(episode_id=100, episode_title="Test 2")),
-            ("Pro tier monthly allocation", UsageEventMetadata(tier="pro")),
-        ])
+        service._build_event_description = AsyncMock(
+            side_effect=[
+                ("Episode: Test", UsageEventMetadata(episode_id=101, episode_title="Test")),
+                ("Episode: Test 2", UsageEventMetadata(episode_id=100, episode_title="Test 2")),
+                ("Pro tier monthly allocation", UsageEventMetadata(tier="pro")),
+            ]
+        )
 
         result = await service.get_usage_history(user_id=1, limit=50)
 
@@ -204,33 +218,35 @@ class TestUsageHistoryService:
         now = datetime.now(timezone.utc)
 
         # Only consumption events
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=2,
-                    record_type="consumption",
-                    minutes=-12,
-                    created_at=now,
-                    description="Episode: Test",
-                    episode_id=100,
-                    invoice_id=None,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=2,
+                        record_type="consumption",
+                        minutes=-12,
+                        created_at=now,
+                        description="Episode: Test",
+                        episode_id=100,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    228,
                 ),
-                228,
-            ),
-        ])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
-            expiring_soon=None,
-        ))
-        service._check_has_more = AsyncMock(return_value=False)
-        service._build_event_description = AsyncMock(return_value=(
-            "Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test")
-        ))
-
-        result = await service.get_usage_history(
-            user_id=1, types=["consumption"], limit=50
+            ]
         )
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
+                expiring_soon=None,
+            )
+        )
+        service._check_has_more = AsyncMock(return_value=False)
+        service._build_event_description = AsyncMock(
+            return_value=("Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test"))
+        )
+
+        result = await service.get_usage_history(user_id=1, types=["consumption"], limit=50)
 
         assert len(result.events) == 1
         assert result.events[0].type == "consumption"
@@ -242,29 +258,36 @@ class TestUsageHistoryService:
         from_date = now - timedelta(days=7)
         to_date = now
 
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=3,
-                    record_type="consumption",
-                    minutes=-15,
-                    created_at=now - timedelta(days=2),
-                    description="Episode: Recent",
-                    episode_id=101,
-                    invoice_id=None,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=3,
+                        record_type="consumption",
+                        minutes=-15,
+                        created_at=now - timedelta(days=2),
+                        description="Episode: Recent",
+                        episode_id=101,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    285,
                 ),
-                285,
-            ),
-        ])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=15),
-            expiring_soon=None,
-        ))
+            ]
+        )
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=15),
+                expiring_soon=None,
+            )
+        )
         service._check_has_more = AsyncMock(return_value=False)
-        service._build_event_description = AsyncMock(return_value=(
-            "Episode: Recent", UsageEventMetadata(episode_id=101, episode_title="Recent")
-        ))
+        service._build_event_description = AsyncMock(
+            return_value=(
+                "Episode: Recent",
+                UsageEventMetadata(episode_id=101, episode_title="Recent"),
+            )
+        )
 
         result = await service.get_usage_history(
             user_id=1, from_date=from_date, to_date=to_date, limit=50
@@ -285,43 +308,49 @@ class TestUsageHistoryService:
         now = datetime.now(timezone.utc)
 
         # First page returns 2 events + has_more = True
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=2,
-                    record_type="consumption",
-                    minutes=-12,
-                    created_at=now - timedelta(days=1),
-                    description="Episode: Test",
-                    episode_id=100,
-                    invoice_id=None,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=2,
+                        record_type="consumption",
+                        minutes=-12,
+                        created_at=now - timedelta(days=1),
+                        description="Episode: Test",
+                        episode_id=100,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    228,
                 ),
-                228,
-            ),
-            (
-                MagicMock(
-                    usage_record_id=1,
-                    record_type="monthly_quota",
-                    minutes=240,
-                    created_at=now - timedelta(days=30),
-                    description="Pro tier",
-                    episode_id=None,
-                    invoice_id=None,
-                    expires_at=None,
+                (
+                    MagicMock(
+                        usage_record_id=1,
+                        record_type="monthly_quota",
+                        minutes=240,
+                        created_at=now - timedelta(days=30),
+                        description="Pro tier",
+                        episode_id=None,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    240,
                 ),
-                240,
-            ),
-        ])
+            ]
+        )
         service._check_has_more = AsyncMock(return_value=False)
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
-            expiring_soon=None,
-        ))
-        service._build_event_description = AsyncMock(side_effect=[
-            ("Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test")),
-            ("Pro tier", UsageEventMetadata(tier="pro")),
-        ])
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=12),
+                expiring_soon=None,
+            )
+        )
+        service._build_event_description = AsyncMock(
+            side_effect=[
+                ("Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test")),
+                ("Pro tier", UsageEventMetadata(tier="pro")),
+            ]
+        )
 
         # Request with cursor (starting after event id=3)
         result = await service.get_usage_history(user_id=1, cursor="3", limit=2)
@@ -336,43 +365,49 @@ class TestUsageHistoryService:
         now = datetime.now(timezone.utc)
 
         # Return limit + 1 events to indicate more exist
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=3,
-                    record_type="purchase",
-                    minutes=60,
-                    created_at=now - timedelta(days=1),
-                    description="Pack",
-                    episode_id=None,
-                    invoice_id=10,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=3,
+                        record_type="purchase",
+                        minutes=60,
+                        created_at=now - timedelta(days=1),
+                        description="Pack",
+                        episode_id=None,
+                        invoice_id=10,
+                        expires_at=None,
+                    ),
+                    300,
                 ),
-                300,
-            ),
-            (
-                MagicMock(
-                    usage_record_id=2,
-                    record_type="consumption",
-                    minutes=-10,
-                    created_at=now - timedelta(days=2),
-                    description="Episode: Test",
-                    episode_id=100,
-                    invoice_id=None,
-                    expires_at=None,
+                (
+                    MagicMock(
+                        usage_record_id=2,
+                        record_type="consumption",
+                        minutes=-10,
+                        created_at=now - timedelta(days=2),
+                        description="Episode: Test",
+                        episode_id=100,
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    240,
                 ),
-                240,
-            ),
-        ])
+            ]
+        )
         service._check_has_more = AsyncMock(return_value=True)
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=10),
-            expiring_soon=None,
-        ))
-        service._build_event_description = AsyncMock(side_effect=[
-            ("Pack", UsageEventMetadata(package_name="Pack", invoice_id=10)),
-            ("Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test")),
-        ])
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=10),
+                expiring_soon=None,
+            )
+        )
+        service._build_event_description = AsyncMock(
+            side_effect=[
+                ("Pack", UsageEventMetadata(package_name="Pack", invoice_id=10)),
+                ("Episode: Test", UsageEventMetadata(episode_id=100, episode_title="Test")),
+            ]
+        )
 
         result = await service.get_usage_history(user_id=1, limit=2)
 
@@ -383,10 +418,12 @@ class TestUsageHistoryService:
     async def test_get_usage_history_empty_history(self, service, mock_db):
         """Should return empty events list for users with no usage history."""
         service._get_events_with_balance = AsyncMock(return_value=[])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
-            expiring_soon=None,
-        ))
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
+                expiring_soon=None,
+            )
+        )
 
         result = await service.get_usage_history(user_id=1, limit=50)
 
@@ -440,12 +477,14 @@ class TestUsageHistoryService:
         mock_db.execute.return_value = mock_result
 
         # Mock expiring soon
-        service._get_expiring_soon = AsyncMock(return_value=ExpiringSoonSummary(
-            minutes=50,
-            package_name="Starter Pack",
-            days_until_expiry=15,
-            expires_at=expires_at,
-        ))
+        service._get_expiring_soon = AsyncMock(
+            return_value=ExpiringSoonSummary(
+                minutes=50,
+                package_name="Starter Pack",
+                days_until_expiry=15,
+                expires_at=expires_at,
+            )
+        )
 
         result = await service.get_summary(user_id=1)
 
@@ -588,10 +627,12 @@ class TestUsageHistoryServiceEdgeCases:
     async def test_limit_respects_maximum(self, service):
         """Limit should be capped at maximum (100)."""
         service._get_events_with_balance = AsyncMock(return_value=[])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
-            expiring_soon=None,
-        ))
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
+                expiring_soon=None,
+            )
+        )
 
         # Request with limit > 100 should be capped
         result = await service.get_usage_history(user_id=1, limit=200)
@@ -603,10 +644,12 @@ class TestUsageHistoryServiceEdgeCases:
     async def test_invalid_cursor_handled(self, service):
         """Invalid cursor format should be handled gracefully."""
         service._get_events_with_balance = AsyncMock(return_value=[])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
-            expiring_soon=None,
-        ))
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=0, minutes_used=0),
+                expiring_soon=None,
+            )
+        )
 
         # Non-numeric cursor should not crash
         result = await service.get_usage_history(user_id=1, cursor="invalid", limit=50)
@@ -616,29 +659,31 @@ class TestUsageHistoryServiceEdgeCases:
     @pytest.mark.asyncio
     async def test_consumption_without_episode_id(self, service, mock_db):
         """Consumption events without episode_id should have fallback description."""
-        service._get_events_with_balance = AsyncMock(return_value=[
-            (
-                MagicMock(
-                    usage_record_id=1,
-                    record_type="consumption",
-                    minutes=-10,
-                    created_at=datetime.now(timezone.utc),
-                    description="Legacy consumption",
-                    episode_id=None,  # No episode linked
-                    invoice_id=None,
-                    expires_at=None,
+        service._get_events_with_balance = AsyncMock(
+            return_value=[
+                (
+                    MagicMock(
+                        usage_record_id=1,
+                        record_type="consumption",
+                        minutes=-10,
+                        created_at=datetime.now(timezone.utc),
+                        description="Legacy consumption",
+                        episode_id=None,  # No episode linked
+                        invoice_id=None,
+                        expires_at=None,
+                    ),
+                    50,
                 ),
-                50,
-            ),
-        ])
-        service.get_summary = AsyncMock(return_value=UsageSummary(
-            this_month=ThisMonthSummary(episodes_generated=1, minutes_used=10),
-            expiring_soon=None,
-        ))
+            ]
+        )
+        service.get_summary = AsyncMock(
+            return_value=UsageSummary(
+                this_month=ThisMonthSummary(episodes_generated=1, minutes_used=10),
+                expiring_soon=None,
+            )
+        )
         service._check_has_more = AsyncMock(return_value=False)
-        service._build_event_description = AsyncMock(return_value=(
-            "Legacy consumption", None
-        ))
+        service._build_event_description = AsyncMock(return_value=("Legacy consumption", None))
 
         result = await service.get_usage_history(user_id=1, limit=50)
 

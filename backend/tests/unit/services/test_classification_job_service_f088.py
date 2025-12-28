@@ -29,20 +29,17 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should return articles from RSS sources linked to podcast's content areas."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock the query result - articles from content area linked RSS sources
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,), (4,), (5,)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=50
-        )
-        
+        result = await service.get_unclassified_articles_for_podcast(podcast_id=1, limit=50)
+
         # Assert
         assert len(result) == 5
         assert result == [1, 2, 3, 4, 5]
@@ -52,27 +49,22 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should not return articles already classified for the podcast."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # First query returns articles from content areas
         # Second query returns classified article IDs
         mock_all_result = Mock()
         mock_all_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,), (4,), (5,)]))
-        
+
         mock_classified_result = Mock()
         mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (3,)]))
-        
-        mock_session.execute = AsyncMock(
-            side_effect=[mock_all_result, mock_classified_result]
-        )
-        
+
+        mock_session.execute = AsyncMock(side_effect=[mock_all_result, mock_classified_result])
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=50
-        )
-        
+        result = await service.get_unclassified_articles_for_podcast(podcast_id=1, limit=50)
+
         # Assert
         assert len(result) == 3
         assert 1 not in result
@@ -86,20 +78,17 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should limit the number of returned articles."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Return 10 articles but request limit of 3
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(i,) for i in range(1, 11)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=3
-        )
-        
+        result = await service.get_unclassified_articles_for_podcast(podcast_id=1, limit=3)
+
         # Assert
         assert len(result) <= 3
 
@@ -108,21 +97,19 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should only return articles within max_age_days."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock recent articles only
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(10,), (20,), (30,)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=50,
-            max_age_days=7
+            podcast_id=1, limit=50, max_age_days=7
         )
-        
+
         # Assert
         assert len(result) == 3
         # The SQL query should filter by published_at >= NOW() - max_age_days
@@ -132,20 +119,20 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should return empty list if podcast has no content areas."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Empty result - no articles found
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         result = await service.get_unclassified_articles_for_podcast(
             podcast_id=999,  # Podcast with no content areas
-            limit=50
+            limit=50,
         )
-        
+
         # Assert
         assert result == []
 
@@ -154,26 +141,21 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should return empty list if all articles are already classified."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # All articles are classified
         mock_all_result = Mock()
         mock_all_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,)]))
-        
+
         mock_classified_result = Mock()
         mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,)]))
-        
-        mock_session.execute = AsyncMock(
-            side_effect=[mock_all_result, mock_classified_result]
-        )
-        
+
+        mock_session.execute = AsyncMock(side_effect=[mock_all_result, mock_classified_result])
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=50
-        )
-        
+        result = await service.get_unclassified_articles_for_podcast(podcast_id=1, limit=50)
+
         # Assert
         assert result == []
 
@@ -182,20 +164,17 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should only return articles that have content (not null)."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Only articles with content
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(5,), (10,), (15,)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.get_unclassified_articles_for_podcast(
-            podcast_id=1,
-            limit=50
-        )
-        
+        result = await service.get_unclassified_articles_for_podcast(podcast_id=1, limit=50)
+
         # Assert - the query should have content IS NOT NULL filter
         assert len(result) == 3
 
@@ -204,17 +183,17 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should use default limit of 50 when not provided."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Return more than 50 articles
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(i,) for i in range(1, 61)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         result = await service.get_unclassified_articles_for_podcast(podcast_id=1)
-        
+
         # Assert
         # Default limit should be applied
         assert len(result) <= 50
@@ -224,16 +203,16 @@ class TestGetUnclassifiedArticlesForPodcast:
         """Should use default max_age_days of 7 when not provided."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(1,), (2,)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         result = await service.get_unclassified_articles_for_podcast(podcast_id=1)
-        
+
         # Assert
         assert len(result) == 2
         # The query should use default 7 days max age
@@ -247,17 +226,17 @@ class TestGetRelevantArticleCount:
         """Should return count of articles classified as relevant for podcast."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         mock_result = Mock()
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 15
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         count = await service.get_relevant_article_count(podcast_id=1)
-        
+
         # Assert
         assert count == 15
 
@@ -266,16 +245,16 @@ class TestGetRelevantArticleCount:
         """Should return 0 when no articles are classified as relevant."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 0
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
         count = await service.get_relevant_article_count(podcast_id=999)
-        
+
         # Assert
         assert count == 0
 
@@ -284,19 +263,16 @@ class TestGetRelevantArticleCount:
         """Should only count relevant articles within max_age_days."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 5
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        count = await service.get_relevant_article_count(
-            podcast_id=1,
-            max_age_days=3
-        )
-        
+        count = await service.get_relevant_article_count(podcast_id=1, max_age_days=3)
+
         # Assert
         assert count == 5
 
@@ -309,20 +285,17 @@ class TestEnsureMinimumRelevantArticles:
         """Should return True when enough relevant articles exist."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock get_relevant_article_count to return 5
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 5
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.ensure_minimum_relevant_articles(
-            podcast_id=1,
-            min_count=3
-        )
-        
+        result = await service.ensure_minimum_relevant_articles(podcast_id=1, min_count=3)
+
         # Assert
         assert result is True
 
@@ -331,20 +304,17 @@ class TestEnsureMinimumRelevantArticles:
         """Should return False when not enough relevant articles exist."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock get_relevant_article_count to return only 2
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 2
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.ensure_minimum_relevant_articles(
-            podcast_id=1,
-            min_count=3
-        )
-        
+        result = await service.ensure_minimum_relevant_articles(podcast_id=1, min_count=3)
+
         # Assert
         assert result is False
 
@@ -353,19 +323,16 @@ class TestEnsureMinimumRelevantArticles:
         """Should return True when exactly the minimum number exists."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         mock_scalar_result = Mock()
         mock_scalar_result.scalar_one.return_value = 3
         mock_session.execute = AsyncMock(return_value=mock_scalar_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.ensure_minimum_relevant_articles(
-            podcast_id=1,
-            min_count=3
-        )
-        
+        result = await service.ensure_minimum_relevant_articles(podcast_id=1, min_count=3)
+
         # Assert
         assert result is True
 
@@ -378,14 +345,14 @@ class TestClassifyUnclassifiedForPodcast:
         """Should classify all unclassified articles for a podcast."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock get_unclassified_articles_for_podcast to return 3 articles
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([(10,), (20,), (30,)]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Mock classification service
         mock_classification_service = AsyncMock()
         mock_classification_service.classify_article = AsyncMock(
@@ -397,22 +364,19 @@ class TestClassifyUnclassifiedForPodcast:
             }
         )
         service.classification_service = mock_classification_service
-        
+
         # Mock job creation
-        with patch.object(service, 'create_and_run_job', new_callable=AsyncMock) as mock_create_job:
+        with patch.object(service, "create_and_run_job", new_callable=AsyncMock) as mock_create_job:
             mock_job = Mock()
             mock_job.status = "completed"
             mock_job.articles_classified_relevant = 3
             mock_job.articles_classified_irrelevant = 0
             mock_job.total_articles = 3
             mock_create_job.return_value = mock_job
-            
+
             # Act
-            result = await service.classify_unclassified_for_podcast(
-                podcast_id=1,
-                llm_config_id=5
-            )
-            
+            result = await service.classify_unclassified_for_podcast(podcast_id=1, llm_config_id=5)
+
             # Assert
             assert result["status"] == "completed"
             assert result["relevant_count"] == 3
@@ -422,20 +386,17 @@ class TestClassifyUnclassifiedForPodcast:
         """Should skip classification when all articles are already classified."""
         # Arrange
         mock_session = create_mock_session()
-        
+
         # Mock empty unclassified result
         mock_result = Mock()
         mock_result.__iter__ = Mock(return_value=iter([]))
         mock_session.execute = AsyncMock(return_value=mock_result)
-        
+
         service = ClassificationJobService(mock_session)
-        
+
         # Act
-        result = await service.classify_unclassified_for_podcast(
-            podcast_id=1,
-            llm_config_id=5
-        )
-        
+        result = await service.classify_unclassified_for_podcast(podcast_id=1, llm_config_id=5)
+
         # Assert
         assert result["status"] == "skipped"
         assert result["message"] == "No unclassified articles found"
@@ -446,18 +407,16 @@ class TestClassifyUnclassifiedForPodcast:
         # Arrange
         mock_session = create_mock_session()
         service = ClassificationJobService(mock_session)
-        
+
         # Mock to verify limit is passed correctly
-        with patch.object(service, 'get_unclassified_articles_for_podcast', new_callable=AsyncMock) as mock_get:
+        with patch.object(
+            service, "get_unclassified_articles_for_podcast", new_callable=AsyncMock
+        ) as mock_get:
             mock_get.return_value = []
-            
+
             # Act
-            await service.classify_unclassified_for_podcast(
-                podcast_id=1,
-                llm_config_id=5,
-                limit=25
-            )
-            
+            await service.classify_unclassified_for_podcast(podcast_id=1, llm_config_id=5, limit=25)
+
             # Assert
             mock_get.assert_called_once()
-            assert mock_get.call_args[1]['limit'] == 25
+            assert mock_get.call_args[1]["limit"] == 25

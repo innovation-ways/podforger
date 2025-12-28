@@ -41,6 +41,7 @@ sys.path.insert(0, str(project_root / "tests"))
 # Environment Configuration (Session Scope, Runs First)
 # =============================================================================
 
+
 @pytest.fixture(scope="session", autouse=True)
 def configure_environment():
     """Configure app environment before any imports."""
@@ -57,12 +58,14 @@ def configure_environment():
 
     # Cleanup temp storage
     import shutil
+
     shutil.rmtree(test_storage, ignore_errors=True)
 
 
 # =============================================================================
 # Testcontainers PostgreSQL Fixtures
 # =============================================================================
+
 
 @pytest.fixture(scope="session")
 def postgres_container(configure_environment):
@@ -89,7 +92,7 @@ def postgres_container(configure_environment):
             f"Database: podforger_test\n"
             f"User: podforger_test",
             name="PostgreSQL Container Info",
-            attachment_type=allure.attachment_type.TEXT
+            attachment_type=allure.attachment_type.TEXT,
         )
 
         yield postgres
@@ -126,6 +129,7 @@ def sync_database_url(postgres_container):
 # Database Engine & Session Fixtures
 # =============================================================================
 
+
 @pytest.fixture(scope="session")
 def async_engine(database_url):
     """Create async SQLAlchemy engine."""
@@ -154,6 +158,7 @@ def async_session_factory(async_engine):
 # Schema Setup (Create Tables)
 # =============================================================================
 
+
 @pytest.fixture(scope="session")
 def setup_database_schema(database_url, async_engine, configure_environment):
     """
@@ -166,6 +171,7 @@ def setup_database_schema(database_url, async_engine, configure_environment):
     This prevents unnecessary container startup for unit tests.
     """
     with allure.step("Creating database schema"):
+
         async def create_schema():
             # Import after DATABASE_URL is set
             from app.core.database import Base
@@ -179,13 +185,15 @@ def setup_database_schema(database_url, async_engine, configure_environment):
         allure.attach(
             "Schema created successfully using SQLAlchemy metadata",
             name="Schema Creation",
-            attachment_type=allure.attachment_type.TEXT
+            attachment_type=allure.attachment_type.TEXT,
         )
 
     # Seed prompt templates (required by many tests)
     with allure.step("Seeding prompt templates"):
+
         async def seed():
             from app.seeds.prompt_templates_seed import seed_prompts
+
             session_maker = async_sessionmaker(
                 async_engine, class_=AsyncSession, expire_on_commit=False
             )
@@ -200,8 +208,10 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
     # Seed notification config (required by notification tests)
     with allure.step("Seeding notification config"):
+
         async def seed_notifications():
             from app.seeds.notification_config_seed import seed_notification_config
+
             session_maker = async_sessionmaker(
                 async_engine, class_=AsyncSession, expire_on_commit=False
             )
@@ -216,8 +226,10 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
     # Seed tier configurations (required by pricing tests)
     with allure.step("Seeding tier configurations"):
+
         async def seed_tiers():
             from app.seeds.tier_config_seed import seed_tier_configurations
+
             session_maker = async_sessionmaker(
                 async_engine, class_=AsyncSession, expire_on_commit=False
             )
@@ -232,8 +244,10 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
     # Seed caster references (required by podcast caster tests)
     with allure.step("Seeding caster references"):
+
         async def seed_casters():
             from app.seeds.caster_ref_seed import seed_caster_refs
+
             session_maker = async_sessionmaker(
                 async_engine, class_=AsyncSession, expire_on_commit=False
             )
@@ -248,9 +262,11 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
     # Seed email verification config (required by email verification tests)
     with allure.step("Seeding email verification config"):
+
         async def seed_email_verification_config():
             """Seed email verification configuration values."""
             from app.models.podforger_config import PodforgerConfig
+
             session_maker = async_sessionmaker(
                 async_engine, class_=AsyncSession, expire_on_commit=False
             )
@@ -290,6 +306,7 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 # Per-Test Session Fixture (Transaction Rollback Pattern)
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def session(async_engine, setup_database_schema) -> AsyncGenerator[AsyncSession, None]:
     """
@@ -323,6 +340,7 @@ async def db_session(session: AsyncSession) -> AsyncSession:
 # =============================================================================
 # HTTP Client Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def client(session: AsyncSession, async_engine) -> AsyncGenerator:
@@ -358,16 +376,19 @@ async def async_client(client):
 # Factory Fixtures
 # =============================================================================
 
+
 @pytest.fixture(scope="session")
 def factory():
     """Provide TestDataFactory instance."""
     from tests.utils.factories import TestDataFactory
+
     return TestDataFactory()
 
 
 # =============================================================================
 # User Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def admin_user(session: AsyncSession):
@@ -385,7 +406,7 @@ async def admin_user(session: AsyncSession):
         last_name="User",
         is_active=True,
         is_verified=True,
-        is_superuser=True
+        is_superuser=True,
     )
     session.add(user)
     await session.flush()
@@ -409,7 +430,7 @@ async def regular_user(session: AsyncSession):
         last_name="User",
         is_active=True,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.flush()
@@ -445,7 +466,7 @@ async def inactive_user(session: AsyncSession):
         last_name="User",
         is_active=False,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.flush()
@@ -469,7 +490,7 @@ async def other_user(session: AsyncSession):
         last_name="User",
         is_active=True,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.flush()
@@ -493,7 +514,7 @@ async def viewer_user(session: AsyncSession):
         last_name="User",
         is_active=True,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.flush()
@@ -516,7 +537,7 @@ async def editor_user(session: AsyncSession):
         first_name="Editor",
         last_name="User",
         is_active=True,
-        is_verified=True
+        is_verified=True,
     )
     session.add(user)
     await session.flush()
@@ -564,7 +585,7 @@ async def existing_user(session: AsyncSession):
         first_name="Existing",
         last_name="User",
         is_active=True,
-        is_verified=True
+        is_verified=True,
     )
     session.add(user)
     await session.flush()
@@ -576,10 +597,12 @@ async def existing_user(session: AsyncSession):
 # Token Fixtures
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def user_token(regular_user):
     """Generate JWT token for regular user."""
     from app.auth.jwt_manager import JWTManager
+
     jwt_manager = JWTManager()
     return jwt_manager.create_access_token(user_id=regular_user.user_id)
 
@@ -594,6 +617,7 @@ async def test_user_token(user_token):
 async def admin_token(admin_user):
     """Generate JWT token for admin user."""
     from app.auth.jwt_manager import JWTManager
+
     jwt_manager = JWTManager()
     return jwt_manager.create_access_token(user_id=admin_user.user_id)
 
@@ -602,6 +626,7 @@ async def admin_token(admin_user):
 async def other_user_token(other_user):
     """Generate JWT token for other user."""
     from app.auth.jwt_manager import JWTManager
+
     jwt_manager = JWTManager()
     return jwt_manager.create_access_token(user_id=other_user.user_id)
 
@@ -610,6 +635,7 @@ async def other_user_token(other_user):
 async def viewer_token(viewer_user):
     """Generate JWT token for viewer user."""
     from app.auth.jwt_manager import JWTManager
+
     jwt_manager = JWTManager()
     return jwt_manager.create_access_token(user_id=viewer_user.user_id)
 
@@ -635,6 +661,7 @@ async def admin_jwt_token(admin_token):
 # =============================================================================
 # Authenticated Client Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def authenticated_client(client, test_user_token):
@@ -673,6 +700,7 @@ def auth_headers(user_token: str) -> dict:
 # Podcast Fixtures
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def user_podcast(session: AsyncSession, regular_user):
     """Create podcast owned by regular user."""
@@ -683,15 +711,13 @@ async def user_podcast(session: AsyncSession, regular_user):
         title="User's Podcast",
         user_id=regular_user.user_id,
         description="Test podcast",
-        is_active=True
+        is_active=True,
     )
     session.add(podcast)
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=regular_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -712,15 +738,13 @@ async def test_podcast(session: AsyncSession, regular_user):
         status="active",
         target_duration_minutes=20,
         language_code="en",
-        is_active=True
+        is_active=True,
     )
     session.add(podcast)
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=regular_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -747,9 +771,7 @@ async def sample_podcast(session: AsyncSession, regular_user):
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=regular_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -774,7 +796,7 @@ async def other_user_podcast(session: AsyncSession):
         first_name="Other",
         last_name="User",
         is_active=True,
-        is_verified=True
+        is_verified=True,
     )
     session.add(other_user)
     await session.flush()
@@ -783,15 +805,13 @@ async def other_user_podcast(session: AsyncSession):
         title="Other's Podcast",
         user_id=other_user.user_id,
         description="Other user's podcast",
-        is_active=True
+        is_active=True,
     )
     session.add(podcast)
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=other_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=other_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -816,7 +836,7 @@ async def any_podcast(session: AsyncSession):
         first_name="Podcast",
         last_name="Owner",
         is_active=True,
-        is_verified=True
+        is_verified=True,
     )
     session.add(owner)
     await session.flush()
@@ -826,15 +846,13 @@ async def any_podcast(session: AsyncSession):
         title="Any Podcast",
         description="Test podcast for admin management",
         language_code="en",
-        target_duration_minutes=30
+        target_duration_minutes=30,
     )
     session.add(podcast)
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=owner.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=owner.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -853,15 +871,13 @@ async def new_podcast(session: AsyncSession, regular_user):
         title="New Podcast",
         description="Test podcast for role assignment",
         language_code="en",
-        target_duration_minutes=30
+        target_duration_minutes=30,
     )
     session.add(podcast)
     await session.flush()
 
     user_podcast_rel = UserPodcast(
-        user_id=regular_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast_rel)
     await session.flush()
@@ -872,6 +888,7 @@ async def new_podcast(session: AsyncSession, regular_user):
 # =============================================================================
 # Episode Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def sample_episode(session: AsyncSession, sample_podcast):
@@ -901,8 +918,8 @@ async def sample_episodes(session: AsyncSession, sample_podcast):
         episode = Episode(
             podcast_id=sample_podcast.podcast_id,
             episode_number=i + 1,
-            title=f"Tech News - Episode {i+1}",
-            description=f"Test episode {i+1} description",
+            title=f"Tech News - Episode {i + 1}",
+            description=f"Test episode {i + 1} description",
             status="pending" if i < 5 else "completed",
         )
         session.add(episode)
@@ -938,6 +955,7 @@ async def test_episode(session: AsyncSession, test_podcast):
 # RSS Fixtures
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def rss_source(session: AsyncSession):
     """Create a basic RSS source for tests."""
@@ -964,6 +982,7 @@ async def sample_rss_source(rss_source):
 # =============================================================================
 # Caster Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def sample_casters(session: AsyncSession, sample_podcast):
@@ -1007,6 +1026,7 @@ async def sample_casters(session: AsyncSession, sample_podcast):
 # Topic Fixtures
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def sample_topic(session: AsyncSession, sample_podcast):
     """Create sample topic."""
@@ -1029,6 +1049,7 @@ async def sample_topic(session: AsyncSession, sample_podcast):
 # =============================================================================
 # Tier Configuration Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def free_tier_config(session: AsyncSession):
@@ -1059,7 +1080,7 @@ async def free_tier_config(session: AsyncSession):
         has_youtube_integration=False,
         has_rss_feeds=False,
         is_active=True,
-        sort_order=1
+        sort_order=1,
     )
     session.add(tier)
     await session.flush()
@@ -1096,7 +1117,7 @@ async def pro_tier_config(session: AsyncSession):
         has_youtube_integration=True,
         has_rss_feeds=True,
         is_active=True,
-        sort_order=2
+        sort_order=2,
     )
     session.add(tier)
     await session.flush()
@@ -1107,6 +1128,7 @@ async def pro_tier_config(session: AsyncSession):
 # =============================================================================
 # Password Reset Token Fixtures
 # =============================================================================
+
 
 @pytest_asyncio.fixture
 async def reset_token(session: AsyncSession, regular_user):
@@ -1169,6 +1191,7 @@ async def used_reset_token(session: AsyncSession, regular_user):
 # Misc Fixtures
 # =============================================================================
 
+
 @pytest_asyncio.fixture
 async def async_session(session: AsyncSession):
     """Alias for session fixture."""
@@ -1195,11 +1218,12 @@ def mock_notification_service():
 # Allure Helpers
 # =============================================================================
 
+
 @pytest.fixture(autouse=True)
 def allure_test_setup(request):
     """Add useful info to every test in Allure report."""
     # Add test docstring as description
-    if hasattr(request.node, 'obj') and request.node.obj.__doc__:
+    if hasattr(request.node, "obj") and request.node.obj.__doc__:
         allure.dynamic.description(request.node.obj.__doc__)
 
     # Add markers as tags
@@ -1212,6 +1236,7 @@ def allure_test_setup(request):
 # =============================================================================
 # Pytest Configuration
 # =============================================================================
+
 
 def pytest_configure(config):
     """Register custom markers."""

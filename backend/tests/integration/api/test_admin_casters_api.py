@@ -20,11 +20,7 @@ class TestAdminCastersListEndpoint:
 
     @pytest.mark.asyncio
     async def test_list_casters_default_pagination(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test listing casters with default pagination."""
         # Create test casters
@@ -39,15 +35,14 @@ class TestAdminCastersListEndpoint:
                 voice_speed=100,
                 voice_pitch=100,
                 language_code="en",
-                is_active=True
+                is_active=True,
             )
             session.add(caster)
         await session.commit()
 
         # List casters
         response = await client.get(
-            "/api/v1/admin/casters",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/casters", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -59,11 +54,7 @@ class TestAdminCastersListEndpoint:
 
     @pytest.mark.asyncio
     async def test_list_casters_filter_by_is_active(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test filtering casters by is_active status."""
         # Create active and inactive casters
@@ -78,7 +69,7 @@ class TestAdminCastersListEndpoint:
                 voice_speed=100,
                 voice_pitch=100,
                 language_code="en",
-                is_active=i < 2  # Only first 2 are active
+                is_active=i < 2,  # Only first 2 are active
             )
             session.add(caster)
         await session.commit()
@@ -86,7 +77,7 @@ class TestAdminCastersListEndpoint:
         # List only active casters
         response = await client.get(
             "/api/v1/admin/casters?is_active=true",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -95,15 +86,10 @@ class TestAdminCastersListEndpoint:
         assert all(item["isActive"] is True for item in data["items"])
 
     @pytest.mark.asyncio
-    async def test_list_casters_requires_admin(
-        self,
-        client: AsyncClient,
-        user_token: str
-    ):
+    async def test_list_casters_requires_admin(self, client: AsyncClient, user_token: str):
         """Test that non-admin users cannot access admin endpoint."""
         response = await client.get(
-            "/api/v1/admin/casters",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/admin/casters", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 403
@@ -114,11 +100,7 @@ class TestAdminCastersGetEndpoint:
 
     @pytest.mark.asyncio
     async def test_get_caster_success(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test retrieving single caster by ID."""
         # Create test caster
@@ -132,7 +114,7 @@ class TestAdminCastersGetEndpoint:
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()
@@ -141,7 +123,7 @@ class TestAdminCastersGetEndpoint:
         # Get caster
         response = await client.get(
             f"/api/v1/admin/casters/{caster.caster_id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -151,15 +133,10 @@ class TestAdminCastersGetEndpoint:
         assert data["isActive"] is True
 
     @pytest.mark.asyncio
-    async def test_get_caster_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_get_caster_not_found(self, client: AsyncClient, admin_token: str):
         """Test getting non-existent caster returns 404."""
         response = await client.get(
-            "/api/v1/admin/casters/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/casters/999999", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 404
@@ -170,11 +147,7 @@ class TestAdminCastersCreateEndpoint:
 
     @pytest.mark.asyncio
     async def test_create_caster_success(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test creating new caster."""
         create_data = {
@@ -189,13 +162,13 @@ class TestAdminCastersCreateEndpoint:
             "language_code": "en",
             "is_active": True,
             "personality_traits": "Enthusiastic and knowledgeable",
-            "expertise_areas": ["technology", "AI"]
+            "expertise_areas": ["technology", "AI"],
         }
 
         response = await client.post(
             "/api/v1/admin/casters",
             json=create_data,
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 201
@@ -211,11 +184,7 @@ class TestAdminCastersUpdateEndpoint:
 
     @pytest.mark.asyncio
     async def test_update_caster_is_active_field(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test updating caster is_active field - REPRODUCES USER'S ISSUE."""
         # Create test caster with is_active=True
@@ -229,7 +198,7 @@ class TestAdminCastersUpdateEndpoint:
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
-            is_active=True  # Start as active
+            is_active=True,  # Start as active
         )
         session.add(caster)
         await session.commit()
@@ -242,7 +211,7 @@ class TestAdminCastersUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/casters/{original_id}",
             json={"is_active": False},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -255,11 +224,7 @@ class TestAdminCastersUpdateEndpoint:
 
     @pytest.mark.asyncio
     async def test_update_caster_voice_pitch_field(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test updating caster voice_pitch field - REPRODUCES USER'S ISSUE."""
         # Create test caster
@@ -273,7 +238,7 @@ class TestAdminCastersUpdateEndpoint:
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()
@@ -286,7 +251,7 @@ class TestAdminCastersUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/casters/{original_id}",
             json={"voice_pitch": 85},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -299,11 +264,7 @@ class TestAdminCastersUpdateEndpoint:
 
     @pytest.mark.asyncio
     async def test_update_caster_all_fields(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test updating all caster fields at once."""
         # Create test caster
@@ -319,7 +280,7 @@ class TestAdminCastersUpdateEndpoint:
             language_code="en",
             is_active=True,
             personality_traits="Original traits",
-            expertise_areas=["tech"]
+            expertise_areas=["tech"],
         )
         session.add(caster)
         await session.commit()
@@ -339,13 +300,13 @@ class TestAdminCastersUpdateEndpoint:
             "language_code": "es",
             "is_active": False,
             "personality_traits": "Updated traits",
-            "expertise_areas": ["AI", "ML"]
+            "expertise_areas": ["AI", "ML"],
         }
 
         response = await client.put(
             f"/api/v1/admin/casters/{original_id}",
             json=update_data,
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -371,16 +332,12 @@ class TestAdminCastersUpdateEndpoint:
         assert caster.voice_speed == 110
 
     @pytest.mark.asyncio
-    async def test_update_caster_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_update_caster_not_found(self, client: AsyncClient, admin_token: str):
         """Test updating non-existent caster returns 404."""
         response = await client.put(
             "/api/v1/admin/casters/999999",
             json={"is_active": False},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 404
@@ -391,11 +348,7 @@ class TestAdminCastersDeleteEndpoint:
 
     @pytest.mark.asyncio
     async def test_delete_caster_success(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        sample_podcast
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, sample_podcast
     ):
         """Test deleting caster."""
         # Create test caster
@@ -409,7 +362,7 @@ class TestAdminCastersDeleteEndpoint:
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()
@@ -419,30 +372,23 @@ class TestAdminCastersDeleteEndpoint:
 
         # Delete caster
         response = await client.delete(
-            f"/api/v1/admin/casters/{caster_id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            f"/api/v1/admin/casters/{caster_id}", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 204
 
         # Verify caster is deleted (hard delete)
         from sqlalchemy import select
-        result = await session.execute(
-            select(Caster).where(Caster.caster_id == caster_id)
-        )
+
+        result = await session.execute(select(Caster).where(Caster.caster_id == caster_id))
         deleted_caster = result.scalar_one_or_none()
         assert deleted_caster is None
 
     @pytest.mark.asyncio
-    async def test_delete_caster_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_delete_caster_not_found(self, client: AsyncClient, admin_token: str):
         """Test deleting non-existent caster returns 404."""
         response = await client.delete(
-            "/api/v1/admin/casters/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/casters/999999", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 404

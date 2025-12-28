@@ -4,7 +4,6 @@ Episodes API endpoints
 Endpoints for episode generation and script management.
 """
 
-
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -31,7 +30,7 @@ async def generate_episode(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> EpisodeResponse:
     """
     Trigger episode generation (async).
 
@@ -71,14 +70,12 @@ async def generate_episode(
     await db.refresh(episode)
 
     # Queue background task
-    background_tasks.add_task(
-        _run_episode_generation, episode.episode_id, db
-    )
+    background_tasks.add_task(_run_episode_generation, episode.episode_id, db)
 
     return EpisodeResponse.from_orm(episode)
 
 
-async def _run_episode_generation(episode_id: int, db: AsyncSession):
+async def _run_episode_generation(episode_id: int, db: AsyncSession) -> None:
     """Background task for episode generation."""
     workflow_service = EpisodeWorkflowService(db)
     try:
@@ -93,7 +90,7 @@ async def get_episode(
     episode_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> EpisodeResponse:
     """Get episode details including generation status."""
     episode = await db.get(Episode, episode_id)
     if not episode:
@@ -112,7 +109,7 @@ async def get_episode_segments(
     episode_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[EpisodeSegmentResponse]:
     """Get all segments for an episode."""
     episode = await db.get(Episode, episode_id)
     if not episode:
@@ -141,7 +138,7 @@ async def regenerate_episode(
     background_tasks: BackgroundTasks,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> EpisodeResponse:
     """
     Regenerate episode scripts.
 
@@ -174,9 +171,7 @@ async def regenerate_episode(
     return EpisodeResponse.from_orm(episode)
 
 
-async def _run_episode_regeneration(
-    episode_id: int, regenerate_topics: bool, db: AsyncSession
-):
+async def _run_episode_regeneration(episode_id: int, regenerate_topics: bool, db: AsyncSession) -> None:
     """Background task for episode regeneration."""
     workflow_service = EpisodeWorkflowService(db)
     try:
@@ -195,7 +190,7 @@ async def list_podcast_episodes(
     offset: int = 0,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> list[EpisodeResponse]:
     """List episodes for a podcast."""
     # Verify ownership
     podcast = await db.get(Podcast, podcast_id)
@@ -220,7 +215,7 @@ async def delete_episode(
     episode_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """Delete an episode and all associated segments."""
     episode = await db.get(Episode, episode_id)
     if not episode:

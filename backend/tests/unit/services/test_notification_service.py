@@ -211,11 +211,7 @@ class TestNotificationServiceInternal80Percent:
         }
 
         # Act - should not raise
-        await service._send_80_percent_notification(
-            user_id=1,
-            percentage=80.0,
-            balance=balance
-        )
+        await service._send_80_percent_notification(user_id=1, percentage=80.0, balance=balance)
 
 
 class TestNotificationServiceInternal100Percent:
@@ -291,9 +287,7 @@ class TestNotificationServiceExpirationWarning:
 
         # Act
         await service.send_expiration_warning(
-            user_id=1,
-            expiring_minutes=50,
-            expiration_date=expiration_date
+            user_id=1, expiring_minutes=50, expiration_date=expiration_date
         )
 
         # Assert
@@ -308,9 +302,7 @@ class TestNotificationServiceExpirationWarning:
 
         # Act - should not raise
         await service.send_expiration_warning(
-            user_id=999,
-            expiring_minutes=50,
-            expiration_date=expiration_date
+            user_id=999, expiring_minutes=50, expiration_date=expiration_date
         )
 
 

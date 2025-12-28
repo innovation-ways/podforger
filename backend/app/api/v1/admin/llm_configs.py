@@ -3,7 +3,6 @@ Admin API endpoints for LLM Configuration management.
 React-Admin CRUD interface for LLM provider configurations.
 """
 
-
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
@@ -20,7 +19,7 @@ logger = structlog.get_logger()
 router = APIRouter(
     prefix="/api/v1/admin/llm-configs",
     tags=["admin-llm-configs"],
-    dependencies=[Depends(require_admin)]
+    dependencies=[Depends(require_admin)],
 )
 
 
@@ -35,7 +34,7 @@ async def list_llm_configs(
     enabled: bool | None = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, list[dict[str, object]] | int]:
     """List LLM configurations with pagination, sorting, and filtering."""
 
     # Base query
@@ -69,7 +68,9 @@ async def list_llm_configs(
     configs = result.scalars().all()
 
     return {
-        "items": [LLMConfigResponse.model_validate(config).model_dump(by_alias=True) for config in configs],
+        "items": [
+            LLMConfigResponse.model_validate(config).model_dump(by_alias=True) for config in configs
+        ],
         "total": total,
     }
 
@@ -79,7 +80,7 @@ async def get_llm_config(
     config_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Get single LLM configuration by ID."""
     result = await session.execute(
         select(LLMConfiguration).where(LLMConfiguration.llm_config_id == config_id)
@@ -88,8 +89,7 @@ async def get_llm_config(
 
     if not config:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"LLM Configuration {config_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"LLM Configuration {config_id} not found"
         )
 
     return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
@@ -101,7 +101,7 @@ async def create_llm_config(
     data: LLMConfigCreate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Create new LLM configuration."""
 
     config = LLMConfiguration(**data.model_dump())
@@ -114,7 +114,7 @@ async def create_llm_config(
         config_id=config.llm_config_id,
         admin_id=admin.id,
         provider=config.provider_name,
-        model=config.model_name
+        model=config.model_name,
     )
 
     return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
@@ -126,7 +126,7 @@ async def update_llm_config(
     data: LLMConfigUpdate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Update LLM configuration."""
     result = await session.execute(
         select(LLMConfiguration).where(LLMConfiguration.llm_config_id == config_id)
@@ -135,8 +135,7 @@ async def update_llm_config(
 
     if not config:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"LLM Configuration {config_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"LLM Configuration {config_id} not found"
         )
 
     # Update fields
@@ -147,11 +146,7 @@ async def update_llm_config(
     await session.commit()
     await session.refresh(config)
 
-    logger.info(
-        "admin_llm_config_updated",
-        config_id=config_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_llm_config_updated", config_id=config_id, admin_id=admin.id)
 
     return LLMConfigResponse.model_validate(config).model_dump(by_alias=True)
 
@@ -161,7 +156,7 @@ async def delete_llm_config(
     config_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> None:
     """Delete LLM configuration."""
     result = await session.execute(
         select(LLMConfiguration).where(LLMConfiguration.llm_config_id == config_id)
@@ -170,15 +165,10 @@ async def delete_llm_config(
 
     if not config:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"LLM Configuration {config_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"LLM Configuration {config_id} not found"
         )
 
     await session.delete(config)
     await session.commit()
 
-    logger.info(
-        "admin_llm_config_deleted",
-        config_id=config_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_llm_config_deleted", config_id=config_id, admin_id=admin.id)

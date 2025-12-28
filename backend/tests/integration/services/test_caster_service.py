@@ -37,13 +37,11 @@ class TestCasterCreate:
                 caster_bio=caster_bio,
                 role=role,
                 voice_file=valid_wav_file,
-                language_code=language_code
+                language_code=language_code,
             )
 
             # Assert
-            voice_service.upload_voice_file.assert_called_once_with(
-                valid_wav_file, caster_name
-            )
+            voice_service.upload_voice_file.assert_called_once_with(valid_wav_file, caster_name)
             MockCaster.assert_called_once()
             call_args = MockCaster.call_args[1]
             assert call_args["caster_name"] == caster_name
@@ -56,9 +54,7 @@ class TestCasterCreate:
             session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_create_caster_invalid_role(
-        self, caster_service, valid_wav_file
-    ):
+    async def test_create_caster_invalid_role(self, caster_service, valid_wav_file):
         """Should reject invalid role."""
         # Arrange
         caster_name = "Test Caster"
@@ -66,18 +62,15 @@ class TestCasterCreate:
         role = "invalid_role"
 
         # Act & Assert
-        with pytest.raises(ValueError, match="Invalid role: invalid_role. Must be 'host' or 'guest'"):
+        with pytest.raises(
+            ValueError, match="Invalid role: invalid_role. Must be 'host' or 'guest'"
+        ):
             await caster_service.create_caster(
-                caster_name=caster_name,
-                caster_bio=caster_bio,
-                role=role,
-                voice_file=valid_wav_file
+                caster_name=caster_name, caster_bio=caster_bio, role=role, voice_file=valid_wav_file
             )
 
     @pytest.mark.asyncio
-    async def test_create_caster_invalid_language_code(
-        self, caster_service, valid_wav_file
-    ):
+    async def test_create_caster_invalid_language_code(self, caster_service, valid_wav_file):
         """Should reject invalid language code."""
         # Arrange
         caster_name = "Test Caster"
@@ -92,7 +85,7 @@ class TestCasterCreate:
                 caster_bio=caster_bio,
                 role=role,
                 voice_file=valid_wav_file,
-                language_code=language_code
+                language_code=language_code,
             )
 
     @pytest.mark.asyncio
@@ -118,7 +111,7 @@ class TestCasterCreate:
                 role=role,
                 voice_file=valid_wav_file,
                 personality_traits=personality_traits,
-                expertise_areas=expertise_areas
+                expertise_areas=expertise_areas,
             )
 
             # Assert
@@ -186,9 +179,7 @@ class TestCasterUpdate:
 
         # Act
         result = await caster_service.update_caster(
-            caster_id=caster_id,
-            caster_name=new_name,
-            caster_bio=new_bio
+            caster_id=caster_id, caster_name=new_name, caster_bio=new_bio
         )
 
         # Assert
@@ -214,10 +205,7 @@ class TestCasterUpdate:
         session.execute.return_value = mock_result
 
         # Act
-        await caster_service.update_caster(
-            caster_id=caster_id,
-            voice_file=valid_wav_file
-        )
+        await caster_service.update_caster(caster_id=caster_id, voice_file=valid_wav_file)
 
         # Assert
         voice_service.delete_voice_file.assert_called_once_with("voices/old_file.wav")
@@ -236,10 +224,7 @@ class TestCasterUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Caster 999 not found"):
-            await caster_service.update_caster(
-                caster_id=caster_id,
-                caster_name="New Name"
-            )
+            await caster_service.update_caster(caster_id=caster_id, caster_name="New Name")
 
     @pytest.mark.asyncio
     async def test_update_caster_invalid_role(self, caster_service, session):
@@ -254,10 +239,7 @@ class TestCasterUpdate:
 
         # Act & Assert
         with pytest.raises(ValueError, match="Invalid role"):
-            await caster_service.update_caster(
-                caster_id=caster_id,
-                role="invalid_role"
-            )
+            await caster_service.update_caster(caster_id=caster_id, role="invalid_role")
 
 
 class TestCasterDelete:
@@ -385,9 +367,9 @@ class TestF058VoiceSampleStreaming:
         from io import BytesIO
 
         # Create voice sample bytes
-        img = Image.new('RGB', (100, 100), color='red')
+        img = Image.new("RGB", (100, 100), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         voice_sample_bytes = buffer.getvalue()
 
         # Create caster_ref with voice sample
@@ -395,7 +377,7 @@ class TestF058VoiceSampleStreaming:
             caster_name="Test Ref",
             voice_filename="test.wav",
             voice_sample=voice_sample_bytes,
-            voice_sample_content_type="audio/wav"
+            voice_sample_content_type="audio/wav",
         )
         session.add(caster_ref)
         await session.commit()
@@ -409,7 +391,7 @@ class TestF058VoiceSampleStreaming:
             voice_filename="test.wav",
             language_code="en",
             caster_ref_id=caster_ref.caster_ref_id,
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()
@@ -437,7 +419,7 @@ class TestF058VoiceSampleStreaming:
             voice_filename="test.wav",
             language_code="en",
             caster_ref_id=None,
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()
@@ -460,7 +442,7 @@ class TestF058VoiceSampleStreaming:
             caster_name="Test Ref",
             voice_filename="test.wav",
             voice_sample=None,
-            voice_sample_content_type=None
+            voice_sample_content_type=None,
         )
         session.add(caster_ref)
         await session.commit()
@@ -474,7 +456,7 @@ class TestF058VoiceSampleStreaming:
             voice_filename="test.wav",
             language_code="en",
             caster_ref_id=caster_ref.caster_ref_id,
-            is_active=True
+            is_active=True,
         )
         session.add(caster)
         await session.commit()

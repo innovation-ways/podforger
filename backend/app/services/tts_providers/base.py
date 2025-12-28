@@ -12,6 +12,7 @@ from dataclasses import dataclass
 
 class TTSProviderError(Exception):
     """Base exception for TTS provider errors"""
+
     pass
 
 
@@ -26,6 +27,7 @@ class TTSJobResult:
         file_size_bytes: Size of audio data
         provider_metadata: Provider-specific metadata (optional)
     """
+
     audio_data: bytes
     duration_seconds: float
     file_size_bytes: int

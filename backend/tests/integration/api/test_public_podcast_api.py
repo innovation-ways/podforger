@@ -15,11 +15,7 @@ class TestPublicPodcastDiscovery:
     """Test public podcast listing and discovery via HTTP API."""
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_list(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_get_public_podcasts_list(self, client: AsyncClient, session: AsyncSession):
         """Test fetching list of public podcasts without authentication."""
 
         # No authentication required for public podcasts
@@ -34,18 +30,11 @@ class TestPublicPodcastDiscovery:
         assert isinstance(data["items"], list)
 
     @pytest.mark.asyncio
-    async def test_public_podcasts_pagination(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_public_podcasts_pagination(self, client: AsyncClient, session: AsyncSession):
         """Test pagination parameters for public podcast listing."""
 
         # Test with limit and offset
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"limit": 5, "offset": 0}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"limit": 5, "offset": 0})
 
         assert response.status_code == 200
         data = response.json()
@@ -54,10 +43,7 @@ class TestPublicPodcastDiscovery:
         assert data["offset"] == 0
 
         # Test second page
-        response2 = await client.get(
-            "/api/v1/podcasts/public",
-            params={"limit": 5, "offset": 5}
-        )
+        response2 = await client.get("/api/v1/podcasts/public", params={"limit": 5, "offset": 5})
 
         assert response2.status_code == 200
         data2 = response2.json()
@@ -69,10 +55,7 @@ class TestPublicPodcastDiscovery:
 
     @pytest.mark.asyncio
     async def test_get_public_podcast_by_id(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        factory
+        self, client: AsyncClient, session: AsyncSession, factory
     ):
         """Test fetching a single public podcast by ID."""
 
@@ -105,10 +88,7 @@ class TestPublicPodcastDiscovery:
         assert "languageCode" in data
 
     @pytest.mark.asyncio
-    async def test_get_nonexistent_public_podcast_returns_404(
-        self,
-        client: AsyncClient
-    ):
+    async def test_get_nonexistent_public_podcast_returns_404(self, client: AsyncClient):
         """Test requesting non-existent public podcast returns 404."""
 
         response = await client.get("/api/v1/podcasts/public/99999")
@@ -119,9 +99,7 @@ class TestPublicPodcastDiscovery:
 
     @pytest.mark.asyncio
     async def test_private_podcast_not_in_public_list(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession
     ):
         """Test that private podcasts are not exposed in public API."""
 
@@ -137,9 +115,7 @@ class TestPublicPodcastDiscovery:
 
     @pytest.mark.asyncio
     async def test_get_private_podcast_by_id_returns_404(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
+        self, client: AsyncClient, session: AsyncSession
     ):
         """Test that accessing private podcast via public API returns 404."""
 
@@ -154,17 +130,10 @@ class TestPublicPodcastSearch:
     """Test search and filtering for public podcasts."""
 
     @pytest.mark.asyncio
-    async def test_search_podcasts_by_title(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_search_podcasts_by_title(self, client: AsyncClient, session: AsyncSession):
         """Test searching public podcasts by title keyword."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"search": "Tech News"}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"search": "Tech News"})
 
         assert response.status_code == 200
         data = response.json()
@@ -178,17 +147,10 @@ class TestPublicPodcastSearch:
             assert search_term in title_lower or search_term in desc_lower
 
     @pytest.mark.asyncio
-    async def test_filter_podcasts_by_language(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_filter_podcasts_by_language(self, client: AsyncClient, session: AsyncSession):
         """Test filtering public podcasts by language code."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"language": "en"}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"language": "en"})
 
         assert response.status_code == 200
         data = response.json()
@@ -198,17 +160,10 @@ class TestPublicPodcastSearch:
             assert podcast["languageCode"] == "en"
 
     @pytest.mark.asyncio
-    async def test_filter_podcasts_by_topic(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_filter_podcasts_by_topic(self, client: AsyncClient, session: AsyncSession):
         """Test filtering public podcasts by topic keyword."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"topic": "technology"}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"topic": "technology"})
 
         assert response.status_code == 200
         data = response.json()
@@ -219,20 +174,12 @@ class TestPublicPodcastSearch:
             assert "technology" in topic_keywords_lower
 
     @pytest.mark.asyncio
-    async def test_combined_search_and_filter(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_combined_search_and_filter(self, client: AsyncClient, session: AsyncSession):
         """Test combining search query with language and topic filters."""
 
         response = await client.get(
             "/api/v1/podcasts/public",
-            params={
-                "search": "news",
-                "language": "en",
-                "topic": "technology"
-            }
+            params={"search": "news", "language": "en", "topic": "technology"},
         )
 
         assert response.status_code == 200
@@ -257,16 +204,11 @@ class TestPublicPodcastOrdering:
     """Test ordering and sorting of public podcast results."""
 
     @pytest.mark.asyncio
-    async def test_order_by_creation_date_desc(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_order_by_creation_date_desc(self, client: AsyncClient, session: AsyncSession):
         """Test ordering public podcasts by creation date (newest first)."""
 
         response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"order_by": "created_at", "order_direction": "desc"}
+            "/api/v1/podcasts/public", params={"order_by": "created_at", "order_direction": "desc"}
         )
 
         assert response.status_code == 200
@@ -280,16 +222,11 @@ class TestPublicPodcastOrdering:
             assert current_date >= next_date
 
     @pytest.mark.asyncio
-    async def test_order_by_title_asc(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_order_by_title_asc(self, client: AsyncClient, session: AsyncSession):
         """Test ordering public podcasts alphabetically by title."""
 
         response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"order_by": "title", "order_direction": "asc"}
+            "/api/v1/podcasts/public", params={"order_by": "title", "order_direction": "asc"}
         )
 
         assert response.status_code == 200
@@ -301,29 +238,19 @@ class TestPublicPodcastOrdering:
             assert podcasts[i]["title"].lower() <= podcasts[i + 1]["title"].lower()
 
     @pytest.mark.asyncio
-    async def test_invalid_order_by_parameter(
-        self,
-        client: AsyncClient
-    ):
+    async def test_invalid_order_by_parameter(self, client: AsyncClient):
         """Test that invalid order_by parameter returns 422."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"order_by": "invalid_field"}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"order_by": "invalid_field"})
 
         assert response.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_invalid_order_direction_parameter(
-        self,
-        client: AsyncClient
-    ):
+    async def test_invalid_order_direction_parameter(self, client: AsyncClient):
         """Test that invalid order_direction parameter returns 422."""
 
         response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"order_direction": "sideways"}
+            "/api/v1/podcasts/public", params={"order_direction": "sideways"}
         )
 
         assert response.status_code == 422
@@ -333,44 +260,29 @@ class TestPublicPodcastValidation:
     """Test input validation for public podcast API."""
 
     @pytest.mark.asyncio
-    async def test_invalid_limit_parameter(
-        self,
-        client: AsyncClient
-    ):
+    async def test_invalid_limit_parameter(self, client: AsyncClient):
         """Test that limit exceeding maximum returns 422."""
 
         response = await client.get(
             "/api/v1/podcasts/public",
-            params={"limit": 1000}  # Assuming max is 100
+            params={"limit": 1000},  # Assuming max is 100
         )
 
         assert response.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_negative_offset_parameter(
-        self,
-        client: AsyncClient
-    ):
+    async def test_negative_offset_parameter(self, client: AsyncClient):
         """Test that negative offset returns 422."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"offset": -1}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"offset": -1})
 
         assert response.status_code == 422
 
     @pytest.mark.asyncio
-    async def test_invalid_language_code(
-        self,
-        client: AsyncClient
-    ):
+    async def test_invalid_language_code(self, client: AsyncClient):
         """Test that invalid language code returns 422."""
 
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"language": "invalid"}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"language": "invalid"})
 
         assert response.status_code == 422
 
@@ -379,15 +291,11 @@ class TestPublicPodcastPerformance:
     """Test performance and edge cases for public podcast API."""
 
     @pytest.mark.asyncio
-    async def test_empty_search_results(
-        self,
-        client: AsyncClient
-    ):
+    async def test_empty_search_results(self, client: AsyncClient):
         """Test handling when no podcasts match search criteria."""
 
         response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"search": "nonexistent_unique_search_term_xyz"}
+            "/api/v1/podcasts/public", params={"search": "nonexistent_unique_search_term_xyz"}
         )
 
         assert response.status_code == 200
@@ -396,16 +304,12 @@ class TestPublicPodcastPerformance:
         assert data["total"] == 0
 
     @pytest.mark.asyncio
-    async def test_large_offset_pagination(
-        self,
-        client: AsyncClient
-    ):
+    async def test_large_offset_pagination(self, client: AsyncClient):
         """Test pagination with large offset values."""
 
         # Test with offset beyond available results
         response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"limit": 10, "offset": 10000}
+            "/api/v1/podcasts/public", params={"limit": 10, "offset": 10000}
         )
 
         assert response.status_code == 200
@@ -415,11 +319,7 @@ class TestPublicPodcastPerformance:
         assert len(data["items"]) == 0
 
     @pytest.mark.asyncio
-    async def test_no_public_podcasts_scenario(
-        self,
-        client: AsyncClient,
-        session: AsyncSession
-    ):
+    async def test_no_public_podcasts_scenario(self, client: AsyncClient, session: AsyncSession):
         """Test handling when no public podcasts exist in database."""
 
         # Assuming test database has no public podcasts

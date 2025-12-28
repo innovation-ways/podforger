@@ -164,10 +164,8 @@ class TestQueueWorkerErrorHandling:
     async def test_failed_task_not_retried(self, session: AsyncSession, failed_task: TaskQueue):
         """Test that failed tasks are not picked up for processing."""
         result = await session.execute(
-            select(TaskQueue)
-            .where(
-                TaskQueue.status == "pending",
-                TaskQueue.task_type == "failing_task"
+            select(TaskQueue).where(
+                TaskQueue.status == "pending", TaskQueue.task_type == "failing_task"
             )
         )
         pending_tasks = list(result.scalars().all())
@@ -211,10 +209,8 @@ class TestQueueWorkerConcurrency:
 
         # Fetch pending tasks - running task should not be included
         result = await session.execute(
-            select(TaskQueue)
-            .where(
-                TaskQueue.status == "pending",
-                TaskQueue.task_type == "concurrent_task"
+            select(TaskQueue).where(
+                TaskQueue.status == "pending", TaskQueue.task_type == "concurrent_task"
             )
         )
         pending_tasks = list(result.scalars().all())
@@ -256,9 +252,7 @@ class TestQueueWorkerShutdown:
         assert task.status == "running"
         assert task.started_at is not None
 
-    async def test_stale_running_tasks_detection(
-        self, session: AsyncSession
-    ):
+    async def test_stale_running_tasks_detection(self, session: AsyncSession):
         """Test detection of stale running tasks (started long ago)."""
         # Create a stale task (started 1 hour ago)
         stale_task = TaskQueue(
@@ -276,10 +270,8 @@ class TestQueueWorkerShutdown:
         # Find stale tasks (running for more than 30 minutes)
         stale_threshold = datetime.utcnow() - timedelta(minutes=30)
         result = await session.execute(
-            select(TaskQueue)
-            .where(
-                TaskQueue.status == "running",
-                TaskQueue.started_at < stale_threshold
+            select(TaskQueue).where(
+                TaskQueue.status == "running", TaskQueue.started_at < stale_threshold
             )
         )
         stale_tasks = list(result.scalars().all())

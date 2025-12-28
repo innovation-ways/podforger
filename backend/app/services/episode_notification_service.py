@@ -8,6 +8,7 @@ Handles notification logic when episodes complete generation.
 """
 
 from datetime import UTC, datetime
+from typing import TypedDict, cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,6 +21,14 @@ from app.models.user_preference import UserPreference
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.tier_service import TierService
 from app.services.user_notification_service import UserNotificationService
+
+
+class NotificationResult(TypedDict):
+    """Result of episode notification attempt."""
+
+    notification_created: bool
+    email_sent: bool
+    email_skipped_reason: str | None
 
 
 class EpisodeNotificationService:
@@ -38,7 +47,7 @@ class EpisodeNotificationService:
         podcast_title: str,
         episode_id: int,
         episode_title: str,
-    ) -> dict:
+    ) -> NotificationResult:
         """
         Notify user that their episode has completed generation.
 
@@ -61,7 +70,7 @@ class EpisodeNotificationService:
                 - email_sent: bool
                 - email_skipped_reason: str | None (if email not sent)
         """
-        result = {
+        result: NotificationResult = {
             "notification_created": False,
             "email_sent": False,
             "email_skipped_reason": None,
@@ -130,13 +139,9 @@ class EpisodeNotificationService:
 
     async def _get_user_with_preferences(self, user_id: int) -> User | None:
         """Get user with preferences eagerly loaded using joinedload"""
-        stmt = (
-            select(User)
-            .options(joinedload(User.preferences))
-            .where(User.user_id == user_id)
-        )
+        stmt = select(User).options(joinedload(User.preferences)).where(User.user_id == user_id)
         result = await self.db.execute(stmt)
-        return result.unique().scalar_one_or_none()
+        return cast(User | None, result.unique().scalar_one_or_none())
 
     async def _get_email_daily_limit(self) -> int:
         """Get daily email limit from config, default to 5"""
@@ -148,7 +153,7 @@ class EpisodeNotificationService:
         config = result.scalar_one_or_none()
 
         if config:
-            return config.typed_value
+            return int(config.typed_value)
         return 5  # Default fallback
 
     async def _count_emails_sent_today(self, user_id: int) -> int:

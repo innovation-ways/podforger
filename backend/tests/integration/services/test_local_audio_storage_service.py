@@ -27,17 +27,13 @@ class TestLocalAudioStorageService:
     @pytest.fixture
     def storage_service(self, temp_storage_dir: Path) -> LocalAudioStorageService:
         """Create LocalAudioStorageService with temp directory."""
-        return LocalAudioStorageService(
-            base_path=str(temp_storage_dir),
-            base_url=None
-        )
+        return LocalAudioStorageService(base_path=str(temp_storage_dir), base_url=None)
 
     @pytest.fixture
     def storage_service_with_url(self, temp_storage_dir: Path) -> LocalAudioStorageService:
         """Create service with base URL configured."""
         return LocalAudioStorageService(
-            base_path=str(temp_storage_dir),
-            base_url="http://localhost:8000/audio"
+            base_path=str(temp_storage_dir), base_url="http://localhost:8000/audio"
         )
 
     @pytest.fixture
@@ -57,7 +53,9 @@ class TestLocalAudioStorageService:
         storage_service._validate_object_key("segments/seg_1.wav")
         storage_service._validate_object_key("podcast-123/audio.m4a")
 
-    async def test_validate_object_key_path_traversal(self, storage_service: LocalAudioStorageService):
+    async def test_validate_object_key_path_traversal(
+        self, storage_service: LocalAudioStorageService
+    ):
         """Test path traversal attempts are blocked."""
         with pytest.raises(ValueError, match="path traversal"):
             storage_service._validate_object_key("../etc/passwd")
@@ -65,7 +63,9 @@ class TestLocalAudioStorageService:
         with pytest.raises(ValueError, match="path traversal"):
             storage_service._validate_object_key("episodes/../../../secret.txt")
 
-    async def test_validate_object_key_absolute_path(self, storage_service: LocalAudioStorageService):
+    async def test_validate_object_key_absolute_path(
+        self, storage_service: LocalAudioStorageService
+    ):
         """Test absolute paths are rejected."""
         with pytest.raises(ValueError, match="absolute path"):
             storage_service._validate_object_key("/etc/passwd")
@@ -78,7 +78,9 @@ class TestLocalAudioStorageService:
         with pytest.raises(ValueError, match="cannot be empty"):
             storage_service._validate_object_key("   ")
 
-    async def test_validate_object_key_invalid_characters(self, storage_service: LocalAudioStorageService):
+    async def test_validate_object_key_invalid_characters(
+        self, storage_service: LocalAudioStorageService
+    ):
         """Test keys with invalid characters are rejected."""
         with pytest.raises(ValueError, match="Invalid characters"):
             storage_service._validate_object_key("file with spaces.mp3")
@@ -90,7 +92,9 @@ class TestLocalAudioStorageService:
     # upload_audio Tests
     # =========================================================================
 
-    async def test_upload_audio_success(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_upload_audio_success(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test successful audio upload."""
         object_key = "episodes/ep1/audio.wav"
 
@@ -104,7 +108,9 @@ class TestLocalAudioStorageService:
         assert file_path.exists()
         assert file_path.read_bytes() == sample_audio_data
 
-    async def test_upload_audio_creates_directories(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_upload_audio_creates_directories(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test upload creates parent directories."""
         object_key = "deeply/nested/path/audio.mp3"
 
@@ -114,12 +120,16 @@ class TestLocalAudioStorageService:
         assert file_path.exists()
         assert file_path.parent.name == "path"
 
-    async def test_upload_audio_invalid_key(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_upload_audio_invalid_key(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test upload with invalid key raises ValueError."""
         with pytest.raises(ValueError, match="path traversal"):
             await storage_service.upload_audio(sample_audio_data, "../escape.mp3")
 
-    async def test_upload_audio_overwrites_existing(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_upload_audio_overwrites_existing(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test upload overwrites existing file."""
         object_key = "test/audio.wav"
 
@@ -137,7 +147,9 @@ class TestLocalAudioStorageService:
     # download_audio Tests
     # =========================================================================
 
-    async def test_download_audio_success(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_download_audio_success(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test successful audio download."""
         object_key = "test/download.wav"
 
@@ -154,7 +166,9 @@ class TestLocalAudioStorageService:
         with pytest.raises(ValueError, match="Invalid file URI"):
             await storage_service.download_audio("http://wrong/path.mp3")
 
-    async def test_download_audio_not_found(self, storage_service: LocalAudioStorageService, temp_storage_dir: Path):
+    async def test_download_audio_not_found(
+        self, storage_service: LocalAudioStorageService, temp_storage_dir: Path
+    ):
         """Test download non-existent file raises FileNotFoundError."""
         file_uri = f"file://{temp_storage_dir}/nonexistent.mp3"
 
@@ -165,14 +179,18 @@ class TestLocalAudioStorageService:
     # file_exists Tests
     # =========================================================================
 
-    async def test_file_exists_true(self, storage_service: LocalAudioStorageService, sample_audio_data: bytes):
+    async def test_file_exists_true(
+        self, storage_service: LocalAudioStorageService, sample_audio_data: bytes
+    ):
         """Test file_exists returns True for existing file."""
         object_key = "test/exists.wav"
         file_uri = await storage_service.upload_audio(sample_audio_data, object_key)
 
         assert storage_service.file_exists(file_uri) is True
 
-    async def test_file_exists_false(self, storage_service: LocalAudioStorageService, temp_storage_dir: Path):
+    async def test_file_exists_false(
+        self, storage_service: LocalAudioStorageService, temp_storage_dir: Path
+    ):
         """Test file_exists returns False for non-existent file."""
         file_uri = f"file://{temp_storage_dir}/nonexistent.mp3"
 
@@ -265,6 +283,7 @@ class TestLocalAudioStorageService:
 
         # Mock subprocess.run to raise CalledProcessError
         import subprocess
+
         with patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "ffprobe")):
             with pytest.raises(RuntimeError, match="Failed to extract audio duration"):
                 await storage_service.get_audio_duration(file_uri)

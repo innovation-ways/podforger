@@ -34,9 +34,7 @@ class PodcastRSSSource(Base):
     podcast_id = Column(
         Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=False
     )
-    rss_id = Column(
-        Integer, ForeignKey("rss_sources.rss_id", ondelete="CASCADE"), nullable=False
-    )
+    rss_id = Column(Integer, ForeignKey("rss_sources.rss_id", ondelete="CASCADE"), nullable=False)
 
     # Constraints
     __table_args__ = (UniqueConstraint("podcast_id", "rss_id", name="uq_podcast_rss"),)
@@ -57,17 +55,13 @@ class EpisodeSegmentCaster(Base):
     segment_id = Column(
         Integer, ForeignKey("episode_segments.segment_id", ondelete="CASCADE"), nullable=False
     )
-    caster_id = Column(
-        Integer, ForeignKey("casters.caster_id", ondelete="CASCADE"), nullable=False
-    )
+    caster_id = Column(Integer, ForeignKey("casters.caster_id", ondelete="CASCADE"), nullable=False)
 
     # Configuration
     caster_order = Column(Integer, nullable=False)
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("segment_id", "caster_id", name="uq_segment_caster"),
-    )
+    __table_args__ = (UniqueConstraint("segment_id", "caster_id", name="uq_segment_caster"),)
 
     def __repr__(self) -> str:
         return f"<EpisodeSegmentCaster(segment_id={self.segment_id}, caster_id={self.caster_id})>"
@@ -97,9 +91,7 @@ class ScheduledEpisode(Base):
 
     # Timestamps
     next_run_date = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<ScheduledEpisode(id={self.schedule_id}, podcast_id={self.podcast_id}, type={self.schedule_type})>"
@@ -114,18 +106,14 @@ class UserRole(Base):
     user_role_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
 
     # Role Configuration
     role_name = Column(String(50), nullable=False)
     granted_by = Column(Integer, ForeignKey("users.user_id", ondelete="SET NULL"), nullable=True)
 
     # Timestamps
-    granted_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    granted_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<UserRole(user_id={self.user_id}, role={self.role_name})>"
@@ -140,9 +128,7 @@ class UserSession(Base):
     session_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
 
     # Session Data
     session_token = Column(String(255), nullable=False, unique=True)
@@ -150,9 +136,7 @@ class UserSession(Base):
     user_agent = Column(Text, nullable=True)
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
     last_activity = Column(TIMESTAMP(timezone=True), nullable=True)
 
@@ -169,9 +153,7 @@ class UserAPIKey(Base):
     api_key_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
 
     # API Key Data
     key_name = Column(String(200), nullable=False)
@@ -179,9 +161,7 @@ class UserAPIKey(Base):
     is_active = Column(Integer, nullable=False, server_default="1")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     last_used_date = Column(TIMESTAMP(timezone=True), nullable=True)
     expires_at = Column(TIMESTAMP(timezone=True), nullable=True)
 
@@ -202,9 +182,7 @@ class UserPodcast(Base):
     id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
     podcast_id = Column(
         Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=False
     )
@@ -213,9 +191,7 @@ class UserPodcast(Base):
     role = Column(String(20), nullable=False, server_default="owner")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
@@ -224,7 +200,9 @@ class UserPodcast(Base):
     )
 
     def __repr__(self) -> str:
-        return f"<UserPodcast(user_id={self.user_id}, podcast_id={self.podcast_id}, role={self.role})>"
+        return (
+            f"<UserPodcast(user_id={self.user_id}, podcast_id={self.podcast_id}, role={self.role})>"
+        )
 
 
 class UserSubscription(Base):
@@ -257,16 +235,12 @@ class UserSubscription(Base):
     minutes_used = Column(Integer, nullable=False, server_default="0")
 
     # Billing Period
-    period_start = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    period_start = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     period_end = Column(TIMESTAMP(timezone=True), nullable=True)
     cancel_at_period_end = Column(Boolean, nullable=False, server_default="false")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
@@ -274,12 +248,11 @@ class UserSubscription(Base):
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            "plan_name IN ('free', 'basic', 'pro', 'enterprise')",
-            name="ck_user_subscription_plan"
+            "plan_name IN ('free', 'basic', 'pro', 'enterprise')", name="ck_user_subscription_plan"
         ),
         CheckConstraint(
             "status IN ('active', 'cancelled', 'expired', 'past_due')",
-            name="ck_user_subscription_status"
+            name="ck_user_subscription_status",
         ),
         CheckConstraint("minute_quota >= 0", name="ck_user_subscription_quota"),
         CheckConstraint("minutes_used >= 0", name="ck_user_subscription_used"),
@@ -302,9 +275,7 @@ class MinutePurchase(Base):
     purchase_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    user_id = Column(
-        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False
-    )
+    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False)
 
     # Stripe Integration
     stripe_payment_intent = Column(String(255), nullable=True)
@@ -315,15 +286,13 @@ class MinutePurchase(Base):
     status = Column(String(20), nullable=False, server_default="pending")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
         CheckConstraint(
             "status IN ('pending', 'completed', 'failed', 'refunded')",
-            name="ck_minute_purchase_status"
+            name="ck_minute_purchase_status",
         ),
         CheckConstraint("minutes_purchased > 0", name="ck_minute_purchase_positive"),
         CheckConstraint("price_usd >= 0", name="ck_minute_purchase_price"),
@@ -353,7 +322,9 @@ class PodcastRSSArticle(Base):
         Integer, ForeignKey("rss_articles.article_id", ondelete="CASCADE"), nullable=False
     )
     classification_id = Column(
-        Integer, ForeignKey("rss_article_classifications.classification_id", ondelete="SET NULL"), nullable=True
+        Integer,
+        ForeignKey("rss_article_classifications.classification_id", ondelete="SET NULL"),
+        nullable=True,
     )
     episode_id = Column(
         Integer, ForeignKey("episodes.episode_id", ondelete="SET NULL"), nullable=True
@@ -366,14 +337,10 @@ class PodcastRSSArticle(Base):
     # Timestamps
     selected_date = Column(TIMESTAMP(timezone=True), nullable=True)
     used_date = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("podcast_id", "article_id", name="uq_podcast_article"),
-    )
+    __table_args__ = (UniqueConstraint("podcast_id", "article_id", name="uq_podcast_article"),)
 
     def __repr__(self) -> str:
         return f"<PodcastRSSArticle(podcast_id={self.podcast_id}, article_id={self.article_id})>"
@@ -401,17 +368,13 @@ class PodcastConfig(Base):
     config_value = Column(Text, nullable=False)
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("podcast_id", "config_name", name="uq_podcast_config"),
-    )
+    __table_args__ = (UniqueConstraint("podcast_id", "config_name", name="uq_podcast_config"),)
 
     def __repr__(self) -> str:
         return f"<PodcastConfig(podcast_id={self.podcast_id}, config_name={self.config_name})>"

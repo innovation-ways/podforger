@@ -311,14 +311,10 @@ class TestAlertErrorHandling:
     def mock_smtp_error(self):
         """Mock SMTP client that raises error."""
         with patch("app.services.email_alerting.aiosmtplib.SMTP") as mock:
-            mock.return_value.__aenter__ = AsyncMock(
-                side_effect=Exception("Connection refused")
-            )
+            mock.return_value.__aenter__ = AsyncMock(side_effect=Exception("Connection refused"))
             yield mock
 
-    async def test_alert_failure_returns_false(
-        self, alert_service, mock_smtp_error
-    ):
+    async def test_alert_failure_returns_false(self, alert_service, mock_smtp_error):
         """Test that SMTP failures return False."""
         context = AlertContext(episode_id=123)
 

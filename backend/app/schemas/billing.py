@@ -12,8 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 # Subscription Plan Schemas
 # ===================================================================
 
+
 class SubscriptionPlanResponse(BaseModel):
     """Subscription plan details (public endpoint)."""
+
     plan_id: int
     name: str
     display_name: str
@@ -28,6 +30,7 @@ class SubscriptionPlanResponse(BaseModel):
 
 class SubscriptionPlanListResponse(BaseModel):
     """List of available subscription plans."""
+
     plans: list[SubscriptionPlanResponse]
 
 
@@ -35,10 +38,16 @@ class SubscriptionPlanListResponse(BaseModel):
 # Tier Configuration Schemas (F048)
 # ===================================================================
 
+
 class TierConfigurationBase(BaseModel):
     """Base tier configuration schema with shared fields."""
-    tier_name: str = Field(..., min_length=1, max_length=50, description="Tier identifier (e.g., 'free', 'pro')")
-    display_name: str = Field(..., min_length=1, max_length=100, description="Human-readable tier name")
+
+    tier_name: str = Field(
+        ..., min_length=1, max_length=50, description="Tier identifier (e.g., 'free', 'pro')"
+    )
+    display_name: str = Field(
+        ..., min_length=1, max_length=100, description="Human-readable tier name"
+    )
     description: str | None = Field(None, description="Tier description for marketing")
     monthly_minutes_quota: int = Field(..., ge=0, description="Monthly audio generation minutes")
     max_podcasts: int | None = Field(None, ge=1, description="Max podcasts (NULL = unlimited)")
@@ -60,11 +69,13 @@ class TierConfigurationBase(BaseModel):
 
 class TierConfigurationCreate(TierConfigurationBase):
     """Schema for creating tier configuration (admin only)."""
+
     pass
 
 
 class TierConfigurationUpdate(BaseModel):
     """Schema for updating tier configuration (admin only)."""
+
     tier_name: str | None = Field(None, min_length=1, max_length=50)
     display_name: str | None = Field(None, min_length=1, max_length=100)
     description: str | None = None
@@ -88,6 +99,7 @@ class TierConfigurationUpdate(BaseModel):
 
 class TierConfigurationResponse(TierConfigurationBase):
     """Schema for tier configuration response."""
+
     id: int
     created_at: datetime
     updated_at: datetime
@@ -97,11 +109,13 @@ class TierConfigurationResponse(TierConfigurationBase):
 
 class TierConfigurationListResponse(BaseModel):
     """List of tier configurations."""
+
     tiers: list[TierConfigurationResponse]
 
 
 class UserTierResponse(BaseModel):
     """User's current tier with feature access details."""
+
     tier_name: str
     display_name: str
     monthly_minutes_quota: int
@@ -116,14 +130,14 @@ class UserTierResponse(BaseModel):
 
 class UserTierFeaturesResponse(BaseModel):
     """User's available features based on current tier."""
+
     tier: str
     features: dict[str, bool] = Field(
         ...,
-        description="Feature access map (e.g., {'can_publish_publicly': true, 'has_analytics': true})"
+        description="Feature access map (e.g., {'can_publish_publicly': true, 'has_analytics': true})",
     )
     quotas: dict[str, int | None] = Field(
-        ...,
-        description="Quota limits (e.g., {'monthly_minutes': 240, 'max_podcasts': null})"
+        ..., description="Quota limits (e.g., {'monthly_minutes': 240, 'max_podcasts': null})"
     )
 
 
@@ -131,8 +145,10 @@ class UserTierFeaturesResponse(BaseModel):
 # Subscription Schemas
 # ===================================================================
 
+
 class SubscriptionResponse(BaseModel):
     """User subscription details with plan information."""
+
     subscription_id: int
     user_id: int
     plan: SubscriptionPlanResponse
@@ -151,19 +167,21 @@ class SubscriptionResponse(BaseModel):
 
 class SubscriptionCreateRequest(BaseModel):
     """Request to create new subscription."""
+
     plan_id: int
     payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
 
-    @field_validator('payment_method_id')
+    @field_validator("payment_method_id")
     @classmethod
     def validate_stripe_pm(cls, v: str) -> str:
-        if not v.startswith('pm_'):
-            raise ValueError('Invalid Stripe payment method ID format')
+        if not v.startswith("pm_"):
+            raise ValueError("Invalid Stripe payment method ID format")
         return v
 
 
 class SubscriptionCreateResponse(BaseModel):
     """Response after creating subscription."""
+
     subscription_id: int
     status: str
     tier: str
@@ -176,11 +194,13 @@ class SubscriptionCreateResponse(BaseModel):
 
 class SubscriptionCancelRequest(BaseModel):
     """Request to cancel subscription."""
+
     reason: str | None = Field(None, description="Cancellation reason (optional)")
 
 
 class SubscriptionCancelResponse(BaseModel):
     """Response after canceling subscription."""
+
     subscription_id: int
     status: str
     cancel_at_period_end: bool
@@ -190,6 +210,7 @@ class SubscriptionCancelResponse(BaseModel):
 
 class SubscriptionReactivateResponse(BaseModel):
     """Response after reactivating canceled subscription."""
+
     subscription_id: int
     status: str
     cancel_at_period_end: bool
@@ -199,15 +220,13 @@ class SubscriptionReactivateResponse(BaseModel):
 # F082: Switch Interval Schemas
 class SwitchIntervalRequest(BaseModel):
     """Request to switch billing interval (F082)."""
-    target_interval: str = Field(
-        ...,
-        description="Target billing interval: 'month' or 'year'"
-    )
 
-    @field_validator('target_interval')
+    target_interval: str = Field(..., description="Target billing interval: 'month' or 'year'")
+
+    @field_validator("target_interval")
     @classmethod
     def validate_interval(cls, v: str) -> str:
-        if v not in ('month', 'year'):
+        if v not in ("month", "year"):
             raise ValueError("Invalid interval. Must be 'month' or 'year'")
         return v
 
@@ -221,6 +240,7 @@ class SwitchIntervalResponse(BaseModel):
     has NOT been updated yet. The webhook will complete the database update
     after payment is confirmed.
     """
+
     success: bool
     message: str
     # For immediate switches (monthly→annual)
@@ -236,12 +256,10 @@ class SwitchIntervalResponse(BaseModel):
     new_interval: str
     # Status flags - CRITICAL for frontend
     database_updated: bool = Field(
-        False,
-        description="Whether database was updated (False = waiting for webhook)"
+        False, description="Whether database was updated (False = waiting for webhook)"
     )
     webhook_pending: bool = Field(
-        True,
-        description="Whether webhook is expected to complete the update"
+        True, description="Whether webhook is expected to complete the update"
     )
 
 
@@ -249,8 +267,10 @@ class SwitchIntervalResponse(BaseModel):
 # Payment Method Schemas
 # ===================================================================
 
+
 class PaymentMethodResponse(BaseModel):
     """Payment method details (safe for display)."""
+
     payment_method_id: int
     payment_type: str
     card_brand: str | None = None
@@ -265,23 +285,26 @@ class PaymentMethodResponse(BaseModel):
 
 class PaymentMethodListResponse(BaseModel):
     """List of user's payment methods."""
+
     payment_methods: list[PaymentMethodResponse]
 
 
 class PaymentMethodAddRequest(BaseModel):
     """Request to add payment method."""
+
     stripe_payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
 
-    @field_validator('stripe_payment_method_id')
+    @field_validator("stripe_payment_method_id")
     @classmethod
     def validate_stripe_pm(cls, v: str) -> str:
-        if not v.startswith('pm_'):
-            raise ValueError('Invalid Stripe payment method ID format')
+        if not v.startswith("pm_"):
+            raise ValueError("Invalid Stripe payment method ID format")
         return v
 
 
 class PaymentMethodAddResponse(BaseModel):
     """Response after adding payment method."""
+
     payment_method_id: int
     stripe_payment_method_id: str
     card_brand: str | None
@@ -290,6 +313,7 @@ class PaymentMethodAddResponse(BaseModel):
 
 class PaymentMethodSetDefaultResponse(BaseModel):
     """Response after setting default payment method."""
+
     payment_method_id: int
     is_default: bool
 
@@ -298,8 +322,10 @@ class PaymentMethodSetDefaultResponse(BaseModel):
 # Invoice Schemas
 # ===================================================================
 
+
 class InvoiceResponse(BaseModel):
     """Invoice details."""
+
     invoice_id: int
     stripe_invoice_id: str
     invoice_type: str
@@ -318,6 +344,7 @@ class InvoiceResponse(BaseModel):
 
 class InvoiceListResponse(BaseModel):
     """Paginated list of invoices."""
+
     invoices: list[InvoiceResponse]
     total: int
     limit: int
@@ -372,21 +399,24 @@ class PackageCheckoutResponse(BaseModel):
 # A La Carte Minutes Schemas (DEPRECATED - use Minute Packages F084)
 # ===================================================================
 
+
 class MinutePurchaseRequest(BaseModel):
     """Request to purchase a la carte minutes."""
+
     minutes: int = Field(..., ge=10, description="Number of minutes to purchase (minimum 10)")
     payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
 
-    @field_validator('payment_method_id')
+    @field_validator("payment_method_id")
     @classmethod
     def validate_stripe_pm(cls, v: str) -> str:
-        if not v.startswith('pm_'):
-            raise ValueError('Invalid Stripe payment method ID format')
+        if not v.startswith("pm_"):
+            raise ValueError("Invalid Stripe payment method ID format")
         return v
 
 
 class MinutePurchaseResponse(BaseModel):
     """Response after purchasing minutes."""
+
     usage_record_id: int
     minutes: int
     amount_cents: int
@@ -401,8 +431,10 @@ class MinutePurchaseResponse(BaseModel):
 # Usage Record Schemas
 # ===================================================================
 
+
 class UsageRecordResponse(BaseModel):
     """Usage record details."""
+
     usage_record_id: int
     record_type: str
     minutes: int
@@ -415,6 +447,7 @@ class UsageRecordResponse(BaseModel):
 
 class UsageSummaryResponse(BaseModel):
     """User's minute balance summary."""
+
     monthly_quota_minutes: int
     purchased_minutes: int
     consumed_minutes: int
@@ -427,13 +460,16 @@ class UsageSummaryResponse(BaseModel):
 # Stripe Portal Schema
 # ===================================================================
 
+
 class PortalSessionRequest(BaseModel):
     """Request to create Stripe Customer Portal session."""
+
     return_url: str = Field(..., description="URL to redirect after portal session")
 
 
 class PortalSessionResponse(BaseModel):
     """Response with portal session URL."""
+
     url: str = Field(..., description="Stripe Customer Portal session URL")
 
 
@@ -441,8 +477,10 @@ class PortalSessionResponse(BaseModel):
 # Webhook Schemas
 # ===================================================================
 
+
 class StripeWebhookEventResponse(BaseModel):
     """Webhook event details (for admin/debugging)."""
+
     webhook_event_id: int
     stripe_event_id: str
     event_type: str
@@ -459,8 +497,10 @@ class StripeWebhookEventResponse(BaseModel):
 # Admin Schemas
 # ===================================================================
 
+
 class RefundRequest(BaseModel):
     """Admin request to process refund."""
+
     user_id: int
     invoice_id: int
     reason: str = Field(..., description="Refund reason")
@@ -468,6 +508,7 @@ class RefundRequest(BaseModel):
 
 class RefundResponse(BaseModel):
     """Response after processing refund."""
+
     refund_id: str  # Stripe refund ID
     amount_cents: int
     status: str
@@ -475,6 +516,7 @@ class RefundResponse(BaseModel):
 
 class SubscriptionAdjustmentRequest(BaseModel):
     """Admin request to manually adjust subscription."""
+
     user_id: int
     action: str = Field(..., description="Action: 'upgrade', 'downgrade', 'cancel', 'extend'")
     plan_id: int | None = None
@@ -483,6 +525,7 @@ class SubscriptionAdjustmentRequest(BaseModel):
 
 class SubscriptionAdjustmentResponse(BaseModel):
     """Response after subscription adjustment."""
+
     subscription_id: int
     status: str
     tier: str
@@ -493,8 +536,10 @@ class SubscriptionAdjustmentResponse(BaseModel):
 # Error Response Schema
 # ===================================================================
 
+
 class StripeErrorResponse(BaseModel):
     """Standardized error response for Stripe-related errors."""
+
     detail: str
     error_code: str | None = None
     stripe_error: dict | None = None

@@ -6,6 +6,7 @@ Implements priority-based task scheduling with exponential backoff for retries.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import structlog
 from sqlalchemy import func, select, update
@@ -91,7 +92,7 @@ class TaskQueueService:
             scheduled_for=scheduled_at.isoformat() if scheduled_at else None,
         )
 
-        return task.task_id
+        return cast(int, task.task_id)
 
     async def dequeue(self) -> TaskQueue | None:
         """
@@ -112,8 +113,7 @@ class TaskQueueService:
             select(TaskQueue)
             .where(TaskQueue.status == TaskStatus.PENDING.value)
             .where(
-                (TaskQueue.scheduled_for.is_(None)) |
-                (TaskQueue.scheduled_for <= datetime.now(UTC))
+                (TaskQueue.scheduled_for.is_(None)) | (TaskQueue.scheduled_for <= datetime.now(UTC))
             )
             .order_by(TaskQueue.priority.asc(), TaskQueue.scheduled_for.asc())
             .limit(1)
@@ -140,7 +140,7 @@ class TaskQueueService:
             priority=task.priority,
         )
 
-        return task
+        return cast(TaskQueue, task)
 
     async def complete_task(self, task_id: int) -> None:
         """
@@ -172,9 +172,7 @@ class TaskQueueService:
             error_message: Error description
         """
         # Fetch current task state
-        result = await self.session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == task_id)
-        )
+        result = await self.session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
         task = result.scalar_one()
 
         # Increment retry count
@@ -196,7 +194,7 @@ class TaskQueueService:
             )
         else:
             # Schedule retry with exponential backoff
-            backoff_seconds = 2 ** task.retry_count
+            backoff_seconds = 2**task.retry_count
             task.status = TaskStatus.PENDING.value
             task.scheduled_for = datetime.now(UTC) + timedelta(seconds=backoff_seconds)
             task.started_at = None  # Reset started_at for retry
@@ -225,9 +223,7 @@ class TaskQueueService:
         Returns:
             True if cancelled, False if task not pending
         """
-        result = await self.session.execute(
-            select(TaskQueue).where(TaskQueue.task_id == task_id)
-        )
+        result = await self.session.execute(select(TaskQueue).where(TaskQueue.task_id == task_id))
         task = result.scalar_one_or_none()
 
         if task is None or task.status != TaskStatus.PENDING.value:
@@ -254,7 +250,7 @@ class TaskQueueService:
             select(TaskQueue.status).where(TaskQueue.task_id == task_id)
         )
         status = result.scalar_one_or_none()
-        return status
+        return cast(str, status) if status is not None else None
 
     async def get_queue_stats(self) -> dict:
         """
@@ -265,11 +261,9 @@ class TaskQueueService:
         """
         # Count by status
         result = await self.session.execute(
-            select(
-                TaskQueue.status,
-                func.count(TaskQueue.task_id).label("count")
+            select(TaskQueue.status, func.count(TaskQueue.task_id).label("count")).group_by(
+                TaskQueue.status
             )
-            .group_by(TaskQueue.status)
         )
 
         status_counts = {row.status: row.count for row in result}

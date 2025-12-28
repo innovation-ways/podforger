@@ -7,7 +7,7 @@ FastAPI routes for audio generation, processing, and concatenation operations.
 import time
 
 import structlog
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,13 +29,16 @@ router = APIRouter(prefix="/audio", tags=["audio"])
 
 # Request/Response Schemas
 
+
 class GenerateSegmentAudioRequest(BaseModel):
     """Request schema for segment audio generation"""
+
     pass  # No additional parameters needed, segment_id is in path
 
 
 class GenerateSegmentAudioResponse(BaseModel):
     """Response schema for segment audio generation"""
+
     segment_id: int
     status: str
     job_id: str
@@ -44,11 +47,13 @@ class GenerateSegmentAudioResponse(BaseModel):
 
 class GenerateEpisodeAudioRequest(BaseModel):
     """Request schema for episode audio generation"""
+
     pass  # No additional parameters needed
 
 
 class GenerateEpisodeAudioResponse(BaseModel):
     """Response schema for episode audio generation"""
+
     episode_id: int
     status: str
     job_id: str
@@ -57,11 +62,15 @@ class GenerateEpisodeAudioResponse(BaseModel):
 
 class ConcatenateEpisodeRequest(BaseModel):
     """Request schema for episode concatenation"""
-    crossfade_ms: int = Field(default=500, ge=0, le=2000, description="Crossfade duration in milliseconds")
+
+    crossfade_ms: int = Field(
+        default=500, ge=0, le=2000, description="Crossfade duration in milliseconds"
+    )
 
 
 class ConcatenateEpisodeResponse(BaseModel):
     """Response schema for episode concatenation"""
+
     episode_id: int
     status: str
     job_id: str
@@ -70,6 +79,7 @@ class ConcatenateEpisodeResponse(BaseModel):
 
 class SegmentAudioStatus(BaseModel):
     """Segment audio status"""
+
     segment_id: int
     segment_type: str
     segment_order: int
@@ -81,6 +91,7 @@ class SegmentAudioStatus(BaseModel):
 
 class EpisodeAudioStatusResponse(BaseModel):
     """Response schema for episode audio status"""
+
     episode_id: int
     status: str
     audio_file_path: str | None
@@ -90,6 +101,7 @@ class EpisodeAudioStatusResponse(BaseModel):
 
 
 # API Endpoints
+
 
 @router.post(
     "/segments/{segment_id}/generate",
@@ -114,7 +126,7 @@ async def generate_segment_audio(
     segment_id: int,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
-):
+) -> GenerateSegmentAudioResponse:
     """Generate TTS audio for a single segment (async)"""
     # Validate segment exists
     segment = await session.get(EpisodeSegment, segment_id)
@@ -176,7 +188,7 @@ async def generate_episode_audio(
     episode_id: int,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
-):
+) -> GenerateEpisodeAudioResponse:
     """Generate audio for all episode segments (async, parallel)"""
     # Validate episode exists
     episode = await session.get(Episode, episode_id)
@@ -188,8 +200,7 @@ async def generate_episode_audio(
 
     # Check if episode has segments
     result = await session.execute(
-        select(EpisodeSegment)
-        .where(EpisodeSegment.episode_id == episode_id)
+        select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
     )
     segments = list(result.scalars().all())
 
@@ -251,7 +262,7 @@ async def concatenate_episode(
     request: ConcatenateEpisodeRequest,
     background_tasks: BackgroundTasks,
     session: AsyncSession = Depends(get_session),
-):
+) -> ConcatenateEpisodeResponse:
     """Concatenate all segments into final episode audio (async)"""
     # Validate episode exists
     episode = await session.get(Episode, episode_id)
@@ -263,8 +274,7 @@ async def concatenate_episode(
 
     # Validate all segments are completed
     result = await session.execute(
-        select(EpisodeSegment)
-        .where(EpisodeSegment.episode_id == episode_id)
+        select(EpisodeSegment).where(EpisodeSegment.episode_id == episode_id)
     )
     segments = list(result.scalars().all())
 
@@ -322,7 +332,7 @@ async def concatenate_episode(
 async def get_episode_audio_status(
     episode_id: int,
     session: AsyncSession = Depends(get_session),
-):
+) -> EpisodeAudioStatusResponse:
     """Get audio generation status for episode"""
     # Fetch episode
     episode = await session.get(Episode, episode_id)
@@ -394,10 +404,10 @@ async def get_episode_audio_status(
 async def stream_audio_file(
     file_path: str,
     request: Request,
-):
+) -> Response:
     """Stream audio file with range request support for seeking."""
     # Security: Build file URI and use AudioStreamingService for validation
-    base_path = getattr(settings, 'LOCAL_STORAGE_PATH', '/output')
+    base_path = getattr(settings, "LOCAL_STORAGE_PATH", "/output")
     file_uri = f"file://{base_path}/{file_path}"
 
     logger.info(

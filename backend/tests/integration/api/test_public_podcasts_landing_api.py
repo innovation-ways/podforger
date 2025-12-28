@@ -68,9 +68,7 @@ class TestLandingPagePodcastsIntegration:
         assert podcast.podcast_id in podcast_ids
 
         # Verify podcast data
-        result_podcast = next(
-            p for p in podcasts if p["podcastId"] == podcast.podcast_id
-        )
+        result_podcast = next(p for p in podcasts if p["podcastId"] == podcast.podcast_id)
         assert result_podcast["title"] == "Featured Tech Podcast"
         assert result_podcast["description"] == "Daily tech news"
 
@@ -265,8 +263,7 @@ class TestLandingPagePodcastsIntegration:
         data = response.json()
 
         result_podcast = next(
-            (p for p in data["podcasts"] if p["podcastId"] == podcast.podcast_id),
-            None
+            (p for p in data["podcasts"] if p["podcastId"] == podcast.podcast_id), None
         )
         assert result_podcast is not None
         assert result_podcast["subscriberCount"] == 150
@@ -303,8 +300,7 @@ class TestLandingPagePodcastsIntegration:
         data = response.json()
 
         result_podcast = next(
-            (p for p in data["podcasts"] if p["podcastId"] == podcast.podcast_id),
-            None
+            (p for p in data["podcasts"] if p["podcastId"] == podcast.podcast_id), None
         )
         assert result_podcast is not None
         assert result_podcast["totalPlayCount"] == 5000

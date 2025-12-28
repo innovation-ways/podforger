@@ -4,7 +4,18 @@ PodforgerConfig model (DD-F004 Phase 1).
 Stores system-wide configuration settings for the podcast wizard.
 """
 
-from sqlalchemy import TIMESTAMP, Boolean, CheckConstraint, Column, Integer, String, Text, UniqueConstraint
+from typing import Any
+
+from sqlalchemy import (
+    TIMESTAMP,
+    Boolean,
+    CheckConstraint,
+    Column,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.sql import func
 
 from app.core.database import Base
@@ -35,43 +46,29 @@ class PodforgerConfig(Base):
 
     # Configuration Value
     config_value = Column(Text, nullable=False)
-    value_type = Column(
-        String(20),
-        nullable=False,
-        server_default="string"
-    )
+    value_type = Column(String(20), nullable=False, server_default="string")
 
     # Metadata
     description = Column(Text, nullable=True)
     is_editable = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now(),
-        onupdate=func.now()
+        TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
 
     # Constraints
     __table_args__ = (
-        UniqueConstraint(
-            "module", "config_key",
-            name="uq_podforger_config_module_key"
-        ),
+        UniqueConstraint("module", "config_key", name="uq_podforger_config_module_key"),
         CheckConstraint(
             "value_type IN ('string', 'integer', 'float', 'boolean', 'json')",
-            name="ck_podforger_config_value_type"
+            name="ck_podforger_config_value_type",
         ),
     )
 
     @property
-    def typed_value(self):
+    def typed_value(self) -> int | float | bool | dict | list | str:
         """
         Get configuration value converted to its proper type.
 
@@ -96,9 +93,10 @@ class PodforgerConfig(Base):
         elif self.value_type == "boolean":
             return self.config_value.lower() in ("true", "1", "yes")
         elif self.value_type == "json":
-            return json.loads(self.config_value)
+            result: dict[Any, Any] | list[Any] = json.loads(str(self.config_value))
+            return result
         else:  # string
-            return self.config_value
+            return str(self.config_value)
 
     def __repr__(self) -> str:
         return f"<PodforgerConfig(module='{self.module}', key='{self.config_key}', value='{self.config_value}')>"

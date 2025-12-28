@@ -151,9 +151,7 @@ class TestCheckRateLimit:
         mock_result.scalar.return_value = 2  # Under limit of 3 for free tier
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is True
 
@@ -164,9 +162,7 @@ class TestCheckRateLimit:
         mock_result.scalar.return_value = 3  # At limit of 3 for free tier
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is False
 
@@ -177,9 +173,7 @@ class TestCheckRateLimit:
         mock_result.scalar.return_value = 5  # Over limit of 3 for free tier
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is False
 
@@ -190,9 +184,7 @@ class TestCheckRateLimit:
         mock_result.scalar.return_value = 0
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is True
 
@@ -203,9 +195,7 @@ class TestCheckRateLimit:
         mock_result.scalar.return_value = None
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is True
 
@@ -229,15 +219,11 @@ class TestCheckRateLimit:
         mock_session.execute.return_value = mock_result
 
         # Should fail for free tier
-        result_free = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result_free = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
         assert result_free is False
 
         # Should pass for pro tier
-        result_pro = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="pro"
-        )
+        result_pro = await service.check_rate_limit(user_id=1, podcast_id=10, tier="pro")
         assert result_pro is True
 
 
@@ -310,9 +296,7 @@ class TestGetRemainingPublishes:
         mock_result.scalar.return_value = 1  # 1 used
         mock_session.execute.return_value = mock_result
 
-        remaining = await service.get_remaining_publishes(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        remaining = await service.get_remaining_publishes(user_id=1, podcast_id=10, tier="free")
 
         # Free tier limit is 3, so 3 - 1 = 2 remaining
         assert remaining == 2
@@ -324,9 +308,7 @@ class TestGetRemainingPublishes:
         mock_result.scalar.return_value = 5  # Over limit of 3
         mock_session.execute.return_value = mock_result
 
-        remaining = await service.get_remaining_publishes(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        remaining = await service.get_remaining_publishes(user_id=1, podcast_id=10, tier="free")
 
         assert remaining == 0
 
@@ -337,9 +319,7 @@ class TestGetRemainingPublishes:
         mock_result.scalar.return_value = 0
         mock_session.execute.return_value = mock_result
 
-        remaining = await service.get_remaining_publishes(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        remaining = await service.get_remaining_publishes(user_id=1, podcast_id=10, tier="free")
 
         assert remaining == 3  # Full free tier limit
 
@@ -364,9 +344,7 @@ class TestEdgeCases:
         mock_result.scalar.return_value = 2  # One under limit of 3 for free
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is True
 
@@ -377,9 +355,7 @@ class TestEdgeCases:
         mock_result.scalar.return_value = 3  # Exactly at limit of 3
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="free"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="free")
 
         assert result is False
 
@@ -390,9 +366,7 @@ class TestEdgeCases:
         mock_result.scalar.return_value = 50  # High count
         mock_session.execute.return_value = mock_result
 
-        result = await service.check_rate_limit(
-            user_id=1, podcast_id=10, tier="enterprise"
-        )
+        result = await service.check_rate_limit(user_id=1, podcast_id=10, tier="enterprise")
 
         # Should still be under enterprise limit of 100
         assert result is True

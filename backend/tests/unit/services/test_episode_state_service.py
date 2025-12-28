@@ -137,7 +137,9 @@ class TestEpisodeStateServiceValidateTransition:
         with pytest.raises(ValueError) as exc_info:
             EpisodeStateService.validate_transition("generating_content", "writing_script")
 
-        assert "Invalid transition from 'generating_content' to 'writing_script'" in str(exc_info.value)
+        assert "Invalid transition from 'generating_content' to 'writing_script'" in str(
+            exc_info.value
+        )
 
     def test_validate_transition_terminal_state_cancelled_no_transitions(self):
         """Test cancelled terminal state allows no transitions."""
@@ -471,15 +473,11 @@ class TestEpisodeStateServiceStateMachineConstants:
 
     def test_terminal_states_subset_of_valid_states(self):
         """Test TERMINAL_STATES is subset of VALID_STATES."""
-        assert EpisodeStateService.TERMINAL_STATES.issubset(
-            EpisodeStateService.VALID_STATES
-        )
+        assert EpisodeStateService.TERMINAL_STATES.issubset(EpisodeStateService.VALID_STATES)
 
     def test_bulk_safe_states_subset_of_valid_states(self):
         """Test BULK_SAFE_STATES is subset of VALID_STATES."""
-        assert EpisodeStateService.BULK_SAFE_STATES.issubset(
-            EpisodeStateService.VALID_STATES
-        )
+        assert EpisodeStateService.BULK_SAFE_STATES.issubset(EpisodeStateService.VALID_STATES)
 
     def test_all_transition_keys_are_valid_states(self):
         """Test all keys in VALID_TRANSITIONS are valid states."""

@@ -8,6 +8,7 @@ F082: Added plan grouping for monthly/annual variants and savings calculation.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -48,9 +49,7 @@ class PricingService:
         self._cache_expires: datetime | None = None
 
     async def get_pricing(
-        self,
-        db: AsyncSession,
-        current_user_tier: str | None = None
+        self, db: AsyncSession, current_user_tier: str | None = None
     ) -> PricingResponse:
         """
         Get combined tier and pricing data with caching.
@@ -72,10 +71,7 @@ class PricingService:
         # Update cache
         self._update_cache(tiers)
 
-        return PricingResponse(
-            tiers=tiers,
-            current_user_tier=current_user_tier
-        )
+        return PricingResponse(tiers=tiers, current_user_tier=current_user_tier)
 
     def invalidate_cache(self) -> None:
         """
@@ -98,10 +94,7 @@ class PricingService:
             return False
         return datetime.now(UTC) < self._cache_expires
 
-    def _get_cached_response(
-        self,
-        current_user_tier: str | None
-    ) -> PricingResponse:
+    def _get_cached_response(self, current_user_tier: str | None) -> PricingResponse:
         """
         Return cached tiers with current user context.
 
@@ -112,8 +105,7 @@ class PricingService:
             PricingResponse with cached tiers and user context
         """
         return PricingResponse(
-            tiers=self._cache.tiers if self._cache else [],
-            current_user_tier=current_user_tier
+            tiers=self._cache.tiers if self._cache else [], current_user_tier=current_user_tier
         )
 
     def _update_cache(self, tiers: list[PricingTier]) -> None:
@@ -124,14 +116,9 @@ class PricingService:
             tiers: List of pricing tiers to cache
         """
         self._cache = PricingResponse(tiers=tiers, current_user_tier=None)
-        self._cache_expires = datetime.now(UTC) + timedelta(
-            minutes=CACHE_TTL_MINUTES
-        )
+        self._cache_expires = datetime.now(UTC) + timedelta(minutes=CACHE_TTL_MINUTES)
 
-    async def _fetch_pricing_from_db(
-        self,
-        db: AsyncSession
-    ) -> list[PricingTier]:
+    async def _fetch_pricing_from_db(self, db: AsyncSession) -> list[PricingTier]:
         """
         Fetch tier configurations with pricing from database.
 
@@ -159,8 +146,7 @@ class PricingService:
 
         # Query subscription plans
         plan_query = (
-            select(SubscriptionPlan)
-            .where(SubscriptionPlan.is_active == True)  # noqa: E712
+            select(SubscriptionPlan).where(SubscriptionPlan.is_active == True)  # noqa: E712
         )
         plan_result = await db.execute(plan_query)
         plans = list(plan_result.scalars().all())
@@ -199,9 +185,7 @@ class PricingService:
 
                 # F082: Find annual variant via plan_group_id
                 if plan.plan_group_id is not None:
-                    annual_pricing_info = self._get_annual_pricing(
-                        plan, plan_groups
-                    )
+                    annual_pricing_info = self._get_annual_pricing(plan, plan_groups)
 
             tier = PricingTier(
                 tier_name=config.tier_name,
@@ -215,21 +199,20 @@ class PricingService:
                     can_publish_publicly=config.can_publish_publicly,
                     has_analytics=config.has_analytics,
                     has_youtube_integration=config.has_youtube_integration,
-                    has_rss_feeds=config.has_rss_feeds
+                    has_rss_feeds=config.has_rss_feeds,
                 ),
                 pricing=pricing_info,
                 annual_pricing=annual_pricing_info,
                 is_highlighted=config.tier_name == "pro",  # Highlight Pro tier
                 cta_text=self._get_cta_text(str(config.tier_name)),
-                sort_order=config.sort_order
+                sort_order=config.sort_order,
             )
             pricing_tiers.append(tier)
 
         return pricing_tiers
 
     def _group_plans_by_group_id(
-        self,
-        plans: list[SubscriptionPlan]
+        self, plans: list[SubscriptionPlan]
     ) -> dict[int, dict[str, SubscriptionPlan]]:
         """
         Group plans by plan_group_id with billing_interval as key.
@@ -253,9 +236,7 @@ class PricingService:
         return groups
 
     def _get_annual_pricing(
-        self,
-        monthly_plan: SubscriptionPlan,
-        plan_groups: dict[int, dict[str, SubscriptionPlan]]
+        self, monthly_plan: SubscriptionPlan, plan_groups: dict[int, dict[str, SubscriptionPlan]]
     ) -> AnnualPricingInfo | None:
         """
         Get annual pricing info for a monthly plan if it exists.
@@ -280,8 +261,7 @@ class PricingService:
 
         # Calculate savings
         savings_percent, savings_cents = self._calculate_annual_savings(
-            monthly_plan.price_cents,
-            annual_plan.price_cents
+            monthly_plan.price_cents, annual_plan.price_cents
         )
 
         # Calculate monthly equivalent cost
@@ -298,11 +278,7 @@ class PricingService:
             savings_cents=savings_cents,
         )
 
-    def _calculate_annual_savings(
-        self,
-        monthly_price: int,
-        annual_price: int
-    ) -> tuple[int, int]:
+    def _calculate_annual_savings(self, monthly_price: int, annual_price: int) -> tuple[int, int]:
         """
         Calculate savings for annual vs monthly billing.
 
@@ -479,14 +455,10 @@ class PricingService:
             Dict with comparison details
         """
         price_difference_cents = target_plan.price_cents - current_plan.price_cents
-        minutes_difference = (
-            target_plan.monthly_minutes - current_plan.monthly_minutes
-        )
+        minutes_difference = target_plan.monthly_minutes - current_plan.monthly_minutes
 
         is_upgrade = price_difference_cents > 0
-        interval_change = (
-            current_plan.billing_interval != target_plan.billing_interval
-        )
+        interval_change = current_plan.billing_interval != target_plan.billing_interval
 
         result = {
             "is_upgrade": is_upgrade,
@@ -498,21 +470,14 @@ class PricingService:
         }
 
         # Calculate annual savings if comparing monthly to annual
-        if (
-            current_plan.billing_interval == "month"
-            and target_plan.billing_interval == "year"
-        ):
+        if current_plan.billing_interval == "month" and target_plan.billing_interval == "year":
             yearly_if_monthly = current_plan.price_cents * 12
             savings = yearly_if_monthly - target_plan.price_cents
             result["annual_savings_cents"] = savings
 
         return result
 
-    async def validate_price(
-        self,
-        price_cents: int,
-        allow_zero: bool = True
-    ) -> bool:
+    async def validate_price(self, price_cents: int, allow_zero: bool = True) -> bool:
         """
         Validate that a price value is acceptable.
 
@@ -528,11 +493,7 @@ class PricingService:
         else:
             return price_cents > 0
 
-    async def validate_discount(
-        self,
-        discount_type: str,
-        discount_value: int | float
-    ) -> bool:
+    async def validate_discount(self, discount_type: str, discount_value: int | float) -> bool:
         """
         Validate discount value is within acceptable bounds.
 
@@ -566,11 +527,7 @@ class PricingService:
         dollars = price_cents / 100
         return f"${dollars:.2f}"
 
-    async def format_savings(
-        self,
-        savings_cents: int,
-        original_cents: int
-    ) -> str:
+    async def format_savings(self, savings_cents: int, original_cents: int) -> str:
         """
         Format savings as a percentage string.
 
@@ -599,8 +556,7 @@ class PricingService:
         """
         # Query all active subscription plans
         plan_query = (
-            select(SubscriptionPlan)
-            .where(SubscriptionPlan.is_active == True)  # noqa: E712
+            select(SubscriptionPlan).where(SubscriptionPlan.is_active == True)  # noqa: E712
         )
         plan_result = await db.execute(plan_query)
         plans = list(plan_result.scalars().all())
@@ -609,14 +565,16 @@ class PricingService:
         pricing_list = []
         for plan in plans:
             price_display = await self.format_price(plan.price_cents)
-            pricing_list.append({
-                "name": plan.name,
-                "display_name": plan.display_name,
-                "price_cents": plan.price_cents,
-                "monthly_minutes": plan.monthly_minutes,
-                "billing_interval": plan.billing_interval,
-                "price_display": price_display,
-            })
+            pricing_list.append(
+                {
+                    "name": plan.name,
+                    "display_name": plan.display_name,
+                    "price_cents": plan.price_cents,
+                    "monthly_minutes": plan.monthly_minutes,
+                    "billing_interval": plan.billing_interval,
+                    "price_display": price_display,
+                }
+            )
 
         return pricing_list
 
@@ -632,7 +590,7 @@ class PricingService:
         """
         if plan.price_cents == 0 or plan.monthly_minutes == 0:
             return 0.0
-        return plan.price_cents / plan.monthly_minutes
+        return cast(float, plan.price_cents / plan.monthly_minutes)
 
     async def calculate_annual_equivalent(self, monthly_plan: SubscriptionPlan) -> int:
         """
@@ -644,7 +602,7 @@ class PricingService:
         Returns:
             Annual price in cents (monthly * 12)
         """
-        return monthly_plan.price_cents * 12
+        return cast(int, monthly_plan.price_cents * 12)
 
     async def calculate_monthly_equivalent(self, annual_plan: SubscriptionPlan) -> int:
         """
@@ -656,7 +614,7 @@ class PricingService:
         Returns:
             Monthly price in cents (annual // 12)
         """
-        return annual_plan.price_cents // 12
+        return cast(int, annual_plan.price_cents // 12)
 
 
 # Singleton instance for use across the application

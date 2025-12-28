@@ -5,7 +5,7 @@ Manages PodForger configuration storage and retrieval.
 """
 
 import json
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -16,16 +16,11 @@ from app.models.podforger_config import PodforgerConfig
 class ConfigService:
     """Service for managing configuration values"""
 
-    def __init__(self, db: AsyncSession):
+    def __init__(self, db: AsyncSession) -> None:
         self.db = db
-        self._cache = {}
+        self._cache: dict[str, Any] = {}
 
-    async def get_config_value(
-        self,
-        module: str,
-        config_key: str,
-        default: Any = None
-    ) -> Any:
+    async def get_config_value(self, module: str, config_key: str, default: Any = None) -> Any:
         """
         Get configuration value with type conversion.
 
@@ -45,8 +40,7 @@ class ConfigService:
         # Query database
         result = await self.db.execute(
             select(PodforgerConfig).where(
-                PodforgerConfig.module == module,
-                PodforgerConfig.config_key == config_key
+                PodforgerConfig.module == module, PodforgerConfig.config_key == config_key
             )
         )
         config = result.scalar_one_or_none()
@@ -69,7 +63,7 @@ class ConfigService:
         config_value: str,
         value_type: str = "string",
         description: str | None = None,
-        is_editable: bool = True
+        is_editable: bool = True,
     ) -> PodforgerConfig:
         """
         Set configuration value (create or update).
@@ -94,19 +88,20 @@ class ConfigService:
         # Check if exists
         result = await self.db.execute(
             select(PodforgerConfig).where(
-                PodforgerConfig.module == module,
-                PodforgerConfig.config_key == config_key
+                PodforgerConfig.module == module, PodforgerConfig.config_key == config_key
             )
         )
-        config = result.scalar_one_or_none()
+        existing_config = result.scalar_one_or_none()
 
-        if config:
+        config: PodforgerConfig
+        if existing_config:
             # Update existing
-            config.config_value = config_value
-            config.value_type = value_type
+            existing_config.config_value = config_value
+            existing_config.value_type = value_type
             if description:
-                config.description = description
-            config.is_editable = is_editable
+                existing_config.description = description
+            existing_config.is_editable = is_editable
+            config = existing_config
         else:
             # Create new
             config = PodforgerConfig(
@@ -115,7 +110,7 @@ class ConfigService:
                 config_value=config_value,
                 value_type=value_type,
                 description=description,
-                is_editable=is_editable
+                is_editable=is_editable,
             )
             self.db.add(config)
 
@@ -147,7 +142,7 @@ class ConfigService:
         query = query.order_by(PodforgerConfig.module, PodforgerConfig.config_key)
 
         result = await self.db.execute(query)
-        return result.scalars().all()
+        return cast(list[PodforgerConfig], result.scalars().all())
 
     async def delete_config_value(self, module: str, config_key: str) -> bool:
         """
@@ -162,8 +157,7 @@ class ConfigService:
         """
         result = await self.db.execute(
             select(PodforgerConfig).where(
-                PodforgerConfig.module == module,
-                PodforgerConfig.config_key == config_key
+                PodforgerConfig.module == module, PodforgerConfig.config_key == config_key
             )
         )
         config = result.scalar_one_or_none()
@@ -204,15 +198,12 @@ class ConfigService:
             else:
                 raise ValueError(f"Invalid value_type: {value_type}")
         except (ValueError, json.JSONDecodeError) as e:
-            raise ValueError(f"Invalid {value_type} value '{value}': {str(e)}")
+            raise ValueError(f"Invalid {value_type} value '{value}': {str(e)}") from e
 
 
 # Standalone helper functions
 async def get_config_value(
-    db: AsyncSession,
-    module: str,
-    config_key: str,
-    default: Any = None
+    db: AsyncSession, module: str, config_key: str, default: Any = None
 ) -> Any:
     """
     Standalone function to get config value.
@@ -237,7 +228,7 @@ async def set_config_value(
     config_value: str,
     value_type: str = "string",
     description: str | None = None,
-    is_editable: bool = True
+    is_editable: bool = True,
 ) -> PodforgerConfig:
     """
     Standalone function to set config value.
@@ -260,10 +251,7 @@ async def set_config_value(
     )
 
 
-async def get_all_config(
-    db: AsyncSession,
-    module: str | None = None
-) -> list[PodforgerConfig]:
+async def get_all_config(db: AsyncSession, module: str | None = None) -> list[PodforgerConfig]:
     """
     Standalone function to get all config values.
 
@@ -291,4 +279,4 @@ async def get_default_tts_provider(db: AsyncSession) -> str:
     Returns:
         Default TTS provider name (e.g., 'chatterbox', 'vibevoice')
     """
-    return await get_config_value(db, "tts", "default_provider", "chatterbox")
+    return cast(str, await get_config_value(db, "tts", "default_provider", "chatterbox"))

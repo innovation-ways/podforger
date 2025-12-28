@@ -22,9 +22,7 @@ class AnthropicClient:
         # Get API key from environment
         api_key = os.getenv(api_key_env_var)
         if not api_key:
-            raise ValueError(
-                f"API key not found in environment variable: {api_key_env_var}"
-            )
+            raise ValueError(f"API key not found in environment variable: {api_key_env_var}")
 
         self.client = AsyncAnthropic(api_key=api_key)
 

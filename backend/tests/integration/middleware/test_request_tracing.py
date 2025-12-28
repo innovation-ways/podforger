@@ -151,6 +151,7 @@ class TestRequestTracingMiddleware:
 
         # Parse JSON logs and verify request_id in each
         import json
+
         log_lines = [line for line in output.strip().split("\n") if line and "request" in line]
 
         for line in log_lines:

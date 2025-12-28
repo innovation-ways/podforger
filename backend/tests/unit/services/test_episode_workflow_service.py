@@ -4,6 +4,7 @@ Unit Tests for Episode Workflow Service
 Tests the episode workflow orchestration service with mocked dependencies.
 Follows TDD principles with comprehensive coverage of all methods and edge cases.
 """
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch, call
 from datetime import datetime
@@ -56,8 +57,8 @@ class TestGenerateCompleteEpisode:
         for i in range(5):
             article = MagicMock(spec=RSSArticle)
             article.article_id = i + 1
-            article.title = f"Article {i+1}"
-            article.content = f"Content {i+1}"
+            article.title = f"Article {i + 1}"
+            article.content = f"Content {i + 1}"
 
             classification = MagicMock(spec=RSSArticleClassification)
             classification.article_id = i + 1
@@ -73,8 +74,8 @@ class TestGenerateCompleteEpisode:
         for i in range(3):
             topic = MagicMock(spec=Topic)
             topic.topic_id = i + 1
-            topic.topic_title = f"Topic {i+1}"
-            topic.topic_description = f"Description {i+1}"
+            topic.topic_title = f"Topic {i + 1}"
+            topic.topic_description = f"Description {i + 1}"
             topics.append(topic)
         return topics
 
@@ -120,9 +121,7 @@ class TestGenerateCompleteEpisode:
 
         # Verify workflow steps called
         service._select_articles_for_episode.assert_called_once_with(mock_episode)
-        service._discover_and_assign_topics.assert_called_once_with(
-            mock_episode, mock_articles, 3
-        )
+        service._discover_and_assign_topics.assert_called_once_with(mock_episode, mock_articles, 3)
         service._generate_all_scripts.assert_called_once_with(
             mock_episode, mock_topics, mock_articles
         )
@@ -198,9 +197,7 @@ class TestGenerateCompleteEpisode:
         service = EpisodeWorkflowService(mock_db_session)
         service._select_articles_for_episode = AsyncMock(return_value=mock_articles)
         service._discover_and_assign_topics = AsyncMock(return_value=mock_topics)
-        service._generate_all_scripts = AsyncMock(
-            side_effect=Exception("Script generation failed")
-        )
+        service._generate_all_scripts = AsyncMock(side_effect=Exception("Script generation failed"))
 
         with pytest.raises(Exception, match="Script generation failed"):
             await service.generate_complete_episode(episode_id=1)
@@ -223,9 +220,7 @@ class TestGenerateCompleteEpisode:
 
         await service.generate_complete_episode(episode_id=1, target_topic_count=5)
 
-        service._discover_and_assign_topics.assert_called_once_with(
-            mock_episode, mock_articles, 5
-        )
+        service._discover_and_assign_topics.assert_called_once_with(mock_episode, mock_articles, 5)
 
 
 @pytest.mark.unit
@@ -247,7 +242,7 @@ class TestSelectArticlesForEpisode:
         for i in range(5):
             article = MagicMock(spec=RSSArticle)
             article.article_id = i + 1
-            article.title = f"Article {i+1}"
+            article.title = f"Article {i + 1}"
 
             classification = MagicMock(spec=RSSArticleClassification)
             classification.article_id = i + 1
@@ -258,9 +253,7 @@ class TestSelectArticlesForEpisode:
         mock_db_session.get = AsyncMock(side_effect=[mock_podcast] + mock_articles)
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.article_service.select_articles = AsyncMock(
-            return_value=mock_classifications
-        )
+        service.article_service.select_articles = AsyncMock(return_value=mock_classifications)
 
         result = await service._select_articles_for_episode(mock_episode)
 
@@ -306,9 +299,7 @@ class TestSelectArticlesForEpisode:
         mock_db_session.get = AsyncMock(side_effect=[mock_podcast, None])
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.article_service.select_articles = AsyncMock(
-            return_value=[mock_classification]
-        )
+        service.article_service.select_articles = AsyncMock(return_value=[mock_classification])
 
         result = await service._select_articles_for_episode(mock_episode)
 
@@ -345,9 +336,7 @@ class TestDiscoverAndAssignTopics:
         manual_topics = [MagicMock(spec=Topic, topic_id=i) for i in range(1, 4)]
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.topic_service.select_topics_for_episode = AsyncMock(
-            return_value=manual_topics
-        )
+        service.topic_service.select_topics_for_episode = AsyncMock(return_value=manual_topics)
         service.topic_service.discover_topics = AsyncMock()
 
         mock_db_session.add = MagicMock()
@@ -373,17 +362,11 @@ class TestDiscoverAndAssignTopics:
     ):
         """Should discover additional topics when manual topics insufficient"""
         manual_topics = [MagicMock(spec=Topic, topic_id=1)]
-        discovered_topics = [
-            MagicMock(spec=Topic, topic_id=i) for i in range(2, 4)
-        ]
+        discovered_topics = [MagicMock(spec=Topic, topic_id=i) for i in range(2, 4)]
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.topic_service.select_topics_for_episode = AsyncMock(
-            return_value=manual_topics
-        )
-        service.topic_service.discover_topics = AsyncMock(
-            return_value=discovered_topics
-        )
+        service.topic_service.select_topics_for_episode = AsyncMock(return_value=manual_topics)
+        service.topic_service.discover_topics = AsyncMock(return_value=discovered_topics)
 
         mock_db_session.add = MagicMock()
         mock_db_session.commit = AsyncMock()
@@ -410,9 +393,7 @@ class TestDiscoverAndAssignTopics:
 
         service = EpisodeWorkflowService(mock_db_session)
         service.topic_service.select_topics_for_episode = AsyncMock(return_value=[])
-        service.topic_service.discover_topics = AsyncMock(
-            return_value=discovered_topics
-        )
+        service.topic_service.discover_topics = AsyncMock(return_value=discovered_topics)
 
         mock_db_session.add = MagicMock()
         mock_db_session.commit = AsyncMock()
@@ -441,9 +422,7 @@ class TestDiscoverAndAssignTopics:
         mock_db_session.add = MagicMock()
         mock_db_session.commit = AsyncMock()
 
-        await service._discover_and_assign_topics(
-            mock_episode, mock_articles, target_count=3
-        )
+        await service._discover_and_assign_topics(mock_episode, mock_articles, target_count=3)
 
         # Verify topic order in EpisodeTopic objects
         add_calls = mock_db_session.add.call_args_list
@@ -462,9 +441,7 @@ class TestDiscoverAndAssignTopics:
         manual_topics = [MagicMock(spec=Topic, topic_id=i) for i in range(1, 6)]
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.topic_service.select_topics_for_episode = AsyncMock(
-            return_value=manual_topics
-        )
+        service.topic_service.select_topics_for_episode = AsyncMock(return_value=manual_topics)
         service.topic_service.discover_topics = AsyncMock()
 
         mock_db_session.add = MagicMock()
@@ -537,7 +514,9 @@ class TestGetSegmentConfig:
         assert config["news"]["enabled"] is False
         assert config["news"]["targetDuration"] == 0
         assert config["topics"]["enabled"] is True
-        assert config["topics"]["targetDuration"] == 4  # This is the key test - should be 4, not 15!
+        assert (
+            config["topics"]["targetDuration"] == 4
+        )  # This is the key test - should be 4, not 15!
         assert config["outro"]["enabled"] is False
         assert config["outro"]["targetDuration"] == 0
 
@@ -684,10 +663,7 @@ class TestGenerateAllScripts:
     @pytest.fixture
     def mock_topics(self):
         """Create mock topics"""
-        return [
-            MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}")
-            for i in range(1, 4)
-        ]
+        return [MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}") for i in range(1, 4)]
 
     @pytest.fixture
     def mock_articles(self):
@@ -720,9 +696,7 @@ class TestGenerateAllScripts:
         mock_outro = MagicMock(spec=EpisodeSegment, segment_type="outro")
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.caster_service.match_casters_to_segment = AsyncMock(
-            return_value=mock_casters
-        )
+        service.caster_service.match_casters_to_segment = AsyncMock(return_value=mock_casters)
 
         # Mock script generation methods
         service.script_service.generate_intro_segment = AsyncMock(return_value=mock_intro)
@@ -730,14 +704,10 @@ class TestGenerateAllScripts:
         service.script_service.generate_transition_segment = AsyncMock(
             side_effect=[mock_main_trans, mock_quick_trans, mock_quick_trans]
         )
-        service.script_service.generate_topic_segment = AsyncMock(
-            return_value=mock_topic_seg
-        )
+        service.script_service.generate_topic_segment = AsyncMock(return_value=mock_topic_seg)
         service.script_service.generate_outro_segment = AsyncMock(return_value=mock_outro)
 
-        result = await service._generate_all_scripts(
-            mock_episode, mock_topics, mock_articles
-        )
+        result = await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
 
         # Verify podcast was fetched to get segment config
         mock_db_session.get.assert_called_once_with(Podcast, 1)
@@ -781,9 +751,7 @@ class TestGenerateAllScripts:
         service = EpisodeWorkflowService(mock_db_session)
 
         with pytest.raises(ValueError, match="No active casters found"):
-            await service._generate_all_scripts(
-                mock_episode, mock_topics, mock_articles
-            )
+            await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
 
     @pytest.mark.asyncio
     async def test_generate_all_scripts_insufficient_articles_skips_news(
@@ -792,8 +760,7 @@ class TestGenerateAllScripts:
         """Should skip news segment when insufficient articles"""
         # Only 2 articles (less than 3 required)
         mock_articles = [
-            (MagicMock(spec=RSSArticle), MagicMock(spec=RSSArticleClassification))
-            for _ in range(2)
+            (MagicMock(spec=RSSArticle), MagicMock(spec=RSSArticleClassification)) for _ in range(2)
         ]
 
         mock_db_session.get = AsyncMock(return_value=mock_podcast)
@@ -808,22 +775,16 @@ class TestGenerateAllScripts:
         mock_outro = MagicMock(spec=EpisodeSegment, segment_type="outro")
 
         service = EpisodeWorkflowService(mock_db_session)
-        service.caster_service.match_casters_to_segment = AsyncMock(
-            return_value=mock_casters
-        )
+        service.caster_service.match_casters_to_segment = AsyncMock(return_value=mock_casters)
         service.script_service.generate_intro_segment = AsyncMock(return_value=mock_intro)
         service.script_service.generate_news_segment = AsyncMock()
         service.script_service.generate_transition_segment = AsyncMock(
             return_value=mock_quick_trans
         )
-        service.script_service.generate_topic_segment = AsyncMock(
-            return_value=mock_topic_seg
-        )
+        service.script_service.generate_topic_segment = AsyncMock(return_value=mock_topic_seg)
         service.script_service.generate_outro_segment = AsyncMock(return_value=mock_outro)
 
-        result = await service._generate_all_scripts(
-            mock_episode, mock_topics, mock_articles
-        )
+        result = await service._generate_all_scripts(mock_episode, mock_topics, mock_articles)
 
         # Should not generate news or main transition
         service.script_service.generate_news_segment.assert_not_called()
@@ -852,8 +813,14 @@ class TestGenerateAllScripts:
 
         service = EpisodeWorkflowService(mock_db_session)
         service.caster_service.match_casters_to_segment = AsyncMock(
-            side_effect=[intro_casters, news_casters, topic_casters, topic_casters,
-                        topic_casters, intro_casters]
+            side_effect=[
+                intro_casters,
+                news_casters,
+                topic_casters,
+                topic_casters,
+                topic_casters,
+                intro_casters,
+            ]
         )
 
         service.script_service.generate_intro_segment = AsyncMock(
@@ -1102,10 +1069,7 @@ class TestGenerateScriptsForExistingEpisode:
     @pytest.fixture
     def mock_topics(self):
         """Create mock topics"""
-        return [
-            MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}")
-            for i in range(1, 4)
-        ]
+        return [MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}") for i in range(1, 4)]
 
     @pytest.mark.asyncio
     async def test_generate_scripts_for_existing_episode_success(
@@ -1143,9 +1107,7 @@ class TestGenerateScriptsForExistingEpisode:
         service._generate_all_scripts.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_generate_scripts_for_existing_episode_not_found(
-        self, mock_db_session
-    ):
+    async def test_generate_scripts_for_existing_episode_not_found(self, mock_db_session):
         """Should raise error when episode not found"""
         mock_db_session.get = AsyncMock(return_value=None)
 
@@ -1228,10 +1190,7 @@ class TestRegenerateEpisodeScripts:
     @pytest.fixture
     def mock_topics(self):
         """Create mock topics"""
-        return [
-            MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}")
-            for i in range(1, 4)
-        ]
+        return [MagicMock(spec=Topic, topic_id=i, topic_title=f"Topic {i}") for i in range(1, 4)]
 
     @pytest.mark.asyncio
     async def test_regenerate_episode_scripts_without_topic_regeneration(
@@ -1246,9 +1205,7 @@ class TestRegenerateEpisodeScripts:
         mock_topic_result = MagicMock()
         mock_topic_result.scalars.return_value.all.return_value = mock_topics
 
-        mock_db_session.execute = AsyncMock(
-            side_effect=[mock_segment_result, mock_topic_result]
-        )
+        mock_db_session.execute = AsyncMock(side_effect=[mock_segment_result, mock_topic_result])
 
         mock_articles = [(MagicMock(), MagicMock())] * 5
         mock_segments = [MagicMock(spec=EpisodeSegment)] * 7
@@ -1257,9 +1214,7 @@ class TestRegenerateEpisodeScripts:
         service._select_articles_for_episode = AsyncMock(return_value=mock_articles)
         service._generate_all_scripts = AsyncMock(return_value=mock_segments)
 
-        result = await service.regenerate_episode_scripts(
-            episode_id=1, regenerate_topics=False
-        )
+        result = await service.regenerate_episode_scripts(episode_id=1, regenerate_topics=False)
 
         assert result == mock_episode
         assert mock_episode.status == "generating_audio"
@@ -1287,17 +1242,13 @@ class TestRegenerateEpisodeScripts:
         service._discover_and_assign_topics = AsyncMock(return_value=mock_topics)
         service._generate_all_scripts = AsyncMock(return_value=mock_segments)
 
-        result = await service.regenerate_episode_scripts(
-            episode_id=1, regenerate_topics=True
-        )
+        result = await service.regenerate_episode_scripts(episode_id=1, regenerate_topics=True)
 
         assert result == mock_episode
         assert mock_episode.status == "generating_audio"
 
         # Verify topics were re-discovered
-        service._discover_and_assign_topics.assert_called_once_with(
-            mock_episode, mock_articles, 3
-        )
+        service._discover_and_assign_topics.assert_called_once_with(mock_episode, mock_articles, 3)
 
         # Verify status was set to generating_topics first
         # (checked via commit calls)
@@ -1326,9 +1277,7 @@ class TestRegenerateEpisodeScripts:
         mock_topic_result = MagicMock()
         mock_topic_result.scalars.return_value.all.return_value = mock_topics
 
-        mock_db_session.execute = AsyncMock(
-            side_effect=[mock_segment_result, mock_topic_result]
-        )
+        mock_db_session.execute = AsyncMock(side_effect=[mock_segment_result, mock_topic_result])
 
         mock_articles = [(MagicMock(), MagicMock())] * 5
         mock_segments = [MagicMock(spec=EpisodeSegment)] * 7

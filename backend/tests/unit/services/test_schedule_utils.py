@@ -330,15 +330,12 @@ class TestGetRtfValue:
         mock_session = AsyncMock()
 
         with patch(
-            "app.services.schedule_utils.svc_get_config_value",
-            new_callable=AsyncMock
+            "app.services.schedule_utils.svc_get_config_value", new_callable=AsyncMock
         ) as mock_config:
             mock_config.return_value = 1.5
             result = await get_rtf_value(mock_session)
             assert result == 1.5
-            mock_config.assert_called_once_with(
-                mock_session, "global", "rtf_schedule_value", 1.0
-            )
+            mock_config.assert_called_once_with(mock_session, "global", "rtf_schedule_value", 1.0)
 
     @pytest.mark.asyncio
     async def test_returns_default_when_not_configured(self):
@@ -348,8 +345,7 @@ class TestGetRtfValue:
         mock_session = AsyncMock()
 
         with patch(
-            "app.services.schedule_utils.svc_get_config_value",
-            new_callable=AsyncMock
+            "app.services.schedule_utils.svc_get_config_value", new_callable=AsyncMock
         ) as mock_config:
             mock_config.return_value = 1.0
             result = await get_rtf_value(mock_session)
@@ -378,9 +374,7 @@ class TestEndToEndConversion:
         assert adj_minute == 45
 
         # Convert (result depends on DST)
-        utc_hour, utc_minute = convert_local_hour_to_utc(
-            adj_hour, adj_minute, "America/New_York"
-        )
+        utc_hour, utc_minute = convert_local_hour_to_utc(adj_hour, adj_minute, "America/New_York")
         assert utc_minute == 45
         assert utc_hour in [12, 13]  # Depends on DST
 
@@ -455,9 +449,7 @@ class TestEndToEndConversion:
         assert adj_minute == 30
 
         # Tokyo (UTC+9): 1:30 PM JST = 4:30 AM UTC
-        utc_hour, utc_minute = convert_local_hour_to_utc(
-            adj_hour, adj_minute, "Asia/Tokyo"
-        )
+        utc_hour, utc_minute = convert_local_hour_to_utc(adj_hour, adj_minute, "Asia/Tokyo")
         assert utc_hour == 4
         assert utc_minute == 30
 

@@ -22,6 +22,7 @@ class TestContentAreasAPI:
         """Create sample content areas for testing."""
         # Delete any seeded content areas first (from caster_ref_seed)
         from sqlalchemy import delete
+
         await session.execute(delete(ContentArea))
         await session.commit()
 
@@ -106,7 +107,7 @@ class TestContentAreasAPI:
 
         response = await client.get(
             "/api/v1/admin/content-areas",
-            params={"ids": [tech.content_area_id, science.content_area_id]}
+            params={"ids": [tech.content_area_id, science.content_area_id]},
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -123,6 +124,7 @@ class TestContentAreasAPI:
         """Test listing content areas when none exist."""
         # Delete any seeded content areas (from caster_ref_seed)
         from sqlalchemy import delete
+
         await session.execute(delete(ContentArea))
         await session.commit()
 
@@ -136,6 +138,7 @@ class TestContentAreasAPI:
         """Test when all content areas are inactive."""
         # Delete any seeded content areas first
         from sqlalchemy import delete
+
         await session.execute(delete(ContentArea))
         await session.commit()
 
@@ -162,8 +165,7 @@ class TestContentAreasAPI:
         tech = next(a for a in content_areas if a.slug == "technology")
 
         response = await client.get(
-            "/api/v1/admin/content-areas",
-            params={"ids": [tech.content_area_id]}
+            "/api/v1/admin/content-areas", params={"ids": [tech.content_area_id]}
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -175,10 +177,7 @@ class TestContentAreasAPI:
         self, session, content_areas: list[ContentArea], client: AsyncClient
     ):
         """Test filtering by IDs that don't exist."""
-        response = await client.get(
-            "/api/v1/admin/content-areas",
-            params={"ids": [999999, 888888]}
-        )
+        response = await client.get("/api/v1/admin/content-areas", params={"ids": [999999, 888888]})
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -194,9 +193,7 @@ class TestContentAreasAPI:
         """Test successful retrieval of single content area."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        response = await client.get(
-            f"/api/v1/admin/content-areas/{tech.content_area_id}"
-        )
+        response = await client.get(f"/api/v1/admin/content-areas/{tech.content_area_id}")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -220,9 +217,7 @@ class TestContentAreasAPI:
         """Test that individual lookup can return inactive content areas."""
         deprecated = next(a for a in content_areas if a.slug == "deprecated")
 
-        response = await client.get(
-            f"/api/v1/admin/content-areas/{deprecated.content_area_id}"
-        )
+        response = await client.get(f"/api/v1/admin/content-areas/{deprecated.content_area_id}")
 
         # Individual lookup doesn't filter by is_active
         assert response.status_code == status.HTTP_200_OK
@@ -240,9 +235,7 @@ class TestContentAreasAPI:
         """Test that response matches expected schema."""
         tech = next(a for a in content_areas if a.slug == "technology")
 
-        response = await client.get(
-            f"/api/v1/admin/content-areas/{tech.content_area_id}"
-        )
+        response = await client.get(f"/api/v1/admin/content-areas/{tech.content_area_id}")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -278,6 +271,7 @@ class TestContentAreasAPI:
         """Test ordering when multiple areas have same display_order."""
         # Delete any seeded content areas first
         from sqlalchemy import delete
+
         await session.execute(delete(ContentArea))
         await session.commit()
 
@@ -325,9 +319,7 @@ class TestContentAreasAPI:
         await session.commit()
         await session.refresh(area)
 
-        response = await client.get(
-            f"/api/v1/admin/content-areas/{area.content_area_id}"
-        )
+        response = await client.get(f"/api/v1/admin/content-areas/{area.content_area_id}")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -346,9 +338,7 @@ class TestContentAreasAPI:
         await session.commit()
         await session.refresh(area)
 
-        response = await client.get(
-            f"/api/v1/admin/content-areas/{area.content_area_id}"
-        )
+        response = await client.get(f"/api/v1/admin/content-areas/{area.content_area_id}")
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -361,8 +351,7 @@ class TestContentAreasAPI:
         tech = next(a for a in content_areas if a.slug == "technology")
 
         response = await client.get(
-            "/api/v1/admin/content-areas",
-            params={"ids": [tech.content_area_id, 999999]}
+            "/api/v1/admin/content-areas", params={"ids": [tech.content_area_id, 999999]}
         )
 
         assert response.status_code == status.HTTP_200_OK
@@ -371,4 +360,3 @@ class TestContentAreasAPI:
         # Should only return the valid one
         assert len(data) == 1
         assert data[0]["slug"] == "technology"
-

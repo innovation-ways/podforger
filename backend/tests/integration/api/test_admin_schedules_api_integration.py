@@ -18,9 +18,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 class TestAdminScheduleCreation:
     """Tests for creating system schedules."""
 
-    async def test_create_schedule_as_admin(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_create_schedule_as_admin(self, async_client: AsyncClient, admin_token: str):
         """Test creating a system schedule as admin."""
         schedule_data = {
             "task_type": "episode_generation",
@@ -60,9 +58,7 @@ class TestAdminScheduleCreation:
         # Regular users should be forbidden
         assert response.status_code in [401, 403]
 
-    async def test_create_schedule_unauthenticated(
-        self, async_client: AsyncClient
-    ):
+    async def test_create_schedule_unauthenticated(self, async_client: AsyncClient):
         """Test that unauthenticated users cannot create schedules."""
         schedule_data = {
             "task_type": "episode_generation",
@@ -120,9 +116,7 @@ class TestAdminScheduleCreation:
         data = response.json()
         assert data["task_type"] == "classify_articles"
 
-    async def test_create_schedule_invalid_cron(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_create_schedule_invalid_cron(self, async_client: AsyncClient, admin_token: str):
         """Test creating schedule with invalid cron expression."""
         schedule_data = {
             "task_type": "episode_generation",
@@ -204,9 +198,7 @@ class TestAdminScheduleListing:
         data = response.json()
         assert all(s["is_active"] for s in data)
 
-    async def test_list_schedules_as_regular_user(
-        self, async_client: AsyncClient, user_token: str
-    ):
+    async def test_list_schedules_as_regular_user(self, async_client: AsyncClient, user_token: str):
         """Test that regular users cannot list system schedules."""
         response = await async_client.get(
             "/api/v1/admin/schedules/",
@@ -248,9 +240,7 @@ class TestAdminScheduleRetrieval:
         assert data["schedule_id"] == existing_schedule.schedule_id
         assert data["task_type"] == "episode_generation"
 
-    async def test_get_nonexistent_schedule(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_get_nonexistent_schedule(self, async_client: AsyncClient, admin_token: str):
         """Test getting a nonexistent schedule."""
         response = await async_client.get(
             "/api/v1/admin/schedules/999999",
@@ -346,9 +336,7 @@ class TestAdminScheduleUpdate:
 
         assert response.status_code in [401, 403]
 
-    async def test_update_nonexistent_schedule(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_update_nonexistent_schedule(self, async_client: AsyncClient, admin_token: str):
         """Test updating a nonexistent schedule."""
         update_data = {"description": "Won't work"}
 
@@ -380,7 +368,11 @@ class TestAdminScheduleDeletion:
         return schedule
 
     async def test_delete_schedule(
-        self, async_client: AsyncClient, admin_token: str, schedule_to_delete: ScheduledTask, session: AsyncSession
+        self,
+        async_client: AsyncClient,
+        admin_token: str,
+        schedule_to_delete: ScheduledTask,
+        session: AsyncSession,
     ):
         """Test deleting a schedule."""
         schedule_id = schedule_to_delete.schedule_id
@@ -410,9 +402,7 @@ class TestAdminScheduleDeletion:
 
         assert response.status_code in [401, 403]
 
-    async def test_delete_nonexistent_schedule(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_delete_nonexistent_schedule(self, async_client: AsyncClient, admin_token: str):
         """Test deleting a nonexistent schedule."""
         response = await async_client.delete(
             "/api/v1/admin/schedules/999999",
@@ -483,9 +473,7 @@ class TestAdminScheduleActivation:
         data = response.json()
         assert data["is_active"] is False
 
-    async def test_activate_nonexistent_schedule(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_activate_nonexistent_schedule(self, async_client: AsyncClient, admin_token: str):
         """Test activating a nonexistent schedule."""
         response = await async_client.post(
             "/api/v1/admin/schedules/999999/activate",

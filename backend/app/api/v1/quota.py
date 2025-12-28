@@ -34,8 +34,8 @@ router = APIRouter(prefix="/api/v1", tags=["quota"])
 async def check_quota(
     duration: int = Query(..., ge=1, le=120, description="Requested episode duration in minutes"),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> QuotaCheckResponse:
     """
     Check if user can generate episode of requested duration.
 
@@ -56,7 +56,6 @@ async def check_quota(
         - 401: Unauthorized
     """
     tier_service = TierService(db)
-    usage_service = UsageService(db, tier_service)
     quota_service = QuotaService(db, tier_service)
 
     result = await quota_service.can_generate_episode(current_user.id, duration)
@@ -66,9 +65,8 @@ async def check_quota(
 
 @router.get("/users/me/usage", response_model=UsageSummaryResponse)
 async def get_my_usage(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> UsageSummaryResponse:
     """
     Get current user's usage summary for dashboard.
 
@@ -125,8 +123,8 @@ async def get_consumption_history(
     limit: int = Query(20, ge=1, le=100, description="Number of records to return"),
     offset: int = Query(0, ge=0, description="Offset for pagination"),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> ConsumptionHistoryResponse:
     """
     Get user's consumption history (for usage dashboard).
 
@@ -160,8 +158,7 @@ async def get_consumption_history(
 
     # Get total count
     count_stmt = select(func.count(UsageRecord.usage_record_id)).where(
-        UsageRecord.user_id == current_user.id,
-        UsageRecord.record_type == "consumption"
+        UsageRecord.user_id == current_user.id, UsageRecord.record_type == "consumption"
     )
     count_result = await db.execute(count_stmt)
     total_count = count_result.scalar_one()
@@ -169,10 +166,7 @@ async def get_consumption_history(
     # Get records
     records_stmt = (
         select(UsageRecord)
-        .where(
-            UsageRecord.user_id == current_user.id,
-            UsageRecord.record_type == "consumption"
-        )
+        .where(UsageRecord.user_id == current_user.id, UsageRecord.record_type == "consumption")
         .order_by(UsageRecord.created_at.desc())
         .limit(limit)
         .offset(offset)
@@ -187,24 +181,20 @@ async def get_consumption_history(
             episode_id=r.episode_id,
             minutes=r.minutes,
             description=r.description or "",
-            created_at=r.created_at
+            created_at=r.created_at,
         )
         for r in records
     ]
 
     return ConsumptionHistoryResponse(
-        records=history_records,
-        total_count=total_count,
-        offset=offset,
-        limit=limit
+        records=history_records, total_count=total_count, offset=offset, limit=limit
     )
 
 
 @router.get("/users/me/quota/balance", response_model=QuotaBalanceResponse)
 async def get_quota_balance(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> QuotaBalanceResponse:
     """
     Get current user's quota balance details.
 
@@ -235,7 +225,7 @@ async def get_quota_balance(
         alacarte_balance=balance["alacarte_balance"],
         total_available=balance["total_available"],
         billing_period_start=balance["billing_period_start"],
-        billing_period_end=balance["billing_period_end"]
+        billing_period_end=balance["billing_period_end"],
     )
 
 
@@ -243,8 +233,8 @@ async def get_quota_balance(
 async def get_expiring_minutes(
     days: int = Query(30, ge=1, le=90, description="Number of days to look ahead"),
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> ExpiringMinutesResponse:
     """
     Get a la carte minutes expiring within specified days.
 
@@ -275,12 +265,9 @@ async def get_expiring_minutes(
     expiring_data = await usage_service.get_expiring_minutes(current_user.id, days)
 
     # Convert to Pydantic models
-    expiring_minutes = [
-        ExpiringMinute(**record)
-        for record in expiring_data["expiring_soon"]
-    ]
+    expiring_minutes = [ExpiringMinute(**record) for record in expiring_data["expiring_soon"]]
 
     return ExpiringMinutesResponse(
         expiring_soon=expiring_minutes,
-        total_expiring_minutes=expiring_data["total_expiring_minutes"]
+        total_expiring_minutes=expiring_data["total_expiring_minutes"],
     )

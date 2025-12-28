@@ -6,6 +6,7 @@ Enforces 5 submissions per hour per user_id (authenticated) or IP (anonymous).
 
 See: docs/design/DD-F080-Feedback-System.md Section 5.3
 """
+
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, select
@@ -26,10 +27,7 @@ class FeedbackRateLimiter:
     MAX_SUBMISSIONS_PER_HOUR = 5
 
     async def is_rate_limited(
-        self,
-        session: AsyncSession,
-        user_id: int | None,
-        ip_address: str
+        self, session: AsyncSession, user_id: int | None, ip_address: str
     ) -> bool:
         """
         Check if user/IP is rate limited.
@@ -46,10 +44,7 @@ class FeedbackRateLimiter:
         return count >= self.MAX_SUBMISSIONS_PER_HOUR
 
     async def get_remaining_submissions(
-        self,
-        session: AsyncSession,
-        user_id: int | None,
-        ip_address: str
+        self, session: AsyncSession, user_id: int | None, ip_address: str
     ) -> int:
         """
         Get number of remaining submissions before rate limit.
@@ -67,10 +62,7 @@ class FeedbackRateLimiter:
         return max(0, remaining)  # Never negative
 
     async def _get_submission_count(
-        self,
-        session: AsyncSession,
-        user_id: int | None,
-        ip_address: str
+        self, session: AsyncSession, user_id: int | None, ip_address: str
     ) -> int:
         """
         Get count of submissions in the last hour.
@@ -92,13 +84,13 @@ class FeedbackRateLimiter:
             # Authenticated users: limit by user_id
             query = select(func.count(FeedbackSubmission.feedback_id)).where(
                 FeedbackSubmission.user_id == user_id,
-                FeedbackSubmission.created_date >= one_hour_ago
+                FeedbackSubmission.created_date >= one_hour_ago,
             )
         else:
             # Anonymous users: limit by IP address
             query = select(func.count(FeedbackSubmission.feedback_id)).where(
                 FeedbackSubmission.ip_address == ip_address,
-                FeedbackSubmission.created_date >= one_hour_ago
+                FeedbackSubmission.created_date >= one_hour_ago,
             )
 
         count = await session.scalar(query)

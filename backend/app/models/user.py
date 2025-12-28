@@ -6,6 +6,7 @@ Integrated with FastAPI-Users for authentication flows.
 """
 
 import enum
+from typing import cast
 
 from fastapi_users.db import SQLAlchemyBaseUserTable
 from sqlalchemy import (
@@ -86,9 +87,7 @@ class User(SQLAlchemyBaseUserTable[int], Base):
 
     # Timestamps
     last_login = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_date = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
@@ -98,29 +97,31 @@ class User(SQLAlchemyBaseUserTable[int], Base):
 
     # F092: User Account Status (soft delete)
     status = Column(
-        Enum(
-            UserStatus,
-            name='user_status',
-            values_callable=lambda obj: [e.value for e in obj]
-        ),
+        Enum(UserStatus, name="user_status", values_callable=lambda obj: [e.value for e in obj]),
         nullable=False,
-        server_default='active',
+        server_default="active",
         index=True,
-        comment='F092: User account status for soft delete'
+        comment="F092: User account status for soft delete",
     )
     deleted_at = Column(
         TIMESTAMP(timezone=True),
         nullable=True,
         index=True,
-        comment='F092: Timestamp when user was soft deleted'
+        comment="F092: Timestamp when user was soft deleted",
     )
 
     # Relationships
-    preferences = relationship("UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan")
+    preferences = relationship(
+        "UserPreference", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
 
     # Billing relationships (F047)
-    subscription = relationship("Subscription", back_populates="user", uselist=False, cascade="all, delete-orphan")
-    payment_methods = relationship("PaymentMethod", back_populates="user", cascade="all, delete-orphan")
+    subscription = relationship(
+        "Subscription", back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+    payment_methods = relationship(
+        "PaymentMethod", back_populates="user", cascade="all, delete-orphan"
+    )
     invoices = relationship("Invoice", back_populates="user", cascade="all, delete-orphan")
     usage_records = relationship("UsageRecord", back_populates="user", cascade="all, delete-orphan")
 
@@ -129,7 +130,7 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         "UserNotification",
         back_populates="user",
         cascade="all, delete-orphan",
-        order_by="desc(UserNotification.created_date)"
+        order_by="desc(UserNotification.created_date)",
     )
 
     # Feedback relationships (F080)
@@ -137,7 +138,7 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         "FeedbackSubmission",
         back_populates="user",
         cascade="all, delete-orphan",
-        order_by="desc(FeedbackSubmission.created_date)"
+        order_by="desc(FeedbackSubmission.created_date)",
     )
 
     # F083: Public Library Subscription relationships
@@ -157,7 +158,9 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         CheckConstraint("role IN ('user', 'admin')", name="ck_user_role"),
         CheckConstraint("email LIKE '%_@_%.__%'", name="ck_user_email_format"),
         CheckConstraint("country IS NULL OR LENGTH(country) = 2", name="check_country_code"),
-        CheckConstraint("preferred_language ~ '^[a-z]{2}(-[A-Z]{2})?$'", name="check_language_code"),
+        CheckConstraint(
+            "preferred_language ~ '^[a-z]{2}(-[A-Z]{2})?$'", name="check_language_code"
+        ),
     )
 
     def __repr__(self) -> str:
@@ -167,7 +170,7 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     @property
     def user_id(self) -> int:
         """Alias for id to support legacy code."""
-        return self.id
+        return cast(int, self.id)
 
     @user_id.setter
     def user_id(self, value: int) -> None:
@@ -180,9 +183,9 @@ class User(SQLAlchemyBaseUserTable[int], Base):
         if self.first_name and self.last_name:
             return f"{self.first_name} {self.last_name}"
         elif self.first_name:
-            return self.first_name
+            return cast(str, self.first_name)
         elif self.last_name:
-            return self.last_name
+            return cast(str, self.last_name)
         return None
 
     @property
@@ -193,4 +196,4 @@ class User(SQLAlchemyBaseUserTable[int], Base):
     @property
     def is_deleted(self) -> bool:
         """Check if user has been soft deleted (F092)."""
-        return self.status == UserStatus.DELETED
+        return cast(bool, self.status == UserStatus.DELETED)

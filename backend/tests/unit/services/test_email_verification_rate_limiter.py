@@ -57,7 +57,9 @@ class TestEmailVerificationRateLimiterVerification:
         mock_session.execute.return_value = mock_result
 
         # Mock SecurityIncident to avoid attribute errors
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident_cls.return_value = mock_incident
 
@@ -78,7 +80,9 @@ class TestEmailVerificationRateLimiterVerification:
         mock_session.execute.return_value = mock_result
 
         # Mock SecurityIncident to avoid attribute errors
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident_cls.return_value = mock_incident
 
@@ -157,7 +161,9 @@ class TestEmailVerificationRateLimiterEmailChange:
     @pytest.mark.asyncio
     async def test_check_email_change_rate_limit_at_limit(self, service, mock_session):
         """Test email change rate limit when at limit."""
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident_cls.return_value = mock_incident
 
@@ -177,7 +183,9 @@ class TestEmailVerificationRateLimiterEmailChange:
     @pytest.mark.asyncio
     async def test_check_email_change_rate_limit_over_limit(self, service, mock_session):
         """Test email change rate limit when over limit."""
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident_cls.return_value = mock_incident
 
@@ -255,7 +263,7 @@ class TestEmailVerificationRateLimiterConfig:
             mock_config.get_config_value.assert_called_with(
                 module="email_verification",
                 config_key="email_verification_rate_limit_per_day",
-                default=5
+                default=5,
             )
 
     @pytest.mark.asyncio
@@ -282,7 +290,7 @@ class TestEmailVerificationRateLimiterConfig:
             mock_config.get_config_value.assert_called_with(
                 module="email_verification",
                 config_key="email_change_rate_limit_per_week",
-                default=3
+                default=3,
             )
 
 
@@ -311,7 +319,9 @@ class TestEmailVerificationRateLimiterSecurityIncident:
     @pytest.mark.asyncio
     async def test_logs_security_incident_on_verification_exceeded(self, service, mock_session):
         """Test that security incident is logged when verification limit exceeded."""
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident.incident_type = "email_verification_rate_limit_exceeded"
             mock_incident.severity = "medium"
@@ -333,7 +343,9 @@ class TestEmailVerificationRateLimiterSecurityIncident:
     @pytest.mark.asyncio
     async def test_logs_security_incident_on_email_change_exceeded(self, service, mock_session):
         """Test that security incident is logged when email change limit exceeded."""
-        with patch("app.services.email_verification_rate_limiter.SecurityIncident") as mock_incident_cls:
+        with patch(
+            "app.services.email_verification_rate_limiter.SecurityIncident"
+        ) as mock_incident_cls:
             mock_incident = MagicMock()
             mock_incident.incident_type = "email_change_rate_limit_exceeded"
             mock_incident.severity = "medium"

@@ -134,7 +134,9 @@ def print_summary(combined: Dict[str, Any]) -> None:
     print("=" * 80)
     print(f"\nWorkers: {combined['workers']}")
     print(f"Total Tests: {combined['total']}")
-    print(f"Passed: {combined['passed']} ({combined['passed'] / max(combined['total'], 1) * 100:.1f}%)")
+    print(
+        f"Passed: {combined['passed']} ({combined['passed'] / max(combined['total'], 1) * 100:.1f}%)"
+    )
     print(f"Failed: {combined['failed']}")
     print(f"Skipped: {combined['skipped']}")
     print(f"Errors: {combined['errors']}")
@@ -149,7 +151,7 @@ def print_summary(combined: Dict[str, Any]) -> None:
             print(f"\n{i}. Worker {failure['worker']}: {failure['nodeid']}")
             if failure["error_message"]:
                 # Print first line of error
-                first_line = failure["error_message"].split('\n')[0]
+                first_line = failure["error_message"].split("\n")[0]
                 print(f"   Error: {first_line}")
 
     if combined["errors_list"]:
@@ -219,6 +221,7 @@ def main() -> int:
     except Exception as e:
         print(f"\nError: {e}", file=sys.stderr)
         import traceback
+
         traceback.print_exc()
         return 2
 

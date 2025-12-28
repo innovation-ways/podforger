@@ -23,7 +23,7 @@ logger = structlog.get_logger()
 router = APIRouter(
     prefix="/api/v1/admin/rss-sources",
     tags=["admin-rss-sources"],
-    dependencies=[Depends(require_admin)]
+    dependencies=[Depends(require_admin)],
 )
 
 
@@ -40,12 +40,14 @@ def serialize_rss_source_with_both_cases(source: RSSSource) -> dict:
     data = response.model_dump(by_alias=True)
 
     # Add snake_case versions for fields that need both
-    data['feed_url'] = str(source.feed_url)
-    data['is_active'] = source.is_active
-    data['fetch_interval_minutes'] = source.fetch_interval_minutes
-    data['last_fetched_at'] = source.last_fetched_date.isoformat() + 'Z' if source.last_fetched_date else None
-    data['created_at'] = source.created_date.isoformat() + 'Z' if source.created_date else None
-    data['updated_at'] = source.updated_at.isoformat() + 'Z' if source.updated_at else None
+    data["feed_url"] = str(source.feed_url)
+    data["is_active"] = source.is_active
+    data["fetch_interval_minutes"] = source.fetch_interval_minutes
+    data["last_fetched_at"] = (
+        source.last_fetched_date.isoformat() + "Z" if source.last_fetched_date else None
+    )
+    data["created_at"] = source.created_date.isoformat() + "Z" if source.created_date else None
+    data["updated_at"] = source.updated_at.isoformat() + "Z" if source.updated_at else None
 
     return data
 
@@ -74,7 +76,7 @@ async def list_rss_sources(
     ),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """List RSS sources with pagination, sorting, and filtering.
 
     Supports filtering by:
@@ -131,15 +133,15 @@ async def list_rss_sources(
 
     # Map camelCase sort fields to database column names
     sort_field_map = {
-        'id': 'rss_id',
-        'rssId': 'rss_id',
-        'name': 'rss_name',
-        'feedUrl': 'feed_url',
-        'isActive': 'is_active',
-        'fetchIntervalMinutes': 'fetch_interval_minutes',
-        'lastFetchedAt': 'last_fetched_date',
-        'createdAt': 'created_date',
-        'updatedAt': 'updated_at',
+        "id": "rss_id",
+        "rssId": "rss_id",
+        "name": "rss_name",
+        "feedUrl": "feed_url",
+        "isActive": "is_active",
+        "fetchIntervalMinutes": "fetch_interval_minutes",
+        "lastFetchedAt": "last_fetched_date",
+        "createdAt": "created_date",
+        "updatedAt": "updated_at",
     }
     mapped_sort_field = sort_field_map.get(sort_field, sort_field)
 
@@ -168,17 +170,14 @@ async def get_rss_source(
     rss_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Get single RSS source by ID."""
-    result = await session.execute(
-        select(RSSSource).where(RSSSource.rss_id == rss_id)
-    )
+    result = await session.execute(select(RSSSource).where(RSSSource.rss_id == rss_id))
     source = result.scalar_one_or_none()
 
     if not source:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"RSS Source {rss_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"RSS Source {rss_id} not found"
         )
 
     return serialize_rss_source_with_both_cases(source)
@@ -190,7 +189,7 @@ async def create_rss_source(
     data: RSSSourceCreate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Create new RSS source.
 
     Accepts field names as used by frontend (name, not rss_name).
@@ -204,18 +203,20 @@ async def create_rss_source(
     if existing.scalar_one_or_none():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail="RSS source with this feed URL already exists"
+            detail="RSS source with this feed URL already exists",
         )
 
     # Sanitize name to prevent XSS
     validator = PromptInjectionValidator()
     source_data = data.model_dump(by_alias=False)
-    if source_data.get('rss_name'):
-        source_data['rss_name'] = validator.sanitize_content(source_data['rss_name'], max_length=500)
+    if source_data.get("rss_name"):
+        source_data["rss_name"] = validator.sanitize_content(
+            source_data["rss_name"], max_length=500
+        )
 
     # Convert Url object to string for SQLAlchemy
-    if source_data.get('feed_url'):
-        source_data['feed_url'] = str(source_data['feed_url'])
+    if source_data.get("feed_url"):
+        source_data["feed_url"] = str(source_data["feed_url"])
 
     # Create source with mapped fields
     source = RSSSource(**source_data)
@@ -224,10 +225,7 @@ async def create_rss_source(
     await session.refresh(source)
 
     logger.info(
-        "admin_rss_source_created",
-        source_id=source.rss_id,
-        admin_id=admin.id,
-        name=source.rss_name
+        "admin_rss_source_created", source_id=source.rss_id, admin_id=admin.id, name=source.rss_name
     )
 
     return serialize_rss_source_with_both_cases(source)
@@ -239,29 +237,26 @@ async def update_rss_source(
     data: RSSSourceUpdate,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict:
     """Update RSS source (supports partial updates).
 
     Accepts field names as used by frontend (name, not rss_name).
     Field aliases handle the mapping to database columns.
     """
-    result = await session.execute(
-        select(RSSSource).where(RSSSource.rss_id == rss_id)
-    )
+    result = await session.execute(select(RSSSource).where(RSSSource.rss_id == rss_id))
     source = result.scalar_one_or_none()
 
     if not source:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"RSS Source {rss_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"RSS Source {rss_id} not found"
         )
 
     # Update fields - use by_alias=False to get database field names
     update_data = data.model_dump(exclude_unset=True, by_alias=False)
 
     # Convert Url object to string for SQLAlchemy
-    if 'feed_url' in update_data and update_data['feed_url'] is not None:
-        update_data['feed_url'] = str(update_data['feed_url'])
+    if "feed_url" in update_data and update_data["feed_url"] is not None:
+        update_data["feed_url"] = str(update_data["feed_url"])
 
     for field, value in update_data.items():
         setattr(source, field, value)
@@ -273,7 +268,7 @@ async def update_rss_source(
         "admin_rss_source_updated",
         source_id=rss_id,
         admin_id=admin.id,
-        fields_updated=list(update_data.keys())
+        fields_updated=list(update_data.keys()),
     )
 
     return serialize_rss_source_with_both_cases(source)
@@ -284,24 +279,17 @@ async def delete_rss_source(
     rss_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> None:
     """Delete RSS source."""
-    result = await session.execute(
-        select(RSSSource).where(RSSSource.rss_id == rss_id)
-    )
+    result = await session.execute(select(RSSSource).where(RSSSource.rss_id == rss_id))
     source = result.scalar_one_or_none()
 
     if not source:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"RSS Source {rss_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"RSS Source {rss_id} not found"
         )
 
     await session.delete(source)
     await session.commit()
 
-    logger.info(
-        "admin_rss_source_deleted",
-        source_id=rss_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_rss_source_deleted", source_id=rss_id, admin_id=admin.id)

@@ -1,5 +1,7 @@
 """Role-Based Access Control (RBAC) service."""
+
 from enum import Enum
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -53,12 +55,11 @@ class RBACService:
             >>> is_admin = await rbac.has_role(user_id=1, role=Role.SYSTEM_ADMIN)
         """
         import structlog
+
         logger = structlog.get_logger()
 
         # Use User.id (mapped to user_id column) for FastAPI-Users compatibility
-        result = await self.session.execute(
-            select(User).where(User.id == user_id)
-        )
+        result = await self.session.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
 
         logger.info(
@@ -67,7 +68,7 @@ class RBACService:
             role_requested=role.value,
             user_found=user is not None,
             user_role=user.role if user else None,
-            user_is_superuser=user.is_superuser if user else None
+            user_is_superuser=user.is_superuser if user else None,
         )
 
         if not user:
@@ -75,14 +76,18 @@ class RBACService:
 
         # Check if user is superuser (admin)
         if role == Role.SYSTEM_ADMIN:
-            result = user.is_superuser or user.role == "admin"
-            logger.info("admin_role_check", result=result, is_superuser=user.is_superuser, role=user.role)
-            return result
+            is_admin: bool = bool(user.is_superuser) or user.role == "admin"
+            logger.info(
+                "admin_role_check", result=is_admin, is_superuser=user.is_superuser, role=user.role
+            )
+            return is_admin
 
         # Check regular role
-        result = user.role == role.value
-        logger.info("regular_role_check", result=result, user_role=user.role, expected_role=role.value)
-        return result
+        has_role: bool = user.role == role.value
+        logger.info(
+            "regular_role_check", result=has_role, user_role=user.role, expected_role=role.value
+        )
+        return has_role
 
     async def can_manage_podcast(self, user_id: int, podcast_id: int) -> bool:
         """
@@ -107,10 +112,7 @@ class RBACService:
         from app.models.podcast import Podcast
 
         result = await self.session.execute(
-            select(Podcast).where(
-                Podcast.podcast_id == podcast_id,
-                Podcast.user_id == user_id
-            )
+            select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.user_id == user_id)
         )
         podcast = result.scalar_one_or_none()
 
@@ -124,19 +126,14 @@ class RBACService:
             select(UserPodcast).where(
                 UserPodcast.user_id == user_id,
                 UserPodcast.podcast_id == podcast_id,
-                UserPodcast.role.in_(['owner', 'editor'])
+                UserPodcast.role.in_(["owner", "editor"]),
             )
         )
         user_podcast = result.scalar_one_or_none()
 
         return user_podcast is not None
 
-    async def assign_podcast_role(
-        self,
-        user_id: int,
-        podcast_id: int,
-        role: Role
-    ) -> None:
+    async def assign_podcast_role(self, user_id: int, podcast_id: int, role: Role) -> None:
         """
         Assign a role to user for specific podcast.
 
@@ -149,24 +146,22 @@ class RBACService:
             For Phase 1, this is a simplified implementation.
             Full podcast-level roles will be in future phases.
         """
+        from sqlalchemy import delete
+
         from app.models.associations import UserPodcast
         from app.models.podcast import Podcast
-        from sqlalchemy import delete
 
         # Remove any existing role assignment for this user-podcast pair
         await self.session.execute(
             delete(UserPodcast).where(
-                UserPodcast.user_id == user_id,
-                UserPodcast.podcast_id == podcast_id
+                UserPodcast.user_id == user_id, UserPodcast.podcast_id == podcast_id
             )
         )
 
         # Create new role assignment in user_podcasts table
         # Use to_podcast_role() to convert from User.role to UserPodcast.role
         user_podcast = UserPodcast(
-            user_id=user_id,
-            podcast_id=podcast_id,
-            role=role.to_podcast_role()
+            user_id=user_id, podcast_id=podcast_id, role=role.to_podcast_role()
         )
         self.session.add(user_podcast)
 

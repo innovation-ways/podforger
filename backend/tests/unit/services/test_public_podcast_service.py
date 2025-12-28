@@ -42,9 +42,7 @@ def podcast_factory():
         podcast.language_code = kwargs.get("language_code", "en")
         podcast.topic_focus = kwargs.get("topic_focus", "technology, AI")
         podcast.target_duration_minutes = kwargs.get("target_duration_minutes", 15)
-        podcast.created_date = kwargs.get(
-            "created_date", datetime(2025, 1, 1, tzinfo=timezone.utc)
-        )
+        podcast.created_date = kwargs.get("created_date", datetime(2025, 1, 1, tzinfo=timezone.utc))
         podcast.is_public = kwargs.get("is_public", True)
         return podcast
 
@@ -71,7 +69,9 @@ def create_per_podcast_mocks(episode_count=5, num_podcasts=1):
 
         # Last episode date
         last_episode_result = MagicMock()
-        last_episode_result.scalar_one_or_none.return_value = datetime(2025, 1, 15, tzinfo=timezone.utc)
+        last_episode_result.scalar_one_or_none.return_value = datetime(
+            2025, 1, 15, tzinfo=timezone.utc
+        )
         mocks.append(last_episode_result)
 
         # Owner info
@@ -168,9 +168,7 @@ class TestGetPublicPodcastsBasic:
         assert result["podcasts"][0]["episode_count"] == 10
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_parses_topic_keywords(
-        self, mock_session, podcast_factory
-    ):
+    async def test_get_public_podcasts_parses_topic_keywords(self, mock_session, podcast_factory):
         """Should parse topic_focus into topic_keywords array."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -180,9 +178,7 @@ class TestGetPublicPodcastsBasic:
         count_result.scalar_one.return_value = 1
 
         # Mock podcast with topic_focus
-        podcast = podcast_factory(
-            podcast_id=1, topic_focus="technology, AI, software engineering"
-        )
+        podcast = podcast_factory(podcast_id=1, topic_focus="technology, AI, software engineering")
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
@@ -233,9 +229,7 @@ class TestGetPublicPodcastsBasic:
         assert result["podcasts"][0]["topic_keywords"] == []
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_returns_empty_when_no_podcasts(
-        self, mock_session
-    ):
+    async def test_get_public_podcasts_returns_empty_when_no_podcasts(self, mock_session):
         """Should return empty list and zero count when no public podcasts exist."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -318,9 +312,7 @@ class TestGetPublicPodcastsFiltering:
     """Test filtering functionality of get_public_podcasts."""
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_filters_by_search_term(
-        self, mock_session, podcast_factory
-    ):
+    async def test_get_public_podcasts_filters_by_search_term(self, mock_session, podcast_factory):
         """Should filter podcasts by search term in title or description."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -350,9 +342,7 @@ class TestGetPublicPodcastsFiltering:
         assert mock_session.execute.call_count == 5
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_filters_by_language(
-        self, mock_session, podcast_factory
-    ):
+    async def test_get_public_podcasts_filters_by_language(self, mock_session, podcast_factory):
         """Should filter podcasts by language code."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -381,9 +371,7 @@ class TestGetPublicPodcastsFiltering:
         assert all(p["language_code"] == "es" for p in result["podcasts"])
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_filters_by_topic(
-        self, mock_session, podcast_factory
-    ):
+    async def test_get_public_podcasts_filters_by_topic(self, mock_session, podcast_factory):
         """Should filter podcasts by topic keyword."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -393,9 +381,7 @@ class TestGetPublicPodcastsFiltering:
         count_result.scalar_one.return_value = 1
 
         # Mock podcast with matching topic
-        podcast = podcast_factory(
-            podcast_id=1, topic_focus="technology, AI, machine learning"
-        )
+        podcast = podcast_factory(podcast_id=1, topic_focus="technology, AI, machine learning")
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 
@@ -441,9 +427,7 @@ class TestGetPublicPodcastsFiltering:
         ]
 
         # Act
-        result = await service.get_public_podcasts(
-            search="Tech", language="en", topic="technology"
-        )
+        result = await service.get_public_podcasts(search="Tech", language="en", topic="technology")
 
         # Assert
         assert result["total"] == 1
@@ -553,9 +537,7 @@ class TestGetPublicPodcastsPagination:
         ]
 
         # Act
-        result = await service.get_public_podcasts(
-            order_by="created_at", order_direction="desc"
-        )
+        result = await service.get_public_podcasts(order_by="created_at", order_direction="desc")
 
         # Assert
         podcasts = result["podcasts"]
@@ -565,9 +547,7 @@ class TestGetPublicPodcastsPagination:
         assert podcasts[1]["created_at"] >= podcasts[2]["created_at"]
 
     @pytest.mark.asyncio
-    async def test_get_public_podcasts_orders_by_title_asc(
-        self, mock_session, podcast_factory
-    ):
+    async def test_get_public_podcasts_orders_by_title_asc(self, mock_session, podcast_factory):
         """Should order by title ascending when specified."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -671,9 +651,7 @@ class TestGetPublicPodcastById:
         assert "last_episode_date" in result
 
     @pytest.mark.asyncio
-    async def test_get_public_podcast_by_id_returns_none_when_not_found(
-        self, mock_session
-    ):
+    async def test_get_public_podcast_by_id_returns_none_when_not_found(self, mock_session):
         """Should return None when podcast does not exist."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -873,9 +851,7 @@ class TestSearchPublicPodcasts:
         assert result["total"] == 5
 
     @pytest.mark.asyncio
-    async def test_search_public_podcasts_returns_empty_on_no_match(
-        self, mock_session
-    ):
+    async def test_search_public_podcasts_returns_empty_on_no_match(self, mock_session):
         """Should return empty results when no podcasts match search criteria."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -891,9 +867,7 @@ class TestSearchPublicPodcasts:
         mock_session.execute.side_effect = [count_result, podcasts_result]
 
         # Act
-        result = await service.search_public_podcasts(
-            search_query="NonExistentPodcast"
-        )
+        result = await service.search_public_podcasts(search_query="NonExistentPodcast")
 
         # Assert
         assert result["podcasts"] == []
@@ -1025,9 +999,7 @@ class TestEdgeCasesAndErrorHandling:
         assert result["total"] == 3
 
     @pytest.mark.asyncio
-    async def test_topic_keywords_parsing_with_whitespace(
-        self, mock_session, podcast_factory
-    ):
+    async def test_topic_keywords_parsing_with_whitespace(self, mock_session, podcast_factory):
         """Should trim whitespace from topic keywords."""
         # Arrange
         service = PublicPodcastService(mock_session)
@@ -1037,9 +1009,7 @@ class TestEdgeCasesAndErrorHandling:
         count_result.scalar_one.return_value = 1
 
         # Mock podcast with whitespace in topic_focus
-        podcast = podcast_factory(
-            podcast_id=1, topic_focus="  technology  ,  AI  ,  science  "
-        )
+        podcast = podcast_factory(podcast_id=1, topic_focus="  technology  ,  AI  ,  science  ")
         podcasts_result = MagicMock()
         podcasts_result.scalars.return_value.all.return_value = [podcast]
 

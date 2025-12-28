@@ -191,7 +191,7 @@ class TestIntegratedClassificationFlow:
         classification = RSSArticleClassification(
             article_id=article1.article_id,
             podcast_id=podcast.podcast_id,
-            status='completed',
+            status="completed",
             is_relevant=True,
             confidence_score=85,
             classified_date=now,
@@ -253,7 +253,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
-                status='completed',
+                status="completed",
                 is_relevant=(i < 3),  # First 3 are relevant
                 confidence_score=80 + i,
                 classified_date=now,
@@ -310,7 +310,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
-                status='completed',
+                status="completed",
                 is_relevant=True,
                 confidence_score=85,
                 classified_date=now,
@@ -367,7 +367,7 @@ class TestIntegratedClassificationFlow:
             classification = RSSArticleClassification(
                 article_id=article.article_id,
                 podcast_id=podcast.podcast_id,
-                status='completed',
+                status="completed",
                 is_relevant=True,
                 confidence_score=85,
                 classified_date=now,

@@ -337,17 +337,13 @@ class TestValidateAudio:
     @pytest.mark.asyncio
     async def test_validate_audio_duration_match(self, provider, valid_wav_audio):
         """Should return True when duration matches expected within tolerance."""
-        is_valid = await provider.validate_audio(
-            valid_wav_audio, expected_duration_seconds=1.0
-        )
+        is_valid = await provider.validate_audio(valid_wav_audio, expected_duration_seconds=1.0)
         assert is_valid is True
 
     @pytest.mark.asyncio
     async def test_validate_audio_duration_mismatch(self, provider, valid_wav_audio):
         """Should return False when duration exceeds 10% tolerance."""
-        is_valid = await provider.validate_audio(
-            valid_wav_audio, expected_duration_seconds=2.0
-        )
+        is_valid = await provider.validate_audio(valid_wav_audio, expected_duration_seconds=2.0)
         assert is_valid is False
 
     @pytest.mark.asyncio

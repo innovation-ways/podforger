@@ -15,9 +15,7 @@ from app.models.user import User
 
 
 @pytest.fixture
-async def public_podcast_with_stats(
-    db_session: AsyncSession, test_user: User
-) -> Podcast:
+async def public_podcast_with_stats(db_session: AsyncSession, test_user: User) -> Podcast:
     """Create a public podcast with some stats for testing."""
     podcast = Podcast(
         user_id=test_user.user_id,
@@ -33,9 +31,7 @@ async def public_podcast_with_stats(
 
     # Create UserPodcast relationship for ownership access check
     user_podcast = UserPodcast(
-        user_id=test_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     db_session.add(user_podcast)
     await db_session.commit()
@@ -62,9 +58,7 @@ async def podcast_with_episodes(
 
     # Create UserPodcast relationship for ownership access check
     user_podcast = UserPodcast(
-        user_id=test_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     db_session.add(user_podcast)
 
@@ -133,9 +127,7 @@ class TestGetPodcastStatsEndpoint:
         await db_session.commit()
         await db_session.refresh(podcast)
 
-        response = await authenticated_client.get(
-            f"/api/v1/podcasts/{podcast.podcast_id}/stats"
-        )
+        response = await authenticated_client.get(f"/api/v1/podcasts/{podcast.podcast_id}/stats")
 
         assert response.status_code == 403
 
@@ -389,9 +381,7 @@ class TestRecordEpisodeViewEndpoint:
     """Tests for POST /api/v1/episodes/{episode_id}/view"""
 
     @pytest.fixture
-    async def public_episode(
-        self, db_session: AsyncSession, other_user: User
-    ) -> Episode:
+    async def public_episode(self, db_session: AsyncSession, other_user: User) -> Episode:
         """Create a public episode for view tracking tests."""
         podcast = Podcast(
             user_id=other_user.user_id,
@@ -439,9 +429,7 @@ class TestRecordEpisodeViewEndpoint:
     ):
         """Test that viewing again increments view count."""
         # First view
-        await authenticated_client.post(
-            f"/api/v1/episodes/{public_episode.episode_id}/view"
-        )
+        await authenticated_client.post(f"/api/v1/episodes/{public_episode.episode_id}/view")
 
         # Second view
         response = await authenticated_client.post(
@@ -457,9 +445,7 @@ class TestRecordEpisodePlayEndpoint:
     """Tests for POST /api/v1/episodes/{episode_id}/play"""
 
     @pytest.fixture
-    async def public_episode(
-        self, db_session: AsyncSession, other_user: User
-    ) -> Episode:
+    async def public_episode(self, db_session: AsyncSession, other_user: User) -> Episode:
         """Create a public episode for play tracking tests."""
         podcast = Podcast(
             user_id=other_user.user_id,

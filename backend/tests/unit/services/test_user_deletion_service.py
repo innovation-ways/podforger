@@ -4,6 +4,7 @@ Unit tests for UserDeletionService (F092).
 TDD RED Phase: Write failing tests first.
 Tests soft delete operations for user accounts.
 """
+
 from datetime import datetime, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -59,13 +60,15 @@ class TestUserDeletionServiceSoftDelete:
 
         # Configure execute to return different results for different queries
         # Order: subscription check, podcast query, delete user subs, delete reset tokens, update user
-        mock_session.execute = AsyncMock(side_effect=[
-            mock_sub_result,     # subscription check
-            mock_podcast_result, # podcast query
-            mock_default,        # delete user subscriptions
-            mock_default,        # delete password reset tokens
-            mock_default,        # update user record
-        ])
+        mock_session.execute = AsyncMock(
+            side_effect=[
+                mock_sub_result,  # subscription check
+                mock_podcast_result,  # podcast query
+                mock_default,  # delete user subscriptions
+                mock_default,  # delete password reset tokens
+                mock_default,  # update user record
+            ]
+        )
 
     @pytest.mark.asyncio
     async def test_soft_delete_user_success(self, mock_session, mock_user):
@@ -80,10 +83,7 @@ class TestUserDeletionServiceSoftDelete:
 
         with patch("app.services.user_deletion_service.verify_password", return_value=True):
             # Act
-            result = await service.soft_delete_user(
-                user_id=123,
-                password="correct_password"
-            )
+            result = await service.soft_delete_user(user_id=123, password="correct_password")
 
         # Assert
         assert result["success"] is True
@@ -146,7 +146,9 @@ class TestUserDeletionServiceSoftDelete:
         mock_podcast_result.all.return_value = [mock_podcast_1, mock_podcast_2, mock_podcast_3]
 
         # Use AsyncMock for execute to handle multiple calls
-        mock_session.execute = AsyncMock(side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10)
+        mock_session.execute = AsyncMock(
+            side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10
+        )
 
         service = UserDeletionService(mock_session)
 
@@ -172,7 +174,9 @@ class TestUserDeletionServiceSoftDelete:
         mock_podcast_result = MagicMock()
         mock_podcast_result.all.return_value = [mock_podcast]
 
-        mock_session.execute = AsyncMock(side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10)
+        mock_session.execute = AsyncMock(
+            side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10
+        )
 
         service = UserDeletionService(mock_session)
 
@@ -213,9 +217,7 @@ class TestUserDeletionServiceSoftDelete:
         assert result["success"] is True
 
     @pytest.mark.asyncio
-    async def test_soft_delete_removes_subscribers_to_user_podcasts(
-        self, mock_session, mock_user
-    ):
+    async def test_soft_delete_removes_subscribers_to_user_podcasts(self, mock_session, mock_user):
         """Test that other users' subscriptions to deleted user's podcasts are removed."""
         from app.services.user_deletion_service import UserDeletionService
 
@@ -229,7 +231,9 @@ class TestUserDeletionServiceSoftDelete:
         mock_podcast_result = MagicMock()
         mock_podcast_result.all.return_value = [mock_podcast]
 
-        mock_session.execute = AsyncMock(side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10)
+        mock_session.execute = AsyncMock(
+            side_effect=[mock_sub_result, mock_podcast_result] + [MagicMock()] * 10
+        )
 
         service = UserDeletionService(mock_session)
 
@@ -271,9 +275,7 @@ class TestUserDeletionServiceSoftDelete:
         assert result["success"] is True
 
     @pytest.mark.asyncio
-    async def test_soft_delete_deletes_password_reset_tokens(
-        self, mock_session, mock_user
-    ):
+    async def test_soft_delete_deletes_password_reset_tokens(self, mock_session, mock_user):
         """Test that password reset tokens are deleted."""
         from app.services.user_deletion_service import UserDeletionService
 
@@ -289,9 +291,7 @@ class TestUserDeletionServiceSoftDelete:
         assert result["success"] is True
 
     @pytest.mark.asyncio
-    async def test_soft_delete_requires_correct_password(
-        self, mock_session, mock_user
-    ):
+    async def test_soft_delete_requires_correct_password(self, mock_session, mock_user):
         """Test that deletion fails with incorrect password."""
         from app.services.user_deletion_service import UserDeletionService
 

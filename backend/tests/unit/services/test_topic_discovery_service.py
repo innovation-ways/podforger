@@ -28,8 +28,8 @@ class TestTopicDiscoveryServiceInit:
         service = TopicDiscoveryService(mock_db)
 
         assert service.db == mock_db
-        assert hasattr(service, 'llm_selector')
-        assert hasattr(service, 'prompt_service')
+        assert hasattr(service, "llm_selector")
+        assert hasattr(service, "prompt_service")
 
 
 class TestDiscoverTopics:
@@ -41,14 +41,10 @@ class TestDiscoverTopics:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse:
+        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse:
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
-            result = await service.discover_topics(
-                podcast_id=1,
-                articles=[],
-                target_count=3
-            )
+            result = await service.discover_topics(podcast_id=1, articles=[], target_count=3)
 
         assert result == []
         mock_langfuse.create_trace.assert_called_once()
@@ -63,24 +59,21 @@ class TestDiscoverTopics:
         mock_classification = Mock(spec=RSSArticleClassification)
         articles = [(mock_article, mock_classification)]
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, 'cluster_topics', return_value=[]):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "cluster_topics", return_value=[]),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
-            await service.discover_topics(
-                podcast_id=42,
-                articles=articles,
-                target_count=3
-            )
+            await service.discover_topics(podcast_id=42, articles=articles, target_count=3)
 
             mock_langfuse.create_trace.assert_called_once()
             call_args = mock_langfuse.create_trace.call_args[1]
-            assert call_args['name'] == 'topic_discovery'
-            assert call_args['metadata']['podcast_id'] == 42
-            assert call_args['metadata']['article_count'] == 1
-            assert call_args['metadata']['target_count'] == 3
-            assert 'topic_discovery' in call_args['tags']
+            assert call_args["name"] == "topic_discovery"
+            assert call_args["metadata"]["podcast_id"] == 42
+            assert call_args["metadata"]["article_count"] == 1
+            assert call_args["metadata"]["target_count"] == 3
+            assert "topic_discovery" in call_args["tags"]
 
     @pytest.mark.asyncio
     async def test_discover_topics_creates_topics_from_clusters(self):
@@ -100,26 +93,23 @@ class TestDiscoverTopics:
             "cluster_key": "AI",
             "articles": articles,
             "topic_title": "AI",
-            "topic_description": "AI topics"
+            "topic_description": "AI topics",
         }
 
         topic_data = {
             "title": "Artificial Intelligence Advances",
-            "description": "Recent progress in AI technology"
+            "description": "Recent progress in AI technology",
         }
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, 'cluster_topics', return_value=[cluster]), \
-             patch.object(service, '_call_llm_for_topics', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "cluster_topics", return_value=[cluster]),
+            patch.object(service, "_call_llm_for_topics", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
-            result = await service.discover_topics(
-                podcast_id=1,
-                articles=articles,
-                target_count=3
-            )
+            result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             assert len(result) == 1
             mock_db.add.assert_called_once()
@@ -153,23 +143,20 @@ class TestDiscoverTopics:
             "cluster_key": "Test",
             "articles": articles,
             "topic_title": "Test",
-            "topic_description": "Test description"
+            "topic_description": "Test description",
         }
 
         topic_data = {"title": "Duplicate Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, 'cluster_topics', return_value=[cluster]), \
-             patch.object(service, '_call_llm_for_topics', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=True):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "cluster_topics", return_value=[cluster]),
+            patch.object(service, "_call_llm_for_topics", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=True),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
-            result = await service.discover_topics(
-                podcast_id=1,
-                articles=articles,
-                target_count=3
-            )
+            result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             assert len(result) == 0
             mock_db.add.assert_not_called()
@@ -193,23 +180,22 @@ class TestDiscoverTopics:
                 "cluster_key": f"Topic{i}",
                 "articles": [(mock_article, mock_classification)],
                 "topic_title": f"Topic {i}",
-                "topic_description": f"Description {i}"
+                "topic_description": f"Description {i}",
             }
             clusters.append(cluster)
 
         topic_data = {"title": "Generated Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, 'cluster_topics', return_value=clusters), \
-             patch.object(service, '_call_llm_for_topics', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "cluster_topics", return_value=clusters),
+            patch.object(service, "_call_llm_for_topics", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             result = await service.discover_topics(
-                podcast_id=1,
-                articles=[(Mock(), Mock())],
-                target_count=3
+                podcast_id=1, articles=[(Mock(), Mock())], target_count=3
             )
 
             # Should only process first 3 clusters
@@ -234,23 +220,20 @@ class TestDiscoverTopics:
             "cluster_key": "Test",
             "articles": articles,
             "topic_title": "Test",
-            "topic_description": "Description"
+            "topic_description": "Description",
         }
 
         topic_data = {"title": "New Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, 'cluster_topics', return_value=[cluster]), \
-             patch.object(service, '_call_llm_for_topics', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "cluster_topics", return_value=[cluster]),
+            patch.object(service, "_call_llm_for_topics", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
-            result = await service.discover_topics(
-                podcast_id=1,
-                articles=articles,
-                target_count=3
-            )
+            result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             mock_db.commit.assert_called_once()
             mock_db.refresh.assert_called_once()
@@ -270,7 +253,7 @@ class TestIsDuplicateTopic:
             topic_title="AI Technology",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -280,9 +263,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="AI Technology",
-            similarity_threshold=0.8
+            podcast_id=1, title="AI Technology", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -297,7 +278,7 @@ class TestIsDuplicateTopic:
             topic_title="AI Technology",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -307,9 +288,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="ai technology",
-            similarity_threshold=0.8
+            podcast_id=1, title="ai technology", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -324,7 +303,7 @@ class TestIsDuplicateTopic:
             topic_title="AI & Machine Learning",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -334,9 +313,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="AI, Machine Learning!",
-            similarity_threshold=0.8
+            podcast_id=1, title="AI, Machine Learning!", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -351,7 +328,7 @@ class TestIsDuplicateTopic:
             topic_title="Technology Trends",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -361,9 +338,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="Technology Trend",
-            similarity_threshold=0.8
+            podcast_id=1, title="Technology Trend", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -378,7 +353,7 @@ class TestIsDuplicateTopic:
             topic_title="AI Technology",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -388,9 +363,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="Quantum Computing",
-            similarity_threshold=0.8
+            podcast_id=1, title="Quantum Computing", similarity_threshold=0.8
         )
 
         assert is_dup is False
@@ -407,9 +380,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="New Topic",
-            similarity_threshold=0.8
+            podcast_id=1, title="New Topic", similarity_threshold=0.8
         )
 
         assert is_dup is False
@@ -428,9 +399,7 @@ class TestIsDuplicateTopic:
         service = TopicDiscoveryService(mock_db)
 
         await service.is_duplicate_topic(
-            podcast_id=42,
-            title="Test Topic",
-            similarity_threshold=0.8
+            podcast_id=42, title="Test Topic", similarity_threshold=0.8
         )
 
         # Verify the query filters by podcast_id
@@ -449,7 +418,7 @@ class TestIsDuplicateTopic:
             topic_title="AI Technology Breakthrough",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -460,9 +429,7 @@ class TestIsDuplicateTopic:
 
         # This should match due to high word overlap
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="AI Technology",
-            similarity_threshold=0.8
+            podcast_id=1, title="AI Technology", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -477,7 +444,7 @@ class TestIsDuplicateTopic:
             topic_title="The Future of AI in Technology",
             topic_description="Description",
             status="active",
-            created_date=datetime.now()
+            created_date=datetime.now(),
         )
 
         mock_result = Mock()
@@ -488,9 +455,7 @@ class TestIsDuplicateTopic:
 
         # "the", "of", "in" should be removed
         is_dup = await service.is_duplicate_topic(
-            podcast_id=1,
-            title="Future AI Technology",
-            similarity_threshold=0.8
+            podcast_id=1, title="Future AI Technology", similarity_threshold=0.8
         )
 
         assert is_dup is True
@@ -505,10 +470,22 @@ class TestSelectTopicsForEpisode:
         mock_db = AsyncMock()
 
         topics = [
-            Topic(topic_id=1, podcast_id=1, topic_title="Topic 1",
-                  topic_source="llm", status="active", is_used=False),
-            Topic(topic_id=2, podcast_id=1, topic_title="Topic 2",
-                  topic_source="llm", status="active", is_used=False),
+            Topic(
+                topic_id=1,
+                podcast_id=1,
+                topic_title="Topic 1",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            ),
+            Topic(
+                topic_id=2,
+                podcast_id=1,
+                topic_title="Topic 2",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            ),
         ]
 
         mock_result = Mock()
@@ -518,9 +495,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         assert len(result) == 2
@@ -533,12 +508,24 @@ class TestSelectTopicsForEpisode:
 
         # Manual topic should come first
         topics = [
-            Topic(topic_id=1, podcast_id=1, topic_title="Manual Topic",
-                  topic_source="manual", status="active", is_used=False,
-                  created_date=datetime(2024, 1, 1)),
-            Topic(topic_id=2, podcast_id=1, topic_title="LLM Topic",
-                  topic_source="llm", status="active", is_used=False,
-                  created_date=datetime(2024, 1, 2)),
+            Topic(
+                topic_id=1,
+                podcast_id=1,
+                topic_title="Manual Topic",
+                topic_source="manual",
+                status="active",
+                is_used=False,
+                created_date=datetime(2024, 1, 1),
+            ),
+            Topic(
+                topic_id=2,
+                podcast_id=1,
+                topic_title="LLM Topic",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+                created_date=datetime(2024, 1, 2),
+            ),
         ]
 
         mock_result = Mock()
@@ -548,9 +535,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         # First topic should be manual
@@ -563,8 +548,14 @@ class TestSelectTopicsForEpisode:
 
         # Only unused topics returned
         topics = [
-            Topic(topic_id=1, podcast_id=1, topic_title="Topic 1",
-                  topic_source="llm", status="active", is_used=False),
+            Topic(
+                topic_id=1,
+                podcast_id=1,
+                topic_title="Topic 1",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            ),
         ]
 
         mock_result = Mock()
@@ -574,9 +565,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         assert all(topic.is_used is False for topic in result)
@@ -587,8 +576,14 @@ class TestSelectTopicsForEpisode:
         mock_db = AsyncMock()
 
         topics = [
-            Topic(topic_id=1, podcast_id=1, topic_title="Topic 1",
-                  topic_source="llm", status="active", is_used=False),
+            Topic(
+                topic_id=1,
+                podcast_id=1,
+                topic_title="Topic 1",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            ),
         ]
 
         mock_result = Mock()
@@ -598,9 +593,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         assert all(topic.status == "active" for topic in result)
@@ -617,9 +610,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         assert result == []
@@ -630,8 +621,14 @@ class TestSelectTopicsForEpisode:
         mock_db = AsyncMock()
 
         topics = [
-            Topic(topic_id=i, podcast_id=1, topic_title=f"Topic {i}",
-                  topic_source="llm", status="active", is_used=False)
+            Topic(
+                topic_id=i,
+                podcast_id=1,
+                topic_title=f"Topic {i}",
+                topic_source="llm",
+                status="active",
+                is_used=False,
+            )
             for i in range(5)
         ]
 
@@ -643,9 +640,7 @@ class TestSelectTopicsForEpisode:
         service = TopicDiscoveryService(mock_db)
 
         result = await service.select_topics_for_episode(
-            podcast_id=1,
-            episode_id=10,
-            target_count=3
+            podcast_id=1, episode_id=10, target_count=3
         )
 
         assert len(result) == 3
@@ -661,8 +656,14 @@ class TestClusterTopics:
         service = TopicDiscoveryService(mock_db)
 
         articles = [
-            (Mock(spec=RSSArticle, title="AI Technology News"), Mock(spec=RSSArticleClassification)),
-            (Mock(spec=RSSArticle, title="Machine Learning Update"), Mock(spec=RSSArticleClassification)),
+            (
+                Mock(spec=RSSArticle, title="AI Technology News"),
+                Mock(spec=RSSArticleClassification),
+            ),
+            (
+                Mock(spec=RSSArticle, title="Machine Learning Update"),
+                Mock(spec=RSSArticleClassification),
+            ),
         ]
 
         clusters = await service.cluster_topics(articles)
@@ -681,7 +682,7 @@ class TestClusterTopics:
 
         article = (
             Mock(spec=RSSArticle, title="The Artificial Intelligence Revolution"),
-            Mock(spec=RSSArticleClassification)
+            Mock(spec=RSSArticleClassification),
         )
 
         clusters = await service.cluster_topics([article])
@@ -696,10 +697,7 @@ class TestClusterTopics:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        article = (
-            Mock(spec=RSSArticle, title="AI ML"),
-            Mock(spec=RSSArticleClassification)
-        )
+        article = (Mock(spec=RSSArticle, title="AI ML"), Mock(spec=RSSArticleClassification))
 
         clusters = await service.cluster_topics([article])
 
@@ -746,7 +744,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -761,19 +759,21 @@ class TestCallLLMForTopics:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "AI Revolution", "description": "The impact of AI"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
         cluster = {
             "articles": [
-                (Mock(spec=RSSArticle, title="AI News", content="AI content"),
-                 Mock(spec=RSSArticleClassification))
+                (
+                    Mock(spec=RSSArticle, title="AI News", content="AI content"),
+                    Mock(spec=RSSArticleClassification),
+                )
             ],
             "topic_title": "AI",
-            "topic_description": "AI topics"
+            "topic_description": "AI topics",
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "AI Revolution"
@@ -793,7 +793,7 @@ class TestCallLLMForTopics:
         cluster = {
             "articles": [(Mock(), Mock())],
             "topic_title": "Fallback Title",
-            "topic_description": "Fallback Description"
+            "topic_description": "Fallback Description",
         }
 
         result = await service._call_llm_for_topics(cluster, podcast_id=1)
@@ -812,7 +812,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -829,10 +829,10 @@ class TestCallLLMForTopics:
         cluster = {
             "articles": [(Mock(spec=RSSArticle, title="Test", content="Content"), Mock())],
             "topic_title": "Fallback Title",
-            "topic_description": "Fallback Description"
+            "topic_description": "Fallback Description",
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "Fallback Title"
@@ -849,7 +849,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -864,16 +864,16 @@ class TestCallLLMForTopics:
         mock_client.chat_completion.return_value = {
             "content": "This is not JSON",
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
         cluster = {
             "articles": [(Mock(spec=RSSArticle, title="Test", content="Content"), Mock())],
             "topic_title": "Fallback Title",
-            "topic_description": "Fallback Description"
+            "topic_description": "Fallback Description",
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_topics(cluster, podcast_id=1)
 
         assert result["title"] == "Fallback Title"
@@ -890,7 +890,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -905,23 +905,23 @@ class TestCallLLMForTopics:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "Test", "description": "Test"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
         cluster = {
             "articles": [(Mock(spec=RSSArticle, title="Test", content="Content" * 100), Mock())],
             "topic_title": "Test",
-            "topic_description": "Test"
+            "topic_description": "Test",
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             await service._call_llm_for_topics(cluster, podcast_id=1)
 
         mock_prompt_service.get_prompt.assert_called_once()
         call_args = mock_prompt_service.get_prompt.call_args[1]
-        assert call_args['template_name'] == 'topic_generation'
-        assert 'variables' in call_args
-        assert 'articles_text' in call_args['variables']
+        assert call_args["template_name"] == "topic_generation"
+        assert "variables" in call_args
+        assert "articles_text" in call_args["variables"]
 
     @pytest.mark.asyncio
     async def test_call_llm_truncates_article_content(self):
@@ -934,7 +934,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -946,7 +946,7 @@ class TestCallLLMForTopics:
 
         async def capture_prompt(**kwargs):
             nonlocal captured_articles_text
-            captured_articles_text = kwargs.get('variables', {}).get('articles_text', '')
+            captured_articles_text = kwargs.get("variables", {}).get("articles_text", "")
             return "Test prompt"
 
         mock_prompt_service.get_prompt.side_effect = capture_prompt
@@ -956,19 +956,17 @@ class TestCallLLMForTopics:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "Test", "description": "Test"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
         long_content = "A" * 1000
         cluster = {
-            "articles": [
-                (Mock(spec=RSSArticle, title="Article 1", content=long_content), Mock())
-            ],
+            "articles": [(Mock(spec=RSSArticle, title="Article 1", content=long_content), Mock())],
             "topic_title": "Test",
-            "topic_description": "Test"
+            "topic_description": "Test",
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             await service._call_llm_for_topics(cluster, podcast_id=1)
 
         # Verify content was truncated (Title + Summary + 500 chars)
@@ -986,7 +984,7 @@ class TestCallLLMForTopics:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -998,7 +996,7 @@ class TestCallLLMForTopics:
 
         async def capture_prompt(**kwargs):
             nonlocal captured_articles_text
-            captured_articles_text = kwargs.get('variables', {}).get('articles_text', '')
+            captured_articles_text = kwargs.get("variables", {}).get("articles_text", "")
             return "Test prompt"
 
         mock_prompt_service.get_prompt.side_effect = capture_prompt
@@ -1008,7 +1006,7 @@ class TestCallLLMForTopics:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "Test", "description": "Test"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
         # Create 5 articles
@@ -1017,13 +1015,9 @@ class TestCallLLMForTopics:
             for i in range(5)
         ]
 
-        cluster = {
-            "articles": articles,
-            "topic_title": "Test",
-            "topic_description": "Test"
-        }
+        cluster = {"articles": articles, "topic_title": "Test", "topic_description": "Test"}
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             await service._call_llm_for_topics(cluster, podcast_id=1)
 
         # Should only include first 3 articles
@@ -1042,18 +1036,13 @@ class TestCreateLLMClient:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(
-            spec=LLMConfiguration,
-            provider_name="ollama",
-            model_name="llama3.2"
-        )
+        config = Mock(spec=LLMConfiguration, provider_name="ollama", model_name="llama3.2")
 
-        with patch('app.services.topic_discovery_service.OllamaClient') as mock_ollama:
+        with patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
             client = service._create_llm_client(config)
 
             mock_ollama.assert_called_once_with(
-                model_name="llama3.2",
-                api_endpoint="http://iw-dev-01:11434"
+                model_name="llama3.2", api_endpoint="http://iw-dev-01:11434"
             )
 
     def test_create_openai_client(self):
@@ -1061,18 +1050,13 @@ class TestCreateLLMClient:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(
-            spec=LLMConfiguration,
-            provider_name="openai",
-            model_name="gpt-4o-mini"
-        )
+        config = Mock(spec=LLMConfiguration, provider_name="openai", model_name="gpt-4o-mini")
 
-        with patch('app.services.topic_discovery_service.OpenAIClient') as mock_openai:
+        with patch("app.services.topic_discovery_service.OpenAIClient") as mock_openai:
             client = service._create_llm_client(config)
 
             mock_openai.assert_called_once_with(
-                model_name="gpt-4o-mini",
-                api_key_env_var="OPENAI_API_KEY"
+                model_name="gpt-4o-mini", api_key_env_var="OPENAI_API_KEY"
             )
 
     def test_create_anthropic_client(self):
@@ -1080,18 +1064,13 @@ class TestCreateLLMClient:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(
-            spec=LLMConfiguration,
-            provider_name="anthropic",
-            model_name="claude-3-haiku"
-        )
+        config = Mock(spec=LLMConfiguration, provider_name="anthropic", model_name="claude-3-haiku")
 
-        with patch('app.services.topic_discovery_service.AnthropicClient') as mock_anthropic:
+        with patch("app.services.topic_discovery_service.AnthropicClient") as mock_anthropic:
             client = service._create_llm_client(config)
 
             mock_anthropic.assert_called_once_with(
-                model_name="claude-3-haiku",
-                api_key_env_var="ANTHROPIC_API_KEY"
+                model_name="claude-3-haiku", api_key_env_var="ANTHROPIC_API_KEY"
             )
 
     def test_create_client_unsupported_provider(self):
@@ -1100,9 +1079,7 @@ class TestCreateLLMClient:
         service = TopicDiscoveryService(mock_db)
 
         config = Mock(
-            spec=LLMConfiguration,
-            provider_name="unknown_provider",
-            model_name="unknown-model"
+            spec=LLMConfiguration, provider_name="unknown_provider", model_name="unknown-model"
         )
 
         with pytest.raises(ValueError, match="Unsupported provider: unknown_provider"):
@@ -1124,21 +1101,22 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {
             "title": "AI Business Models: The Future of Revenue",
-            "description": "Exploring innovative AI-driven business strategies"
+            "description": "Exploring innovative AI-driven business strategies",
         }
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=[]), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=[]),
+            patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             result = await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=["Tech & AI", "Business & Entrepreneurship"],
                 topic_focus=None,
-                target_count=3
+                target_count=3,
             )
 
             assert len(result) == 3
@@ -1165,23 +1143,26 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {"title": "Test Topic", "description": "Test description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=[]), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=[]),
+            patch.object(
+                service, "_call_llm_for_standalone_topic", return_value=topic_data
+            ) as mock_llm,
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=["Tech & AI"],
                 topic_focus="Startup funding and venture capital",
-                target_count=1
+                target_count=1,
             )
 
             # Verify topic_focus is passed to LLM call
             call_args = mock_llm.call_args[1]
-            assert call_args['topic_focus'] == "Startup funding and venture capital"
+            assert call_args["topic_focus"] == "Startup funding and venture capital"
 
     @pytest.mark.asyncio
     async def test_discover_standalone_topics_avoids_recent_topics(self):
@@ -1201,23 +1182,24 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {"title": "New Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=recent_topics), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=recent_topics),
+            patch.object(
+                service, "_call_llm_for_standalone_topic", return_value=topic_data
+            ) as mock_llm,
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             await service.discover_topics_without_articles(
-                podcast_id=13,
-                content_areas=["Tech & AI"],
-                target_count=1
+                podcast_id=13, content_areas=["Tech & AI"], target_count=1
             )
 
             # Verify recent topics are passed to LLM
             call_args = mock_llm.call_args[1]
-            assert "AI in Healthcare" in call_args['recent_topics']
-            assert "Machine Learning Trends" in call_args['recent_topics']
+            assert "AI in Healthcare" in call_args["recent_topics"]
+            assert "Machine Learning Trends" in call_args["recent_topics"]
 
     @pytest.mark.asyncio
     async def test_discover_standalone_topics_skips_duplicates(self):
@@ -1230,17 +1212,16 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {"title": "Duplicate Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=[]), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=True):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=[]),
+            patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=True),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             result = await service.discover_topics_without_articles(
-                podcast_id=13,
-                content_areas=["Tech & AI"],
-                target_count=3
+                podcast_id=13, content_areas=["Tech & AI"], target_count=3
             )
 
             # All topics were duplicates, so none created
@@ -1259,28 +1240,29 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {"title": "Test", "description": "Test"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=[]), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data), \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=[]),
+            patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             await service.discover_topics_without_articles(
                 podcast_id=42,
                 content_areas=["Tech & AI", "Business"],
                 topic_focus="Startups",
-                target_count=3
+                target_count=3,
             )
 
             mock_langfuse.create_trace.assert_called_once()
             call_args = mock_langfuse.create_trace.call_args[1]
-            assert call_args['name'] == 'topic_discovery_standalone'
-            assert call_args['metadata']['podcast_id'] == 42
-            assert call_args['metadata']['content_areas'] == ["Tech & AI", "Business"]
-            assert call_args['metadata']['topic_focus'] == "Startups"
-            assert call_args['metadata']['target_count'] == 3
-            assert 'standalone' in call_args['tags']
+            assert call_args["name"] == "topic_discovery_standalone"
+            assert call_args["metadata"]["podcast_id"] == 42
+            assert call_args["metadata"]["content_areas"] == ["Tech & AI", "Business"]
+            assert call_args["metadata"]["topic_focus"] == "Startups"
+            assert call_args["metadata"]["target_count"] == 3
+            assert "standalone" in call_args["tags"]
 
     @pytest.mark.asyncio
     async def test_discover_standalone_topics_empty_content_areas(self):
@@ -1294,22 +1276,25 @@ class TestDiscoverTopicsWithoutArticles:
 
         topic_data = {"title": "General Topic", "description": "Description"}
 
-        with patch('app.services.topic_discovery_service.langfuse_client') as mock_langfuse, \
-             patch.object(service, '_get_recent_topics', return_value=[]), \
-             patch.object(service, '_call_llm_for_standalone_topic', return_value=topic_data) as mock_llm, \
-             patch.object(service, 'is_duplicate_topic', return_value=False):
-
+        with (
+            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
+            patch.object(service, "_get_recent_topics", return_value=[]),
+            patch.object(
+                service, "_call_llm_for_standalone_topic", return_value=topic_data
+            ) as mock_llm,
+            patch.object(service, "is_duplicate_topic", return_value=False),
+        ):
             mock_langfuse.create_trace.return_value = Mock(id="trace-123")
 
             await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=[],  # Empty
-                target_count=1
+                target_count=1,
             )
 
             # Should still work with empty content areas
             call_args = mock_llm.call_args[1]
-            assert call_args['content_areas'] == []
+            assert call_args["content_areas"] == []
 
 
 class TestGetRecentTopics:
@@ -1384,7 +1369,7 @@ class TestCallLLMForStandaloneTopic:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1399,14 +1384,14 @@ class TestCallLLMForStandaloneTopic:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "AI Future Trends", "description": "Exploring upcoming AI developments"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_standalone_topic(
                 content_areas=["Tech & AI", "Business"],
                 topic_focus="Startup funding",
-                recent_topics=["Previous Topic 1", "Previous Topic 2"]
+                recent_topics=["Previous Topic 1", "Previous Topic 2"],
             )
 
         assert result["title"] == "AI Future Trends"
@@ -1423,9 +1408,7 @@ class TestCallLLMForStandaloneTopic:
         service.llm_selector = mock_llm_selector
 
         result = await service._call_llm_for_standalone_topic(
-            content_areas=["Tech & AI"],
-            topic_focus=None,
-            recent_topics=[]
+            content_areas=["Tech & AI"], topic_focus=None, recent_topics=[]
         )
 
         assert "Tech & AI" in result["title"]
@@ -1442,7 +1425,7 @@ class TestCallLLMForStandaloneTopic:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1456,11 +1439,9 @@ class TestCallLLMForStandaloneTopic:
         mock_client = AsyncMock()
         mock_client.chat_completion.side_effect = Exception("LLM API error")
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_standalone_topic(
-                content_areas=["Tech & AI"],
-                topic_focus=None,
-                recent_topics=[]
+                content_areas=["Tech & AI"], topic_focus=None, recent_topics=[]
             )
 
         # Should return fallback topic
@@ -1478,7 +1459,7 @@ class TestCallLLMForStandaloneTopic:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1493,23 +1474,21 @@ class TestCallLLMForStandaloneTopic:
         mock_client.chat_completion.return_value = {
             "content": '{"title": "Test", "description": "Test"}',
             "tokens_input": 100,
-            "tokens_output": 50
+            "tokens_output": 50,
         }
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             await service._call_llm_for_standalone_topic(
-                content_areas=["Tech & AI"],
-                topic_focus="Startups",
-                recent_topics=["Old Topic"]
+                content_areas=["Tech & AI"], topic_focus="Startups", recent_topics=["Old Topic"]
             )
 
         mock_prompt_service.get_prompt.assert_called_once()
         call_args = mock_prompt_service.get_prompt.call_args[1]
-        assert call_args['template_name'] == 'topic_generation_standalone'
-        assert 'variables' in call_args
-        assert 'content_areas' in call_args['variables']
-        assert 'topic_focus' in call_args['variables']
-        assert 'recent_topics' in call_args['variables']
+        assert call_args["template_name"] == "topic_generation_standalone"
+        assert "variables" in call_args
+        assert "content_areas" in call_args["variables"]
+        assert "topic_focus" in call_args["variables"]
+        assert "recent_topics" in call_args["variables"]
 
     @pytest.mark.asyncio
     async def test_call_llm_standalone_fallback_prompt_when_template_missing(self):
@@ -1522,7 +1501,7 @@ class TestCallLLMForStandaloneTopic:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1538,20 +1517,20 @@ class TestCallLLMForStandaloneTopic:
 
         async def capture_chat(**kwargs):
             nonlocal captured_messages
-            captured_messages = kwargs.get('messages', [])
+            captured_messages = kwargs.get("messages", [])
             return {
                 "content": '{"title": "Test Topic", "description": "Test description"}',
                 "tokens_input": 100,
-                "tokens_output": 50
+                "tokens_output": 50,
             }
 
         mock_client.chat_completion.side_effect = capture_chat
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_standalone_topic(
                 content_areas=["Tech & AI"],
                 topic_focus="AI startups",
-                recent_topics=["Previous Topic"]
+                recent_topics=["Previous Topic"],
             )
 
         # Should use inline fallback prompt
@@ -1573,7 +1552,7 @@ class TestCallLLMForStandaloneTopic:
             provider_name="ollama",
             model_name="llama3.2",
             temperature=0.7,
-            max_tokens=500
+            max_tokens=500,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1589,20 +1568,20 @@ class TestCallLLMForStandaloneTopic:
 
         async def capture_chat(**kwargs):
             nonlocal captured_messages
-            captured_messages = kwargs.get('messages', [])
+            captured_messages = kwargs.get("messages", [])
             return {
                 "content": '{"title": "General Discussion", "description": "A general topic"}',
                 "tokens_input": 100,
-                "tokens_output": 50
+                "tokens_output": 50,
             }
 
         mock_client.chat_completion.side_effect = capture_chat
 
-        with patch.object(service, '_create_llm_client', return_value=mock_client):
+        with patch.object(service, "_create_llm_client", return_value=mock_client):
             result = await service._call_llm_for_standalone_topic(
                 content_areas=[],  # Empty
                 topic_focus=None,
-                recent_topics=[]
+                recent_topics=[],
             )
 
         # Should handle empty content areas gracefully

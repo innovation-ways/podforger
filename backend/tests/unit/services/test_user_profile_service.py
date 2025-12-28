@@ -344,7 +344,7 @@ class TestUserProfileUpdate:
 
         # Act
         service = UserProfileService(mock_session)
-        with patch('app.services.user_profile_service.datetime') as mock_datetime:
+        with patch("app.services.user_profile_service.datetime") as mock_datetime:
             mock_now = datetime(2024, 2, 15, 10, 30, 0)
             mock_datetime.utcnow.return_value = mock_now
 
@@ -523,9 +523,7 @@ class TestUserPreferences:
         assert prefs["email_marketing"] is False
 
     @pytest.mark.asyncio
-    async def test_get_user_preferences_creates_defaults(
-        self, mock_session, sample_user
-    ):
+    async def test_get_user_preferences_creates_defaults(self, mock_session, sample_user):
         """Should create default preferences when none exist."""
         # Arrange
         sample_user.preferences = None
@@ -598,9 +596,7 @@ class TestUserPreferences:
         mock_session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_update_user_preferences_creates_if_missing(
-        self, mock_session, sample_user
-    ):
+    async def test_update_user_preferences_creates_if_missing(self, mock_session, sample_user):
         """Should create preferences if they don't exist."""
         # Arrange
         sample_user.preferences = None
@@ -713,7 +709,7 @@ class TestUserPreferences:
 
         # Act
         service = UserProfileService(mock_session)
-        with patch('app.services.user_profile_service.datetime') as mock_datetime:
+        with patch("app.services.user_profile_service.datetime") as mock_datetime:
             mock_now = datetime(2024, 2, 15, 10, 30, 0)
             mock_datetime.utcnow.return_value = mock_now
 
@@ -948,7 +944,7 @@ class TestAvatarUpload:
 
         # Act
         service = UserProfileService(mock_session)
-        with patch('app.services.user_profile_service.datetime') as mock_datetime:
+        with patch("app.services.user_profile_service.datetime") as mock_datetime:
             mock_now = datetime(2024, 2, 15, 10, 30, 0)
             mock_datetime.utcnow.return_value = mock_now
 
@@ -1081,7 +1077,7 @@ class TestAvatarDeletion:
 
         # Act
         service = UserProfileService(mock_session)
-        with patch('app.services.user_profile_service.datetime') as mock_datetime:
+        with patch("app.services.user_profile_service.datetime") as mock_datetime:
             mock_now = datetime(2024, 2, 15, 10, 30, 0)
             mock_datetime.utcnow.return_value = mock_now
 

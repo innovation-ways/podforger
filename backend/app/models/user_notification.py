@@ -21,14 +21,12 @@ class UserNotification(Base):
     Types include schedule events (paused, quota insufficient) and
     episode events (failed, completed).
     """
+
     __tablename__ = "user_notifications"
 
     # Primary Key
     notification_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-        comment="Unique notification identifier"
+        Integer, primary_key=True, autoincrement=True, comment="Unique notification identifier"
     )
 
     # Foreign Key
@@ -37,52 +35,34 @@ class UserNotification(Base):
         ForeignKey("users.user_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
-        comment="User who receives this notification"
+        comment="User who receives this notification",
     )
 
     # Notification Content
     notification_type = Column(
         String(50),
         nullable=False,
-        comment="Type: schedule_paused, quota_insufficient, episode_failed, episode_completed, info"
+        comment="Type: schedule_paused, quota_insufficient, episode_failed, episode_completed, info",
     )
-    title = Column(
-        String(200),
-        nullable=False,
-        comment="Notification title for display"
-    )
-    message = Column(
-        Text,
-        nullable=False,
-        comment="Notification message body"
-    )
+    title = Column(String(200), nullable=False, comment="Notification title for display")
+    message = Column(Text, nullable=False, comment="Notification message body")
 
     # Related Entity (for linking to podcast/episode/schedule)
     related_entity_type = Column(
-        String(50),
-        nullable=True,
-        comment="Entity type: podcast, episode, schedule"
+        String(50), nullable=True, comment="Entity type: podcast, episode, schedule"
     )
-    related_entity_id = Column(
-        Integer,
-        nullable=True,
-        comment="Entity ID for navigation"
-    )
+    related_entity_id = Column(Integer, nullable=True, comment="Entity ID for navigation")
 
     # State
     is_read = Column(
         Boolean,
         nullable=False,
         server_default="false",
-        comment="Whether notification has been read"
+        comment="Whether notification has been read",
     )
 
     # Action URL (for click-through navigation)
-    action_url = Column(
-        String(500),
-        nullable=True,
-        comment="URL to navigate to when clicked"
-    )
+    action_url = Column(String(500), nullable=True, comment="URL to navigate to when clicked")
 
     # Timestamps
     created_date = Column(
@@ -90,7 +70,7 @@ class UserNotification(Base):
         nullable=False,
         server_default=func.now(),
         index=True,
-        comment="Notification creation timestamp"
+        comment="Notification creation timestamp",
     )
 
     # Relationship
@@ -137,11 +117,7 @@ class UserNotification(Base):
 
     @classmethod
     def create_schedule_paused(
-        cls,
-        user_id: int,
-        podcast_id: int,
-        podcast_title: str,
-        error_message: str
+        cls, user_id: int, podcast_id: int, podcast_title: str, error_message: str
     ) -> "UserNotification":
         """
         Factory method to create schedule paused notification.
@@ -162,7 +138,7 @@ class UserNotification(Base):
             message=f"Episode generation failed: {error_message}. The schedule has been paused. Review and resume when ready.",
             related_entity_type=cls.ENTITY_PODCAST,
             related_entity_id=podcast_id,
-            action_url=f"/podcasts/{podcast_id}/settings?tab=schedules"
+            action_url=f"/podcasts/{podcast_id}/settings?tab=schedules",
         )
 
     @classmethod
@@ -172,7 +148,7 @@ class UserNotification(Base):
         podcast_id: int,
         podcast_title: str,
         required_minutes: int,
-        available_minutes: int
+        available_minutes: int,
     ) -> "UserNotification":
         """
         Factory method to create quota insufficient notification.
@@ -194,16 +170,12 @@ class UserNotification(Base):
             message=f"Scheduled episode was skipped due to insufficient credits. Needed: {required_minutes} min, Available: {available_minutes} min.",
             related_entity_type=cls.ENTITY_PODCAST,
             related_entity_id=podcast_id,
-            action_url="/dashboard/usage"
+            action_url="/dashboard/usage",
         )
 
     @classmethod
     def create_episode_failed(
-        cls,
-        user_id: int,
-        episode_id: int,
-        podcast_title: str,
-        error_message: str
+        cls, user_id: int, episode_id: int, podcast_title: str, error_message: str
     ) -> "UserNotification":
         """
         Factory method to create episode failed notification.
@@ -224,16 +196,12 @@ class UserNotification(Base):
             message=f"Episode generation failed: {error_message}",
             related_entity_type=cls.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}"
+            action_url=f"/episodes/{episode_id}",
         )
 
     @classmethod
     def create_episode_completed(
-        cls,
-        user_id: int,
-        episode_id: int,
-        podcast_title: str,
-        episode_title: str
+        cls, user_id: int, episode_id: int, podcast_title: str, episode_title: str
     ) -> "UserNotification":
         """
         Factory method to create episode completed notification.
@@ -254,7 +222,7 @@ class UserNotification(Base):
             message=f'"{episode_title}" is now available.',
             related_entity_type=cls.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}"
+            action_url=f"/episodes/{episode_id}",
         )
 
     @classmethod
@@ -265,7 +233,7 @@ class UserNotification(Base):
         message: str,
         action_url: str | None = None,
         related_entity_type: str | None = None,
-        related_entity_id: int | None = None
+        related_entity_id: int | None = None,
     ) -> "UserNotification":
         """
         Factory method to create general informational notification (DD-F060).
@@ -288,5 +256,5 @@ class UserNotification(Base):
             message=message,
             related_entity_type=related_entity_type,
             related_entity_id=related_entity_id,
-            action_url=action_url
+            action_url=action_url,
         )

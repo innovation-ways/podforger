@@ -23,9 +23,7 @@ class TestPodcastModel:
         """Test creating podcast with only required fields."""
         # Create podcast with factory (auto-creates user)
         podcast = await factory.create_podcast(
-            session,
-            title="Tech Daily",
-            description="Daily tech news"
+            session, title="Tech Daily", description="Daily tech news"
         )
 
         assert podcast.podcast_id is not None
@@ -56,7 +54,7 @@ class TestPodcastModel:
             session,
             title="Long Form Podcast",
             description="Long episodes",
-            target_duration_minutes=60
+            target_duration_minutes=60,
         )
 
         assert podcast.target_duration_minutes == 60
@@ -68,7 +66,7 @@ class TestPodcastModel:
             title="Multi-Host Show",
             description="Multiple hosts",
             eligible_host_casters=[1, 2, 3],
-            eligible_guest_casters=[4, 5, 6]
+            eligible_guest_casters=[4, 5, 6],
         )
 
         assert podcast.eligible_host_casters == [1, 2, 3]
@@ -77,10 +75,7 @@ class TestPodcastModel:
     async def test_podcast_inactive_status(self, session, factory):
         """Test setting podcast as inactive."""
         podcast = await factory.create_podcast(
-            session,
-            title="Inactive Show",
-            description="Not active",
-            is_active=False
+            session, title="Inactive Show", description="Not active", is_active=False
         )
 
         assert podcast.is_active is False
@@ -91,7 +86,7 @@ class TestPodcastModel:
             session,
             title="AI Focus",
             description="AI news",
-            topic_focus="Artificial Intelligence, Machine Learning, Neural Networks"
+            topic_focus="Artificial Intelligence, Machine Learning, Neural Networks",
         )
 
         assert "Artificial Intelligence" in podcast.topic_focus

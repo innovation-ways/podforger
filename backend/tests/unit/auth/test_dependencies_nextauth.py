@@ -55,6 +55,7 @@ class TestGetCurrentUser:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.api.dependencies import get_current_user
+
             user = await get_current_user(mock_request, mock_db)
 
         assert user.id == 123
@@ -71,6 +72,7 @@ class TestGetCurrentUser:
         mock_db = AsyncMock()
 
         from app.api.dependencies import get_current_user
+
         with pytest.raises(HTTPException) as exc_info:
             await get_current_user(mock_request, mock_db)
 
@@ -91,6 +93,7 @@ class TestGetCurrentUser:
             mock_settings.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long"
 
             from app.api.dependencies import get_current_user
+
             with pytest.raises(HTTPException) as exc_info:
                 await get_current_user(mock_request, mock_db)
 
@@ -119,6 +122,7 @@ class TestGetCurrentUser:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.api.dependencies import get_current_user
+
             with pytest.raises(HTTPException) as exc_info:
                 await get_current_user(mock_request, mock_db)
 
@@ -151,6 +155,7 @@ class TestGetCurrentUser:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.api.dependencies import get_current_user
+
             with pytest.raises(HTTPException) as exc_info:
                 await get_current_user(mock_request, mock_db)
 
@@ -191,11 +196,15 @@ class TestGetCurrentUser:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.api.dependencies import get_current_user
+
             with pytest.raises(HTTPException) as exc_info:
                 await get_current_user(mock_request, mock_db)
 
         assert exc_info.value.status_code == 403
-        assert "inactive" in exc_info.value.detail.lower() or "disabled" in exc_info.value.detail.lower()
+        assert (
+            "inactive" in exc_info.value.detail.lower()
+            or "disabled" in exc_info.value.detail.lower()
+        )
 
 
 class TestGetOptionalCurrentUser:
@@ -232,6 +241,7 @@ class TestGetOptionalCurrentUser:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.api.dependencies import get_optional_current_user
+
             user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is not None
@@ -248,6 +258,7 @@ class TestGetOptionalCurrentUser:
         mock_db = AsyncMock()
 
         from app.api.dependencies import get_optional_current_user
+
         user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is None
@@ -266,6 +277,7 @@ class TestGetOptionalCurrentUser:
             mock_settings.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long"
 
             from app.api.dependencies import get_optional_current_user
+
             user = await get_optional_current_user(mock_request, mock_db)
 
         assert user is None

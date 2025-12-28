@@ -35,9 +35,7 @@ router = APIRouter(tags=["tiers"])
 
 
 @router.get("/tiers", response_model=TierComparisonResponse)
-async def get_tier_comparison(
-    db: AsyncSession = Depends(get_db)
-):
+async def get_tier_comparison(db: AsyncSession = Depends(get_db)) -> TierComparisonResponse:
     """
     Get tier comparison for pricing page.
 
@@ -75,14 +73,13 @@ async def get_tier_comparison(
     """
     tier_service = TierService(db)
     comparison = await tier_service.get_tier_comparison()
-    return comparison
+    return TierComparisonResponse.model_validate(comparison)
 
 
 @router.get("/users/me/tier", response_model=UserTierResponse)
 async def get_my_tier(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)
+) -> UserTierResponse:
     """
     Get current user's tier and quota information.
 
@@ -152,10 +149,10 @@ async def get_my_tier(
                     expires_at=pkg["expires_at"],
                     days_until_expiry=pkg["days_until_expiry"],
                     description=pkg["description"],
-                    purchased_at=pkg["purchased_at"]
+                    purchased_at=pkg["purchased_at"],
                 )
                 for pkg in alacarte_data["packages"]
-            ]
+            ],
         )
 
     # F082: Get billing interval from subscription
@@ -171,28 +168,27 @@ async def get_my_tier(
         tier=tier_name,
         tier_display_name=tier_config.display_name,
         podcasts=PodcastQuota(
-            current=quota_summary["podcasts"]["current"],
-            max=quota_summary["podcasts"]["max"]
+            current=quota_summary["podcasts"]["current"], max=quota_summary["podcasts"]["max"]
         ),
         monthly_minutes=MonthlyMinutesQuota(
             used=quota_summary["monthly_minutes"]["used"],
             quota=quota_summary["monthly_minutes"]["quota"],
             remaining=quota_summary["monthly_minutes"]["remaining"],
-            percentage_used=quota_summary["monthly_minutes"]["percentage_used"]
+            percentage_used=quota_summary["monthly_minutes"]["percentage_used"],
         ),
         alacarte_minutes=quota_summary["alacarte_minutes"],
         alacarte_breakdown=alacarte_breakdown,
         billing_period=BillingPeriod(
             start=quota_summary["billing_period"]["start"],
-            end=quota_summary["billing_period"]["end"]
+            end=quota_summary["billing_period"]["end"],
         ),
         billing_interval=billing_interval,
         features=TierFeatures(
             can_publish_publicly=tier_config.can_publish_publicly,
             has_analytics=tier_config.has_analytics,
             has_youtube_integration=tier_config.has_youtube_integration,
-            has_rss_feeds=tier_config.has_rss_feeds
-        )
+            has_rss_feeds=tier_config.has_rss_feeds,
+        ),
     )
 
 
@@ -200,8 +196,8 @@ async def get_my_tier(
 async def get_downgrade_preview(
     target_tier: str,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> DowngradePreviewResponse:
     """
     Preview which podcasts would be affected by downgrade.
 
@@ -253,18 +249,14 @@ async def get_downgrade_preview(
     # Validate target tier exists
     target_tier_config = await tier_service.get_tier_config(target_tier)
     if not target_tier_config:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Invalid target tier: {target_tier}"
-        )
+        raise HTTPException(status_code=400, detail=f"Invalid target tier: {target_tier}")
 
     # Get current tier
     current_tier = await tier_service.get_user_tier(current_user.id)
 
     # Get affected podcasts
     affected_podcasts = await downgrade_service.get_affected_podcasts_preview(
-        user_id=current_user.id,
-        target_tier=target_tier
+        user_id=current_user.id, target_tier=target_tier
     )
 
     return DowngradePreviewResponse(
@@ -278,8 +270,8 @@ async def get_downgrade_preview(
                 created_at=p["created_at"],
                 is_public=p["is_public"],
                 will_be_readonly=p["will_be_readonly"],
-                will_be_unpublished=p["will_be_unpublished"]
+                will_be_unpublished=p["will_be_unpublished"],
             )
             for p in affected_podcasts
-        ]
+        ],
     )

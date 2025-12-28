@@ -41,8 +41,7 @@ async def test_get_tier_comparison(client, free_tier_config, pro_tier_config):
 async def test_get_my_tier_free_user(client, user_token, free_tier_config):
     """Test GET /api/v1/users/me/tier for Free user."""
     response = await client.get(
-        "/api/v1/users/me/tier",
-        headers={"Authorization": f"Bearer {user_token}"}
+        "/api/v1/users/me/tier", headers={"Authorization": f"Bearer {user_token}"}
     )
 
     assert response.status_code == 200
@@ -60,10 +59,7 @@ async def test_get_my_tier_pro_user(client, session, regular_user, user_token, p
     """Test GET /api/v1/users/me/tier for Pro user."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -76,14 +72,13 @@ async def test_get_my_tier_pro_user(client, session, regular_user, user_token, p
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30)
+        current_period_end=datetime.utcnow() + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()
 
     response = await client.get(
-        "/api/v1/users/me/tier",
-        headers={"Authorization": f"Bearer {user_token}"}
+        "/api/v1/users/me/tier", headers={"Authorization": f"Bearer {user_token}"}
     )
 
     assert response.status_code == 200
@@ -97,14 +92,13 @@ async def test_get_my_tier_pro_user(client, session, regular_user, user_token, p
 
 
 @pytest.mark.asyncio
-async def test_get_downgrade_preview(client, session, regular_user, user_token, free_tier_config, pro_tier_config):
+async def test_get_downgrade_preview(
+    client, session, regular_user, user_token, free_tier_config, pro_tier_config
+):
     """Test GET /api/v1/users/me/downgrade-preview."""
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -117,18 +111,18 @@ async def test_get_downgrade_preview(client, session, regular_user, user_token, 
         tier="pro",
         status="active",
         current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30)
+        current_period_end=datetime.utcnow() + timedelta(days=30),
     )
     session.add(subscription)
 
     # Create 5 podcasts (Free tier limit is 3)
     for i in range(5):
         podcast = Podcast(
-            podcast_id=i+1,
+            podcast_id=i + 1,
             user_id=regular_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),  # First 2 are public
-            created_date=datetime.utcnow() - timedelta(days=5-i)  # Oldest first
+            created_date=datetime.utcnow() - timedelta(days=5 - i),  # Oldest first
         )
         session.add(podcast)
 
@@ -136,7 +130,7 @@ async def test_get_downgrade_preview(client, session, regular_user, user_token, 
 
     response = await client.get(
         "/api/v1/users/me/downgrade-preview?target_tier=free",
-        headers={"Authorization": f"Bearer {user_token}"}
+        headers={"Authorization": f"Bearer {user_token}"},
     )
 
     assert response.status_code == 200

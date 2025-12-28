@@ -254,9 +254,7 @@ class ArticleClassificationService:
 
             return {"status": "failed", "error": str(e)}
 
-    async def _build_classification_prompt(
-        self, article: RSSArticle, podcast: Podcast
-    ) -> str:
+    async def _build_classification_prompt(self, article: RSSArticle, podcast: Podcast) -> str:
         """
         Build classification prompt using database template.
 

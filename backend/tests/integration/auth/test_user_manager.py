@@ -10,6 +10,7 @@ Tests all authentication operations including:
 
 Coverage Target: ≥80%
 """
+
 import pytest
 import pytest_asyncio
 from datetime import datetime, timedelta, timezone
@@ -48,7 +49,7 @@ async def sample_user_data() -> dict:
         "email": "test@example.com",
         "password": "SecurePass123!",
         "first_name": "Test",
-        "last_name": "User"
+        "last_name": "User",
     }
 
 
@@ -61,11 +62,7 @@ class TestUserRegistration:
     """Test user registration and validation."""
 
     @pytest.mark.asyncio
-    async def test_create_user_success(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
-    ):
+    async def test_create_user_success(self, user_manager: UserManager, sample_user_data: dict):
         """Test successful user creation with valid data."""
         # Arrange
         user_create = UserCreate(**sample_user_data)
@@ -86,9 +83,7 @@ class TestUserRegistration:
 
     @pytest.mark.asyncio
     async def test_create_user_password_hashing(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test password is properly hashed with bcrypt."""
         # Arrange
@@ -106,9 +101,7 @@ class TestUserRegistration:
 
     @pytest.mark.asyncio
     async def test_create_user_duplicate_email(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test duplicate email rejection."""
         # Arrange
@@ -134,10 +127,7 @@ class TestUserRegistration:
         for weak_password in weak_passwords:
             # Act & Assert
             with pytest.raises(ValueError):
-                UserCreate(
-                    email="test@example.com",
-                    password=weak_password
-                )
+                UserCreate(email="test@example.com", password=weak_password)
 
     @pytest.mark.asyncio
     async def test_create_user_invalid_email(self, user_manager: UserManager):
@@ -154,10 +144,7 @@ class TestUserRegistration:
         for invalid_email in invalid_emails:
             # Act & Assert
             with pytest.raises(ValueError):
-                UserCreate(
-                    email=invalid_email,
-                    password="ValidPass123!"
-                )
+                UserCreate(email=invalid_email, password="ValidPass123!")
 
 
 # ============================================================================
@@ -169,11 +156,7 @@ class TestAuthentication:
     """Test user authentication scenarios."""
 
     @pytest.mark.asyncio
-    async def test_authenticate_success(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
-    ):
+    async def test_authenticate_success(self, user_manager: UserManager, sample_user_data: dict):
         """Test successful user authentication with correct credentials."""
         # Arrange
         user_create = UserCreate(**sample_user_data)
@@ -183,7 +166,7 @@ class TestAuthentication:
         authenticated_user = await user_manager.authenticate(
             credentials={
                 "username": sample_user_data["email"],
-                "password": sample_user_data["password"]
+                "password": sample_user_data["password"],
             }
         )
 
@@ -194,9 +177,7 @@ class TestAuthentication:
 
     @pytest.mark.asyncio
     async def test_authenticate_wrong_password(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test authentication failure with wrong password."""
         # Arrange
@@ -205,10 +186,7 @@ class TestAuthentication:
 
         # Act
         authenticated_user = await user_manager.authenticate(
-            credentials={
-                "username": sample_user_data["email"],
-                "password": "WrongPassword123!"
-            }
+            credentials={"username": sample_user_data["email"], "password": "WrongPassword123!"}
         )
 
         # Assert
@@ -219,10 +197,7 @@ class TestAuthentication:
         """Test authentication failure for nonexistent user."""
         # Act
         authenticated_user = await user_manager.authenticate(
-            credentials={
-                "username": "nobody@example.com",
-                "password": "AnyPassword123!"
-            }
+            credentials={"username": "nobody@example.com", "password": "AnyPassword123!"}
         )
 
         # Assert
@@ -230,10 +205,7 @@ class TestAuthentication:
 
     @pytest.mark.asyncio
     async def test_authenticate_inactive_user(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict,
-        session: AsyncSession
+        self, user_manager: UserManager, sample_user_data: dict, session: AsyncSession
     ):
         """Test inactive users cannot authenticate."""
         # Arrange
@@ -249,7 +221,7 @@ class TestAuthentication:
         authenticated_user = await user_manager.authenticate(
             credentials={
                 "username": sample_user_data["email"],
-                "password": sample_user_data["password"]
+                "password": sample_user_data["password"],
             }
         )
 
@@ -258,9 +230,7 @@ class TestAuthentication:
 
     @pytest.mark.asyncio
     async def test_authenticate_case_insensitive_email(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test email authentication is case-insensitive."""
         # Arrange
@@ -271,7 +241,7 @@ class TestAuthentication:
         authenticated_user = await user_manager.authenticate(
             credentials={
                 "username": sample_user_data["email"].upper(),
-                "password": sample_user_data["password"]
+                "password": sample_user_data["password"],
             }
         )
 
@@ -289,11 +259,7 @@ class TestPasswordManagement:
     """Test password reset and management functionality."""
 
     @pytest.mark.asyncio
-    async def test_reset_password_success(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
-    ):
+    async def test_reset_password_success(self, user_manager: UserManager, sample_user_data: dict):
         """Test password reset changes password correctly."""
         # Arrange
         user_create = UserCreate(**sample_user_data)
@@ -310,26 +276,21 @@ class TestPasswordManagement:
         auth_old = await user_manager.authenticate(
             credentials={
                 "username": sample_user_data["email"],
-                "password": sample_user_data["password"]
+                "password": sample_user_data["password"],
             }
         )
         assert auth_old is None
 
         # Assert - new password should work
         auth_new = await user_manager.authenticate(
-            credentials={
-                "username": sample_user_data["email"],
-                "password": new_password
-            }
+            credentials={"username": sample_user_data["email"], "password": new_password}
         )
         assert auth_new is not None
         assert auth_new.id == user.id
 
     @pytest.mark.asyncio
     async def test_forgot_password_generates_token(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test forgot password generates secure token."""
         # Arrange
@@ -346,9 +307,7 @@ class TestPasswordManagement:
 
     @pytest.mark.asyncio
     async def test_verify_reset_token_valid(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test password reset token verification with valid token."""
         # Arrange
@@ -389,10 +348,7 @@ class TestPasswordManagement:
 
     @pytest.mark.asyncio
     async def test_reset_password_hashes_new_password(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict,
-        session: AsyncSession
+        self, user_manager: UserManager, sample_user_data: dict, session: AsyncSession
     ):
         """Test reset password properly hashes new password with bcrypt."""
         # Arrange
@@ -425,16 +381,14 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_register_logs_event(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test on_after_register is called and logs event."""
         # Arrange
         user_create = UserCreate(**sample_user_data)
 
         # Act
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             user = await user_manager.create(user_create)
             await user_manager.on_after_register(user, request=None)
 
@@ -447,10 +401,7 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_login_updates_last_login(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict,
-        session: AsyncSession
+        self, user_manager: UserManager, sample_user_data: dict, session: AsyncSession
     ):
         """Test on_after_login updates last_login timestamp."""
         # Arrange
@@ -473,9 +424,7 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_login_logs_event(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test on_after_login logs the login event."""
         # Arrange
@@ -483,7 +432,7 @@ class TestUserLifecycleEvents:
         user = await user_manager.create(user_create)
 
         # Act
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await user_manager.on_after_login(user, request=None)
 
             # Assert
@@ -495,9 +444,7 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_forgot_password_logs_event(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test on_after_forgot_password logs password reset request."""
         # Arrange
@@ -506,7 +453,7 @@ class TestUserLifecycleEvents:
         reset_token = "test-reset-token-12345"
 
         # Act
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await user_manager.on_after_forgot_password(user, reset_token, request=None)
 
             # Assert
@@ -518,9 +465,7 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_request_verify_logs_event(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test on_after_request_verify logs email verification request."""
         # Arrange
@@ -529,7 +474,7 @@ class TestUserLifecycleEvents:
         verify_token = "test-verify-token-67890"
 
         # Act
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await user_manager.on_after_request_verify(user, verify_token, request=None)
 
             # Assert
@@ -541,9 +486,7 @@ class TestUserLifecycleEvents:
 
     @pytest.mark.asyncio
     async def test_on_after_reset_password_logs_event(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test on_after_reset_password logs password reset completion."""
         # Arrange
@@ -551,7 +494,7 @@ class TestUserLifecycleEvents:
         user = await user_manager.create(user_create)
 
         # Act
-        with patch('app.auth.user_manager.logger') as mock_logger:
+        with patch("app.auth.user_manager.logger") as mock_logger:
             await user_manager.on_after_reset_password(user, request=None)
 
             # Assert
@@ -572,10 +515,7 @@ class TestSecurityFeatures:
 
     @pytest.mark.asyncio
     async def test_password_not_stored_in_plain_text(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict,
-        session: AsyncSession
+        self, user_manager: UserManager, sample_user_data: dict, session: AsyncSession
     ):
         """Test passwords are never stored in plain text."""
         # Arrange
@@ -592,11 +532,7 @@ class TestSecurityFeatures:
         assert "$2b$" in user.hashed_password  # bcrypt hash format
 
     @pytest.mark.asyncio
-    async def test_bcrypt_salt_uniqueness(
-        self,
-        user_manager: UserManager,
-        session: AsyncSession
-    ):
+    async def test_bcrypt_salt_uniqueness(self, user_manager: UserManager, session: AsyncSession):
         """Test bcrypt generates unique salts for same password."""
         # Arrange
         password = "SamePassword123!"
@@ -615,9 +551,7 @@ class TestSecurityFeatures:
 
     @pytest.mark.asyncio
     async def test_token_minimum_length_security(
-        self,
-        user_manager: UserManager,
-        sample_user_data: dict
+        self, user_manager: UserManager, sample_user_data: dict
     ):
         """Test reset tokens meet minimum security length."""
         # Arrange

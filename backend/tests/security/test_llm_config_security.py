@@ -56,9 +56,7 @@ class TestLLMConfigAuthorization:
     """Tests for role-based access control"""
 
     @pytest.mark.asyncio
-    async def test_viewer_cannot_create(
-        self, client: AsyncClient, viewer_token: str
-    ):
+    async def test_viewer_cannot_create(self, client: AsyncClient, viewer_token: str):
         """Test that viewers get 403 when trying to create configs"""
         response = await client.post(
             "/api/v1/llm-configs",
@@ -121,9 +119,7 @@ class TestLLMConfigAuthorization:
         assert response.status_code == 403
 
     @pytest.mark.asyncio
-    async def test_viewer_can_read(
-        self, client: AsyncClient, viewer_token: str, admin_token: str
-    ):
+    async def test_viewer_can_read(self, client: AsyncClient, viewer_token: str, admin_token: str):
         """Test that viewers CAN read configs"""
         # Create config as admin
         create_response = await client.post(
@@ -145,9 +141,7 @@ class TestLLMConfigAuthorization:
         assert response.status_code == 200
 
     @pytest.mark.asyncio
-    async def test_admin_can_create_update_delete(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_admin_can_create_update_delete(self, client: AsyncClient, admin_token: str):
         """Test that admins have full access"""
         # Create
         create_response = await client.post(
@@ -182,9 +176,7 @@ class TestLLMConfigInputValidation:
     """Tests for input validation and security"""
 
     @pytest.mark.asyncio
-    async def test_sql_injection_prevention(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_sql_injection_prevention(self, client: AsyncClient, admin_token: str):
         """Test that SQL injection attempts are handled safely"""
         response = await client.post(
             "/api/v1/llm-configs",
@@ -199,9 +191,7 @@ class TestLLMConfigInputValidation:
         assert response.status_code in [201, 422]
 
     @pytest.mark.asyncio
-    async def test_xss_prevention_in_response(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_xss_prevention_in_response(self, client: AsyncClient, admin_token: str):
         """Test that XSS payloads in input don't execute in response"""
         xss_payload = "<script>alert('XSS')</script>"
         response = await client.post(
@@ -219,9 +209,7 @@ class TestLLMConfigInputValidation:
             assert "<script>" not in str(data)
 
     @pytest.mark.asyncio
-    async def test_api_key_sanitization(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_api_key_sanitization(self, client: AsyncClient, admin_token: str):
         """Test that API key env var names are validated"""
         response = await client.post(
             "/api/v1/llm-configs",
@@ -240,9 +228,7 @@ class TestLLMConfigInputValidation:
             assert "../" not in data.get("api_key_env_var", "")
 
     @pytest.mark.asyncio
-    async def test_additional_parameters_validation(
-        self, client: AsyncClient, admin_token: str
-    ):
+    async def test_additional_parameters_validation(self, client: AsyncClient, admin_token: str):
         """Test that additional_parameters is properly validated as JSON"""
         response = await client.post(
             "/api/v1/llm-configs",

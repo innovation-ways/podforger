@@ -19,7 +19,7 @@ class TestPricingInfo:
             price_cents=1000,
             currency="USD",
             billing_interval="month",
-            stripe_price_id="price_123abc"
+            stripe_price_id="price_123abc",
         )
 
         assert pricing.price_cents == 1000
@@ -42,11 +42,7 @@ class TestPricingInfo:
         """Test PricingInfo with yearly billing interval."""
         from app.schemas.pricing import PricingInfo
 
-        pricing = PricingInfo(
-            price_cents=9600,
-            currency="USD",
-            billing_interval="year"
-        )
+        pricing = PricingInfo(price_cents=9600, currency="USD", billing_interval="year")
 
         assert pricing.billing_interval == "year"
 
@@ -55,10 +51,7 @@ class TestPricingInfo:
         from app.schemas.pricing import PricingInfo
 
         pricing = PricingInfo(
-            price_cents=1000,
-            currency="USD",
-            billing_interval="month",
-            stripe_price_id="price_123"
+            price_cents=1000, currency="USD", billing_interval="month", stripe_price_id="price_123"
         )
 
         data = pricing.model_dump(by_alias=True)
@@ -80,7 +73,7 @@ class TestTierFeatures:
             can_publish_publicly=True,
             has_analytics=True,
             has_youtube_integration=False,
-            has_rss_feeds=False
+            has_rss_feeds=False,
         )
 
         assert features.can_publish_publicly is True
@@ -96,7 +89,7 @@ class TestTierFeatures:
             can_publish_publicly=True,
             has_analytics=False,
             has_youtube_integration=False,
-            has_rss_feeds=True
+            has_rss_feeds=True,
         )
 
         data = features.model_dump(by_alias=True)
@@ -126,17 +119,17 @@ class TestPricingTier:
                 can_publish_publicly=True,
                 has_analytics=True,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             pricing=PricingInfo(
                 price_cents=1000,
                 currency="USD",
                 billing_interval="month",
-                stripe_price_id="price_pro_monthly"
+                stripe_price_id="price_pro_monthly",
             ),
             is_highlighted=True,
             cta_text="Upgrade to Pro",
-            sort_order=1
+            sort_order=1,
         )
 
         assert tier.tier_name == "pro"
@@ -163,12 +156,12 @@ class TestPricingTier:
                 can_publish_publicly=False,
                 has_analytics=False,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             pricing=None,
             is_highlighted=False,
             cta_text="Get Started Free",
-            sort_order=0
+            sort_order=0,
         )
 
         assert tier.tier_name == "free"
@@ -192,11 +185,11 @@ class TestPricingTier:
                 can_publish_publicly=False,
                 has_analytics=False,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             is_highlighted=False,
             cta_text="Get Started",
-            sort_order=0
+            sort_order=0,
         )
 
         data = tier.model_dump(by_alias=True)
@@ -217,11 +210,7 @@ class TestPricingResponse:
 
     def test_pricing_response_camel_case(self):
         """Test response uses camelCase aliases."""
-        from app.schemas.pricing import (
-            PricingResponse,
-            PricingTier,
-            TierFeatures
-        )
+        from app.schemas.pricing import PricingResponse, PricingTier, TierFeatures
 
         response = PricingResponse(
             tiers=[
@@ -236,14 +225,14 @@ class TestPricingResponse:
                         can_publish_publicly=False,
                         has_analytics=False,
                         has_youtube_integration=False,
-                        has_rss_feeds=False
+                        has_rss_feeds=False,
                     ),
                     is_highlighted=False,
                     cta_text="Get Started",
-                    sort_order=0
+                    sort_order=0,
                 )
             ],
-            current_user_tier="free"
+            current_user_tier="free",
         )
 
         data = response.model_dump(by_alias=True)
@@ -258,10 +247,7 @@ class TestPricingResponse:
         """Test response with empty tiers array."""
         from app.schemas.pricing import PricingResponse
 
-        response = PricingResponse(
-            tiers=[],
-            current_user_tier=None
-        )
+        response = PricingResponse(tiers=[], current_user_tier=None)
 
         assert response.tiers == []
         assert response.current_user_tier is None
@@ -283,14 +269,14 @@ class TestPricingResponse:
                         can_publish_publicly=True,
                         has_analytics=True,
                         has_youtube_integration=False,
-                        has_rss_feeds=False
+                        has_rss_feeds=False,
                     ),
                     is_highlighted=True,
                     cta_text="Upgrade",
-                    sort_order=1
+                    sort_order=1,
                 )
             ],
-            current_user_tier=None
+            current_user_tier=None,
         )
 
         data = response.model_dump(by_alias=True)
@@ -298,12 +284,7 @@ class TestPricingResponse:
 
     def test_pricing_response_multiple_tiers(self):
         """Test response with multiple tiers."""
-        from app.schemas.pricing import (
-            PricingResponse,
-            PricingTier,
-            PricingInfo,
-            TierFeatures
-        )
+        from app.schemas.pricing import PricingResponse, PricingTier, PricingInfo, TierFeatures
 
         free_tier = PricingTier(
             tier_name="free",
@@ -316,12 +297,12 @@ class TestPricingResponse:
                 can_publish_publicly=False,
                 has_analytics=False,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             pricing=None,
             is_highlighted=False,
             cta_text="Get Started Free",
-            sort_order=0
+            sort_order=0,
         )
 
         pro_tier = PricingTier(
@@ -335,23 +316,20 @@ class TestPricingResponse:
                 can_publish_publicly=True,
                 has_analytics=True,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             pricing=PricingInfo(
                 price_cents=1000,
                 currency="USD",
                 billing_interval="month",
-                stripe_price_id="price_pro"
+                stripe_price_id="price_pro",
             ),
             is_highlighted=True,
             cta_text="Upgrade to Pro",
-            sort_order=1
+            sort_order=1,
         )
 
-        response = PricingResponse(
-            tiers=[free_tier, pro_tier],
-            current_user_tier="free"
-        )
+        response = PricingResponse(tiers=[free_tier, pro_tier], current_user_tier="free")
 
         assert len(response.tiers) == 2
         assert response.tiers[0].tier_name == "free"

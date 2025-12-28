@@ -306,7 +306,9 @@ class TestScriptGenerationService:
         # Basic TTS validation
         assert "[" not in segment.script_text  # No stage directions
         assert "]" not in segment.script_text
-        assert "(" not in segment.script_text or segment.script_text.count("(") < 3  # Minimal parens
+        assert (
+            "(" not in segment.script_text or segment.script_text.count("(") < 3
+        )  # Minimal parens
         assert segment.script_text.count("!") < 10  # Not excessive exclamations
 
     @pytest.mark.asyncio

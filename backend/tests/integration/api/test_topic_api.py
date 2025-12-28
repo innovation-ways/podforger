@@ -31,9 +31,7 @@ class TestTopicAPI:
 
         # Add user as owner collaborator
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -58,9 +56,7 @@ class TestTopicAPI:
 
         # Add other_user as owner collaborator
         user_podcast = UserPodcast(
-            user_id=other_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=other_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -89,9 +85,7 @@ class TestTopicAPI:
         assert data["isUsed"] is False
         assert data["relevanceScore"] == 100
 
-    async def test_create_topic_requires_auth(
-        self, client: AsyncClient, sample_podcast
-    ):
+    async def test_create_topic_requires_auth(self, client: AsyncClient, sample_podcast):
         """Test that creating topic requires authentication."""
         response = await client.post(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics",
@@ -107,7 +101,6 @@ class TestTopicAPI:
         response = await client_user.post(
             f"/api/v1/podcasts/{other_user_podcast.podcast_id}/topics",
             json={"title": "Test Topic", "description": "Test"},
-            
         )
 
         assert response.status_code == 403
@@ -123,9 +116,7 @@ class TestTopicAPI:
 
         assert response.status_code == 422
 
-    async def test_list_topics_pagination(
-        self, client_user: AsyncClient, sample_podcast, session
-    ):
+    async def test_list_topics_pagination(self, client_user: AsyncClient, sample_podcast, session):
         """Test topic listing with pagination."""
         from app.models.topic import Topic
 
@@ -187,7 +178,6 @@ class TestTopicAPI:
         # Filter by active
         response = await client_user.get(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics?status=active",
-            
         )
 
         assert response.status_code == 200
@@ -228,7 +218,6 @@ class TestTopicAPI:
         # Filter by manual
         response = await client_user.get(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics?source=manual",
-            
         )
 
         assert response.status_code == 200
@@ -236,9 +225,7 @@ class TestTopicAPI:
         assert len(data["topics"]) == 1
         assert data["topics"][0]["topicSource"] == "manual"
 
-    async def test_get_topic_details(
-        self, client_user: AsyncClient, sample_podcast, session
-    ):
+    async def test_get_topic_details(self, client_user: AsyncClient, sample_podcast, session):
         """Test getting specific topic details."""
         from app.models.topic import Topic
 
@@ -256,7 +243,6 @@ class TestTopicAPI:
 
         response = await client_user.get(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics/{topic.topic_id}",
-            
         )
 
         assert response.status_code == 200
@@ -265,13 +251,10 @@ class TestTopicAPI:
         assert data["topicTitle"] == "Test Topic"
         assert data["topicSource"] == "manual"
 
-    async def test_get_topic_not_found(
-        self, client_user: AsyncClient, sample_podcast
-    ):
+    async def test_get_topic_not_found(self, client_user: AsyncClient, sample_podcast):
         """Test getting non-existent topic returns 404."""
         response = await client_user.get(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics/99999",
-            
         )
 
         assert response.status_code == 404
@@ -300,7 +283,6 @@ class TestTopicAPI:
                 "title": "Updated Title",
                 "description": "Updated description",
             },
-            
         )
 
         assert response.status_code == 200
@@ -329,7 +311,6 @@ class TestTopicAPI:
         response = await client_user.patch(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics/{topic.topic_id}",
             json={"status": "archived"},
-            
         )
 
         assert response.status_code == 200
@@ -357,7 +338,6 @@ class TestTopicAPI:
         response = await client_user.patch(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics/{topic.topic_id}",
             json={"status": "invalid_status"},
-            
         )
 
         assert response.status_code == 400
@@ -383,18 +363,16 @@ class TestTopicAPI:
 
         response = await client_user.delete(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics/{topic_id}",
-            
         )
 
         assert response.status_code == 204
 
         # Verify topic still exists but is archived
         from sqlalchemy import select
+
         # Expire all cached objects to force fresh load from DB
         session.expire_all()
-        result = await session.execute(
-            select(Topic).where(Topic.topic_id == topic_id)
-        )
+        result = await session.execute(select(Topic).where(Topic.topic_id == topic_id))
         archived_topic = result.scalar_one_or_none()
         assert archived_topic is not None
         assert archived_topic.status == "archived"
@@ -420,9 +398,7 @@ class TestTopicAPI:
 
         # Add user as owner collaborator
         user_podcast2 = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast2.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast2.podcast_id, role="owner"
         )
         session.add(user_podcast2)
 
@@ -449,7 +425,6 @@ class TestTopicAPI:
         # List topics for podcast1
         response1 = await client_user.get(
             f"/api/v1/podcasts/{sample_podcast.podcast_id}/topics",
-            
         )
 
         assert response1.status_code == 200
@@ -460,7 +435,6 @@ class TestTopicAPI:
         # List topics for podcast2
         response2 = await client_user.get(
             f"/api/v1/podcasts/{podcast2.podcast_id}/topics",
-
         )
 
         assert response2.status_code == 200

@@ -123,7 +123,9 @@ class TestCronExpressionParsing:
 
         assert hourly_schedule.next_run <= max_next_run
 
-    async def test_update_cron_expression(self, session: AsyncSession, hourly_schedule: ScheduledTask):
+    async def test_update_cron_expression(
+        self, session: AsyncSession, hourly_schedule: ScheduledTask
+    ):
         """Test updating cron expression recalculates next run."""
         scheduler = TaskScheduler(session)
         old_next_run = hourly_schedule.next_run
@@ -197,10 +199,8 @@ class TestScheduledTaskExecution:
         now = datetime.utcnow()
 
         result = await session.execute(
-            select(ScheduledTask)
-            .where(
-                ScheduledTask.is_active == True,
-                ScheduledTask.next_run <= now
+            select(ScheduledTask).where(
+                ScheduledTask.is_active == True, ScheduledTask.next_run <= now
             )
         )
         due_tasks = list(result.scalars().all())
@@ -209,9 +209,7 @@ class TestScheduledTaskExecution:
         assert due_schedule.schedule_id in due_ids
         assert future_schedule.schedule_id not in due_ids
 
-    async def test_run_count_incremented(
-        self, session: AsyncSession, due_schedule: ScheduledTask
-    ):
+    async def test_run_count_incremented(self, session: AsyncSession, due_schedule: ScheduledTask):
         """Test that run count is incremented after execution."""
         initial_count = due_schedule.run_count
 
@@ -258,9 +256,7 @@ class TestScheduleActivationDeactivation:
         )
         return result.scalar_one()
 
-    async def test_deactivate_schedule(
-        self, session: AsyncSession, active_schedule: ScheduledTask
-    ):
+    async def test_deactivate_schedule(self, session: AsyncSession, active_schedule: ScheduledTask):
         """Test deactivating a schedule."""
         scheduler = TaskScheduler(session)
 
@@ -269,9 +265,7 @@ class TestScheduleActivationDeactivation:
 
         assert active_schedule.is_active is False
 
-    async def test_activate_schedule(
-        self, session: AsyncSession, active_schedule: ScheduledTask
-    ):
+    async def test_activate_schedule(self, session: AsyncSession, active_schedule: ScheduledTask):
         """Test activating a deactivated schedule."""
         scheduler = TaskScheduler(session)
 
@@ -304,9 +298,7 @@ class TestScheduleDeletion:
         )
         return schedule_id
 
-    async def test_delete_schedule(
-        self, session: AsyncSession, schedule_to_delete: int
-    ):
+    async def test_delete_schedule(self, session: AsyncSession, schedule_to_delete: int):
         """Test deleting a scheduled task."""
         scheduler = TaskScheduler(session)
 

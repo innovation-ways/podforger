@@ -6,7 +6,6 @@ Separates business logic from API layer for better testability.
 """
 
 
-
 class EpisodeStateService:
     """Service for episode state machine logic"""
 
@@ -14,9 +13,15 @@ class EpisodeStateService:
     VALID_TRANSITIONS: dict[str, list[str]] = {
         "pending": [
             # Admin can skip steps for manual override
-            "generating_content", "generating_topics", "writing_script",
-            "generating_audio", "processing_audio", "concatenating_audio",
-            "completed", "failed", "cancelled"
+            "generating_content",
+            "generating_topics",
+            "writing_script",
+            "generating_audio",
+            "processing_audio",
+            "concatenating_audio",
+            "completed",
+            "failed",
+            "cancelled",
         ],
         "generating_content": ["generating_topics", "failed", "cancelled"],
         "generating_topics": ["writing_script", "failed", "cancelled"],
@@ -27,14 +32,22 @@ class EpisodeStateService:
         "completed": ["archived"],
         "failed": ["pending"],  # Via retry only
         "cancelled": [],  # Terminal state
-        "archived": []   # Terminal state
+        "archived": [],  # Terminal state
     }
 
     # All valid episode states
     VALID_STATES: set[str] = {
-        "pending", "generating_content", "generating_topics",
-        "writing_script", "generating_audio", "processing_audio",
-        "concatenating_audio", "completed", "failed", "cancelled", "archived"
+        "pending",
+        "generating_content",
+        "generating_topics",
+        "writing_script",
+        "generating_audio",
+        "processing_audio",
+        "concatenating_audio",
+        "completed",
+        "failed",
+        "cancelled",
+        "archived",
     }
 
     # States allowed for bulk operations (safe to batch update)

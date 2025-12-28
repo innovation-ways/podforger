@@ -231,18 +231,12 @@ class TestGetAuditLogs:
     @pytest.mark.asyncio
     async def test_get_audit_logs_filter_by_resource(self, service, mock_session):
         """Test get_audit_logs filters by resource_type and resource_id."""
-        mock_rows = [
-            self._create_mock_row(
-                log_id=1, resource_type="episode", resource_id=100
-            )
-        ]
+        mock_rows = [self._create_mock_row(log_id=1, resource_type="episode", resource_id=100)]
         mock_result = MagicMock()
         mock_result.fetchall.return_value = mock_rows
         mock_session.execute.return_value = mock_result
 
-        logs = await service.get_audit_logs(
-            resource_type="episode", resource_id=100
-        )
+        logs = await service.get_audit_logs(resource_type="episode", resource_id=100)
 
         assert len(logs) == 1
         call_args = mock_session.execute.call_args

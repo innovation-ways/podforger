@@ -21,10 +21,11 @@ class TestEpisodeServiceInit:
         """Test initialization creates required dependencies."""
         mock_session = AsyncMock()
 
-        with patch("app.services.episode_service.EpisodeStateMachine") as mock_state_machine, \
-             patch("app.services.episode_service.ArticleSelectionService") as mock_article_service, \
-             patch("app.services.episode_service.create_storage_service") as mock_storage:
-
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine") as mock_state_machine,
+            patch("app.services.episode_service.ArticleSelectionService") as mock_article_service,
+            patch("app.services.episode_service.create_storage_service") as mock_storage,
+        ):
             service = EpisodeService(mock_session)
 
             assert service.session == mock_session
@@ -40,10 +41,14 @@ class TestConvertAudioPath:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service") as mock_storage:
-            mock_storage.return_value.generate_public_url.return_value = "http://example.com/audio.mp3"
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service") as mock_storage,
+        ):
+            mock_storage.return_value.generate_public_url.return_value = (
+                "http://example.com/audio.mp3"
+            )
             service = EpisodeService(mock_session)
             return service
 
@@ -76,9 +81,11 @@ class TestCreateEpisode:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -102,9 +109,7 @@ class TestCreateEpisode:
             MockEpisode.return_value = mock_episode
 
             result = await service.create_episode(
-                podcast_id=1,
-                title="Test Episode",
-                description="Test description"
+                podcast_id=1, title="Test Episode", description="Test description"
             )
 
             assert result == mock_episode
@@ -138,9 +143,11 @@ class TestGetNextEpisodeNumber:
     def service(self):
         """Create EpisodeService with mocked session."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -174,9 +181,11 @@ class TestTransitionState:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine") as MockStateMachine, \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine") as MockStateMachine,
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             service.state_machine = MagicMock()
             return service
@@ -197,10 +206,7 @@ class TestTransitionState:
         with patch("app.services.episode_service.langfuse_client") as mock_langfuse:
             mock_langfuse.log_state_transition.return_value = "trace-123"
 
-            result = await service.transition_state(
-                episode_id=1,
-                new_state="processing"
-            )
+            result = await service.transition_state(episode_id=1, new_state="processing")
 
             assert mock_episode.status == "processing"
             service.state_machine.transition.assert_called_once_with("pending", "processing")
@@ -259,9 +265,11 @@ class TestCanTransitionTo:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             service.state_machine = MagicMock()
             return service
@@ -309,9 +317,11 @@ class TestGetAllowedTransitions:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             service.state_machine = MagicMock()
             return service
@@ -346,9 +356,11 @@ class TestGetEpisodeStatus:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -381,9 +393,11 @@ class TestRetryEpisode:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -440,9 +454,11 @@ class TestDeleteEpisode:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -485,9 +501,11 @@ class TestCheckPodcastAccess:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -501,9 +519,7 @@ class TestCheckPodcastAccess:
         mock_result.scalar_one_or_none.return_value = mock_user_podcast
         service.session.execute = AsyncMock(return_value=mock_result)
 
-        result = await service.check_podcast_access(
-            user_id=1, podcast_id=1, required_role="viewer"
-        )
+        result = await service.check_podcast_access(user_id=1, podcast_id=1, required_role="viewer")
 
         assert result is True
 
@@ -517,9 +533,7 @@ class TestCheckPodcastAccess:
         mock_result.scalar_one_or_none.return_value = mock_user_podcast
         service.session.execute = AsyncMock(return_value=mock_result)
 
-        result = await service.check_podcast_access(
-            user_id=1, podcast_id=1, required_role="owner"
-        )
+        result = await service.check_podcast_access(user_id=1, podcast_id=1, required_role="owner")
 
         assert result is False
 
@@ -530,9 +544,7 @@ class TestCheckPodcastAccess:
         mock_result.scalar_one_or_none.return_value = None
         service.session.execute = AsyncMock(return_value=mock_result)
 
-        result = await service.check_podcast_access(
-            user_id=1, podcast_id=1, required_role="viewer"
-        )
+        result = await service.check_podcast_access(user_id=1, podcast_id=1, required_role="viewer")
 
         assert result is False
 
@@ -544,9 +556,11 @@ class TestCheckEpisodeAccess:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -611,9 +625,11 @@ class TestValidateEpisodePodcast:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -649,9 +665,11 @@ class TestGenerateShareToken:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -691,9 +709,11 @@ class TestCalculateEpisodeStatistics:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -765,9 +785,11 @@ class TestGetNewsDurationFromSegmentMix:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService"), \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService"),
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             return service
 
@@ -872,7 +894,7 @@ class TestGetNewsDurationFromSegmentMix:
                 "topics": {"included": True, "targetMinutes": 4},
                 "outro": {"included": False, "targetMinutes": 0},
             },
-            "totalDurationMinutes": 20
+            "totalDurationMinutes": 20,
         }
 
         result = service._get_news_duration_from_segment_mix(mock_podcast)
@@ -892,9 +914,11 @@ class TestSelectAndAssociateArticles:
     def service(self):
         """Create EpisodeService with mocked dependencies."""
         mock_session = AsyncMock()
-        with patch("app.services.episode_service.EpisodeStateMachine"), \
-             patch("app.services.episode_service.ArticleSelectionService") as MockArticleService, \
-             patch("app.services.episode_service.create_storage_service"):
+        with (
+            patch("app.services.episode_service.EpisodeStateMachine"),
+            patch("app.services.episode_service.ArticleSelectionService") as MockArticleService,
+            patch("app.services.episode_service.create_storage_service"),
+        ):
             service = EpisodeService(mock_session)
             service.article_selector = MagicMock()
             return service
@@ -909,11 +933,7 @@ class TestSelectAndAssociateArticles:
 
         mock_podcast = MagicMock()
         mock_podcast.podcast_id = 10
-        mock_podcast.segment_mix = {
-            "segments": {
-                "news": {"included": True, "targetMinutes": 14}
-            }
-        }
+        mock_podcast.segment_mix = {"segments": {"news": {"included": True, "targetMinutes": 14}}}
 
         # Mock classifications
         mock_class1 = MagicMock()
@@ -929,8 +949,10 @@ class TestSelectAndAssociateArticles:
         service.session.add = MagicMock()
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle, \
-             patch("app.services.episode_service.articles_selected"):
+        with (
+            patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle,
+            patch("app.services.episode_service.articles_selected"),
+        ):
             # Act
             result = await service.select_and_associate_articles(episode_id=1)
 
@@ -973,11 +995,7 @@ class TestSelectAndAssociateArticles:
 
         mock_podcast = MagicMock()
         mock_podcast.podcast_id = 10
-        mock_podcast.segment_mix = {
-            "segments": {
-                "news": {"included": True, "targetMinutes": 20}
-            }
-        }
+        mock_podcast.segment_mix = {"segments": {"news": {"included": True, "targetMinutes": 20}}}
 
         service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
         service.article_selector.calculate_target_article_count.return_value = 10
@@ -1032,9 +1050,7 @@ class TestSelectAndAssociateArticles:
 
         with patch("app.services.episode_service.articles_selected"):
             await service.select_and_associate_articles(
-                episode_id=1,
-                target_count=5,
-                min_confidence_score=80
+                episode_id=1, target_count=5, min_confidence_score=80
             )
 
         call_args = service.article_selector.select_articles_for_episode.call_args
@@ -1055,10 +1071,7 @@ class TestSelectAndAssociateArticles:
         service.session.commit = AsyncMock()
 
         with patch("app.services.episode_service.articles_selected"):
-            result = await service.select_and_associate_articles(
-                episode_id=1,
-                target_count=5
-            )
+            result = await service.select_and_associate_articles(episode_id=1, target_count=5)
 
         assert result["selected_count"] == 0
         assert result["article_ids"] == []
@@ -1066,7 +1079,9 @@ class TestSelectAndAssociateArticles:
         service.session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_select_and_associate_articles_creates_episode_article_associations(self, service):
+    async def test_select_and_associate_articles_creates_episode_article_associations(
+        self, service
+    ):
         """Test EpisodeArticle records are created correctly."""
         mock_episode = MagicMock()
         mock_episode.episode_id = 42
@@ -1092,16 +1107,15 @@ class TestSelectAndAssociateArticles:
         created_associations = []
 
         with patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle:
+
             def track_creation(**kwargs):
                 created_associations.append(kwargs)
                 return MagicMock()
+
             MockEpisodeArticle.side_effect = track_creation
 
             with patch("app.services.episode_service.articles_selected"):
-                result = await service.select_and_associate_articles(
-                    episode_id=42,
-                    target_count=5
-                )
+                result = await service.select_and_associate_articles(episode_id=42, target_count=5)
 
         # Verify 3 associations were created
         assert len(created_associations) == 3
@@ -1127,14 +1141,14 @@ class TestSelectAndAssociateArticles:
         mock_class.article_id = 101
 
         service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
-        service.article_selector.select_articles_for_episode = AsyncMock(
-            return_value=[mock_class]
-        )
+        service.article_selector.select_articles_for_episode = AsyncMock(return_value=[mock_class])
         service.session.add = MagicMock()
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.EpisodeArticle"), \
-             patch("app.services.episode_service.articles_selected"):
+        with (
+            patch("app.services.episode_service.EpisodeArticle"),
+            patch("app.services.episode_service.articles_selected"),
+        ):
             await service.select_and_associate_articles(episode_id=1, target_count=5)
 
         service.session.commit.assert_called_once()
@@ -1161,8 +1175,10 @@ class TestSelectAndAssociateArticles:
         service.session.add = MagicMock()
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.EpisodeArticle"), \
-             patch("app.services.episode_service.articles_selected") as mock_metric:
+        with (
+            patch("app.services.episode_service.EpisodeArticle"),
+            patch("app.services.episode_service.articles_selected") as mock_metric,
+        ):
             await service.select_and_associate_articles(episode_id=1, target_count=5)
 
         mock_metric.labels.assert_called_once_with(podcast_id="10")

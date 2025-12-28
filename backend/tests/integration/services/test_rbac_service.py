@@ -395,9 +395,7 @@ class TestAssignPodcastRole:
 
         # Should not raise error
         result = await service.assign_podcast_role(
-            user_id=test_user.user_id,
-            podcast_id=5,
-            role=Role.PODCAST_EDITOR
+            user_id=test_user.user_id, podcast_id=5, role=Role.PODCAST_EDITOR
         )
 
         # Returns None
@@ -418,9 +416,7 @@ class TestAssignPodcastRole:
         service = RBACService(session)
 
         await service.assign_podcast_role(
-            user_id=test_user.user_id,
-            podcast_id=5,
-            role=Role.PODCAST_EDITOR
+            user_id=test_user.user_id, podcast_id=5, role=Role.PODCAST_EDITOR
         )
 
         # Should have called session methods to create UserPodcast entry

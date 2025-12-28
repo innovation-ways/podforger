@@ -24,9 +24,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 async def rss_source(session: AsyncSession) -> RSSSource:
     """Create a test RSS source."""
     source = RSSSource(
-        rss_name="Test RSS Source",
-        feed_url="https://example.com/feed.xml",
-        is_active=True
+        rss_name="Test RSS Source", feed_url="https://example.com/feed.xml", is_active=True
     )
     session.add(source)
     await session.commit()
@@ -36,23 +34,13 @@ async def rss_source(session: AsyncSession) -> RSSSource:
 
 @pytest_asyncio.fixture
 async def podcast_with_rss(
-    session: AsyncSession,
-    test_user: User,
-    rss_source: RSSSource,
-    factory
+    session: AsyncSession, test_user: User, rss_source: RSSSource, factory
 ) -> Podcast:
     """Create a podcast with associated RSS source."""
-    podcast = await factory.create_podcast(
-        session,
-        user=test_user,
-        title="Test Podcast with RSS"
-    )
+    podcast = await factory.create_podcast(session, user=test_user, title="Test Podcast with RSS")
 
     # Associate RSS source with podcast
-    podcast_rss = PodcastRSSSource(
-        podcast_id=podcast.podcast_id,
-        rss_id=rss_source.rss_id
-    )
+    podcast_rss = PodcastRSSSource(podcast_id=podcast.podcast_id, rss_id=rss_source.rss_id)
     session.add(podcast_rss)
     await session.commit()
 
@@ -60,10 +48,7 @@ async def podcast_with_rss(
 
 
 @pytest_asyncio.fixture
-async def articles(
-    session: AsyncSession,
-    rss_source: RSSSource
-) -> list[RSSArticle]:
+async def articles(session: AsyncSession, rss_source: RSSSource) -> list[RSSArticle]:
     """Create test articles."""
     articles = []
     base_date = datetime(2025, 1, 1, 12, 0, 0, tzinfo=timezone.utc)
@@ -75,7 +60,7 @@ async def articles(
             url=f"https://example.com/article-{i}",
             description=f"Description for article {i}",
             content=f"Full content for article {i}",
-            published_date=base_date
+            published_date=base_date,
         )
         session.add(article)
         articles.append(article)
@@ -94,12 +79,11 @@ class TestGetUnclassifiedCount:
         self,
         authenticated_client: AsyncClient,
         podcast_with_rss: Podcast,
-        articles: list[RSSArticle]
+        articles: list[RSSArticle],
     ):
         """Test getting count when all articles are unclassified."""
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 200
@@ -113,7 +97,7 @@ class TestGetUnclassifiedCount:
         authenticated_client: AsyncClient,
         session: AsyncSession,
         podcast_with_rss: Podcast,
-        articles: list[RSSArticle]
+        articles: list[RSSArticle],
     ):
         """Test count when some articles are classified."""
         # Classify 2 articles
@@ -123,15 +107,14 @@ class TestGetUnclassifiedCount:
                 podcast_id=podcast_with_rss.podcast_id,
                 status="completed",
                 confidence_score=80,
-                is_relevant=True
+                is_relevant=True,
             )
             session.add(classification)
 
         await session.commit()
 
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 200
@@ -144,7 +127,7 @@ class TestGetUnclassifiedCount:
         authenticated_client: AsyncClient,
         session: AsyncSession,
         podcast_with_rss: Podcast,
-        articles: list[RSSArticle]
+        articles: list[RSSArticle],
     ):
         """Test count when all articles are classified."""
         # Classify all articles
@@ -154,15 +137,14 @@ class TestGetUnclassifiedCount:
                 podcast_id=podcast_with_rss.podcast_id,
                 status="completed",
                 confidence_score=50,
-                is_relevant=False
+                is_relevant=False,
             )
             session.add(classification)
 
         await session.commit()
 
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 200
@@ -171,14 +153,11 @@ class TestGetUnclassifiedCount:
         assert data["count"] == 0
 
     async def test_get_unclassified_count_no_articles(
-        self,
-        authenticated_client: AsyncClient,
-        podcast_with_rss: Podcast
+        self, authenticated_client: AsyncClient, podcast_with_rss: Podcast
     ):
         """Test count when no articles exist."""
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 200
@@ -187,14 +166,11 @@ class TestGetUnclassifiedCount:
         assert data["count"] == 0
 
     async def test_get_unclassified_count_no_rss_source(
-        self,
-        authenticated_client: AsyncClient,
-        test_podcast: Podcast
+        self, authenticated_client: AsyncClient, test_podcast: Podcast
     ):
         """Test count when podcast has no RSS sources."""
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": test_podcast.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": test_podcast.podcast_id}
         )
 
         assert response.status_code == 200
@@ -203,26 +179,20 @@ class TestGetUnclassifiedCount:
         assert data["count"] == 0
 
     async def test_get_unclassified_count_requires_auth(
-        self,
-        async_client: AsyncClient,
-        podcast_with_rss: Podcast
+        self, async_client: AsyncClient, podcast_with_rss: Podcast
     ):
         """Test endpoint requires authentication."""
         response = await async_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 401
 
     async def test_get_unclassified_count_requires_podcast_id(
-        self,
-        authenticated_client: AsyncClient
+        self, authenticated_client: AsyncClient
     ):
         """Test endpoint requires podcastId parameter."""
-        response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count"
-        )
+        response = await authenticated_client.get("/api/v1/articles/unclassified/count")
 
         assert response.status_code == 422  # Validation error
 
@@ -230,13 +200,12 @@ class TestGetUnclassifiedCount:
         self,
         authenticated_client: AsyncClient,
         podcast_with_rss: Podcast,
-        articles: list[RSSArticle]
+        articles: list[RSSArticle],
     ):
         """Test that podcastId alias works."""
         # Test with camelCase alias
         response = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast_with_rss.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast_with_rss.podcast_id}
         )
 
         assert response.status_code == 200
@@ -253,30 +222,16 @@ class TestArticlesAPIPerPodcast:
         test_user: User,
         rss_source: RSSSource,
         articles: list[RSSArticle],
-        factory
+        factory,
     ):
         """Test that classifications are per-podcast."""
         # Create two podcasts with same RSS source
-        podcast1 = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Podcast 1"
-        )
-        podcast2 = await factory.create_podcast(
-            session,
-            user=test_user,
-            title="Podcast 2"
-        )
+        podcast1 = await factory.create_podcast(session, user=test_user, title="Podcast 1")
+        podcast2 = await factory.create_podcast(session, user=test_user, title="Podcast 2")
 
         # Associate RSS source with both podcasts
-        session.add(PodcastRSSSource(
-            podcast_id=podcast1.podcast_id,
-            rss_id=rss_source.rss_id
-        ))
-        session.add(PodcastRSSSource(
-            podcast_id=podcast2.podcast_id,
-            rss_id=rss_source.rss_id
-        ))
+        session.add(PodcastRSSSource(podcast_id=podcast1.podcast_id, rss_id=rss_source.rss_id))
+        session.add(PodcastRSSSource(podcast_id=podcast2.podcast_id, rss_id=rss_source.rss_id))
         await session.commit()
 
         # Classify articles for podcast1 only
@@ -286,7 +241,7 @@ class TestArticlesAPIPerPodcast:
                 podcast_id=podcast1.podcast_id,
                 status="completed",
                 confidence_score=90,
-                is_relevant=True
+                is_relevant=True,
             )
             session.add(classification)
 
@@ -294,14 +249,12 @@ class TestArticlesAPIPerPodcast:
 
         # Check podcast1 (3 classified, 2 unclassified)
         response1 = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast1.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast1.podcast_id}
         )
         assert response1.json()["count"] == 2
 
         # Check podcast2 (0 classified, 5 unclassified)
         response2 = await authenticated_client.get(
-            "/api/v1/articles/unclassified/count",
-            params={"podcastId": podcast2.podcast_id}
+            "/api/v1/articles/unclassified/count", params={"podcastId": podcast2.podcast_id}
         )
         assert response2.json()["count"] == 5

@@ -120,9 +120,7 @@ class TestCasterMatchingService:
         assert any(c.caster_name == "Analytical" for c in matched)
 
     @pytest.mark.asyncio
-    async def test_personality_trait_scoring(
-        self, session: AsyncSession, sample_podcast: Podcast
-    ):
+    async def test_personality_trait_scoring(self, session: AsyncSession, sample_podcast: Podcast):
         """
         🔴 RED: Test personality trait scoring algorithm
 
@@ -135,20 +133,13 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         caster = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="Test",
             caster_bio="Test caster for personality scoring",
             role=CasterRole.HOST.value,
             personality_traits='{"traits": ["humorous", "technical"]}',
             voice_filename="voice_test.wav",
-        
-
-
         )
 
         # Test humor scoring
@@ -169,9 +160,7 @@ class TestCasterMatchingService:
         assert technical_score > 0.3  # Has technical trait (Jaccard similarity)
 
     @pytest.mark.asyncio
-    async def test_role_based_ordering(
-        self, session: AsyncSession, sample_podcast: Podcast
-    ):
+    async def test_role_based_ordering(self, session: AsyncSession, sample_podcast: Podcast):
         """
         🔴 RED: Test that casters are ordered by role priority
 
@@ -185,46 +174,31 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         host = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Primary host",
             role=CasterRole.HOST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_host.wav",
-        
-
-
         )
         guest = await factory.create_caster(
-
             session,
-
             podcast=sample_podcast,
             caster_name="Guest",
             caster_bio="Guest speaker",
             role=CasterRole.GUEST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_guest.wav",
-        
-
         )
         cohost = await factory.create_caster(
-
             session,
-
             podcast=sample_podcast,
             caster_name="Cohost",
             caster_bio="Co-host speaker",
             role=CasterRole.GUEST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_cohost.wav",
-        
-
         )
 
         # Add in random order
@@ -239,9 +213,7 @@ class TestCasterMatchingService:
         assert len(matched) == 3
 
     @pytest.mark.asyncio
-    async def test_inactive_casters_excluded(
-        self, session: AsyncSession, sample_podcast: Podcast
-    ):
+    async def test_inactive_casters_excluded(self, session: AsyncSession, sample_podcast: Podcast):
         """
         🔴 RED: Test that inactive casters are excluded from matching
 
@@ -253,35 +225,24 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         active = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="Active",
             caster_bio="Active caster",
             role=CasterRole.HOST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_active.wav",
             is_active=True,
-        
-
-
         )
         inactive = await factory.create_caster(
-
             session,
-
             podcast=sample_podcast,
             caster_name="Inactive",
             caster_bio="Inactive caster",
             role=CasterRole.GUEST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_inactive.wav",
             is_active=False,
-        
-
         )
 
         matched = await service.match_casters_to_segment(
@@ -308,20 +269,13 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         solo = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="Solo",
             caster_bio="Solo host",
             role=CasterRole.HOST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_solo.wav",
-        
-
-
         )
 
         # Topic segment should still work with 1 caster (narration mode)
@@ -373,9 +327,7 @@ class TestCasterMatchingService:
         assert len(matched) >= 2
         # Check trait diversity (at least 2 different traits represented)
         all_traits = [
-            trait
-            for c in matched
-            for trait in c.personality_traits_dict.get("traits", [])
+            trait for c in matched for trait in c.personality_traits_dict.get("traits", [])
         ]
         unique_traits = set(all_traits)
         assert len(unique_traits) >= 1  # At least some diversity
@@ -397,17 +349,13 @@ class TestCasterMatchingService:
 
         # Only HOST role exists now (no NARRATOR)
         host = await factory.create_caster(
-
             session,
-
             podcast=sample_podcast,
             caster_name="Host",
             caster_bio="Host for transitions",
             role=CasterRole.HOST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_host.wav",
-        
-
         )
 
         matched = await service.match_casters_to_segment(
@@ -434,20 +382,13 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         no_traits = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="NoTraits",
             caster_bio="Caster with no personality traits",
             role=CasterRole.HOST.value,
-            personality_traits='{}',  # Empty traits,
+            personality_traits="{}",  # Empty traits,
             voice_filename="voice_no_traits.wav",
-        
-
-
         )
 
         matched = await service.match_casters_to_segment(
@@ -473,33 +414,22 @@ class TestCasterMatchingService:
         factory = TestDataFactory()
 
         caster1 = await factory.create_caster(
-
-
             session,
-
-
             podcast=sample_podcast,
             caster_name="Caster1",
             caster_bio="First caster",
             role=CasterRole.HOST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_1.wav",
-        
-
-
         )
         caster2 = await factory.create_caster(
-
             session,
-
             podcast=sample_podcast,
             caster_name="Caster2",
             caster_bio="Second caster",
             role=CasterRole.GUEST.value,
-            personality_traits='{}',
+            personality_traits="{}",
             voice_filename="voice_2.wav",
-        
-
         )
 
         matched = await service.match_casters_to_segment(

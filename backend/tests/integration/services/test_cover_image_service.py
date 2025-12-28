@@ -3,6 +3,7 @@ Unit tests for CoverImageService (DD-F004 Phase 2).
 
 Tests image validation, base64 encoding/decoding, and size limits.
 """
+
 import pytest
 from io import BytesIO
 from PIL import Image, ImageDraw
@@ -29,17 +30,17 @@ class TestCoverImageService:
     @pytest.fixture
     def valid_jpeg_bytes(self):
         """Create valid JPEG image bytes"""
-        img = Image.new('RGB', (1000, 1000), color='red')
+        img = Image.new("RGB", (1000, 1000), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         return buffer.getvalue()
 
     @pytest.fixture
     def valid_png_bytes(self):
         """Create valid PNG image bytes"""
-        img = Image.new('RGB', (1000, 1000), color='blue')
+        img = Image.new("RGB", (1000, 1000), color="blue")
         buffer = BytesIO()
-        img.save(buffer, format='PNG')
+        img.save(buffer, format="PNG")
         return buffer.getvalue()
 
     @pytest.fixture
@@ -47,7 +48,7 @@ class TestCoverImageService:
         """Create image exceeding size limit"""
         # Create 5MB+ image with pattern data (doesn't compress well)
         # Using gradient pattern to prevent efficient compression, guaranteeing >4MB size
-        img = Image.new('RGB', (5000, 5000))
+        img = Image.new("RGB", (5000, 5000))
         draw = ImageDraw.Draw(img)
 
         # Create a pattern that prevents compression
@@ -57,7 +58,7 @@ class TestCoverImageService:
                 draw.point((i, j), fill=color)
 
         buffer = BytesIO()
-        img.save(buffer, format='JPEG', quality=95)
+        img.save(buffer, format="JPEG", quality=95)
         return buffer.getvalue()
 
     @pytest.mark.asyncio
@@ -96,9 +97,9 @@ class TestCoverImageService:
     async def test_validate_cover_image_minimum_dimensions(self, service):
         """Should reject image with dimensions too small"""
         # Create 100x100 image (below minimum 400x400)
-        img = Image.new('RGB', (100, 100), color='red')
+        img = Image.new("RGB", (100, 100), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         small_image_bytes = buffer.getvalue()
 
         with pytest.raises(InvalidImageError, match="minimum dimensions"):
@@ -146,9 +147,9 @@ class TestValidateCoverImage:
     @pytest.mark.asyncio
     async def test_validate_cover_image_function(self):
         """Should validate using standalone function"""
-        img = Image.new('RGB', (1000, 1000), color='red')
+        img = Image.new("RGB", (1000, 1000), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         image_bytes = buffer.getvalue()
 
         # Should not raise
@@ -161,9 +162,9 @@ class TestF058CoverImageOperations:
     @pytest.fixture
     def large_test_image_bytes(self):
         """Create 2000x2000 test image for cropping"""
-        img = Image.new('RGB', (2000, 2000), color='purple')
+        img = Image.new("RGB", (2000, 2000), color="purple")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG', quality=85)
+        img.save(buffer, format="JPEG", quality=85)
         return buffer.getvalue()
 
     def test_crop_and_resize_square_crop(self, large_test_image_bytes):
@@ -177,7 +178,7 @@ class TestF058CoverImageOperations:
             crop_y=750,
             crop_width=500,
             crop_height=500,
-            target_size=(1200, 1200)
+            target_size=(1200, 1200),
         )
 
         # Verify dimensions
@@ -189,10 +190,7 @@ class TestF058CoverImageOperations:
         from app.services.cover_image_service import crop_and_resize
 
         # No crop params - should just resize
-        resized_bytes = crop_and_resize(
-            large_test_image_bytes,
-            target_size=(1200, 1200)
-        )
+        resized_bytes = crop_and_resize(large_test_image_bytes, target_size=(1200, 1200))
 
         # Verify dimensions
         img = Image.open(BytesIO(resized_bytes))
@@ -210,7 +208,7 @@ class TestF058CoverImageOperations:
                 crop_y=1900,
                 crop_width=500,
                 crop_height=500,
-                target_size=(1200, 1200)
+                target_size=(1200, 1200),
             )
 
 
@@ -222,9 +220,9 @@ class TestImageProcessing:
         from app.services.cover_image_service import resize_image_if_needed
 
         # Create 5000x5000 image
-        img = Image.new('RGB', (5000, 5000), color='blue')
+        img = Image.new("RGB", (5000, 5000), color="blue")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG')
+        img.save(buffer, format="JPEG")
         large_image_bytes = buffer.getvalue()
 
         # Resize to max 2000x2000
@@ -240,9 +238,9 @@ class TestImageProcessing:
         from app.services.cover_image_service import optimize_image_size
 
         # Create large JPEG
-        img = Image.new('RGB', (2000, 2000), color='red')
+        img = Image.new("RGB", (2000, 2000), color="red")
         buffer = BytesIO()
-        img.save(buffer, format='JPEG', quality=95)
+        img.save(buffer, format="JPEG", quality=95)
         large_bytes = buffer.getvalue()
 
         # Optimize

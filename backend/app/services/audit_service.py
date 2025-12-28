@@ -7,7 +7,7 @@ Logs user actions, system events, and resource operations.
 
 import json
 from datetime import datetime
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import text
@@ -105,12 +105,12 @@ class AuditService:
                 "user_agent": user_agent,
                 "success": success_int,
                 "error_message": error_message,
-            }
+            },
         )
 
         await self.session.commit()
 
-        log_id = result.scalar()
+        log_id = cast(int, result.scalar())
 
         logger.info(
             "audit_log_created",
@@ -160,8 +160,8 @@ class AuditService:
             >>> print(f"Found {len(logs)} audit entries")
         """
         # Build dynamic query based on filters
-        conditions = []
-        params = {"limit": limit, "offset": offset}
+        conditions: list[str] = []
+        params: dict[str, Any] = {"limit": limit, "offset": offset}
 
         if user_id is not None:
             conditions.append("user_id = :user_id")
@@ -218,19 +218,21 @@ class AuditService:
         # Convert rows to dictionaries
         logs = []
         for row in rows:
-            logs.append({
-                "log_id": row.log_id,
-                "user_id": row.user_id,
-                "action_type": row.action_type,
-                "resource_type": row.resource_type,
-                "resource_id": row.resource_id,
-                "action_details": row.action_details,
-                "ip_address": row.ip_address,
-                "user_agent": row.user_agent,
-                "success": bool(row.success),
-                "error_message": row.error_message,
-                "created_date": row.created_date,
-            })
+            logs.append(
+                {
+                    "log_id": row.log_id,
+                    "user_id": row.user_id,
+                    "action_type": row.action_type,
+                    "resource_type": row.resource_type,
+                    "resource_id": row.resource_id,
+                    "action_details": row.action_details,
+                    "ip_address": row.ip_address,
+                    "user_agent": row.user_agent,
+                    "success": bool(row.success),
+                    "error_message": row.error_message,
+                    "created_date": row.created_date,
+                }
+            )
 
         logger.info(
             "audit_logs_retrieved",

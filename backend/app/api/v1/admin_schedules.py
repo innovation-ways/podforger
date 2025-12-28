@@ -9,7 +9,6 @@ Admin-level system scheduling - administrators can create schedules for:
 Requires admin role for all operations.
 """
 
-
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, status
 from sqlalchemy import select
@@ -31,7 +30,7 @@ logger = structlog.get_logger()
 router = APIRouter(
     prefix="/api/v1/admin/schedules",
     tags=["admin-schedules"],
-    dependencies=[Depends(require_admin)]  # All endpoints require admin
+    dependencies=[Depends(require_admin)],  # All endpoints require admin
 )
 
 
@@ -58,7 +57,7 @@ router = APIRouter(
     Examples:
     - RSS fetch every 6 hours: `{"source_id": 1}` with `"0 */6 * * *"`
     - Daily classification: `{"podcast_id": 123}` with `"0 0 * * *"`
-    """
+    """,
 )
 async def create_admin_schedule(
     request: AdminScheduleCreateRequest,
@@ -70,7 +69,7 @@ async def create_admin_schedule(
         "api_create_admin_schedule",
         admin_id=admin.user_id,
         task_type=request.task_type,
-        cron=request.cron_expression
+        cron=request.cron_expression,
     )
 
     scheduler = TaskScheduler(session)
@@ -81,7 +80,7 @@ async def create_admin_schedule(
             payload_template=request.payload_template,
             cron_expression=request.cron_expression,
             description=request.description,
-            is_active=request.is_active
+            is_active=request.is_active,
         )
 
         # Fetch created schedule
@@ -95,7 +94,7 @@ async def create_admin_schedule(
             schedule_id=schedule_id,
             admin_id=admin.user_id,
             task_type=request.task_type,
-            next_run=schedule.next_run.isoformat() if schedule.next_run else None
+            next_run=schedule.next_run.isoformat() if schedule.next_run else None,
         )
 
         return AdminScheduleResponse(
@@ -109,32 +108,21 @@ async def create_admin_schedule(
             last_run=schedule.last_run,
             run_count=schedule.run_count,
             last_task_id=schedule.last_task_id,
-            created_at=schedule.created_date
+            created_at=schedule.created_date,
         )
 
     except ValueError as e:
         await session.rollback()
-        logger.error(
-            "invalid_admin_schedule_request",
-            admin_id=admin.user_id,
-            error=str(e)
-        )
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        logger.error("invalid_admin_schedule_request", admin_id=admin.user_id, error=str(e))
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         await session.rollback()
         logger.error(
-            "admin_schedule_creation_failed",
-            admin_id=admin.user_id,
-            error=str(e),
-            exc_info=True
+            "admin_schedule_creation_failed", admin_id=admin.user_id, error=str(e), exc_info=True
         )
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to create schedule"
-        )
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to create schedule"
+        ) from e
 
 
 @router.get(
@@ -149,7 +137,7 @@ async def create_admin_schedule(
     Optional filters:
     - `task_type`: Filter by task type
     - `active_only`: Show only active schedules
-    """
+    """,
 )
 async def list_admin_schedules(
     task_type: str | None = Query(None, description="Filter by task type"),
@@ -164,7 +152,7 @@ async def list_admin_schedules(
         query = query.where(ScheduledTask.task_type == task_type)
 
     if active_only:
-        query = query.where(ScheduledTask.is_active == True)
+        query = query.where(ScheduledTask.is_active)
 
     result = await session.execute(query)
     schedules = result.scalars().all()
@@ -174,7 +162,7 @@ async def list_admin_schedules(
         admin_id=admin.user_id,
         task_type_filter=task_type,
         active_only=active_only,
-        count=len(schedules)
+        count=len(schedules),
     )
 
     return [
@@ -189,7 +177,7 @@ async def list_admin_schedules(
             last_run=s.last_run,
             run_count=s.run_count,
             last_task_id=s.last_task_id,
-            created_at=s.created_date
+            created_at=s.created_date,
         )
         for s in schedules
     ]
@@ -199,7 +187,7 @@ async def list_admin_schedules(
     "/{schedule_id}",
     response_model=AdminScheduleResponse,
     summary="Get system schedule details (Admin)",
-    description="Get specific schedule details. Admin only."
+    description="Get specific schedule details. Admin only.",
 )
 async def get_admin_schedule(
     schedule_id: int = Path(..., description="Schedule ID"),
@@ -213,14 +201,9 @@ async def get_admin_schedule(
     schedule = result.scalar_one_or_none()
 
     if not schedule:
-        logger.warning(
-            "admin_schedule_not_found",
-            schedule_id=schedule_id,
-            admin_id=admin.user_id
-        )
+        logger.warning("admin_schedule_not_found", schedule_id=schedule_id, admin_id=admin.user_id)
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     return AdminScheduleResponse(
@@ -234,7 +217,7 @@ async def get_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_date
+        created_at=schedule.created_date,
     )
 
 
@@ -242,11 +225,11 @@ async def get_admin_schedule(
     "/{schedule_id}",
     response_model=AdminScheduleResponse,
     summary="Update system schedule (Admin)",
-    description="Update schedule cron, description, or payload. Admin only."
+    description="Update schedule cron, description, or payload. Admin only.",
 )
 async def update_admin_schedule(
+    request: AdminScheduleUpdateRequest,
     schedule_id: int = Path(..., description="Schedule ID"),
-    request: AdminScheduleUpdateRequest = ...,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
 ) -> AdminScheduleResponse:
@@ -258,8 +241,7 @@ async def update_admin_schedule(
 
     if not schedule:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     scheduler = TaskScheduler(session)
@@ -286,7 +268,7 @@ async def update_admin_schedule(
             admin_id=admin.user_id,
             updated_cron=request.cron_expression is not None,
             updated_description=request.description is not None,
-            updated_payload=request.payload_template is not None
+            updated_payload=request.payload_template is not None,
         )
 
         return AdminScheduleResponse(
@@ -300,34 +282,27 @@ async def update_admin_schedule(
             last_run=schedule.last_run,
             run_count=schedule.run_count,
             last_task_id=schedule.last_task_id,
-            created_at=schedule.created_date
+            created_at=schedule.created_date,
         )
 
     except ValueError as e:
         await session.rollback()
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=str(e)
-        )
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
     except Exception as e:
         await session.rollback()
         logger.error(
-            "admin_schedule_update_failed",
-            schedule_id=schedule_id,
-            error=str(e),
-            exc_info=True
+            "admin_schedule_update_failed", schedule_id=schedule_id, error=str(e), exc_info=True
         )
         raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to update schedule"
-        )
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to update schedule"
+        ) from e
 
 
 @router.delete(
     "/{schedule_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     summary="Delete system schedule (Admin)",
-    description="Delete schedule permanently. Admin only."
+    description="Delete schedule permanently. Admin only.",
 )
 async def delete_admin_schedule(
     schedule_id: int = Path(..., description="Schedule ID"),
@@ -342,8 +317,7 @@ async def delete_admin_schedule(
 
     if not schedule:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     scheduler = TaskScheduler(session)
@@ -353,7 +327,7 @@ async def delete_admin_schedule(
         "admin_schedule_deleted",
         schedule_id=schedule_id,
         admin_id=admin.user_id,
-        task_type=schedule.task_type
+        task_type=schedule.task_type,
     )
 
 
@@ -361,7 +335,7 @@ async def delete_admin_schedule(
     "/{schedule_id}/activate",
     response_model=AdminScheduleResponse,
     summary="Activate system schedule (Admin)",
-    description="Resume execution of paused schedule. Admin only."
+    description="Resume execution of paused schedule. Admin only.",
 )
 async def activate_admin_schedule(
     schedule_id: int = Path(..., description="Schedule ID"),
@@ -376,8 +350,7 @@ async def activate_admin_schedule(
 
     if not schedule:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     scheduler = TaskScheduler(session)
@@ -388,7 +361,7 @@ async def activate_admin_schedule(
         "admin_schedule_activated",
         schedule_id=schedule_id,
         admin_id=admin.user_id,
-        next_run=schedule.next_run.isoformat() if schedule.next_run else None
+        next_run=schedule.next_run.isoformat() if schedule.next_run else None,
     )
 
     return AdminScheduleResponse(
@@ -402,7 +375,7 @@ async def activate_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_date
+        created_at=schedule.created_date,
     )
 
 
@@ -410,7 +383,7 @@ async def activate_admin_schedule(
     "/{schedule_id}/deactivate",
     response_model=AdminScheduleResponse,
     summary="Deactivate system schedule (Admin)",
-    description="Pause schedule execution without deleting. Admin only."
+    description="Pause schedule execution without deleting. Admin only.",
 )
 async def deactivate_admin_schedule(
     schedule_id: int = Path(..., description="Schedule ID"),
@@ -425,19 +398,14 @@ async def deactivate_admin_schedule(
 
     if not schedule:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Schedule {schedule_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Schedule {schedule_id} not found"
         )
 
     scheduler = TaskScheduler(session)
     await scheduler.deactivate_scheduled_task(schedule_id)
     await session.refresh(schedule)
 
-    logger.info(
-        "admin_schedule_deactivated",
-        schedule_id=schedule_id,
-        admin_id=admin.user_id
-    )
+    logger.info("admin_schedule_deactivated", schedule_id=schedule_id, admin_id=admin.user_id)
 
     return AdminScheduleResponse(
         schedule_id=schedule.schedule_id,
@@ -450,5 +418,5 @@ async def deactivate_admin_schedule(
         last_run=schedule.last_run,
         run_count=schedule.run_count,
         last_task_id=schedule.last_task_id,
-        created_at=schedule.created_date
+        created_at=schedule.created_date,
     )

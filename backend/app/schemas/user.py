@@ -1,4 +1,5 @@
 """User Pydantic schemas for API."""
+
 import re
 from datetime import datetime
 
@@ -58,11 +59,11 @@ class UserCreate(BaseModel):
 
     model_config = ConfigDict(populate_by_name=True)
 
-    def create_update_dict(self):
+    def create_update_dict(self) -> dict:
         """Compatibility method for FastAPI-Users (Pydantic v1 compatibility)."""
         return self.model_dump(exclude_unset=True)
 
-    def create_update_dict_superuser(self):
+    def create_update_dict_superuser(self) -> dict:
         """Compatibility method for FastAPI-Users superuser creation."""
         return self.model_dump(exclude_unset=True)
 
@@ -110,7 +111,9 @@ class UserUpdate(BaseModel):
     # User details
     timezone: str | None = Field(None, max_length=50)
     country: str | None = Field(None, min_length=2, max_length=2)  # ISO 3166-1 alpha-2
-    preferred_language: str | None = Field(None, max_length=10, alias="preferredLanguage")  # ISO 639-1
+    preferred_language: str | None = Field(
+        None, max_length=10, alias="preferredLanguage"
+    )  # ISO 639-1
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -121,7 +124,9 @@ class UserUpdate(BaseModel):
         if v is None:
             return v
         if len(v) != 2 or not v.isalpha() or not v.isupper():
-            raise ValueError("Country must be a 2-letter uppercase ISO 3166-1 alpha-2 code (e.g., 'US', 'PT')")
+            raise ValueError(
+                "Country must be a 2-letter uppercase ISO 3166-1 alpha-2 code (e.g., 'US', 'PT')"
+            )
         return v
 
     @field_validator("preferred_language")
@@ -131,9 +136,11 @@ class UserUpdate(BaseModel):
         if v is None:
             return v
         # ISO 639-1: 2-letter lowercase, optionally with region code (e.g., 'en', 'en-US', 'pt-BR')
-        pattern = r'^[a-z]{2}(-[A-Z]{2})?$'
+        pattern = r"^[a-z]{2}(-[A-Z]{2})?$"
         if not re.match(pattern, v):
-            raise ValueError("Language must be ISO 639-1 format (e.g., 'en', 'en-US', 'pt', 'pt-BR')")
+            raise ValueError(
+                "Language must be ISO 639-1 format (e.g., 'en', 'en-US', 'pt', 'pt-BR')"
+            )
         return v
 
     @field_validator("password")
@@ -184,7 +191,9 @@ class LoginResponse(BaseModel):
     """
 
     access_token: str = Field(..., alias="accessToken", description="JWT access token")
-    token_type: str = Field(default="bearer", alias="tokenType", description="Token type (always 'bearer')")
+    token_type: str = Field(
+        default="bearer", alias="tokenType", description="Token type (always 'bearer')"
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 

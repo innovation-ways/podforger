@@ -35,6 +35,7 @@ class TestDecodeNextauthToken:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.core.nextauth import decode_nextauth_token
+
             result = decode_nextauth_token(token)
 
         assert result["sub"] == "123"
@@ -58,6 +59,7 @@ class TestDecodeNextauthToken:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.core.nextauth import decode_nextauth_token
+
             with pytest.raises(HTTPException) as exc_info:
                 decode_nextauth_token(token)
 
@@ -70,6 +72,7 @@ class TestDecodeNextauthToken:
             mock_settings.NEXTAUTH_SECRET = "test-secret-key-at-least-32-chars-long"
 
             from app.core.nextauth import decode_nextauth_token
+
             with pytest.raises(HTTPException) as exc_info:
                 decode_nextauth_token("invalid-token-string")
 
@@ -93,6 +96,7 @@ class TestDecodeNextauthToken:
             mock_settings.NEXTAUTH_SECRET = correct_secret
 
             from app.core.nextauth import decode_nextauth_token
+
             with pytest.raises(HTTPException) as exc_info:
                 decode_nextauth_token(token)
 
@@ -114,6 +118,7 @@ class TestDecodeNextauthToken:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.core.nextauth import decode_nextauth_token
+
             with pytest.raises(HTTPException) as exc_info:
                 decode_nextauth_token(token)
 
@@ -161,6 +166,7 @@ class TestValidateSessionCookie:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.core.nextauth import validate_session_cookie
+
             result = validate_session_cookie(token)
 
         assert result["sub"] == "456"
@@ -332,6 +338,7 @@ class TestTokenSecurity:
             mock_settings.NEXTAUTH_SECRET = secret
 
             from app.core.nextauth import decode_nextauth_token
+
             result = decode_nextauth_token(token)
 
         # Should successfully decode and include extra claims
@@ -373,9 +380,7 @@ class TestGenerateTestToken:
 
             # Generate token expiring in 5 minutes
             token = generate_test_token(
-                user_id="789",
-                email="test@example.com",
-                expires_in_seconds=300
+                user_id="789", email="test@example.com", expires_in_seconds=300
             )
 
         # Decode and verify expiry is roughly 5 minutes
@@ -400,7 +405,7 @@ class TestGenerateTestToken:
             token = generate_test_token(
                 user_id="789",
                 email="test@example.com",
-                expires_in_seconds=-3600  # Expired 1 hour ago
+                expires_in_seconds=-3600,  # Expired 1 hour ago
             )
 
         # Verify token is expired

@@ -7,6 +7,7 @@ dependencies read JWT from httpOnly cookies instead of Authorization headers.
 """
 
 from collections.abc import Callable
+from typing import cast
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -20,6 +21,7 @@ from app.services.user_podcast_service import UserPodcastService
 # =============================================================================
 # NextAuth.js Cookie-Based Authentication (F071)
 # =============================================================================
+
 
 async def get_current_user(
     request: Request,
@@ -43,9 +45,10 @@ async def get_current_user(
         HTTPException: 401 if not authenticated or token invalid
         HTTPException: 403 if user is inactive
     """
+    from jose import JWTError
+
     from app.auth.jwt_manager import JWTManager
     from app.core.nextauth import get_session_cookie, validate_session_cookie
-    from jose import JWTError
 
     user_id = None
 
@@ -59,9 +62,8 @@ async def get_current_user(
             user_id = payload.get("sub")
         except JWTError as e:
             raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail=f"Invalid Bearer token: {str(e)}"
-            )
+                status_code=status.HTTP_401_UNAUTHORIZED, detail=f"Invalid Bearer token: {str(e)}"
+            ) from e
 
     # Fallback to session cookie (NextAuth JWT for SSR)
     if not user_id:
@@ -73,36 +75,30 @@ async def get_current_user(
             except Exception as e:
                 raise HTTPException(
                     status_code=status.HTTP_401_UNAUTHORIZED,
-                    detail=f"Invalid session cookie: {str(e)}"
-                )
+                    detail=f"Invalid session cookie: {str(e)}",
+                ) from e
 
     # No valid authentication found
     if not user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Not authenticated. Provide Bearer token or session cookie."
+            detail="Not authenticated. Provide Bearer token or session cookie.",
         )
 
     # Fetch user from database
-    result = await db.execute(
-        select(User).where(User.id == int(user_id))
-    )
+    result = await db.execute(select(User).where(User.id == int(user_id)))
     user = result.scalar_one_or_none()
 
     if not user:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="User not found"
-        )
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
 
     # Check if user is active
     if not user.is_active:
         raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="User account is inactive or disabled"
+            status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive or disabled"
         )
 
-    return user
+    return cast(User, user)
 
 
 async def get_optional_current_user(
@@ -131,9 +127,7 @@ async def get_optional_current_user(
         return None
 
 
-async def require_verified_email(
-    user: User = Depends(get_current_user)
-) -> User:
+async def require_verified_email(user: User = Depends(get_current_user)) -> User:
     """
     Require verified email to access endpoint.
 
@@ -154,7 +148,7 @@ async def require_verified_email(
                 "message": "Please verify your email address before creating content",
                 "action": "resend_verification",
                 "user_email": user.email,
-            }
+            },
         )
     return user
 
@@ -174,8 +168,7 @@ def require_role(allowed_roles: list[str]) -> Callable:
     """
 
     async def check_role(
-        user: User = Depends(get_current_user),
-        session: AsyncSession = Depends(get_db)
+        user: User = Depends(get_current_user), session: AsyncSession = Depends(get_db)
     ) -> User:
         from app.services.rbac_service import RBACService, Role
 
@@ -324,9 +317,7 @@ async def check_episode_access(
         return user
 
     # Get episode to find podcast_id
-    result = await db.execute(
-        select(Episode).where(Episode.episode_id == episode_id)
-    )
+    result = await db.execute(select(Episode).where(Episode.episode_id == episode_id))
     episode = result.scalar_one_or_none()
 
     if not episode:
@@ -369,9 +360,7 @@ async def check_caster_access(
         return user
 
     # Get caster to find podcast_id
-    result = await db.execute(
-        select(Caster).where(Caster.caster_id == caster_id)
-    )
+    result = await db.execute(select(Caster).where(Caster.caster_id == caster_id))
     caster = result.scalar_one_or_none()
 
     if not caster:
@@ -415,9 +404,7 @@ async def check_segment_access(
         return user
 
     # Get segment to find episode_id
-    result = await db.execute(
-        select(EpisodeSegment).where(EpisodeSegment.segment_id == segment_id)
-    )
+    result = await db.execute(select(EpisodeSegment).where(EpisodeSegment.segment_id == segment_id))
     segment = result.scalar_one_or_none()
 
     if not segment:
@@ -427,9 +414,7 @@ async def check_segment_access(
         )
 
     # Get episode to find podcast_id
-    result = await db.execute(
-        select(Episode).where(Episode.episode_id == segment.episode_id)
-    )
+    result = await db.execute(select(Episode).where(Episode.episode_id == segment.episode_id))
     episode = result.scalar_one_or_none()
 
     if not episode:

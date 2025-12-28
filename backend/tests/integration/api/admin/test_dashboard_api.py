@@ -12,6 +12,7 @@ Tests cover:
 
 Tests follow TDD principles with comprehensive security testing.
 """
+
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -90,8 +91,7 @@ class TestRecentActivityEndpoint:
     async def test_get_recent_activity_pagination(self, client_admin: AsyncClient):
         """Should paginate activity correctly."""
         response = await client_admin.get(
-            "/api/v1/admin/dashboard/activity",
-            params={"limit": 5, "offset": 0}
+            "/api/v1/admin/dashboard/activity", params={"limit": 5, "offset": 0}
         )
 
         assert response.status_code == 200
@@ -114,15 +114,12 @@ class TestQuickActionsEndpoints:
         assert "taskId" in data
         assert "message" in data
 
-    async def test_launch_rss_fetch_prevents_duplicate(self, client_admin: AsyncClient, session: AsyncSession):
+    async def test_launch_rss_fetch_prevents_duplicate(
+        self, client_admin: AsyncClient, session: AsyncSession
+    ):
         """Should prevent duplicate RSS fetch tasks."""
         # Create existing pending task
-        task = TaskQueue(
-            task_type="rss_fetch",
-            task_payload={},
-            status="pending",
-            priority=5
-        )
+        task = TaskQueue(task_type="rss_fetch", task_payload={}, status="pending", priority=5)
         session.add(task)
         await session.commit()
 
@@ -159,8 +156,7 @@ class TestChartEndpoints:
     async def test_episode_trends_custom_days(self, client_admin: AsyncClient):
         """Should return trends for custom day range."""
         response = await client_admin.get(
-            "/api/v1/admin/dashboard/charts/episode-trends",
-            params={"days": 7}
+            "/api/v1/admin/dashboard/charts/episode-trends", params={"days": 7}
         )
 
         assert response.status_code == 200

@@ -108,13 +108,13 @@ class TestMetricsModuleStructure:
         from app.auth import metrics
 
         expected_metrics = [
-            'auth_login_attempts_total',
-            'auth_registration_total',
-            'auth_token_generation_total',
-            'auth_token_verification_duration_seconds',
-            'auth_permission_denied_total',
-            'auth_password_reset_requests_total',
-            'auth_password_reset_completed_total',
+            "auth_login_attempts_total",
+            "auth_registration_total",
+            "auth_token_generation_total",
+            "auth_token_verification_duration_seconds",
+            "auth_permission_denied_total",
+            "auth_password_reset_requests_total",
+            "auth_password_reset_completed_total",
         ]
 
         for metric_name in expected_metrics:
@@ -126,29 +126,31 @@ class TestMetricsModuleStructure:
 
         # Counter metrics should have 'counter' in their type name
         counter_metrics = [
-            'auth_login_attempts_total',
-            'auth_registration_total',
-            'auth_token_generation_total',
-            'auth_permission_denied_total',
-            'auth_password_reset_requests_total',
-            'auth_password_reset_completed_total',
+            "auth_login_attempts_total",
+            "auth_registration_total",
+            "auth_token_generation_total",
+            "auth_permission_denied_total",
+            "auth_password_reset_requests_total",
+            "auth_password_reset_completed_total",
         ]
 
         for metric_name in counter_metrics:
             metric = getattr(metrics, metric_name)
             # Check it has labels method (Counter specific) or the type name
-            assert hasattr(metric, 'labels') or hasattr(metric, 'inc'), \
+            assert hasattr(metric, "labels") or hasattr(metric, "inc"), (
                 f"{metric_name} should have Counter-like methods"
+            )
 
         # Histogram metrics should have observe method
         histogram_metrics = [
-            'auth_token_verification_duration_seconds',
+            "auth_token_verification_duration_seconds",
         ]
 
         for metric_name in histogram_metrics:
             metric = getattr(metrics, metric_name)
-            assert hasattr(metric, 'observe'), \
+            assert hasattr(metric, "observe"), (
                 f"{metric_name} should have Histogram-like observe method"
+            )
 
 
 class TestMetricsUsage:
@@ -186,8 +188,7 @@ class TestMetricsUsage:
         from app.auth.metrics import auth_permission_denied_total
 
         auth_permission_denied_total.labels(
-            required_role="admin",
-            endpoint="/api/v1/admin/users"
+            required_role="admin", endpoint="/api/v1/admin/users"
         ).inc()
 
     def test_password_reset_requests_increment(self):

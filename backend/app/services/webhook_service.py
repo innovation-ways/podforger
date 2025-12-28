@@ -8,7 +8,7 @@ Handles all Stripe webhook events including:
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import stripe
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -26,7 +26,7 @@ class WebhookService:
     Routes events to specific handlers and updates database state.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.subscription_service = SubscriptionService()
         self.billing_service = BillingService()
 
@@ -115,9 +115,7 @@ class WebhookService:
                 )
                 if items:
                     items_data = (
-                        items.get("data")
-                        if hasattr(items, "get")
-                        else getattr(items, "data", None)
+                        items.get("data") if hasattr(items, "get") else getattr(items, "data", None)
                     )
                     if items_data and len(items_data) > 0:
                         item = items_data[0]
@@ -135,12 +133,12 @@ class WebhookService:
                             )
 
             current_period_start = (
-                datetime.fromtimestamp(period_start, tz=timezone.utc)
+                datetime.fromtimestamp(period_start, tz=UTC)
                 if period_start
                 else subscription.current_period_start
             )
             current_period_end = (
-                datetime.fromtimestamp(period_end, tz=timezone.utc)
+                datetime.fromtimestamp(period_end, tz=UTC)
                 if period_end
                 else subscription.current_period_end
             )
@@ -222,9 +220,7 @@ class WebhookService:
             )
             if items:
                 items_data = (
-                    items.get("data")
-                    if hasattr(items, "get")
-                    else getattr(items, "data", None)
+                    items.get("data") if hasattr(items, "get") else getattr(items, "data", None)
                 )
                 if items_data and len(items_data) > 0:
                     item = items_data[0]
@@ -240,16 +236,18 @@ class WebhookService:
                             if hasattr(item, "get")
                             else getattr(item, "current_period_end", None)
                         )
-                    logger.info(f"Using item-level period dates: start={period_start}, end={period_end}")
+                    logger.info(
+                        f"Using item-level period dates: start={period_start}, end={period_end}"
+                    )
 
         # Convert timestamps to datetime
         current_period_start = (
-            datetime.fromtimestamp(period_start, tz=timezone.utc)
+            datetime.fromtimestamp(period_start, tz=UTC)
             if period_start
             else subscription.current_period_start  # Keep existing value
         )
         current_period_end = (
-            datetime.fromtimestamp(period_end, tz=timezone.utc)
+            datetime.fromtimestamp(period_end, tz=UTC)
             if period_end
             else subscription.current_period_end  # Keep existing value
         )
@@ -266,23 +264,39 @@ class WebhookService:
 
         # Update tier if price changed
         # Use dictionary-style access for Stripe webhook data (more reliable than attribute access)
-        items = stripe_subscription.get("items") if hasattr(stripe_subscription, "get") else getattr(stripe_subscription, "items", None)
+        items = (
+            stripe_subscription.get("items")
+            if hasattr(stripe_subscription, "get")
+            else getattr(stripe_subscription, "items", None)
+        )
         if stripe_subscription.status == "active" and items:
             try:
                 # Handle both dict-style (webhook) and object-style (SDK) access
-                items_data = items.get("data") if hasattr(items, "get") else getattr(items, "data", None)
+                items_data = (
+                    items.get("data") if hasattr(items, "get") else getattr(items, "data", None)
+                )
                 if items_data and len(items_data) > 0:
                     item = items_data[0]
-                    price = item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
+                    price = (
+                        item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
+                    )
                     if price:
-                        price_id = price.get("id") if hasattr(price, "get") else getattr(price, "id", None)
+                        price_id = (
+                            price.get("id") if hasattr(price, "get") else getattr(price, "id", None)
+                        )
                         if price_id:
-                            plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+                            plan = await self.subscription_service.get_plan_by_stripe_price_id(
+                                db, price_id
+                            )
                             if plan:
                                 # Extract tier from plan name (e.g., "pro_monthly" -> "pro")
-                                subscription.tier = plan.name.replace("_monthly", "").replace("_annual", "").lower()
+                                subscription.tier = (
+                                    plan.name.replace("_monthly", "").replace("_annual", "").lower()
+                                )
                                 subscription.plan_id = plan.plan_id
-                                logger.info(f"Updated subscription tier to {subscription.tier} for {stripe_subscription.id}")
+                                logger.info(
+                                    f"Updated subscription tier to {subscription.tier} for {stripe_subscription.id}"
+                                )
             except (IndexError, AttributeError, KeyError) as e:
                 logger.warning(f"Could not extract price ID from subscription: {e}")
 
@@ -335,9 +349,7 @@ class WebhookService:
 
         try:
             downgrade_result = await downgrade_service.execute_downgrade(
-                user_id=subscription.user_id,
-                from_tier=previous_tier,
-                to_tier="free"
+                user_id=subscription.user_id, from_tier=previous_tier, to_tier="free"
             )
 
             logger.info(
@@ -350,7 +362,9 @@ class WebhookService:
             # Continue with commit even if side effects fail
 
         await db.commit()
-        logger.info(f"Processed subscription deleted (downgraded to Free): {stripe_subscription.id}")
+        logger.info(
+            f"Processed subscription deleted (downgraded to Free): {stripe_subscription.id}"
+        )
 
         # TODO: Send downgrade notification email with affected podcasts list
 
@@ -378,9 +392,11 @@ class WebhookService:
 
         # Find subscription (use getattr for safe access with newer Stripe API versions)
         subscription = None
-        stripe_subscription_id = getattr(stripe_invoice, 'subscription', None)
-        stripe_customer_id = getattr(stripe_invoice, 'customer', None)
-        logger.info(f"Looking up subscription for invoice {stripe_invoice.id}, subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}")
+        stripe_subscription_id = getattr(stripe_invoice, "subscription", None)
+        stripe_customer_id = getattr(stripe_invoice, "customer", None)
+        logger.info(
+            f"Looking up subscription for invoice {stripe_invoice.id}, subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}"
+        )
 
         # Try by subscription ID first
         if stripe_subscription_id:
@@ -397,20 +413,22 @@ class WebhookService:
             logger.info(f"Subscription lookup by customer_id result: {subscription}")
 
         if not subscription:
-            logger.error(f"Subscription not found for invoice {stripe_invoice.id}, stripe_subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}")
+            logger.error(
+                f"Subscription not found for invoice {stripe_invoice.id}, stripe_subscription_id: {stripe_subscription_id}, customer_id: {stripe_customer_id}"
+            )
             return
 
         # Create invoice record (use getattr for safe access with newer Stripe API versions)
-        amount_paid = getattr(stripe_invoice, 'amount_paid', 0) or 0
-        subtotal = getattr(stripe_invoice, 'subtotal', 0) or 0
-        tax = getattr(stripe_invoice, 'tax', 0) or 0
-        currency = getattr(stripe_invoice, 'currency', 'usd') or 'usd'
-        period_start = getattr(stripe_invoice, 'period_start', None)
-        period_end = getattr(stripe_invoice, 'period_end', None)
-        status_transitions = getattr(stripe_invoice, 'status_transitions', None)
-        paid_at_ts = getattr(status_transitions, 'paid_at', None) if status_transitions else None
+        amount_paid = getattr(stripe_invoice, "amount_paid", 0) or 0
+        subtotal = getattr(stripe_invoice, "subtotal", 0) or 0
+        tax = getattr(stripe_invoice, "tax", 0) or 0
+        currency = getattr(stripe_invoice, "currency", "usd") or "usd"
+        period_start = getattr(stripe_invoice, "period_start", None)
+        period_end = getattr(stripe_invoice, "period_end", None)
+        status_transitions = getattr(stripe_invoice, "status_transitions", None)
+        paid_at_ts = getattr(status_transitions, "paid_at", None) if status_transitions else None
 
-        invoice = await self.billing_service.create_invoice_record(
+        _invoice = await self.billing_service.create_invoice_record(
             db=db,
             user_id=subscription.user_id,
             subscription_id=subscription.subscription_id,
@@ -421,9 +439,9 @@ class WebhookService:
             amount_tax_cents=tax,
             currency=currency.upper(),
             status="paid",
-            period_start=datetime.fromtimestamp(period_start, tz=timezone.utc) if period_start else None,
-            period_end=datetime.fromtimestamp(period_end, tz=timezone.utc) if period_end else None,
-            paid_at=datetime.fromtimestamp(paid_at_ts, tz=timezone.utc) if paid_at_ts else datetime.now(timezone.utc),
+            period_start=datetime.fromtimestamp(period_start, tz=UTC) if period_start else None,
+            period_end=datetime.fromtimestamp(period_end, tz=UTC) if period_end else None,
+            paid_at=datetime.fromtimestamp(paid_at_ts, tz=UTC) if paid_at_ts else datetime.now(UTC),
         )
 
         # F049: Grant monthly quota using UsageService
@@ -439,9 +457,11 @@ class WebhookService:
                 await usage_service.grant_monthly_quota(
                     user_id=subscription.user_id,
                     tier_name=subscription.tier,
-                    description=f"{subscription.tier.capitalize()} tier monthly quota grant"
+                    description=f"{subscription.tier.capitalize()} tier monthly quota grant",
                 )
-                logger.info(f"F049: Granted monthly quota for user {subscription.user_id}, tier {subscription.tier}")
+                logger.info(
+                    f"F049: Granted monthly quota for user {subscription.user_id}, tier {subscription.tier}"
+                )
             except Exception as e:
                 logger.error(f"F049: Error granting monthly quota: {e}", exc_info=True)
                 # Don't fail the webhook if quota grant fails
@@ -468,7 +488,7 @@ class WebhookService:
         stripe_invoice = event.data.object
 
         # Use getattr for safe access with newer Stripe API versions
-        stripe_subscription_id = getattr(stripe_invoice, 'subscription', None)
+        stripe_subscription_id = getattr(stripe_invoice, "subscription", None)
         if not stripe_subscription_id:
             logger.warning(f"Payment failed for non-subscription invoice: {stripe_invoice.id}")
             return
@@ -534,9 +554,7 @@ class WebhookService:
         stripe_pm = event.data.object
 
         # Check if already exists
-        existing = await self.billing_service.get_payment_method_by_stripe_id(
-            db, stripe_pm.id
-        )
+        existing = await self.billing_service.get_payment_method_by_stripe_id(db, stripe_pm.id)
         if existing:
             logger.info(f"Payment method {stripe_pm.id} already exists")
             return
@@ -550,6 +568,7 @@ class WebhookService:
         from sqlalchemy import select
 
         from app.models.billing import Subscription
+
         stmt = select(Subscription).where(Subscription.stripe_customer_id == stripe_pm.customer)
         result = await db.execute(stmt)
         subscription = result.scalar_one_or_none()
@@ -559,7 +578,7 @@ class WebhookService:
             return
 
         # Create payment method record
-        card_data = stripe_pm.card if hasattr(stripe_pm, 'card') else None
+        card_data = stripe_pm.card if hasattr(stripe_pm, "card") else None
         await self.billing_service.create_payment_method_record(
             db=db,
             user_id=subscription.user_id,
@@ -627,12 +646,16 @@ class WebhookService:
 
         # Handle one-time payments (F084 - minute packages)
         if session.mode != "payment":
-            logger.info(f"Skipping checkout session {session.id}: mode={session.mode} (unsupported mode)")
+            logger.info(
+                f"Skipping checkout session {session.id}: mode={session.mode} (unsupported mode)"
+            )
             return
 
         # Only process paid sessions
         if session.payment_status != "paid":
-            logger.info(f"Skipping checkout session {session.id}: payment_status={session.payment_status}")
+            logger.info(
+                f"Skipping checkout session {session.id}: payment_status={session.payment_status}"
+            )
             return
 
         # Extract metadata for minute package purchase
@@ -676,8 +699,7 @@ class WebhookService:
             package = await package_service.get_package_by_id(db, package_id)
             if not package:
                 logger.error(
-                    f"Package not found for checkout session {session.id}: "
-                    f"package_id={package_id}"
+                    f"Package not found for checkout session {session.id}: package_id={package_id}"
                 )
                 return
 
@@ -698,13 +720,13 @@ class WebhookService:
         except Exception as e:
             logger.error(
                 f"Error processing minute package purchase for session {session.id}: {e}",
-                exc_info=True
+                exc_info=True,
             )
 
     async def _handle_subscription_checkout(
         self,
         db: AsyncSession,
-        session,
+        session: stripe.checkout.Session,
     ) -> None:
         """
         Handle subscription checkout session completion (F089).
@@ -737,9 +759,7 @@ class WebhookService:
         plan_id_str = metadata.get("plan_id")
 
         if not user_id_str:
-            logger.error(
-                f"Subscription checkout {session.id} missing user_id in metadata"
-            )
+            logger.error(f"Subscription checkout {session.id} missing user_id in metadata")
             return
 
         try:
@@ -756,9 +776,7 @@ class WebhookService:
         try:
             stripe_subscription = stripe.Subscription.retrieve(stripe_subscription_id)
         except stripe.error.StripeError as e:
-            logger.error(
-                f"Failed to retrieve Stripe subscription {stripe_subscription_id}: {e}"
-            )
+            logger.error(f"Failed to retrieve Stripe subscription {stripe_subscription_id}: {e}")
             return
 
         # Get customer ID
@@ -773,26 +791,46 @@ class WebhookService:
             # Try to get plan from Stripe price ID
             # Use dictionary-style access for Stripe SDK response (more reliable)
             try:
-                items = stripe_subscription.get("items") if hasattr(stripe_subscription, "get") else getattr(stripe_subscription, "items", None)
-                items_data = items.get("data") if hasattr(items, "get") else getattr(items, "data", None) if items else None
+                items = (
+                    stripe_subscription.get("items")
+                    if hasattr(stripe_subscription, "get")
+                    else getattr(stripe_subscription, "items", None)
+                )
+                items_data = (
+                    items.get("data")
+                    if hasattr(items, "get")
+                    else getattr(items, "data", None)
+                    if items
+                    else None
+                )
                 if items_data and len(items_data) > 0:
                     item = items_data[0]
-                    price = item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
-                    price_id = price.get("id") if hasattr(price, "get") else getattr(price, "id", None) if price else None
+                    price = (
+                        item.get("price") if hasattr(item, "get") else getattr(item, "price", None)
+                    )
+                    price_id = (
+                        price.get("id")
+                        if hasattr(price, "get")
+                        else getattr(price, "id", None)
+                        if price
+                        else None
+                    )
                     if price_id:
-                        plan = await self.subscription_service.get_plan_by_stripe_price_id(db, price_id)
+                        plan = await self.subscription_service.get_plan_by_stripe_price_id(
+                            db, price_id
+                        )
             except (IndexError, AttributeError, KeyError) as e:
                 logger.warning(f"Could not extract price ID from subscription: {e}")
 
         if not plan:
-            logger.error(
-                f"Could not determine plan for subscription checkout {session.id}"
-            )
+            logger.error(f"Could not determine plan for subscription checkout {session.id}")
             return
 
         # Extract period dates from Stripe subscription
-        current_period_start = datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc)
-        current_period_end = datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc)
+        current_period_start = datetime.fromtimestamp(
+            stripe_subscription.current_period_start, tz=UTC
+        )
+        current_period_end = datetime.fromtimestamp(stripe_subscription.current_period_end, tz=UTC)
 
         # Check if subscription already exists for this user
         existing_subscription = await self.subscription_service.get_user_subscription(db, user_id)
@@ -844,11 +882,9 @@ class WebhookService:
                 await usage_service.grant_monthly_quota(
                     user_id=user_id,
                     tier_name=tier_name,
-                    description=f"{tier_name.capitalize()} tier initial quota grant (checkout)"
+                    description=f"{tier_name.capitalize()} tier initial quota grant (checkout)",
                 )
-                logger.info(
-                    f"Granted initial monthly quota for user {user_id}, tier {tier_name}"
-                )
+                logger.info(f"Granted initial monthly quota for user {user_id}, tier {tier_name}")
             except Exception as e:
                 logger.error(f"Error granting initial quota: {e}", exc_info=True)
                 # Don't fail the webhook if quota grant fails
@@ -887,9 +923,7 @@ class WebhookService:
         # Find invoice by Stripe invoice ID
         invoice = None
         if stripe_invoice_id:
-            invoice = await self.billing_service.get_invoice_by_stripe_id(
-                db, stripe_invoice_id
-            )
+            invoice = await self.billing_service.get_invoice_by_stripe_id(db, stripe_invoice_id)
 
         if not invoice:
             # Log unknown charge (might be from test mode or external charge)
@@ -979,9 +1013,12 @@ class WebhookService:
         # Flag subscription for review if found
         if invoice and invoice.subscription_id:
             from sqlalchemy import select
+
             from app.models.billing import Subscription
 
-            stmt = select(Subscription).where(Subscription.subscription_id == invoice.subscription_id)
+            stmt = select(Subscription).where(
+                Subscription.subscription_id == invoice.subscription_id
+            )
             result = await db.execute(stmt)
             subscription = result.scalar_one_or_none()
 
@@ -1047,8 +1084,7 @@ class WebhookService:
         if outcome_won:
             # Dispute won - restore service
             logger.warning(
-                f"Dispute WON: dispute={dispute_id}, charge={charge_id}, "
-                f"subscription restored"
+                f"Dispute WON: dispute={dispute_id}, charge={charge_id}, subscription restored"
             )
             # Clear dispute flag if implemented
             # Subscription remains active
@@ -1056,8 +1092,7 @@ class WebhookService:
         elif outcome_lost:
             # Dispute lost - handle chargeback
             logger.warning(
-                f"Dispute LOST: dispute={dispute_id}, charge={charge_id}, "
-                f"processing chargeback"
+                f"Dispute LOST: dispute={dispute_id}, charge={charge_id}, processing chargeback"
             )
 
             # Update invoice status
@@ -1066,9 +1101,12 @@ class WebhookService:
             # Cancel associated subscription if exists
             if invoice.subscription_id:
                 from sqlalchemy import select
+
                 from app.models.billing import Subscription
 
-                stmt = select(Subscription).where(Subscription.subscription_id == invoice.subscription_id)
+                stmt = select(Subscription).where(
+                    Subscription.subscription_id == invoice.subscription_id
+                )
                 result = await db.execute(stmt)
                 subscription = result.scalar_one_or_none()
 
@@ -1081,9 +1119,7 @@ class WebhookService:
 
         else:
             # Other status (warning_needs_response, etc.)
-            logger.warning(
-                f"Dispute closed with status '{status}': dispute={dispute_id}"
-            )
+            logger.warning(f"Dispute closed with status '{status}': dispute={dispute_id}")
 
         await db.commit()
 

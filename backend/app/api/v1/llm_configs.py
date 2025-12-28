@@ -255,9 +255,7 @@ async def get_configs_by_context(
     service = LLMConfigService(db)
     items = await service.get_configs_by_context(usage_context, is_active=is_active)
 
-    return LLMConfigList(
-        items=items, total_count=len(items), page=1, page_size=len(items)
-    )
+    return LLMConfigList(items=items, total_count=len(items), page=1, page_size=len(items))
 
 
 @router.get(

@@ -52,7 +52,10 @@ class TestArticleClassificationF095:
         service.prompt_service.get_prompt.assert_called_once()
         call_kwargs = service.prompt_service.get_prompt.call_args[1]
         assert "podcast_llm_instructions" in call_kwargs["variables"]
-        assert call_kwargs["variables"]["podcast_llm_instructions"] == "Focus on practical applications only"
+        assert (
+            call_kwargs["variables"]["podcast_llm_instructions"]
+            == "Focus on practical applications only"
+        )
 
     @pytest.mark.asyncio
     async def test_build_prompt_handles_null_llm_instructions(self, service):

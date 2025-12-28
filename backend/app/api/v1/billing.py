@@ -10,7 +10,7 @@ Provides REST API for:
 """
 
 import logging
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import stripe
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -69,6 +69,7 @@ minute_package_service = MinutePackageService()
 # ===================================================================
 # Subscription Plan Endpoints
 # ===================================================================
+
 
 @router.get("/plans", response_model=SubscriptionPlanListResponse)
 async def list_plans(
@@ -254,12 +255,8 @@ async def create_subscription_checkout(
 
     # F089-FIX: Check subscription is active AND not expired before using its tier
     # An expired subscription should not block re-subscription to the same tier
-    now = datetime.now(timezone.utc)
-    if (
-        subscription
-        and subscription.status == "active"
-        and subscription.current_period_end > now
-    ):
+    now = datetime.now(UTC)
+    if subscription and subscription.status == "active" and subscription.current_period_end > now:
         user_tier = subscription.tier
     else:
         user_tier = "free"
@@ -318,6 +315,7 @@ async def create_subscription_checkout(
 # Subscription Endpoints
 # ===================================================================
 
+
 @router.get("/subscriptions/current", response_model=SubscriptionResponse)
 async def get_current_subscription(
     current_user: User = Depends(get_current_user),
@@ -361,7 +359,11 @@ async def get_current_subscription(
     return SubscriptionResponse(**response_data)
 
 
-@router.post("/subscriptions/create", response_model=SubscriptionCreateResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/subscriptions/create",
+    response_model=SubscriptionCreateResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 async def create_subscription(
     request: SubscriptionCreateRequest,
     current_user: User = Depends(get_current_user),
@@ -413,8 +415,12 @@ async def create_subscription(
                 db=db,
                 subscription=existing,
                 status=stripe_subscription.status,
-                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc),
-                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc),
+                current_period_start=datetime.fromtimestamp(
+                    stripe_subscription.current_period_start, tz=UTC
+                ),
+                current_period_end=datetime.fromtimestamp(
+                    stripe_subscription.current_period_end, tz=UTC
+                ),
                 cancel_at_period_end=False,
             )
             subscription.plan_id = plan.plan_id
@@ -429,8 +435,12 @@ async def create_subscription(
                 stripe_subscription_id=stripe_subscription.id,
                 stripe_customer_id=stripe_customer.id,
                 status=stripe_subscription.status,
-                current_period_start=datetime.fromtimestamp(stripe_subscription.current_period_start, tz=timezone.utc),
-                current_period_end=datetime.fromtimestamp(stripe_subscription.current_period_end, tz=timezone.utc),
+                current_period_start=datetime.fromtimestamp(
+                    stripe_subscription.current_period_start, tz=UTC
+                ),
+                current_period_end=datetime.fromtimestamp(
+                    stripe_subscription.current_period_end, tz=UTC
+                ),
             )
 
         await db.commit()
@@ -487,7 +497,7 @@ async def cancel_subscription(
 
         # Update database
         subscription.cancel_at_period_end = True
-        subscription.canceled_at = datetime.now(timezone.utc)
+        subscription.canceled_at = datetime.now(UTC)
 
         await db.commit()
 
@@ -633,6 +643,7 @@ async def switch_billing_interval(
 # These endpoints are primarily used during subscription creation flow
 # ===================================================================
 
+
 @router.get("/payment-methods", response_model=PaymentMethodListResponse)
 async def list_payment_methods(
     current_user: User = Depends(get_current_user),
@@ -647,7 +658,9 @@ async def list_payment_methods(
     )
 
 
-@router.post("/payment-methods", response_model=PaymentMethodAddResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/payment-methods", response_model=PaymentMethodAddResponse, status_code=status.HTTP_201_CREATED
+)
 async def add_payment_method(
     request: PaymentMethodAddRequest,
     current_user: User = Depends(get_current_user),
@@ -671,7 +684,7 @@ async def add_payment_method(
         )
 
         # Create database record
-        card_data = stripe_pm.card if hasattr(stripe_pm, 'card') else None
+        card_data = stripe_pm.card if hasattr(stripe_pm, "card") else None
         payment_method = await billing_service.create_payment_method_record(
             db=db,
             user_id=current_user.user_id,
@@ -706,7 +719,7 @@ async def remove_payment_method(
     payment_method_id: int,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
-):
+) -> None:
     """
     Remove payment method from user's account.
     """
@@ -734,7 +747,9 @@ async def remove_payment_method(
         ) from e
 
 
-@router.post("/payment-methods/{payment_method_id}/default", response_model=PaymentMethodSetDefaultResponse)
+@router.post(
+    "/payment-methods/{payment_method_id}/default", response_model=PaymentMethodSetDefaultResponse
+)
 async def set_default_payment_method(
     payment_method_id: int,
     current_user: User = Depends(get_current_user),
@@ -790,6 +805,7 @@ async def set_default_payment_method(
 # Invoice Endpoints
 # ===================================================================
 
+
 @router.get("/invoices", response_model=InvoiceListResponse)
 async def list_invoices(
     limit: int = Query(20, ge=1, le=100),
@@ -842,6 +858,7 @@ async def get_invoice(
 # A La Carte Minutes Endpoint (DEPRECATED - use /packages/{id}/checkout)
 # ===================================================================
 
+
 @router.post(
     "/minutes/purchase",
     response_model=MinutePurchaseResponse,
@@ -865,6 +882,7 @@ async def purchase_minutes(
     Minutes expire after 12 months.
     """
     import warnings
+
     warnings.warn(
         "POST /billing/minutes/purchase is deprecated. "
         "Use POST /billing/packages/{package_id}/checkout instead.",
@@ -927,6 +945,7 @@ async def purchase_minutes(
 # ===================================================================
 # Customer Portal Endpoint
 # ===================================================================
+
 
 @router.post("/portal-session", response_model=PortalSessionResponse)
 async def create_portal_session(

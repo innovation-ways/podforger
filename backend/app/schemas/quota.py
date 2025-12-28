@@ -52,13 +52,10 @@ class UsageSummaryResponse(BaseModel):
                 "monthly_remaining": 120,
                 "alacarte_balance": 60,
                 "total_available": 180,
-                "billing_period": {
-                    "start": "2025-11-01T00:00:00Z",
-                    "end": "2025-12-01T00:00:00Z"
-                },
-                "percentage_used": 50.0
+                "billing_period": {"start": "2025-11-01T00:00:00Z", "end": "2025-12-01T00:00:00Z"},
+                "percentage_used": 50.0,
             }
-        }
+        },
     )
 
     tier: str = Field(..., description="User's current tier")
@@ -79,14 +76,16 @@ class ManualGrantRequest(BaseModel):
             "example": {
                 "minutes": 60,
                 "reason": "Compensation for TTS downtime on 2025-11-15",
-                "expires_at": None
+                "expires_at": None,
             }
         }
     )
 
     minutes: int = Field(..., ge=1, le=10000, description="Minutes to grant")
     reason: str = Field(..., min_length=10, max_length=500, description="Admin reason for grant")
-    expires_at: datetime | None = Field(None, description="Expiration date (null = monthly quota type)")
+    expires_at: datetime | None = Field(
+        None, description="Expiration date (null = monthly quota type)"
+    )
 
 
 class ManualGrantResponse(BaseModel):
@@ -103,9 +102,9 @@ class ManualGrantResponse(BaseModel):
                 "record_type": "manual_grant",
                 "expires_at": None,
                 "granted_by": "admin@podforger.com",
-                "reason": "Compensation for TTS downtime"
+                "reason": "Compensation for TTS downtime",
             }
-        }
+        },
     )
 
     usage_record_id: int = Field(..., description="Created usage record ID")
@@ -144,15 +143,15 @@ class UsageAnalyticsResponse(BaseModel):
                         "userId": "user-123",
                         "email": "user@example.com",
                         "totalConsumedMinutes": 500,
-                        "episodesGenerated": 20
+                        "episodesGenerated": 20,
                     }
                 ],
                 "quotaExhaustionRate": 15.5,
                 "totalTtsCostEstimateCents": 10000,
                 "alacartePurchaseCount": 50,
-                "alacarteRevenueCents": 2500
+                "alacarteRevenueCents": 2500,
             }
-        }
+        },
     )
 
     top_consumers: list[TopConsumer] = Field(..., description="Top 10 consumers this month")
@@ -205,9 +204,9 @@ class QuotaBalanceResponse(BaseModel):
                 "alacarte_balance": 60,
                 "total_available": 180,
                 "billing_period_start": "2025-11-01T00:00:00Z",
-                "billing_period_end": "2025-12-01T00:00:00Z"
+                "billing_period_end": "2025-12-01T00:00:00Z",
             }
-        }
+        },
     )
 
     monthly_quota: int = Field(..., description="Total monthly minutes quota")
@@ -248,12 +247,12 @@ class ExpiringMinutesResponse(BaseModel):
                         "minutes": 60,
                         "expires_at": "2025-12-01T00:00:00Z",
                         "days_until_expiry": 5,
-                        "description": "Purchased 60 minutes"
+                        "description": "Purchased 60 minutes",
                     }
                 ],
-                "total_expiring_minutes": 60
+                "total_expiring_minutes": 60,
             }
-        }
+        },
     )
 
     expiring_soon: list[ExpiringMinute] = Field(..., description="Minutes expiring within 30 days")

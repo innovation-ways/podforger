@@ -52,9 +52,7 @@ class TestAudioGenerationTaskOrchestration:
 
         return episode, segments
 
-    async def test_create_tts_jobs_for_episode(
-        self, session: AsyncSession, episode_with_script
-    ):
+    async def test_create_tts_jobs_for_episode(self, session: AsyncSession, episode_with_script):
         """Test creating TTS jobs for all episode segments."""
         episode, segments = episode_with_script
 
@@ -189,12 +187,14 @@ class TestAudioConcatenation:
 
         # Create completed segments with audio
         segments = []
-        for i, (segment_type, duration) in enumerate([
-            ("intro", 30.0),
-            ("news", 120.0),
-            ("topic", 180.0),
-            ("outro", 20.0),
-        ]):
+        for i, (segment_type, duration) in enumerate(
+            [
+                ("intro", 30.0),
+                ("news", 120.0),
+                ("topic", 180.0),
+                ("outro", 20.0),
+            ]
+        ):
             segment = EpisodeSegment(
                 episode_id=episode.episode_id,
                 segment_type=segment_type,
@@ -223,7 +223,7 @@ class TestAudioConcatenation:
             select(EpisodeSegment).where(
                 EpisodeSegment.episode_id == episode.episode_id,
                 EpisodeSegment.status == "completed",
-                EpisodeSegment.audio_file_path.isnot(None)
+                EpisodeSegment.audio_file_path.isnot(None),
             )
         )
         completed_segments = list(result.scalars().all())
@@ -365,9 +365,7 @@ class TestAudioTaskErrorRecovery:
 
         return episode, job
 
-    async def test_episode_status_on_audio_failure(
-        self, session: AsyncSession, failed_audio_task
-    ):
+    async def test_episode_status_on_audio_failure(self, session: AsyncSession, failed_audio_task):
         """Test episode status when audio generation fails."""
         episode, job = failed_audio_task
 
@@ -378,9 +376,7 @@ class TestAudioTaskErrorRecovery:
 
         assert episode.status == "failed"
 
-    async def test_retry_failed_audio_task(
-        self, session: AsyncSession, failed_audio_task
-    ):
+    async def test_retry_failed_audio_task(self, session: AsyncSession, failed_audio_task):
         """Test retrying a failed audio task."""
         episode, job = failed_audio_task
 

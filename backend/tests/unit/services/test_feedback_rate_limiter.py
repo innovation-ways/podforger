@@ -4,6 +4,7 @@ Unit tests for FeedbackRateLimiter service (F080).
 TDD RED Phase: Write failing tests first.
 Tests rate limiting logic: 5 submissions/hour per user_id (auth) or IP (anon).
 """
+
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -24,6 +25,7 @@ class TestFeedbackRateLimiter:
     def rate_limiter(self):
         """Create FeedbackRateLimiter instance."""
         from app.services.feedback_rate_limiter import FeedbackRateLimiter
+
         return FeedbackRateLimiter()
 
     def test_max_submissions_constant(self, rate_limiter):
@@ -37,9 +39,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 0
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result is False  # Not rate limited
@@ -51,9 +51,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 0
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=None,
-            ip_address="192.168.1.100"
+            session=mock_session, user_id=None, ip_address="192.168.1.100"
         )
 
         assert result is False  # Not rate limited
@@ -65,9 +63,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 4
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result is False  # Not rate limited
@@ -79,9 +75,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 5
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result is True  # Rate limited
@@ -93,9 +87,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 6
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result is True  # Rate limited
@@ -106,9 +98,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 0
 
         await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="192.168.1.1"
+            session=mock_session, user_id=123, ip_address="192.168.1.1"
         )
 
         # Check that the query was made with user_id condition
@@ -124,9 +114,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 0
 
         await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=None,
-            ip_address="192.168.1.100"
+            session=mock_session, user_id=None, ip_address="192.168.1.100"
         )
 
         # Check that the query was made with ip_address condition
@@ -143,9 +131,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = None
 
         result = await rate_limiter.is_rate_limited(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result is False  # Not rate limited
@@ -156,9 +142,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 0
 
         result = await rate_limiter.get_remaining_submissions(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result == 5
@@ -169,9 +153,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 3
 
         result = await rate_limiter.get_remaining_submissions(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result == 2
@@ -182,9 +164,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 5
 
         result = await rate_limiter.get_remaining_submissions(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result == 0
@@ -195,9 +175,7 @@ class TestFeedbackRateLimiter:
         mock_session.scalar.return_value = 10
 
         result = await rate_limiter.get_remaining_submissions(
-            session=mock_session,
-            user_id=123,
-            ip_address="127.0.0.1"
+            session=mock_session, user_id=123, ip_address="127.0.0.1"
         )
 
         assert result == 0  # Never negative

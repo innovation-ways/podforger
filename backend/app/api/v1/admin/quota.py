@@ -32,8 +32,8 @@ async def grant_manual_minutes(
     user_id: int,
     request: ManualGrantRequest,
     current_user: User = Depends(require_admin),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db),
+) -> ManualGrantResponse:
     """
     Grant manual minutes to user (admin only).
 
@@ -74,7 +74,7 @@ async def grant_manual_minutes(
         user_id=user_id,
         minutes=request.minutes,
         reason=request.reason,
-        expires_at=request.expires_at
+        expires_at=request.expires_at,
     )
 
     return ManualGrantResponse(
@@ -84,15 +84,14 @@ async def grant_manual_minutes(
         record_type="manual_grant",
         expires_at=request.expires_at,
         granted_by=current_user.email,
-        reason=request.reason
+        reason=request.reason,
     )
 
 
 @router.get("/usage/analytics", response_model=UsageAnalyticsResponse)
 async def get_usage_analytics(
-    current_user: User = Depends(require_admin),
-    db: AsyncSession = Depends(get_db)
-):
+    current_user: User = Depends(require_admin), db: AsyncSession = Depends(get_db)
+) -> UsageAnalyticsResponse:
     """
     Get usage analytics for admin dashboard.
 
@@ -123,12 +122,12 @@ async def get_usage_analytics(
             User.id.label("user_id"),
             User.email,
             func.sum(func.abs(UsageRecord.minutes)).label("total_consumed_minutes"),
-            func.count(func.distinct(UsageRecord.episode_id)).label("episodes_generated")
+            func.count(func.distinct(UsageRecord.episode_id)).label("episodes_generated"),
         )
         .join(UsageRecord, User.id == UsageRecord.user_id)
         .where(
             UsageRecord.record_type == "consumption",
-            UsageRecord.created_at >= func.date_trunc("month", func.now())
+            UsageRecord.created_at >= func.date_trunc("month", func.now()),
         )
         .group_by(User.id, User.email)
         .order_by(func.sum(func.abs(UsageRecord.minutes)).desc())
@@ -146,37 +145,35 @@ async def get_usage_analytics(
     ]
 
     # Total TTS cost estimate ($0.02/min)
-    total_minutes_stmt = (
-        select(func.sum(func.abs(UsageRecord.minutes)))
-        .where(
-            UsageRecord.record_type == "consumption",
-            UsageRecord.created_at >= func.date_trunc("month", func.now())
-        )
+    total_minutes_stmt = select(func.sum(func.abs(UsageRecord.minutes))).where(
+        UsageRecord.record_type == "consumption",
+        UsageRecord.created_at >= func.date_trunc("month", func.now()),
     )
     total_minutes_result = await db.execute(total_minutes_stmt)
     total_minutes = total_minutes_result.scalar_one_or_none() or 0
     total_tts_cost_cents = int(total_minutes * 2)  # $0.02/min = 2 cents/min
 
     # A la carte purchase count and revenue
-    alacarte_stmt = (
-        select(
-            func.count(UsageRecord.usage_record_id).label("purchase_count"),
-            func.sum(UsageRecord.minutes).label("total_minutes")
-        )
-        .where(
-            UsageRecord.record_type == "purchase",
-            UsageRecord.created_at >= func.date_trunc("month", func.now())
-        )
+    alacarte_stmt = select(
+        func.count(UsageRecord.usage_record_id).label("purchase_count"),
+        func.sum(UsageRecord.minutes).label("total_minutes"),
+    ).where(
+        UsageRecord.record_type == "purchase",
+        UsageRecord.created_at >= func.date_trunc("month", func.now()),
     )
     alacarte_result = await db.execute(alacarte_stmt)
     alacarte_row = alacarte_result.one_or_none()
-    alacarte_purchase_count = int(alacarte_row.purchase_count) if alacarte_row and alacarte_row.purchase_count else 0
-    alacarte_minutes = int(alacarte_row.total_minutes) if alacarte_row and alacarte_row.total_minutes else 0
+    alacarte_purchase_count = (
+        int(alacarte_row.purchase_count) if alacarte_row and alacarte_row.purchase_count else 0
+    )
+    alacarte_minutes = (
+        int(alacarte_row.total_minutes) if alacarte_row and alacarte_row.total_minutes else 0
+    )
     alacarte_revenue_cents = int(alacarte_minutes * 50)  # $0.50/min = 50 cents/min
 
     # Calculate quota exhaustion rate
     # Get all active users
-    total_users_stmt = select(func.count(User.id)).where(User.is_active == True)
+    total_users_stmt = select(func.count(User.id)).where(User.is_active)
     total_users_result = await db.execute(total_users_stmt)
     total_users = total_users_result.scalar_one() or 0
 
@@ -189,7 +186,7 @@ async def get_usage_analytics(
         usage_service = UsageService(db, tier_service)
 
         exhausted_users = 0
-        users_stmt = select(User.id).where(User.is_active == True)
+        users_stmt = select(User.id).where(User.is_active)
         users_result = await db.execute(users_stmt)
         all_user_ids = [row[0] for row in users_result]
 
@@ -211,5 +208,5 @@ async def get_usage_analytics(
         quota_exhaustion_rate=exhaustion_rate,
         total_tts_cost_estimate_cents=total_tts_cost_cents,
         alacarte_purchase_count=alacarte_purchase_count,
-        alacarte_revenue_cents=alacarte_revenue_cents
+        alacarte_revenue_cents=alacarte_revenue_cents,
     )

@@ -4,7 +4,6 @@ Caster Matching Service
 Personality-based role assignment for multi-speaker dynamics.
 """
 
-
 import structlog
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -70,14 +69,12 @@ class CasterMatchingService:
             CasterRole.GUEST: 1,
         }
 
-        caster_scores.sort(
-            key=lambda x: (x[1], role_priority.get(x[0].role, 0)), reverse=True
-        )
+        caster_scores.sort(key=lambda x: (x[1], role_priority.get(x[0].role, 0)), reverse=True)
 
         # Select appropriate number of casters based on segment type
         if segment_type in [SegmentType.MAIN_TRANSITION, SegmentType.QUICK_TRANSITION]:
             # Transitions: prefer host, single caster
-            for caster, score in caster_scores:
+            for caster, _score in caster_scores:
                 if caster.role == CasterRole.HOST:
                     return [caster]
             return [caster_scores[0][0]] if caster_scores else []
@@ -95,7 +92,7 @@ class CasterMatchingService:
             # Select top 2-3 with personality diversity
             selected = [caster_scores[0][0]]  # Highest score first
 
-            for caster, score in caster_scores[1:]:
+            for caster, _score in caster_scores[1:]:
                 if len(selected) >= 3:
                     break
                 # Check personality diversity
@@ -163,9 +160,7 @@ class CasterMatchingService:
 
         return min(score, 1.0)
 
-    async def _score_personality_match(
-        self, caster: Caster, required_traits: list[str]
-    ) -> float:
+    async def _score_personality_match(self, caster: Caster, required_traits: list[str]) -> float:
         """
         Score personality trait match.
 

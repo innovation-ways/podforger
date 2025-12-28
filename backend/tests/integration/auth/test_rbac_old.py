@@ -2,6 +2,7 @@
 
 TDD: Write tests FIRST - these will fail until implementation.
 """
+
 import pytest
 from app.services.rbac_service import RBACService, Role
 
@@ -34,11 +35,15 @@ class TestRBACPermissions:
 
         assert can_manage is True
 
-    async def test_cannot_manage_other_user_podcast(self, db_session, regular_user, other_user_podcast):
+    async def test_cannot_manage_other_user_podcast(
+        self, db_session, regular_user, other_user_podcast
+    ):
         """User should not be able to manage another user's podcast."""
         rbac = RBACService(db_session)
 
-        can_manage = await rbac.can_manage_podcast(regular_user.user_id, other_user_podcast.podcast_id)
+        can_manage = await rbac.can_manage_podcast(
+            regular_user.user_id, other_user_podcast.podcast_id
+        )
 
         assert can_manage is False
 
@@ -54,7 +59,9 @@ class TestRBACPermissions:
         """Should assign owner role when user creates podcast."""
         rbac = RBACService(db_session)
 
-        await rbac.assign_podcast_role(regular_user.user_id, new_podcast.podcast_id, Role.PODCAST_OWNER)
+        await rbac.assign_podcast_role(
+            regular_user.user_id, new_podcast.podcast_id, Role.PODCAST_OWNER
+        )
         can_manage = await rbac.can_manage_podcast(regular_user.user_id, new_podcast.podcast_id)
 
         assert can_manage is True
@@ -71,6 +78,8 @@ class TestRBACPermissions:
         """Podcast viewer should not have edit permissions."""
         rbac = RBACService(db_session)
 
-        can_manage = await rbac.can_manage_podcast(viewer_user.user_id, view_only_podcast.podcast_id)
+        can_manage = await rbac.can_manage_podcast(
+            viewer_user.user_id, view_only_podcast.podcast_id
+        )
 
         assert can_manage is False

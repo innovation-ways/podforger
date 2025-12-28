@@ -3,6 +3,7 @@ Unit tests for CasterRef model (DD-F004 Phase 1).
 
 Tests caster reference templates with content area filtering.
 """
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -22,7 +23,7 @@ class TestCasterRefModel:
             name="Technology",
             slug="technology",
             description="Tech news and innovations",
-            is_active=True
+            is_active=True,
         )
         db_session.add(content_area)
         await db_session.commit()
@@ -42,7 +43,7 @@ class TestCasterRefModel:
             expertise_areas=["AI", "Software Engineering", "Startups"],
             voice_filename="alex_tech_voice.wav",
             language_code="en",
-            is_active=True
+            is_active=True,
         )
         db_session.add(caster_ref)
         await db_session.commit()
@@ -68,7 +69,7 @@ class TestCasterRefModel:
             voice_filename="test.wav",
             language_code="en",
             avatar=avatar_bytes,
-            avatar_content_type="image/png"
+            avatar_content_type="image/png",
         )
         db_session.add(caster_ref)
         await db_session.commit()
@@ -93,7 +94,7 @@ class TestCasterRefModel:
             voice_filename="test.wav",
             language_code="en",
             voice_sample=voice_sample_bytes,
-            voice_sample_content_type="audio/mpeg"
+            voice_sample_content_type="audio/mpeg",
         )
         db_session.add(caster_ref)
         await db_session.commit()
@@ -114,7 +115,7 @@ class TestCasterRefModel:
             caster_name="Alex Thompson",
             caster_bio="Bio 1",
             voice_filename="voice1.wav",
-            language_code="en"
+            language_code="en",
         )
         db_session.add(caster1)
         await db_session.commit()
@@ -125,7 +126,7 @@ class TestCasterRefModel:
             caster_name="Alex Thompson",  # Same name
             caster_bio="Bio 2",
             voice_filename="voice2.wav",
-            language_code="en"
+            language_code="en",
         )
         db_session.add(caster2)
 
@@ -142,7 +143,7 @@ class TestCasterRefModel:
             caster_name="Test Caster",
             caster_bio="Bio",
             voice_filename="test.wav",
-            language_code="en"
+            language_code="en",
         )
         db_session.add(caster_ref)
 
@@ -160,7 +161,7 @@ class TestCasterRefModel:
             caster_name="Tech Caster",
             caster_bio="Bio",
             voice_filename="tech.wav",
-            language_code="en"
+            language_code="en",
         )
         db_session.add(caster1)
         await db_session.commit()
@@ -168,8 +169,7 @@ class TestCasterRefModel:
         # Query by content area
         result = await db_session.execute(
             select(CasterRef).where(
-                CasterRef.content_area_slug == "technology",
-                CasterRef.is_active == True
+                CasterRef.content_area_slug == "technology", CasterRef.is_active == True
             )
         )
         casters = result.scalars().all()
@@ -178,15 +178,13 @@ class TestCasterRefModel:
         assert all(c.content_area_slug == "technology" for c in casters)
 
     @pytest.mark.asyncio
-    async def test_default_values(
-        self, db_session: AsyncSession, test_content_area: ContentArea
-    ):
+    async def test_default_values(self, db_session: AsyncSession, test_content_area: ContentArea):
         """Should apply default values correctly"""
         caster_ref = CasterRef(
             content_area_slug="technology",
             caster_name="Test",
             caster_bio="Bio",
-            voice_filename="test.wav"
+            voice_filename="test.wav",
         )
         db_session.add(caster_ref)
         await db_session.commit()
@@ -210,7 +208,7 @@ class TestCasterRefModel:
             caster_name="Test Caster",
             caster_bio="Bio",
             voice_filename="test.wav",
-            language_code="en"
+            language_code="en",
         )
         db_session.add(caster_ref)
         await db_session.commit()
@@ -230,16 +228,14 @@ class TestCasterRefModel:
         assert deleted_caster is None
 
     @pytest.mark.asyncio
-    async def test_repr_method(
-        self, db_session: AsyncSession, test_content_area: ContentArea
-    ):
+    async def test_repr_method(self, db_session: AsyncSession, test_content_area: ContentArea):
         """Should have a readable string representation"""
         caster_ref = CasterRef(
             content_area_slug="technology",
             caster_name="Alex Thompson",
             caster_bio="Bio",
             voice_filename="alex.wav",
-            language_code="en"
+            language_code="en",
         )
 
         repr_str = repr(caster_ref)

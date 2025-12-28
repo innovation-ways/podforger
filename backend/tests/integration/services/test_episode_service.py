@@ -3,6 +3,7 @@ TDD Integration Tests for Episode Service
 
 These tests MUST fail initially - they define the expected behavior before implementation.
 """
+
 import pytest
 
 # Skip entire module - EpisodeService creates /output directory during import
@@ -16,7 +17,9 @@ from app.models import Episode, Podcast, EpisodeArticle
 from tests.utils.factories import TestDataFactory
 
 
-@pytest.mark.skip(reason="Requires /output directory - EpisodeService creates filesystem paths during init")
+@pytest.mark.skip(
+    reason="Requires /output directory - EpisodeService creates filesystem paths during init"
+)
 class TestEpisodeServiceIntegration:
     """Integration tests for episode service with state machine"""
 
@@ -34,20 +37,15 @@ class TestEpisodeServiceIntegration:
             title="Test Podcast",
             description="Test podcast for episode service tests",
             target_duration_minutes=30,
-            language_code="en"
+            language_code="en",
         )
         return podcast
 
     @pytest.mark.asyncio
-    async def test_create_episode_initial_state(
-        self,
-        episode_service,
-        podcast
-    ):
+    async def test_create_episode_initial_state(self, episode_service, podcast):
         """Test creating episode starts in pending state"""
         episode = await episode_service.create_episode(
-            podcast_id=podcast.podcast_id,
-            title="Test Episode 1"
+            podcast_id=podcast.podcast_id, title="Test Episode 1"
         )
 
         assert episode.status == "pending"
@@ -57,47 +55,28 @@ class TestEpisodeServiceIntegration:
         assert episode.podcast_id == podcast.podcast_id
 
     @pytest.mark.asyncio
-    async def test_create_multiple_episodes_increments_number(
-        self,
-        episode_service,
-        podcast
-    ):
+    async def test_create_multiple_episodes_increments_number(self, episode_service, podcast):
         """Test creating multiple episodes increments episode number"""
-        episode1 = await episode_service.create_episode(
-            podcast_id=podcast.podcast_id
-        )
-        episode2 = await episode_service.create_episode(
-            podcast_id=podcast.podcast_id
-        )
-        episode3 = await episode_service.create_episode(
-            podcast_id=podcast.podcast_id
-        )
+        episode1 = await episode_service.create_episode(podcast_id=podcast.podcast_id)
+        episode2 = await episode_service.create_episode(podcast_id=podcast.podcast_id)
+        episode3 = await episode_service.create_episode(podcast_id=podcast.podcast_id)
 
         assert episode1.episode_number == 1
         assert episode2.episode_number == 2
         assert episode3.episode_number == 3
 
     @pytest.mark.asyncio
-    async def test_transition_episode_state_valid(
-        self,
-        episode_service,
-        podcast,
-        session
-    ):
+    async def test_transition_episode_state_valid(self, episode_service, podcast, session):
         """Test valid state transition updates database and timestamp"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            session,
-            podcast=podcast,
-            episode_number=1,
-            status="pending"
+            session, podcast=podcast, episode_number=1, status="pending"
         )
 
         initial_updated_at = episode.updated_at
 
         updated = await episode_service.transition_state(
-            episode_id=episode.episode_id,
-            new_state="generating_content"
+            episode_id=episode.episode_id, new_state="generating_content"
         )
 
         assert updated.status == "generating_content"
@@ -105,24 +84,18 @@ class TestEpisodeServiceIntegration:
 
     @pytest.mark.asyncio
     async def test_transition_episode_state_invalid_raises_error(
-        self,
-        episode_service,
-        podcast,
-        session
+        self, episode_service, podcast, session
     ):
         """Test invalid state transition raises error and doesn't update database"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            session,
-            podcast=podcast,
-            episode_number=1,
-            status="pending"
+            session, podcast=podcast, episode_number=1, status="pending"
         )
 
         with pytest.raises(InvalidTransitionError):
             await episode_service.transition_state(
                 episode_id=episode.episode_id,
-                new_state="completed"  # Invalid: skips required states
+                new_state="completed",  # Invalid: skips required states
             )
 
         # Verify database wasn't updated
@@ -130,24 +103,15 @@ class TestEpisodeServiceIntegration:
         assert episode.status == "pending"
 
     @pytest.mark.asyncio
-    async def test_transition_sets_completed_date(
-        self,
-        episode_service,
-        podcast,
-        session
-    ):
+    async def test_transition_sets_completed_date(self, episode_service, podcast, session):
         """Test transitioning to completed sets completed_date"""
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            session,
-            podcast=podcast,
-            episode_number=1,
-            status="concatenating_audio"
+            session, podcast=podcast, episode_number=1, status="concatenating_audio"
         )
 
         updated = await episode_service.transition_state(
-            episode_id=episode.episode_id,
-            new_state="completed"
+            episode_id=episode.episode_id, new_state="completed"
         )
 
         assert updated.completed_date is not None
@@ -158,7 +122,7 @@ class TestEpisodeServiceIntegration:
         self,
         episode_service,
         session,
-        classified_articles  # From article selection fixture
+        classified_articles,  # From article selection fixture
     ):
         """Test article selection and association with episode"""
         # Use podcast from classified_articles fixture
@@ -167,15 +131,11 @@ class TestEpisodeServiceIntegration:
         # Create episode using TestDataFactory
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            session,
-            podcast=podcast,
-            episode_number=1,
-            status="generating_content"
+            session, podcast=podcast, episode_number=1, status="generating_content"
         )
 
         result = await episode_service.select_and_associate_articles(
-            episode_id=episode.episode_id,
-            target_count=5
+            episode_id=episode.episode_id, target_count=5
         )
 
         assert result["selected_count"] == 5
@@ -183,21 +143,15 @@ class TestEpisodeServiceIntegration:
 
         # Verify association created in database
         from sqlalchemy import select
+
         associations = await session.execute(
-            select(EpisodeArticle).where(
-                EpisodeArticle.episode_id == episode.episode_id
-            )
+            select(EpisodeArticle).where(EpisodeArticle.episode_id == episode.episode_id)
         )
         association_list = list(associations.scalars())
         assert len(association_list) == 5
 
     @pytest.mark.asyncio
-    async def test_get_episode_with_articles(
-        self,
-        episode_service,
-        session,
-        classified_articles
-    ):
+    async def test_get_episode_with_articles(self, episode_service, session, classified_articles):
         """Test retrieving episode with associated articles"""
         # Use podcast from classified_articles fixture
         podcast = classified_articles["podcast"]
@@ -205,16 +159,12 @@ class TestEpisodeServiceIntegration:
         # Create episode using TestDataFactory
         factory = TestDataFactory()
         episode = await factory.create_episode(
-            session,
-            podcast=podcast,
-            episode_number=1,
-            status="generating_content"
+            session, podcast=podcast, episode_number=1, status="generating_content"
         )
 
         # Associate articles
         await episode_service.select_and_associate_articles(
-            episode_id=episode.episode_id,
-            target_count=3
+            episode_id=episode.episode_id, target_count=3
         )
 
         # Retrieve with articles
@@ -226,10 +176,7 @@ class TestEpisodeServiceIntegration:
         assert len(result["articles"]) == 3
 
     @pytest.mark.asyncio
-    async def test_get_episode_with_articles_not_found(
-        self,
-        episode_service
-    ):
+    async def test_get_episode_with_articles_not_found(self, episode_service):
         """Test retrieving non-existent episode returns None"""
         result = await episode_service.get_episode_with_articles(99999)
         assert result is None
@@ -252,9 +199,27 @@ class TestF058EpisodeSegments:
 
         # Create segments
         segments_data = [
-            {"segment_order": 1, "segment_type": "intro", "script_text": "Intro text", "audio_file_path": "/audio/intro.mp3", "audio_duration_seconds": 30},
-            {"segment_order": 2, "segment_type": "news", "script_text": "News text", "audio_file_path": "/audio/news.mp3", "audio_duration_seconds": 60},
-            {"segment_order": 3, "segment_type": "outro", "script_text": "Outro text", "audio_file_path": "/audio/outro.mp3", "audio_duration_seconds": 20},
+            {
+                "segment_order": 1,
+                "segment_type": "intro",
+                "script_text": "Intro text",
+                "audio_file_path": "/audio/intro.mp3",
+                "audio_duration_seconds": 30,
+            },
+            {
+                "segment_order": 2,
+                "segment_type": "news",
+                "script_text": "News text",
+                "audio_file_path": "/audio/news.mp3",
+                "audio_duration_seconds": 60,
+            },
+            {
+                "segment_order": 3,
+                "segment_type": "outro",
+                "script_text": "Outro text",
+                "audio_file_path": "/audio/outro.mp3",
+                "audio_duration_seconds": 20,
+            },
         ]
 
         for seg_data in segments_data:
@@ -298,9 +263,7 @@ class TestF058EpisodeMetadata:
         service = EpisodeService(session)
 
         updated = await service.update_episode_metadata(
-            episode_id=episode.episode_id,
-            title="Updated Title",
-            description="Updated description"
+            episode_id=episode.episode_id, title="Updated Title", description="Updated description"
         )
 
         assert updated.title == "Updated Title"
@@ -319,8 +282,7 @@ class TestF058EpisodeMetadata:
 
         # Update only title
         updated = await service.update_episode_metadata(
-            episode_id=episode.episode_id,
-            title="New Title"
+            episode_id=episode.episode_id, title="New Title"
         )
 
         assert updated.title == "New Title"

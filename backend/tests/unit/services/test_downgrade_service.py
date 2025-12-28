@@ -47,7 +47,9 @@ def mock_notification_service():
     return service
 
 
-def create_mock_podcast(podcast_id: int, title: str, created_date: datetime, is_public: bool = False):
+def create_mock_podcast(
+    podcast_id: int, title: str, created_date: datetime, is_public: bool = False
+):
     """Helper to create mock podcast."""
     podcast = MagicMock(spec=Podcast)
     podcast.podcast_id = podcast_id
@@ -59,7 +61,9 @@ def create_mock_podcast(podcast_id: int, title: str, created_date: datetime, is_
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_marks_excess_readonly(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_marks_excess_readonly(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade marks oldest 2 podcasts as read-only."""
     # Arrange: 5 podcasts, Free tier limit is 3
     now = datetime.utcnow()
@@ -76,12 +80,10 @@ async def test_execute_downgrade_marks_excess_readonly(mock_db_session, mock_tie
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    result = await downgrade_service.execute_downgrade(
-        user_id=1,
-        from_tier="pro",
-        to_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    result = await downgrade_service.execute_downgrade(user_id=1, from_tier="pro", to_tier="free")
 
     # Assert
     assert result["marked_readonly"] == 2  # 5 - 3 = 2 excess
@@ -97,7 +99,9 @@ async def test_execute_downgrade_marks_excess_readonly(mock_db_session, mock_tie
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_unpublishes_public_podcasts(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_unpublishes_public_podcasts(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade unpublishes excess public podcasts."""
     # Arrange: 5 podcasts, first 2 are public
     now = datetime.utcnow()
@@ -114,12 +118,10 @@ async def test_execute_downgrade_unpublishes_public_podcasts(mock_db_session, mo
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    result = await downgrade_service.execute_downgrade(
-        user_id=1,
-        from_tier="pro",
-        to_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    result = await downgrade_service.execute_downgrade(user_id=1, from_tier="pro", to_tier="free")
 
     # Assert
     assert result["unpublished"] == 2  # Both excess podcasts were public
@@ -128,7 +130,9 @@ async def test_execute_downgrade_unpublishes_public_podcasts(mock_db_session, mo
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_no_action_within_limit(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_no_action_within_limit(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade does nothing when user has <= 3 podcasts."""
     # Arrange: 2 podcasts (within Free tier limit)
     now = datetime.utcnow()
@@ -142,12 +146,10 @@ async def test_execute_downgrade_no_action_within_limit(mock_db_session, mock_ti
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    result = await downgrade_service.execute_downgrade(
-        user_id=1,
-        from_tier="pro",
-        to_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    result = await downgrade_service.execute_downgrade(user_id=1, from_tier="pro", to_tier="free")
 
     # Assert
     assert result["marked_readonly"] == 0
@@ -159,7 +161,9 @@ async def test_execute_downgrade_no_action_within_limit(mock_db_session, mock_ti
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_unlimited_tier_no_action(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_unlimited_tier_no_action(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade to unlimited tier does nothing."""
     # Arrange: Target tier has unlimited podcasts
     unlimited_config = MagicMock(spec=TierConfiguration)
@@ -167,11 +171,11 @@ async def test_execute_downgrade_unlimited_tier_no_action(mock_db_session, mock_
     mock_tier_service.get_tier_config.return_value = unlimited_config
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
+    )
     result = await downgrade_service.execute_downgrade(
-        user_id=1,
-        from_tier="creator",
-        to_tier="pro"
+        user_id=1, from_tier="creator", to_tier="pro"
     )
 
     # Assert
@@ -181,12 +185,14 @@ async def test_execute_downgrade_unlimited_tier_no_action(mock_db_session, mock_
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_sends_notification(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_sends_notification(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade sends notification to user."""
     # Arrange: 5 podcasts
     now = datetime.utcnow()
     podcasts = [
-        create_mock_podcast(i+1, f"Podcast {i}", now - timedelta(days=5-i), is_public=(i < 2))
+        create_mock_podcast(i + 1, f"Podcast {i}", now - timedelta(days=5 - i), is_public=(i < 2))
         for i in range(5)
     ]
 
@@ -195,46 +201,42 @@ async def test_execute_downgrade_sends_notification(mock_db_session, mock_tier_s
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    await downgrade_service.execute_downgrade(
-        user_id=123,
-        from_tier="pro",
-        to_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    await downgrade_service.execute_downgrade(user_id=123, from_tier="pro", to_tier="free")
 
     # Assert: Notification was sent
     mock_notification_service.send_downgrade_notification.assert_called_once_with(
-        user_id=123,
-        from_tier="pro",
-        to_tier="free",
-        affected_podcast_count=2,
-        unpublished_count=2
+        user_id=123, from_tier="pro", to_tier="free", affected_podcast_count=2, unpublished_count=2
     )
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_tier_config_not_found(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_execute_downgrade_tier_config_not_found(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade raises error if tier config not found."""
     # Arrange: Tier config not found
     mock_tier_service.get_tier_config.return_value = None
 
     # Act & Assert
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
+    )
     with pytest.raises(ValueError, match="Tier configuration not found"):
-        await downgrade_service.execute_downgrade(
-            user_id=1,
-            from_tier="pro",
-            to_tier="invalid"
-        )
+        await downgrade_service.execute_downgrade(user_id=1, from_tier="pro", to_tier="invalid")
 
 
 @pytest.mark.asyncio
-async def test_get_affected_podcasts_preview(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_get_affected_podcasts_preview(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test downgrade preview shows which podcasts will be affected."""
     # Arrange: 5 podcasts, first 2 are public
     now = datetime.utcnow()
     podcasts = [
-        create_mock_podcast(i+1, f"Podcast {i}", now - timedelta(days=5-i), is_public=(i < 2))
+        create_mock_podcast(i + 1, f"Podcast {i}", now - timedelta(days=5 - i), is_public=(i < 2))
         for i in range(5)
     ]
 
@@ -243,11 +245,10 @@ async def test_get_affected_podcasts_preview(mock_db_session, mock_tier_service,
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    preview = await downgrade_service.get_affected_podcasts_preview(
-        user_id=1,
-        target_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    preview = await downgrade_service.get_affected_podcasts_preview(user_id=1, target_tier="free")
 
     # Assert
     assert len(preview) == 2  # 2 oldest will be affected
@@ -260,7 +261,9 @@ async def test_get_affected_podcasts_preview(mock_db_session, mock_tier_service,
 
 
 @pytest.mark.asyncio
-async def test_get_affected_podcasts_preview_within_limit(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_get_affected_podcasts_preview_within_limit(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test preview shows empty list when within limit."""
     # Arrange: 2 podcasts (within limit)
     now = datetime.utcnow()
@@ -274,18 +277,19 @@ async def test_get_affected_podcasts_preview_within_limit(mock_db_session, mock_
     mock_db_session.execute.return_value = mock_result
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    preview = await downgrade_service.get_affected_podcasts_preview(
-        user_id=1,
-        target_tier="free"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    preview = await downgrade_service.get_affected_podcasts_preview(user_id=1, target_tier="free")
 
     # Assert
     assert len(preview) == 0
 
 
 @pytest.mark.asyncio
-async def test_get_affected_podcasts_preview_unlimited_tier(mock_db_session, mock_tier_service, mock_notification_service):
+async def test_get_affected_podcasts_preview_unlimited_tier(
+    mock_db_session, mock_tier_service, mock_notification_service
+):
     """Test preview shows empty list for unlimited tier."""
     # Arrange: Target tier has unlimited podcasts
     unlimited_config = MagicMock(spec=TierConfiguration)
@@ -293,11 +297,10 @@ async def test_get_affected_podcasts_preview_unlimited_tier(mock_db_session, moc
     mock_tier_service.get_tier_config.return_value = unlimited_config
 
     # Act
-    downgrade_service = DowngradeService(mock_db_session, mock_tier_service, mock_notification_service)
-    preview = await downgrade_service.get_affected_podcasts_preview(
-        user_id=1,
-        target_tier="pro"
+    downgrade_service = DowngradeService(
+        mock_db_session, mock_tier_service, mock_notification_service
     )
+    preview = await downgrade_service.get_affected_podcasts_preview(user_id=1, target_tier="pro")
 
     # Assert
     assert len(preview) == 0

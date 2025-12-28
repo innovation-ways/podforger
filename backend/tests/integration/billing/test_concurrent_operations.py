@@ -225,6 +225,7 @@ class TestStripeServiceMocking:
 
         # Verify the method exists and has correct signature
         import inspect
+
         sig = inspect.signature(service.create_checkout_session)
         params = list(sig.parameters.keys())
         assert "customer_id" in params
@@ -249,7 +250,7 @@ class TestIdempotencyKeyManagement:
         assert service is not None
 
         # Verify customer methods exist
-        assert hasattr(service, 'get_or_create_customer')
+        assert hasattr(service, "get_or_create_customer")
         assert callable(service.get_or_create_customer)
 
     async def test_webhook_event_deduplication(

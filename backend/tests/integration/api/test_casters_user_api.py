@@ -47,7 +47,7 @@ class TestCastersAPI:
             name="Technology",
             slug="technology",
             description="Tech news and innovations",
-            is_active=True
+            is_active=True,
         )
         session.add(content_area)
         await session.commit()
@@ -115,9 +115,7 @@ class TestCastersAPI:
         return caster_ref
 
     @pytest.fixture
-    async def caster_with_ref(
-        self, session, caster_ref_with_avatar: CasterRef
-    ) -> Caster:
+    async def caster_with_ref(self, session, caster_ref_with_avatar: CasterRef) -> Caster:
         """Create a caster linked to a caster reference."""
         caster = Caster(
             caster_name="Linked Caster",
@@ -178,7 +176,7 @@ class TestCastersAPI:
                         personality_traits=None,
                         expertise_areas=["tech"],
                         is_active=True,
-                        created_date=datetime(2025, 1, 1)
+                        created_date=datetime(2025, 1, 1),
                     )
 
                     mock_service_instance = MagicMock()
@@ -186,8 +184,7 @@ class TestCastersAPI:
                     mock_caster_service.return_value = mock_service_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.post(
                             "/api/v1/casters/",
@@ -225,8 +222,7 @@ class TestCastersAPI:
 
         try:
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.post(
                     "/api/v1/casters/",
@@ -246,16 +242,11 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_create_caster_unauthorized(
-        self, session, voice_file_data: tuple
-    ):
+    async def test_create_caster_unauthorized(self, session, voice_file_data: tuple):
         """Test caster creation requires authentication."""
         wav_data, filename = voice_file_data
 
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.post(
                 "/api/v1/casters/",
                 data={
@@ -272,9 +263,7 @@ class TestCastersAPI:
     # GET /api/v1/casters/{caster_id} Tests
     # =========================================================================
 
-    async def test_get_caster_success(
-        self, session, sample_caster: Caster, auth_headers: dict
-    ):
+    async def test_get_caster_success(self, session, sample_caster: Caster, auth_headers: dict):
         """Test successful caster retrieval."""
         from app.core.database import get_db
 
@@ -292,8 +281,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             f"/api/v1/casters/{sample_caster.caster_id}",
@@ -308,9 +296,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_get_caster_not_found(
-        self, session, auth_headers: dict
-    ):
+    async def test_get_caster_not_found(self, session, auth_headers: dict):
         """Test getting non-existent caster returns 404."""
         from app.core.database import get_db
 
@@ -328,8 +314,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             "/api/v1/casters/999999",
@@ -344,10 +329,7 @@ class TestCastersAPI:
 
     async def test_get_caster_unauthorized(self, session, sample_caster: Caster):
         """Test getting caster requires authentication."""
-        async with AsyncClient(
-            transport=ASGITransport(app=app),
-            base_url="http://test"
-        ) as client:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             response = await client.get(f"/api/v1/casters/{sample_caster.caster_id}")
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
@@ -370,8 +352,7 @@ class TestCastersAPI:
 
         try:
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.get(
                     f"/api/v1/casters/{caster_with_avatar.caster_id}/avatar",
@@ -399,8 +380,7 @@ class TestCastersAPI:
 
         try:
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.get(
                     f"/api/v1/casters/{caster_with_ref.caster_id}/avatar",
@@ -429,8 +409,7 @@ class TestCastersAPI:
         try:
             # sample_caster has no avatar, so should redirect
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.get(
                     f"/api/v1/casters/{sample_caster.caster_id}/avatar",
@@ -444,9 +423,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_get_caster_avatar_not_found(
-        self, session, auth_headers: dict
-    ):
+    async def test_get_caster_avatar_not_found(self, session, auth_headers: dict):
         """Test avatar for non-existent caster returns 404."""
         from app.core.database import get_db
 
@@ -458,8 +435,7 @@ class TestCastersAPI:
 
         try:
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.get(
                     "/api/v1/casters/999999/avatar",
@@ -475,9 +451,7 @@ class TestCastersAPI:
     # PUT /api/v1/casters/{caster_id} Tests
     # =========================================================================
 
-    async def test_update_caster_success(
-        self, session, sample_caster: Caster, admin_headers: dict
-    ):
+    async def test_update_caster_success(self, session, sample_caster: Caster, admin_headers: dict):
         """Test successful caster update."""
         from app.core.database import get_db
         from datetime import datetime
@@ -505,7 +479,7 @@ class TestCastersAPI:
                         personality_traits=None,
                         expertise_areas=[],
                         is_active=True,
-                        created_date=datetime(2025, 1, 1)
+                        created_date=datetime(2025, 1, 1),
                     )
 
                     mock_instance = MagicMock()
@@ -513,8 +487,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.put(
                             f"/api/v1/casters/{sample_caster.caster_id}",
@@ -533,9 +506,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_update_caster_not_found(
-        self, session, admin_headers: dict
-    ):
+    async def test_update_caster_not_found(self, session, admin_headers: dict):
         """Test updating non-existent caster returns 404."""
         from app.core.database import get_db
 
@@ -555,8 +526,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.put(
                             "/api/v1/casters/999999",
@@ -601,7 +571,7 @@ class TestCastersAPI:
                         personality_traits=None,
                         expertise_areas=[],
                         is_active=True,
-                        created_date=datetime(2025, 1, 1)
+                        created_date=datetime(2025, 1, 1),
                     )
 
                     mock_instance = MagicMock()
@@ -609,8 +579,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.put(
                             f"/api/v1/casters/{sample_caster.caster_id}",
@@ -627,9 +596,7 @@ class TestCastersAPI:
     # DELETE /api/v1/casters/{caster_id} Tests
     # =========================================================================
 
-    async def test_delete_caster_success(
-        self, session, sample_caster: Caster, admin_headers: dict
-    ):
+    async def test_delete_caster_success(self, session, sample_caster: Caster, admin_headers: dict):
         """Test successful caster soft deletion."""
         from app.core.database import get_db
 
@@ -647,8 +614,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.delete(
                             f"/api/v1/casters/{sample_caster.caster_id}",
@@ -660,9 +626,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_delete_caster_not_found(
-        self, session, admin_headers: dict
-    ):
+    async def test_delete_caster_not_found(self, session, admin_headers: dict):
         """Test deleting non-existent caster returns 404."""
         from app.core.database import get_db
 
@@ -682,8 +646,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.delete(
                             "/api/v1/casters/999999",
@@ -710,8 +673,7 @@ class TestCastersAPI:
         try:
             # Regular user (not admin) should be denied
             async with AsyncClient(
-                transport=ASGITransport(app=app),
-                base_url="http://test"
+                transport=ASGITransport(app=app), base_url="http://test"
             ) as client:
                 response = await client.delete(
                     f"/api/v1/casters/{sample_caster.caster_id}",
@@ -728,9 +690,7 @@ class TestCastersAPI:
     # GET /api/v1/casters Tests
     # =========================================================================
 
-    async def test_list_casters_success(
-        self, session, sample_caster: Caster, auth_headers: dict
-    ):
+    async def test_list_casters_success(self, session, sample_caster: Caster, auth_headers: dict):
         """Test listing casters with pagination."""
         from app.core.database import get_db
 
@@ -744,17 +704,18 @@ class TestCastersAPI:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
                     mock_instance = MagicMock()
-                    mock_instance.list_casters = AsyncMock(return_value={
-                        "items": [sample_caster],
-                        "total_count": 1,
-                        "page": 1,
-                        "page_size": 20,
-                    })
+                    mock_instance.list_casters = AsyncMock(
+                        return_value={
+                            "items": [sample_caster],
+                            "total_count": 1,
+                            "page": 1,
+                            "page_size": 20,
+                        }
+                    )
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             "/api/v1/casters/",
@@ -771,9 +732,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_list_casters_with_filters(
-        self, session, auth_headers: dict
-    ):
+    async def test_list_casters_with_filters(self, session, auth_headers: dict):
         """Test listing casters with filters."""
         from app.core.database import get_db
 
@@ -787,17 +746,18 @@ class TestCastersAPI:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
                     mock_instance = MagicMock()
-                    mock_instance.list_casters = AsyncMock(return_value={
-                        "items": [],
-                        "total_count": 0,
-                        "page": 1,
-                        "page_size": 10,
-                    })
+                    mock_instance.list_casters = AsyncMock(
+                        return_value={
+                            "items": [],
+                            "total_count": 0,
+                            "page": 1,
+                            "page_size": 10,
+                        }
+                    )
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             "/api/v1/casters/",
@@ -818,9 +778,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_list_casters_pagination(
-        self, session, auth_headers: dict
-    ):
+    async def test_list_casters_pagination(self, session, auth_headers: dict):
         """Test listing casters with custom pagination."""
         from app.core.database import get_db
 
@@ -834,17 +792,18 @@ class TestCastersAPI:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
                     mock_instance = MagicMock()
-                    mock_instance.list_casters = AsyncMock(return_value={
-                        "items": [],
-                        "total_count": 100,
-                        "page": 2,
-                        "page_size": 5,
-                    })
+                    mock_instance.list_casters = AsyncMock(
+                        return_value={
+                            "items": [],
+                            "total_count": 100,
+                            "page": 2,
+                            "page_size": 5,
+                        }
+                    )
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             "/api/v1/casters/",
@@ -899,7 +858,7 @@ class TestCastersAPI:
                         personality_traits=traits,
                         expertise_areas=[],
                         is_active=True,
-                        created_date=datetime(2025, 1, 1)
+                        created_date=datetime(2025, 1, 1),
                     )
 
                     mock_instance = MagicMock()
@@ -907,8 +866,7 @@ class TestCastersAPI:
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.post(
                             "/api/v1/casters/",
@@ -927,9 +885,7 @@ class TestCastersAPI:
             # Clean up dependency override
             app.dependency_overrides.clear()
 
-    async def test_list_casters_empty(
-        self, session, auth_headers: dict
-    ):
+    async def test_list_casters_empty(self, session, auth_headers: dict):
         """Test listing casters when none exist."""
         from app.core.database import get_db
 
@@ -943,17 +899,18 @@ class TestCastersAPI:
             with patch("app.api.v1.casters.VoiceFileService"):
                 with patch("app.api.v1.casters.CasterService") as mock_service:
                     mock_instance = MagicMock()
-                    mock_instance.list_casters = AsyncMock(return_value={
-                        "items": [],
-                        "total_count": 0,
-                        "page": 1,
-                        "page_size": 20,
-                    })
+                    mock_instance.list_casters = AsyncMock(
+                        return_value={
+                            "items": [],
+                            "total_count": 0,
+                            "page": 1,
+                            "page_size": 20,
+                        }
+                    )
                     mock_service.return_value = mock_instance
 
                     async with AsyncClient(
-                        transport=ASGITransport(app=app),
-                        base_url="http://test"
+                        transport=ASGITransport(app=app), base_url="http://test"
                     ) as client:
                         response = await client.get(
                             "/api/v1/casters/",
@@ -967,4 +924,3 @@ class TestCastersAPI:
         finally:
             # Clean up dependency override
             app.dependency_overrides.clear()
-

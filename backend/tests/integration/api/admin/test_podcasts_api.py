@@ -28,10 +28,7 @@ async def test_content_area(session: AsyncSession):
     # Note: ContentArea has no factory method yet, so using direct creation
     # TODO: Add create_content_area() to TestDataFactory if needed frequently
     content_area = ContentArea(
-        name="Technology",
-        slug="technology",
-        description="Tech news and updates",
-        is_active=True
+        name="Technology", slug="technology", description="Tech news and updates", is_active=True
     )
     session.add(content_area)
     await session.commit()
@@ -152,7 +149,9 @@ async def test_get_podcast_not_found(client_admin: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_create_podcast_success(client_admin: AsyncClient, regular_user: User, test_content_area: ContentArea):
+async def test_create_podcast_success(
+    client_admin: AsyncClient, regular_user: User, test_content_area: ContentArea
+):
     """Test creating podcast."""
     podcast_data = {
         "title": "New Podcast",
@@ -191,7 +190,9 @@ async def test_update_podcast_success(client_admin: AsyncClient, test_podcasts: 
         "description": "Updated description",
     }
 
-    response = await client_admin.put(f"/api/v1/admin/podcasts/{podcast.podcast_id}", json=update_data)
+    response = await client_admin.put(
+        f"/api/v1/admin/podcasts/{podcast.podcast_id}", json=update_data
+    )
     assert response.status_code == 200
 
 
@@ -208,7 +209,9 @@ async def test_update_podcast_not_found(client_admin: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_delete_podcast_archives(client_admin: AsyncClient, session: AsyncSession, regular_user: User):
+async def test_delete_podcast_archives(
+    client_admin: AsyncClient, session: AsyncSession, regular_user: User
+):
     """Test deleting podcast archives it (soft delete)."""
     factory = TestDataFactory()
     podcast = await factory.create_podcast(
@@ -279,8 +282,8 @@ async def test_bulk_update_podcasts(client_admin: AsyncClient, test_podcasts: li
         "/api/v1/admin/podcasts/bulk",
         json={
             "ids": podcast_ids,
-            "status": "archived"  # Use example value from schema
-        }
+            "status": "archived",  # Use example value from schema
+        },
     )
     assert response.status_code == 200
 

@@ -36,7 +36,9 @@ class TestEpisodeStageTracking:
 
         output = stream.getvalue()
         assert "stage_started" in output
-        assert '"stage_name":"fetch_articles"' in output or '"stage_name": "fetch_articles"' in output
+        assert (
+            '"stage_name":"fetch_articles"' in output or '"stage_name": "fetch_articles"' in output
+        )
         assert "stage_completed" in output
 
     async def test_track_stage_binds_stage_name_to_context(self):

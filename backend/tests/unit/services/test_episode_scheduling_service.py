@@ -23,9 +23,7 @@ class TestEpisodeSchedulingServiceInit:
         """Test service initialization creates TaskScheduler."""
         mock_session = AsyncMock()
 
-        with patch(
-            "app.services.episode_scheduling_service.TaskScheduler"
-        ) as MockScheduler:
+        with patch("app.services.episode_scheduling_service.TaskScheduler") as MockScheduler:
             service = EpisodeSchedulingService(mock_session)
 
             assert service.db == mock_session
@@ -188,9 +186,7 @@ class TestCreateEpisodeSchedules:
             new_callable=AsyncMock,
             return_value=1.0,
         ):
-            service.task_scheduler.create_scheduled_task = AsyncMock(
-                side_effect=[10, 11, 12]
-            )
+            service.task_scheduler.create_scheduled_task = AsyncMock(side_effect=[10, 11, 12])
 
             result = await service.create_episode_schedules(
                 podcast_id=123,
@@ -396,11 +392,14 @@ class TestUpdateEpisodeSchedules:
     @pytest.mark.asyncio
     async def test_update_deletes_old_and_creates_new(self, service, mock_session):
         """Test update deletes old schedules and creates new ones."""
-        with patch.object(
-            service, "delete_episode_schedules", new_callable=AsyncMock, return_value=1
-        ) as mock_delete, patch.object(
-            service, "create_episode_schedules", new_callable=AsyncMock, return_value=[200]
-        ) as mock_create:
+        with (
+            patch.object(
+                service, "delete_episode_schedules", new_callable=AsyncMock, return_value=1
+            ) as mock_delete,
+            patch.object(
+                service, "create_episode_schedules", new_callable=AsyncMock, return_value=[200]
+            ) as mock_create,
+        ):
             result = await service.update_episode_schedules(
                 podcast_id=123,
                 episode_frequency="daily",
@@ -523,9 +522,7 @@ class TestPauseEpisodeSchedules:
         mock_task.pause.assert_called_once_with(ScheduledTask.PAUSE_QUOTA)
 
     @pytest.mark.asyncio
-    async def test_pause_schedules_returns_zero_when_none_active(
-        self, service, mock_session
-    ):
+    async def test_pause_schedules_returns_zero_when_none_active(self, service, mock_session):
         """Test pause returns 0 when no active schedules."""
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []
@@ -570,9 +567,7 @@ class TestResumeEpisodeSchedules:
         mock_session.commit.assert_called_once()
 
     @pytest.mark.asyncio
-    async def test_resume_schedules_returns_zero_when_none_paused(
-        self, service, mock_session
-    ):
+    async def test_resume_schedules_returns_zero_when_none_paused(self, service, mock_session):
         """Test resume returns 0 when no paused schedules."""
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = []

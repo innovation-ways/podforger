@@ -111,9 +111,7 @@ class TestHandleEvent:
         """Test routing invoice.payment_failed event."""
         event = self._create_mock_event("invoice.payment_failed")
 
-        with patch.object(
-            service, "handle_payment_failed", new_callable=AsyncMock
-        ) as mock_handler:
+        with patch.object(service, "handle_payment_failed", new_callable=AsyncMock) as mock_handler:
             await service.handle_event(mock_db, event)
 
             mock_handler.assert_called_once_with(mock_db, event)
@@ -123,9 +121,7 @@ class TestHandleEvent:
         """Test routing customer.subscription.trial_will_end event."""
         event = self._create_mock_event("customer.subscription.trial_will_end")
 
-        with patch.object(
-            service, "handle_trial_ending", new_callable=AsyncMock
-        ) as mock_handler:
+        with patch.object(service, "handle_trial_ending", new_callable=AsyncMock) as mock_handler:
             await service.handle_event(mock_db, event)
 
             mock_handler.assert_called_once_with(mock_db, event)
@@ -214,9 +210,7 @@ class TestHandleSubscriptionCreated:
         event = MagicMock()
         event.data.object = mock_stripe_sub
 
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_subscription_created(mock_db, event)
 
@@ -282,9 +276,7 @@ class TestHandleSubscriptionUpdated:
         event = MagicMock()
         event.data.object = mock_stripe_sub
 
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_subscription_updated(mock_db, event)
 
@@ -349,9 +341,7 @@ class TestHandleSubscriptionDeleted:
         event = MagicMock()
         event.data.object = mock_stripe_sub
 
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_subscription_deleted(mock_db, event)
 
@@ -444,13 +434,9 @@ class TestHandlePaymentSucceeded:
         event.data.object = mock_invoice
 
         service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
         # Also mock customer ID lookup to return None
-        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(return_value=None)
 
         await service.handle_payment_succeeded(mock_db, event)
 
@@ -483,9 +469,7 @@ class TestHandlePaymentSucceeded:
         service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
 
         # subscription_by_stripe_id should return None (since subscription ID is missing)
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
 
         # Customer ID lookup should succeed
         existing_sub = MagicMock()
@@ -523,12 +507,8 @@ class TestHandlePaymentSucceeded:
         event.data.object = mock_invoice
 
         service.billing_service.get_invoice_by_stripe_id = AsyncMock(return_value=None)
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
-        service.subscription_service.get_subscription_by_customer_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
+        service.subscription_service.get_subscription_by_customer_id = AsyncMock(return_value=None)
 
         await service.handle_payment_succeeded(mock_db, event)
 
@@ -572,9 +552,7 @@ class TestHandlePaymentSucceeded:
 
                 # Verify quota was granted
                 mock_usage_instance.grant_monthly_quota.assert_called_once_with(
-                    user_id=42,
-                    tier_name="pro",
-                    description="Pro tier monthly quota grant"
+                    user_id=42, tier_name="pro", description="Pro tier monthly quota grant"
                 )
 
     @pytest.mark.asyncio
@@ -614,9 +592,7 @@ class TestHandlePaymentSucceeded:
 
                 # Verify quota was granted with creator tier
                 mock_usage_instance.grant_monthly_quota.assert_called_once_with(
-                    user_id=99,
-                    tier_name="creator",
-                    description="Creator tier monthly quota grant"
+                    user_id=99, tier_name="creator", description="Creator tier monthly quota grant"
                 )
 
     @pytest.mark.asyncio
@@ -678,9 +654,7 @@ class TestHandlePaymentSucceeded:
         existing_sub.user_id = 42
         existing_sub.subscription_id = 1
         existing_sub.tier = "pro"
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
         service.subscription_service.get_subscription_by_customer_id = AsyncMock(
             return_value=existing_sub
         )
@@ -738,9 +712,7 @@ class TestHandlePaymentSucceeded:
             with patch("app.services.usage_service.UsageService") as MockUsage:
                 mock_usage_instance = AsyncMock()
                 # Make quota grant fail
-                mock_usage_instance.grant_monthly_quota.side_effect = Exception(
-                    "Database error"
-                )
+                mock_usage_instance.grant_monthly_quota.side_effect = Exception("Database error")
                 MockUsage.return_value = mock_usage_instance
 
                 # Should NOT raise exception
@@ -851,9 +823,7 @@ class TestHandleTrialEnding:
         event = MagicMock()
         event.data.object = mock_stripe_sub
 
-        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.subscription_service.get_subscription_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_trial_ending(mock_db, event)
 
@@ -885,16 +855,12 @@ class TestHandlePaymentMethodAttached:
         mock_pm.id = "pm_123"
         mock_pm.customer = "cus_123"
         mock_pm.type = "card"
-        mock_pm.card = MagicMock(
-            brand="visa", last4="4242", exp_month=12, exp_year=2025
-        )
+        mock_pm.card = MagicMock(brand="visa", last4="4242", exp_month=12, exp_year=2025)
 
         event = MagicMock()
         event.data.object = mock_pm
 
-        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(return_value=None)
 
         # Mock finding subscription by customer
         mock_sub = MagicMock()
@@ -936,9 +902,7 @@ class TestHandlePaymentMethodAttached:
         event = MagicMock()
         event.data.object = mock_pm
 
-        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_payment_method_attached(mock_db, event)
 
@@ -993,9 +957,7 @@ class TestHandlePaymentMethodDetached:
         event = MagicMock()
         event.data.object = mock_pm
 
-        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(
-            return_value=None
-        )
+        service.billing_service.get_payment_method_by_stripe_id = AsyncMock(return_value=None)
 
         await service.handle_payment_method_detached(mock_db, event)
 
@@ -1247,7 +1209,10 @@ class TestHandleSubscriptionCheckout:
         service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
         service.subscription_service.create_subscription = AsyncMock()
 
-        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub,
+        ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
@@ -1283,7 +1248,10 @@ class TestHandleSubscriptionCheckout:
         existing_sub.tier = "free"
         service.subscription_service.get_user_subscription = AsyncMock(return_value=existing_sub)
 
-        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub,
+        ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
@@ -1335,7 +1303,7 @@ class TestHandleSubscriptionCheckout:
 
         with patch(
             "app.services.webhook_service.stripe.Subscription.retrieve",
-            side_effect=stripe.error.StripeError("Stripe API error")
+            side_effect=stripe.error.StripeError("Stripe API error"),
         ):
             # Should not raise, should log error and return early
             await service._handle_subscription_checkout(mock_db, session)
@@ -1361,7 +1329,10 @@ class TestHandleSubscriptionCheckout:
         service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
         service.subscription_service.create_subscription = AsyncMock()
 
-        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub,
+        ):
             with patch("app.services.tier_service.TierService") as MockTier:
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
@@ -1374,7 +1345,7 @@ class TestHandleSubscriptionCheckout:
                     mock_usage.grant_monthly_quota.assert_called_once_with(
                         user_id=42,
                         tier_name="pro",
-                        description="Pro tier initial quota grant (checkout)"
+                        description="Pro tier initial quota grant (checkout)",
                     )
 
     @pytest.mark.asyncio
@@ -1417,7 +1388,10 @@ class TestHandleSubscriptionCheckout:
         service.subscription_service.get_user_subscription = AsyncMock(return_value=None)
         service.subscription_service.create_subscription = AsyncMock()
 
-        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub,
+        ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
@@ -1448,7 +1422,10 @@ class TestHandleSubscriptionCheckout:
         service.subscription_service.get_plan_by_id = AsyncMock(return_value=None)
         service.subscription_service.get_plan_by_stripe_price_id = AsyncMock(return_value=None)
 
-        with patch("app.services.webhook_service.stripe.Subscription.retrieve", return_value=mock_stripe_sub):
+        with patch(
+            "app.services.webhook_service.stripe.Subscription.retrieve",
+            return_value=mock_stripe_sub,
+        ):
             await service._handle_subscription_checkout(mock_db, session)
 
         service.subscription_service.create_subscription.assert_not_called()

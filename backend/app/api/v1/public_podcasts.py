@@ -6,7 +6,7 @@ Provides REST API for publicly accessible podcast browsing and search.
 - Episode endpoints: AUTHENTICATION REQUIRED - for logged-in users only
 """
 
-from typing import Literal, Optional
+from typing import Literal
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -59,16 +59,26 @@ router = APIRouter(prefix="/api/v1/podcasts/public", tags=["public"])
     response_description="Paginated list of public podcasts",
 )
 async def list_public_podcasts(
-    search: str | None = Query(None, max_length=200, description="Search term for title/description"),
-    language: str | None = Query(None, pattern="^[a-z]{2}$", description="ISO 639-1 language code filter"),
+    search: str | None = Query(
+        None, max_length=200, description="Search term for title/description"
+    ),
+    language: str | None = Query(
+        None, pattern="^[a-z]{2}$", description="ISO 639-1 language code filter"
+    ),
     topic: str | None = Query(None, max_length=100, description="Topic keyword filter"),
-    order_by: Literal["created_at", "title", "episode_count"] = Query("created_at", description="Sort field: created_at, title, episode_count"),
-    order_direction: Literal["asc", "desc"] = Query("desc", description="Sort direction: asc or desc"),
+    order_by: Literal["created_at", "title", "episode_count"] = Query(
+        "created_at", description="Sort field: created_at, title, episode_count"
+    ),
+    order_direction: Literal["asc", "desc"] = Query(
+        "desc", description="Sort direction: asc or desc"
+    ),
     limit: int = Query(20, ge=1, le=100, description="Page size (1-100)"),
     offset: int = Query(0, ge=0, description="Pagination offset"),
-    exclude_own: bool = Query(True, alias="excludeOwn", description="Exclude user's own podcasts when authenticated"),
+    exclude_own: bool = Query(
+        True, alias="excludeOwn", description="Exclude user's own podcasts when authenticated"
+    ),
     session: AsyncSession = Depends(get_db),
-    current_user: Optional[User] = Depends(get_optional_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
 ) -> PublicPodcastListResponse:
     """List public podcasts with search and filtering."""
     # Determine if we should exclude the user's own podcasts
@@ -119,7 +129,7 @@ async def list_public_podcasts(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public podcasts",
-        )
+        ) from e
 
 
 # =============================================================================
@@ -181,7 +191,7 @@ async def get_landing_page_podcasts(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve landing page podcasts",
-        )
+        ) from e
 
 
 @router.get(
@@ -237,7 +247,7 @@ async def get_public_podcast(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public podcast",
-        )
+        ) from e
 
 
 # =============================================================================
@@ -324,7 +334,7 @@ async def list_public_podcast_episodes(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public podcast episodes",
-        )
+        ) from e
 
 
 @router.get(
@@ -408,4 +418,4 @@ async def get_public_episode_detail(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to retrieve public episode details",
-        )
+        ) from e

@@ -42,9 +42,7 @@ async def pricing_plans(db_session):
 
     # Clean up any existing test plans first
     test_plan_names = ["free", "pro_monthly", "pro_annual"]
-    delete_stmt = delete(SubscriptionPlan).where(
-        SubscriptionPlan.name.in_(test_plan_names)
-    )
+    delete_stmt = delete(SubscriptionPlan).where(SubscriptionPlan.name.in_(test_plan_names))
     await db_session.execute(delete_stmt)
     await db_session.commit()
 
@@ -150,9 +148,7 @@ class TestPricingServiceCalculations:
         expected = 2999 / 300
         assert abs(ppm - expected) < 0.01
 
-    async def test_calculate_price_per_minute_free_tier(
-        self, db_session, pricing_plans
-    ):
+    async def test_calculate_price_per_minute_free_tier(self, db_session, pricing_plans):
         """Test price per minute for free tier is 0."""
         service = PricingService()
 

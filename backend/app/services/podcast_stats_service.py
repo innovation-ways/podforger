@@ -5,8 +5,8 @@ Handles podcast statistics retrieval for owners including
 subscriber counts, play counts, and growth metrics.
 """
 
-from datetime import datetime, timedelta, timezone
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import and_, func, select
@@ -26,9 +26,7 @@ class PodcastStatsService:
         """Initialize the service with a database session."""
         self.db = db
 
-    async def get_podcast_stats(
-        self, podcast_id: int, user_id: int
-    ) -> dict[str, Any]:
+    async def get_podcast_stats(self, podcast_id: int, user_id: int) -> dict[str, Any]:
         """
         Get statistics for a podcast.
 
@@ -58,7 +56,7 @@ class PodcastStatsService:
                 and_(
                     Episode.podcast_id == podcast_id,
                     Episode.status == "completed",
-                    Episode.is_active == True,
+                    Episode.is_active,
                 )
             )
         )
@@ -66,9 +64,7 @@ class PodcastStatsService:
         episode_count = episode_count_result.scalar_one()
 
         # Calculate average plays per episode
-        average_plays = (
-            podcast.total_play_count / episode_count if episode_count > 0 else 0.0
-        )
+        average_plays = podcast.total_play_count / episode_count if episode_count > 0 else 0.0
 
         return {
             "podcast_id": podcast_id,
@@ -99,9 +95,9 @@ class PodcastStatsService:
             .where(
                 and_(
                     Podcast.user_id == user_id,
-                    Podcast.is_public == True,
-                    Podcast.is_active == True,
-                    Podcast.status != 'deleted',
+                    Podcast.is_public,
+                    Podcast.is_active,
+                    Podcast.status != "deleted",
                 )
             )
             .order_by(Podcast.subscriber_count.desc())
@@ -122,21 +118,23 @@ class PodcastStatsService:
                     and_(
                         Episode.podcast_id == podcast.podcast_id,
                         Episode.status == "completed",
-                        Episode.is_active == True,
-                        Episode.is_public == True,
+                        Episode.is_active,
+                        Episode.is_public,
                     )
                 )
             )
             episode_count_result = await self.db.execute(episode_count_query)
             episode_count = episode_count_result.scalar_one()
 
-            items.append({
-                "podcast_id": podcast.podcast_id,
-                "title": podcast.title,
-                "subscriber_count": podcast.subscriber_count,
-                "total_play_count": podcast.total_play_count,
-                "episode_count": episode_count,
-            })
+            items.append(
+                {
+                    "podcast_id": podcast.podcast_id,
+                    "title": podcast.title,
+                    "subscriber_count": podcast.subscriber_count,
+                    "total_play_count": podcast.total_play_count,
+                    "episode_count": episode_count,
+                }
+            )
 
             total_subscribers += podcast.subscriber_count
             total_plays += podcast.total_play_count
@@ -147,9 +145,7 @@ class PodcastStatsService:
             "total_plays": total_plays,
         }
 
-    async def get_episode_stats(
-        self, podcast_id: int, user_id: int
-    ) -> dict[str, Any]:
+    async def get_episode_stats(self, podcast_id: int, user_id: int) -> dict[str, Any]:
         """
         Get play statistics for all episodes in a podcast.
 
@@ -175,7 +171,7 @@ class PodcastStatsService:
                 and_(
                     Episode.podcast_id == podcast_id,
                     Episode.status == "completed",
-                    Episode.is_active == True,
+                    Episode.is_active,
                 )
             )
             .order_by(Episode.episode_number.desc())
@@ -185,14 +181,16 @@ class PodcastStatsService:
 
         episode_stats = []
         for episode in episodes:
-            episode_stats.append({
-                "episode_id": episode.episode_id,
-                "episode_number": episode.episode_number,
-                "title": episode.title,
-                "play_count": episode.play_count,
-                "published_at": episode.published_at,
-                "audio_duration_seconds": episode.audio_duration_seconds,
-            })
+            episode_stats.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "episode_number": episode.episode_number,
+                    "title": episode.title,
+                    "play_count": episode.play_count,
+                    "published_at": episode.published_at,
+                    "audio_duration_seconds": episode.audio_duration_seconds,
+                }
+            )
 
         return {
             "podcast_id": podcast_id,
@@ -227,7 +225,7 @@ class PodcastStatsService:
         await self._get_podcast_with_owner_check(podcast_id, user_id)
 
         # Calculate date range
-        end_date = datetime.now(timezone.utc)
+        end_date = datetime.now(UTC)
         start_date = end_date - timedelta(days=days)
 
         # Get daily subscription counts
@@ -252,10 +250,14 @@ class PodcastStatsService:
 
         data = []
         for row in growth_data:
-            data.append({
-                "date": row.date.isoformat() if hasattr(row.date, 'isoformat') else str(row.date),
-                "new_subscribers": row.count,
-            })
+            data.append(
+                {
+                    "date": row.date.isoformat()
+                    if hasattr(row.date, "isoformat")
+                    else str(row.date),
+                    "new_subscribers": row.count,
+                }
+            )
 
         return {
             "podcast_id": podcast_id,
@@ -299,7 +301,7 @@ class PodcastStatsService:
                 and_(
                     Episode.podcast_id == podcast_id,
                     Episode.status == "completed",
-                    Episode.is_active == True,
+                    Episode.is_active,
                 )
             )
             .order_by(Episode.play_count.desc())
@@ -310,13 +312,15 @@ class PodcastStatsService:
 
         top_episodes = []
         for episode in episodes:
-            top_episodes.append({
-                "episode_id": episode.episode_id,
-                "episode_number": episode.episode_number,
-                "title": episode.title,
-                "play_count": episode.play_count,
-                "published_at": episode.published_at,
-            })
+            top_episodes.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "episode_number": episode.episode_number,
+                    "title": episode.title,
+                    "play_count": episode.play_count,
+                    "published_at": episode.published_at,
+                }
+            )
 
         return {
             "podcast_id": podcast_id,
@@ -325,9 +329,7 @@ class PodcastStatsService:
 
     # Private helper methods
 
-    async def _get_podcast_with_owner_check(
-        self, podcast_id: int, user_id: int
-    ) -> Podcast:
+    async def _get_podcast_with_owner_check(self, podcast_id: int, user_id: int) -> Podcast:
         """
         Get a podcast and verify the user is the owner.
 
@@ -341,10 +343,7 @@ class PodcastStatsService:
         Raises:
             ValueError: If podcast not found or user is not owner
         """
-        query = select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
-        )
+        query = select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
         result = await self.db.execute(query)
         podcast = result.scalar_one_or_none()
 
@@ -354,4 +353,4 @@ class PodcastStatsService:
         if podcast.user_id != user_id:
             raise ValueError("Access denied: You must be the podcast owner")
 
-        return podcast
+        return cast(Podcast, podcast)

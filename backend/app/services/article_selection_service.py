@@ -7,8 +7,10 @@ Selects articles for episodes based on:
 - Diversity (varied topics)
 - Deduplication (exclude already used articles)
 """
+
 import time
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import structlog
 from sqlalchemy import and_, exists, not_, select
@@ -50,7 +52,7 @@ class ArticleSelectionService:
         target_article_count: int,
         min_confidence_score: int = 75,
         max_age_days: int = 7,
-        diversity_weight: float = 0.2
+        diversity_weight: float = 0.2,
     ) -> list[RSSArticleClassification]:
         """
         Select articles for episode with composite scoring
@@ -77,19 +79,18 @@ class ArticleSelectionService:
             .where(
                 and_(
                     RSSArticleClassification.podcast_id == podcast_id,
-                    RSSArticleClassification.is_relevant == True,
+                    RSSArticleClassification.is_relevant,
                     RSSArticleClassification.confidence_score >= min_confidence_score,
                     RSSArticleClassification.status == "completed",
                     RSSArticle.published_date >= cutoff_date,
                     # Exclude articles already in episodes
                     not_(
                         exists(
-                            select(1)
-                            .where(
+                            select(1).where(
                                 EpisodeArticle.article_id == RSSArticleClassification.article_id
                             )
                         )
-                    )
+                    ),
                 )
             )
             .order_by(RSSArticle.published_date.desc())
@@ -104,34 +105,34 @@ class ArticleSelectionService:
                 "no_articles_available_for_selection",
                 podcast_id=podcast_id,
                 min_confidence=min_confidence_score,
-                max_age_days=max_age_days
+                max_age_days=max_age_days,
             )
             return []
 
         # Score articles
-        scored_articles = []
-        selected_topics = set()
+        scored_articles: list[tuple[RSSArticleClassification, float]] = []
+        selected_topics: set[str] = set()
 
         for article in candidates:
             score = await self._calculate_article_score(
                 article=article,
                 max_age_days=max_age_days,
                 diversity_weight=diversity_weight,
-                selected_topics=selected_topics
+                selected_topics=selected_topics,
             )
             scored_articles.append((article, score))
 
         # Sort by score and select top N
         scored_articles.sort(key=lambda x: x[1], reverse=True)
-        selected = []
+        selected: list[RSSArticleClassification] = []
 
-        for article, score in scored_articles:
+        for article, _score in scored_articles:
             if len(selected) >= target_article_count:
                 break
 
             # Update diversity scoring as we select articles
             selected.append(article)
-            if hasattr(article, 'extracted_topics') and article.extracted_topics:
+            if hasattr(article, "extracted_topics") and article.extracted_topics:
                 selected_topics.update(article.extracted_topics)
 
         # Metrics: Track duration
@@ -139,18 +140,20 @@ class ArticleSelectionService:
         article_selection_duration.labels(podcast_id=str(podcast_id)).observe(duration)
 
         # Metrics: Track scores for selected articles
-        for article, score in scored_articles[:len(selected)]:
+        for _article, score in scored_articles[: len(selected)]:
             article_composite_score.labels(podcast_id=str(podcast_id)).observe(score)
 
         # Langfuse: Log selection decision with full context
         selected_articles_data = []
-        for article, score in scored_articles[:len(selected)]:
-            selected_articles_data.append({
-                "article_id": article.article_id,
-                "composite_score": round(score, 2),
-                "confidence_score": article.confidence_score,
-                "topics": getattr(article, 'extracted_topics', []) or [],
-            })
+        for article, score in scored_articles[: len(selected)]:
+            selected_articles_data.append(
+                {
+                    "article_id": article.article_id,
+                    "composite_score": round(score, 2),
+                    "confidence_score": article.confidence_score,
+                    "topics": getattr(article, "extracted_topics", []) or [],
+                }
+            )
 
         trace_id = langfuse_client.log_article_selection(
             podcast_id=podcast_id,
@@ -172,7 +175,7 @@ class ArticleSelectionService:
             requested_count=target_article_count,
             candidate_count=len(candidates),
             duration_seconds=round(duration, 3),
-            langfuse_trace_id=trace_id
+            langfuse_trace_id=trace_id,
         )
 
         return selected
@@ -182,7 +185,7 @@ class ArticleSelectionService:
         article: RSSArticleClassification,
         max_age_days: int,
         diversity_weight: float,
-        selected_topics: set
+        selected_topics: set[str],
     ) -> float:
         """
         Calculate composite score for article
@@ -204,16 +207,15 @@ class ArticleSelectionService:
 
         # Diversity score (0-100, higher for unique topics)
         # NOTE: extracted_topics feature not yet implemented in RSSArticleClassification model
-        diversity_score = 0
-        if hasattr(article, 'extracted_topics') and article.extracted_topics:
+        diversity_score: float = 0.0
+        if hasattr(article, "extracted_topics") and article.extracted_topics:
             unique_topics = set(article.extracted_topics) - selected_topics
-            diversity_score = (len(unique_topics) / len(article.extracted_topics)) * 100
+            diversity_score = (len(unique_topics) / len(article.extracted_topics)) * 100.0
 
         # Composite score
-        composite = (
-            (relevance_score + freshness_score) * (1 - diversity_weight) +
-            diversity_score * diversity_weight
-        )
+        composite = (relevance_score + freshness_score) * (
+            1 - diversity_weight
+        ) + diversity_score * diversity_weight
 
         # Metrics: Track individual score components
         podcast_id_str = str(article.podcast_id)
@@ -221,12 +223,10 @@ class ArticleSelectionService:
         article_freshness_score.labels(podcast_id=podcast_id_str).observe(freshness_score)
         article_diversity_score.labels(podcast_id=podcast_id_str).observe(diversity_score)
 
-        return composite
+        return float(composite)
 
     def calculate_target_article_count(
-        self,
-        target_duration_minutes: int,
-        avg_article_duration_minutes: float = 2.0
+        self, target_duration_minutes: int, avg_article_duration_minutes: float = 2.0
     ) -> int:
         """
         Calculate how many articles needed for target duration
@@ -249,7 +249,7 @@ class ArticleSelectionService:
             "calculated_target_article_count",
             target_duration_minutes=target_duration_minutes,
             avg_article_duration_minutes=avg_article_duration_minutes,
-            calculated_count=count
+            calculated_count=count,
         )
 
         return max(1, count)  # At least 1 article
@@ -271,7 +271,7 @@ class ArticleSelectionService:
         target_date: str | None = None,
         min_articles: int = 5,
         max_articles: int = 20,
-        **kwargs
+        **kwargs: Any,
     ) -> list[RSSArticleClassification]:
         """
         Alias method for backward compatibility.
@@ -292,7 +292,5 @@ class ArticleSelectionService:
         target_count = max(min_articles, min(max_articles, 15))
 
         return await self.select_articles_for_episode(
-            podcast_id=podcast_id,
-            target_article_count=target_count,
-            **kwargs
+            podcast_id=podcast_id, target_article_count=target_count, **kwargs
         )

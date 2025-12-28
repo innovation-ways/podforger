@@ -12,6 +12,7 @@ Security Features:
 
 import secrets
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 from fastapi import HTTPException
 from sqlalchemy import delete, select
@@ -42,6 +43,7 @@ def get_password_hash(password: str) -> str:
         str: Argon2 hashed password
     """
     from app.auth.password import hash_password
+
     return hash_password(password)
 
 
@@ -66,9 +68,7 @@ class PasswordResetService:
         self.db = db
 
     async def create_reset_token(
-        self,
-        user_id: int,
-        expires_in_hours: int = 1
+        self, user_id: int, expires_in_hours: int = 1
     ) -> PasswordResetToken:
         """
         Create a new password reset token for a user.
@@ -84,7 +84,7 @@ class PasswordResetService:
             user_id=user_id,
             token=generate_reset_token(),
             expires_at=datetime.now(UTC) + timedelta(hours=expires_in_hours),
-            used_at=None
+            used_at=None,
         )
 
         self.db.add(token)
@@ -114,26 +114,19 @@ class PasswordResetService:
 
         # Token not found
         if db_token is None:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid or expired reset token"
-            )
+            raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
         # Token already used
         if db_token.used_at is not None:
-            raise HTTPException(
-                status_code=400,
-                detail="Invalid or expired reset token"
-            )
+            raise HTTPException(status_code=400, detail="Invalid or expired reset token")
 
         # Token expired
         if datetime.now(UTC) > db_token.expires_at:
             raise HTTPException(
-                status_code=400,
-                detail="Reset token has expired. Please request a new one."
+                status_code=400, detail="Reset token has expired. Please request a new one."
             )
 
-        return db_token
+        return cast(PasswordResetToken, db_token)
 
     async def mark_token_as_used(self, token: PasswordResetToken) -> None:
         """
@@ -155,10 +148,8 @@ class PasswordResetService:
         Returns:
             User object or None if not found
         """
-        result = await self.db.execute(
-            select(User).where(User.id == user_id)
-        )
-        return result.scalar_one_or_none()
+        result = await self.db.execute(select(User).where(User.id == user_id))
+        return cast(User | None, result.scalar_one_or_none())
 
     async def reset_password(self, token: str, new_password: str) -> None:
         """
@@ -183,10 +174,7 @@ class PasswordResetService:
         # Get user
         user = await self.get_user_by_id(db_token.user_id)
         if user is None:
-            raise HTTPException(
-                status_code=400,
-                detail="User not found"
-            )
+            raise HTTPException(status_code=400, detail="User not found")
 
         # Update password
         user.hashed_password = get_password_hash(new_password)
@@ -206,9 +194,7 @@ class PasswordResetService:
             int: Number of tokens deleted
         """
         result = await self.db.execute(
-            delete(PasswordResetToken).where(
-                PasswordResetToken.expires_at < datetime.now(UTC)
-            )
+            delete(PasswordResetToken).where(PasswordResetToken.expires_at < datetime.now(UTC))
         )
         await self.db.commit()
-        return result.rowcount
+        return cast(int, result.rowcount)

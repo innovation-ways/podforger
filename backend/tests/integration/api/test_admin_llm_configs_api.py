@@ -90,13 +90,17 @@ class TestAdminLLMConfigsAPI:
     # =========================================================================
 
     async def test_list_llm_configs_success(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test listing LLM configurations as admin."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -106,14 +110,18 @@ class TestAdminLLMConfigsAPI:
         assert len(data["items"]) == 3
 
     async def test_list_llm_configs_pagination(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test pagination of LLM configurations."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                params={"page": 1, "limit": 2},
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            params={"page": 1, "limit": 2},
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -121,14 +129,18 @@ class TestAdminLLMConfigsAPI:
         assert data["total"] == 3
 
     async def test_list_llm_configs_filter_by_provider(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test filtering LLM configs by provider."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                params={"provider": "openai"},
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            params={"provider": "openai"},
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -136,14 +148,18 @@ class TestAdminLLMConfigsAPI:
         assert data["items"][0]["providerName"] == "openai"
 
     async def test_list_llm_configs_filter_by_enabled(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test filtering LLM configs by enabled status."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                params={"enabled": True},
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            params={"enabled": True},
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -152,7 +168,11 @@ class TestAdminLLMConfigsAPI:
             assert item["isActive"] is True
 
     async def test_list_llm_configs_sorting(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test sorting LLM configurations."""
         # Sort by priority ascending
@@ -178,9 +198,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test listing configs requires admin role."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                headers=user_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -193,9 +213,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test getting single LLM configuration."""
         response = await client.get(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -208,9 +228,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test getting non-existent LLM configuration."""
         response = await client.get(
-                "/api/v1/admin/llm-configs/999999",
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs/999999",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
         assert "not found" in response.json()["detail"].lower()
@@ -236,10 +256,10 @@ class TestAdminLLMConfigsAPI:
         }
 
         response = await client.post(
-                "/api/v1/admin/llm-configs",
-                json=config_data,
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            json=config_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_201_CREATED
         data = response.json()
@@ -259,10 +279,10 @@ class TestAdminLLMConfigsAPI:
         }
 
         response = await client.post(
-                "/api/v1/admin/llm-configs",
-                json=config_data,
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            json=config_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_201_CREATED
 
@@ -296,10 +316,10 @@ class TestAdminLLMConfigsAPI:
         }
 
         response = await client.post(
-                "/api/v1/admin/llm-configs",
-                json=config_data,
-                headers=user_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            json=config_data,
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -318,10 +338,10 @@ class TestAdminLLMConfigsAPI:
         }
 
         response = await client.put(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                json=update_data,
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            json=update_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -339,10 +359,10 @@ class TestAdminLLMConfigsAPI:
         update_data = {"is_active": False}
 
         response = await client.put(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                json=update_data,
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            json=update_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -355,10 +375,10 @@ class TestAdminLLMConfigsAPI:
         update_data = {"is_active": False}
 
         response = await client.put(
-                "/api/v1/admin/llm-configs/999999",
-                json=update_data,
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs/999999",
+            json=update_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -369,10 +389,10 @@ class TestAdminLLMConfigsAPI:
         update_data = {"is_active": False}
 
         response = await client.put(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                json=update_data,
-                headers=user_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            json=update_data,
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -387,17 +407,17 @@ class TestAdminLLMConfigsAPI:
         config_id = sample_llm_config.llm_config_id
 
         response = await client.delete(
-                f"/api/v1/admin/llm-configs/{config_id}",
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{config_id}",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_204_NO_CONTENT
 
         # Verify deletion
         response = await client.get(
-                f"/api/v1/admin/llm-configs/{config_id}",
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{config_id}",
+            headers=admin_headers,
+        )
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
     async def test_delete_llm_config_not_found(
@@ -405,9 +425,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test deleting non-existent configuration."""
         response = await client.delete(
-                "/api/v1/admin/llm-configs/999999",
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs/999999",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_404_NOT_FOUND
 
@@ -416,9 +436,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test deleting config requires admin role."""
         response = await client.delete(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                headers=user_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            headers=user_headers,
+        )
 
         assert response.status_code == status.HTTP_403_FORBIDDEN
 
@@ -426,14 +446,12 @@ class TestAdminLLMConfigsAPI:
     # Edge Cases
     # =========================================================================
 
-    async def test_list_llm_configs_empty(
-        self, client: AsyncClient, session, admin_headers: dict
-    ):
+    async def test_list_llm_configs_empty(self, client: AsyncClient, session, admin_headers: dict):
         """Test listing when no configurations exist."""
         response = await client.get(
-                "/api/v1/admin/llm-configs",
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -445,9 +463,9 @@ class TestAdminLLMConfigsAPI:
     ):
         """Test that response matches expected schema."""
         response = await client.get(
-                f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
-                headers=admin_headers,
-            )
+            f"/api/v1/admin/llm-configs/{sample_llm_config.llm_config_id}",
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_200_OK
         data = response.json()
@@ -480,15 +498,19 @@ class TestAdminLLMConfigsAPI:
         }
 
         response = await client.post(
-                "/api/v1/admin/llm-configs",
-                json=config_data,
-                headers=admin_headers,
-            )
+            "/api/v1/admin/llm-configs",
+            json=config_data,
+            headers=admin_headers,
+        )
 
         assert response.status_code == status.HTTP_201_CREATED
 
     async def test_trailing_slash_equivalence(
-        self, client: AsyncClient, session, admin_headers: dict, multiple_llm_configs: list[LLMConfiguration]
+        self,
+        client: AsyncClient,
+        session,
+        admin_headers: dict,
+        multiple_llm_configs: list[LLMConfiguration],
     ):
         """Test that endpoints work with and without trailing slash."""
         # Without trailing slash
@@ -505,4 +527,3 @@ class TestAdminLLMConfigsAPI:
         assert response1.status_code == status.HTTP_200_OK
         assert response2.status_code == status.HTTP_200_OK
         assert response1.json()["total"] == response2.json()["total"]
-

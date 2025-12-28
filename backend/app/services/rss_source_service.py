@@ -4,7 +4,7 @@ RSS Source Service for managing RSS feed sources.
 Handles CRUD operations, URL validation, and manual fetch triggering.
 """
 
-from typing import Any
+from typing import Any, cast
 
 import structlog
 import validators
@@ -113,7 +113,7 @@ class RSSSourceService:
             RSSSource or None if not found
         """
         result = await self.session.execute(select(RSSSource).where(RSSSource.rss_id == rss_id))
-        return result.scalar_one_or_none()
+        return cast(RSSSource | None, result.scalar_one_or_none())
 
     async def update_rss_source(
         self,

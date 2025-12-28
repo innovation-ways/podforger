@@ -53,7 +53,9 @@ class TestAudioStreamingService:
     # parse_file_uri Tests
     # =========================================================================
 
-    async def test_parse_file_uri_valid(self, audio_service: AudioStreamingService, temp_audio_dir: Path):
+    async def test_parse_file_uri_valid(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
         """Test parsing valid file URI."""
         # Create the test file
         test_file = temp_audio_dir / "test.mp3"
@@ -70,7 +72,9 @@ class TestAudioStreamingService:
         with pytest.raises(ValueError, match="Invalid file URI"):
             audio_service.parse_file_uri("http://example.com/file.mp3")
 
-    async def test_parse_file_uri_path_traversal_blocked(self, audio_service: AudioStreamingService, temp_audio_dir: Path):
+    async def test_parse_file_uri_path_traversal_blocked(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
         """Test that path traversal attacks are blocked."""
         # Try to escape base path
         malicious_uri = f"file://{temp_audio_dir}/../../../etc/passwd"
@@ -78,7 +82,9 @@ class TestAudioStreamingService:
         with pytest.raises(ValueError, match="Path traversal detected"):
             audio_service.parse_file_uri(malicious_uri)
 
-    async def test_parse_file_uri_absolute_path_outside_base(self, audio_service: AudioStreamingService):
+    async def test_parse_file_uri_absolute_path_outside_base(
+        self, audio_service: AudioStreamingService
+    ):
         """Test that paths outside base_path are rejected."""
         with pytest.raises(ValueError, match="Path traversal detected"):
             audio_service.parse_file_uri("file:///etc/passwd")
@@ -124,7 +130,9 @@ class TestAudioStreamingService:
     # stream_audio_file Tests
     # =========================================================================
 
-    async def test_stream_audio_file_full(self, audio_service: AudioStreamingService, sample_mp3_file: Path):
+    async def test_stream_audio_file_full(
+        self, audio_service: AudioStreamingService, sample_mp3_file: Path
+    ):
         """Test streaming full audio file (no range header)."""
         file_uri = f"file://{sample_mp3_file}"
 
@@ -135,7 +143,9 @@ class TestAudioStreamingService:
         assert "Accept-Ranges" in response.headers
         assert response.headers["Accept-Ranges"] == "bytes"
 
-    async def test_stream_audio_file_with_range(self, audio_service: AudioStreamingService, sample_mp3_file: Path):
+    async def test_stream_audio_file_with_range(
+        self, audio_service: AudioStreamingService, sample_mp3_file: Path
+    ):
         """Test streaming with range request returns 206."""
         file_uri = f"file://{sample_mp3_file}"
 
@@ -149,7 +159,9 @@ class TestAudioStreamingService:
         assert "Content-Range" in response.headers
         assert response.headers["Content-Range"].startswith("bytes 0-511/")
 
-    async def test_stream_audio_file_not_found(self, audio_service: AudioStreamingService, temp_audio_dir: Path):
+    async def test_stream_audio_file_not_found(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
         """Test streaming non-existent file raises 404."""
         file_uri = f"file://{temp_audio_dir}/nonexistent.mp3"
 
@@ -167,7 +179,9 @@ class TestAudioStreamingService:
         assert exc_info.value.status_code == 400
         assert "Invalid file URI" in exc_info.value.detail
 
-    async def test_stream_audio_file_invalid_range(self, audio_service: AudioStreamingService, sample_mp3_file: Path):
+    async def test_stream_audio_file_invalid_range(
+        self, audio_service: AudioStreamingService, sample_mp3_file: Path
+    ):
         """Test streaming with invalid range returns 416."""
         file_uri = f"file://{sample_mp3_file}"
 
@@ -204,7 +218,9 @@ class TestAudioStreamingService:
         m4a_path = tmp_path / "test.m4a"
         assert audio_service._get_content_type(m4a_path) == "audio/mp4"
 
-    async def test_get_content_type_unknown_defaults_to_mp3(self, audio_service: AudioStreamingService, tmp_path: Path):
+    async def test_get_content_type_unknown_defaults_to_mp3(
+        self, audio_service: AudioStreamingService, tmp_path: Path
+    ):
         """Test unknown extensions default to audio/mpeg."""
         unknown_path = tmp_path / "test.xyz"
         assert audio_service._get_content_type(unknown_path) == "audio/mpeg"
@@ -213,7 +229,9 @@ class TestAudioStreamingService:
     # Edge Cases
     # =========================================================================
 
-    async def test_stream_large_file_chunked(self, audio_service: AudioStreamingService, temp_audio_dir: Path):
+    async def test_stream_large_file_chunked(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
         """Test that large files are streamed in chunks."""
         # Create a larger file (256KB)
         large_file = temp_audio_dir / "large.mp3"
@@ -227,7 +245,9 @@ class TestAudioStreamingService:
         # Verify content length matches file size
         assert response.headers["Content-Length"] == str(256 * 1024)
 
-    async def test_stream_zero_byte_range(self, audio_service: AudioStreamingService, sample_mp3_file: Path):
+    async def test_stream_zero_byte_range(
+        self, audio_service: AudioStreamingService, sample_mp3_file: Path
+    ):
         """Test streaming with range requesting single byte."""
         file_uri = f"file://{sample_mp3_file}"
 

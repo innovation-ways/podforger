@@ -70,12 +70,14 @@ class TestArticleClassificationService:
         client = AsyncMock()
         client.chat_completion = AsyncMock(
             return_value={
-                "content": json.dumps({
-                    "is_relevant": True,
-                    "confidence_score": 85,
-                    "reasoning": "Article matches podcast topic",
-                    "extracted_topics": ["AI", "Technology"],
-                }),
+                "content": json.dumps(
+                    {
+                        "is_relevant": True,
+                        "confidence_score": 85,
+                        "reasoning": "Article matches podcast topic",
+                        "extracted_topics": ["AI", "Technology"],
+                    }
+                ),
                 "tokens_input": 500,
                 "tokens_output": 100,
             }
@@ -138,9 +140,7 @@ class TestArticleClassificationService:
         mock_session.get.side_effect = [None, mock_podcast, mock_llm_config]
 
         # Act
-        result = await service.classify_article(
-            article_id=999, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=999, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "failed"
@@ -155,9 +155,7 @@ class TestArticleClassificationService:
         mock_session.get.side_effect = [mock_article, None, mock_llm_config]
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=999, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=999, llm_config_id=1)
 
         # Assert
         assert result["status"] == "failed"
@@ -172,9 +170,7 @@ class TestArticleClassificationService:
         mock_session.get.side_effect = [mock_article, mock_podcast, None]
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=999
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=999)
 
         # Assert
         assert result["status"] == "failed"
@@ -196,9 +192,7 @@ class TestArticleClassificationService:
         mock_session.scalar.return_value = existing_classification
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "skipped"
@@ -222,9 +216,7 @@ class TestArticleClassificationService:
         service.validator.validate_article_content = AsyncMock(return_value=False)
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "failed"
@@ -249,14 +241,10 @@ class TestArticleClassificationService:
         service.validator.sanitize_content = MagicMock(return_value="Content")
 
         # Make LLM call fail
-        service.llm_client.chat_completion = AsyncMock(
-            side_effect=Exception("LLM API error")
-        )
+        service.llm_client.chat_completion = AsyncMock(side_effect=Exception("LLM API error"))
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "failed"
@@ -286,9 +274,7 @@ class TestArticleClassificationService:
         )
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "failed"
@@ -440,20 +426,20 @@ class TestArticleClassificationService:
         # 1000 input tokens, 500 output tokens
         service.llm_client.chat_completion = AsyncMock(
             return_value={
-                "content": json.dumps({
-                    "is_relevant": True,
-                    "confidence_score": 90,
-                    "reasoning": "Relevant",
-                }),
+                "content": json.dumps(
+                    {
+                        "is_relevant": True,
+                        "confidence_score": 90,
+                        "reasoning": "Relevant",
+                    }
+                ),
                 "tokens_input": 1000,
                 "tokens_output": 500,
             }
         )
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         # Cost = (1000/1000 * 0.03) + (500/1000 * 0.06) = 0.03 + 0.03 = 0.06
@@ -507,19 +493,19 @@ class TestArticleClassificationService:
 
         service.llm_client.chat_completion = AsyncMock(
             return_value={
-                "content": json.dumps({
-                    "is_relevant": True,
-                    "confidence_score": 85,
-                }),
+                "content": json.dumps(
+                    {
+                        "is_relevant": True,
+                        "confidence_score": 85,
+                    }
+                ),
                 "tokens_input": 100,
                 "tokens_output": 50,
             }
         )
 
         # Act
-        result = await service.classify_article(
-            article_id=1, podcast_id=1, llm_config_id=1
-        )
+        result = await service.classify_article(article_id=1, podcast_id=1, llm_config_id=1)
 
         # Assert
         assert result["status"] == "completed"

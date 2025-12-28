@@ -50,8 +50,7 @@ class TestAdminUsersListEndpoint:
 
         # List users
         response = await client.get(
-            "/api/v1/admin/users",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -96,8 +95,7 @@ class TestAdminUsersListEndpoint:
 
         # List users
         response = await client.get(
-            "/api/v1/admin/users?q=podcaster",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users?q=podcaster", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -133,8 +131,7 @@ class TestAdminUsersListEndpoint:
 
         # List only admin users
         response = await client.get(
-            "/api/v1/admin/users?role=admin",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users?role=admin", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -165,8 +162,7 @@ class TestAdminUsersListEndpoint:
 
         # List only active users
         response = await client.get(
-            "/api/v1/admin/users?status=active",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users?status=active", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -199,7 +195,7 @@ class TestAdminUsersListEndpoint:
         # Search by email
         response = await client.get(
             "/api/v1/admin/users?q=searchable.user",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -207,15 +203,10 @@ class TestAdminUsersListEndpoint:
         assert any("searchable.user@example.com" in item["email"] for item in data["items"])
 
     @pytest.mark.asyncio
-    async def test_list_users_requires_admin(
-        self,
-        client: AsyncClient,
-        user_token: str
-    ):
+    async def test_list_users_requires_admin(self, client: AsyncClient, user_token: str):
         """Test that non-admin users cannot access admin endpoint."""
         response = await client.get(
-            "/api/v1/admin/users",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/admin/users", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 403
@@ -250,8 +241,7 @@ class TestAdminUsersGetEndpoint:
 
         # Get user
         response = await client.get(
-            f"/api/v1/admin/users/{user.id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            f"/api/v1/admin/users/{user.id}", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -265,15 +255,10 @@ class TestAdminUsersGetEndpoint:
         assert data["lastLoginAt"] is not None
 
     @pytest.mark.asyncio
-    async def test_get_user_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_get_user_not_found(self, client: AsyncClient, admin_token: str):
         """Test getting non-existent user returns 404."""
         response = await client.get(
-            "/api/v1/admin/users/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users/999999", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 404
@@ -301,7 +286,7 @@ class TestAdminUsersCreateEndpoint:
         response = await client.post(
             "/api/v1/admin/users",
             json=create_data,
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 201
@@ -344,7 +329,7 @@ class TestAdminUsersCreateEndpoint:
         response = await client.post(
             "/api/v1/admin/users",
             json=create_data,
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 400
@@ -379,7 +364,7 @@ class TestAdminUsersUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users/{user.id}",
             json={"name": "Updated Name"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -417,7 +402,7 @@ class TestAdminUsersUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users/{user.id}",
             json={"role": "admin"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -454,7 +439,7 @@ class TestAdminUsersUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users/{user.id}",
             json={"status": "inactive"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -466,16 +451,12 @@ class TestAdminUsersUpdateEndpoint:
         assert user.is_active is False
 
     @pytest.mark.asyncio
-    async def test_update_user_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_update_user_not_found(self, client: AsyncClient, admin_token: str):
         """Test updating non-existent user returns 404."""
         response = await client.put(
             "/api/v1/admin/users/999999",
             json={"name": "Updated"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 404
@@ -510,16 +491,13 @@ class TestAdminUsersDeleteEndpoint:
 
         # Delete user
         response = await client.delete(
-            f"/api/v1/admin/users/{user_id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            f"/api/v1/admin/users/{user_id}", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 204
 
         # Verify user is deleted
-        result = await session.execute(
-            select(User).where(User.id == user_id)
-        )
+        result = await session.execute(select(User).where(User.id == user_id))
         deleted_user = result.scalar_one_or_none()
         assert deleted_user is None
 
@@ -534,22 +512,17 @@ class TestAdminUsersDeleteEndpoint:
         """Test that admin cannot delete their own account."""
         response = await client.delete(
             f"/api/v1/admin/users/{admin_user.id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 400
         assert "Cannot delete your own account" in response.json()["detail"]
 
     @pytest.mark.asyncio
-    async def test_delete_user_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_delete_user_not_found(self, client: AsyncClient, admin_token: str):
         """Test deleting non-existent user returns 404."""
         response = await client.delete(
-            "/api/v1/admin/users/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/users/999999", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 404
@@ -586,7 +559,7 @@ class TestAdminUsersBulkDeleteEndpoint:
         # Delete multiple users
         response = await client.delete(
             f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -596,9 +569,7 @@ class TestAdminUsersBulkDeleteEndpoint:
 
         # Verify users are deleted
         for user_id in user_ids:
-            result = await session.execute(
-                select(User).where(User.id == user_id)
-            )
+            result = await session.execute(select(User).where(User.id == user_id))
             deleted_user = result.scalar_one_or_none()
             assert deleted_user is None
 
@@ -628,7 +599,7 @@ class TestAdminUsersBulkDeleteEndpoint:
         # Try to delete both admin and other user
         response = await client.delete(
             f"/api/v1/admin/users?ids={admin_user.id}&ids={user.id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -637,9 +608,7 @@ class TestAdminUsersBulkDeleteEndpoint:
         assert data["deletedCount"] == 1
 
         # Verify admin still exists
-        result = await session.execute(
-            select(User).where(User.id == admin_user.id)
-        )
+        result = await session.execute(select(User).where(User.id == admin_user.id))
         admin_still_exists = result.scalar_one_or_none()
         assert admin_still_exists is not None
 
@@ -676,7 +645,7 @@ class TestAdminUsersBulkUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}",
             json={"status": "active"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -686,9 +655,7 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         # Verify users are activated
         for user_id in user_ids:
-            result = await session.execute(
-                select(User).where(User.id == user_id)
-            )
+            result = await session.execute(select(User).where(User.id == user_id))
             user = result.scalar_one()
             assert user.is_active is True
 
@@ -721,7 +688,7 @@ class TestAdminUsersBulkUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}",
             json={"status": "inactive"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -730,9 +697,7 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         # Verify users are deactivated
         for user_id in user_ids:
-            result = await session.execute(
-                select(User).where(User.id == user_id)
-            )
+            result = await session.execute(select(User).where(User.id == user_id))
             user = result.scalar_one()
             assert user.is_active is False
 
@@ -765,7 +730,7 @@ class TestAdminUsersBulkUpdateEndpoint:
         response = await client.put(
             f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}",
             json={"role": "admin"},
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -774,8 +739,6 @@ class TestAdminUsersBulkUpdateEndpoint:
 
         # Verify users have admin role
         for user_id in user_ids:
-            result = await session.execute(
-                select(User).where(User.id == user_id)
-            )
+            result = await session.execute(select(User).where(User.id == user_id))
             user = result.scalar_one()
             assert user.role == "admin"

@@ -79,10 +79,7 @@ class TestTrackStage:
     @pytest.mark.asyncio
     async def test_preserves_existing_context(self):
         """Test that existing context is preserved and restored."""
-        structlog.contextvars.bind_contextvars(
-            request_id="req-abc",
-            user_id=99
-        )
+        structlog.contextvars.bind_contextvars(request_id="req-abc", user_id=99)
 
         async with track_stage("my_stage"):
             ctx = structlog.contextvars.get_contextvars()
@@ -108,7 +105,7 @@ class TestTrackStage:
             "process_audio",
             "upload_to_s3",
             "send_notification",
-            "stage_with_underscore_and_123"
+            "stage_with_underscore_and_123",
         ]
 
         for stage_name in stage_names:

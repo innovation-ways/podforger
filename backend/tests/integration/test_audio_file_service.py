@@ -16,18 +16,20 @@ from botocore.exceptions import ClientError
 @pytest.fixture
 def audio_service() -> AudioFileService:
     """Provide AudioFileService instance."""
-    return AudioFileService(
-        s3_bucket="test-bucket", s3_prefix="episodes/", url_expiration_hours=24
-    )
+    return AudioFileService(s3_bucket="test-bucket", s3_prefix="episodes/", url_expiration_hours=24)
 
 
 # Test 1: Generate episode audio URL
 @patch("app.services.audio_file_service.boto3")
-async def test_generate_episode_audio_url(mock_boto3: Mock, audio_service: AudioFileService) -> None:
+async def test_generate_episode_audio_url(
+    mock_boto3: Mock, audio_service: AudioFileService
+) -> None:
     """Should generate presigned S3 URL for episode audio."""
     # Mock S3 client
     mock_s3_client = MagicMock()
-    mock_s3_client.generate_presigned_url.return_value = "https://s3.amazonaws.com/test-bucket/episode1.mp3?signature=xyz"
+    mock_s3_client.generate_presigned_url.return_value = (
+        "https://s3.amazonaws.com/test-bucket/episode1.mp3?signature=xyz"
+    )
     mock_boto3.client.return_value = mock_s3_client
     audio_service.s3_client = mock_s3_client
 
@@ -47,11 +49,15 @@ async def test_generate_episode_audio_url(mock_boto3: Mock, audio_service: Audio
 
 # Test 2: Generate segment audio URL
 @patch("app.services.audio_file_service.boto3")
-async def test_generate_segment_audio_url(mock_boto3: Mock, audio_service: AudioFileService) -> None:
+async def test_generate_segment_audio_url(
+    mock_boto3: Mock, audio_service: AudioFileService
+) -> None:
     """Should generate presigned S3 URL for segment audio."""
     # Mock S3 client
     mock_s3_client = MagicMock()
-    mock_s3_client.generate_presigned_url.return_value = "https://s3.amazonaws.com/test-bucket/segment1.mp3?signature=xyz"
+    mock_s3_client.generate_presigned_url.return_value = (
+        "https://s3.amazonaws.com/test-bucket/segment1.mp3?signature=xyz"
+    )
     mock_boto3.client.return_value = mock_s3_client
     audio_service.s3_client = mock_s3_client
 

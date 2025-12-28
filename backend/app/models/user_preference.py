@@ -23,7 +23,9 @@ class UserPreference(Base):
 
     # Primary Key
     preference_id = Column(Integer, primary_key=True, autoincrement=True)
-    user_id = Column(Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True)
+    user_id = Column(
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, unique=True
+    )
 
     # Display Preferences
     theme = Column(String(20), nullable=False, server_default="system")  # 'light', 'dark', 'system'
@@ -55,9 +57,7 @@ class UserPreference(Base):
     user = relationship("User", back_populates="preferences")
 
     # Constraints
-    __table_args__ = (
-        CheckConstraint("theme IN ('light', 'dark', 'system')", name="check_theme"),
-    )
+    __table_args__ = (CheckConstraint("theme IN ('light', 'dark', 'system')", name="check_theme"),)
 
     def __repr__(self) -> str:
         return f"<UserPreference(user_id={self.user_id}, theme='{self.theme}')>"

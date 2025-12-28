@@ -53,7 +53,7 @@ class TestScheduleRunHistoryServiceQueries:
             "duration_ms": 300000,
             "error_message": None,
             "quota_info": None,
-            "created_date": run.created_date.isoformat()
+            "created_date": run.created_date.isoformat(),
         }
         return run
 
@@ -171,11 +171,7 @@ class TestScheduleRunHistoryServiceCreate:
         mock_run.to_dict.return_value = {"run_id": 1, "run_status": "success"}
 
         # Act
-        result = await service.complete_run(
-            run=mock_run,
-            status="success",
-            episode_id=500
-        )
+        result = await service.complete_run(run=mock_run, status="success", episode_id=500)
 
         # Assert
         mock_run.complete.assert_called_once_with("success", None, 500)
@@ -192,9 +188,7 @@ class TestScheduleRunHistoryServiceCreate:
 
         # Act
         result = await service.complete_run(
-            run=mock_run,
-            status="failed",
-            error_message="Database error"
+            run=mock_run, status="failed", error_message="Database error"
         )
 
         # Assert
@@ -213,9 +207,7 @@ class TestScheduleRunHistoryServiceCreate:
 
         # Act
         result = await service.complete_run(
-            run=mock_run,
-            status="skipped_quota",
-            quota_info=quota_info
+            run=mock_run, status="skipped_quota", quota_info=quota_info
         )
 
         # Assert
@@ -239,7 +231,7 @@ class TestScheduleRunHistoryServiceCreate:
                 run_status="success",
                 started_at=start_time,
                 duration_ms=300000,
-                episode_id=500
+                episode_id=500,
             )
 
         # Assert
@@ -267,10 +259,7 @@ class TestScheduleRunHistoryServiceStats:
         """Test getting schedule statistics."""
         # Arrange - mock count query
         count_result = MagicMock()
-        count_result.__iter__ = lambda self: iter([
-            ("success", 8),
-            ("failed", 2)
-        ])
+        count_result.__iter__ = lambda self: iter([("success", 8), ("failed", 2)])
 
         # Mock avg query
         avg_result = MagicMock()
@@ -314,11 +303,9 @@ class TestScheduleRunHistoryServiceStats:
         """Test getting podcast statistics."""
         # Arrange - mock count query
         count_result = MagicMock()
-        count_result.__iter__ = lambda self: iter([
-            ("success", 15),
-            ("failed", 3),
-            ("skipped_quota", 2)
-        ])
+        count_result.__iter__ = lambda self: iter(
+            [("success", 15), ("failed", 3), ("skipped_quota", 2)]
+        )
 
         # Mock last success query
         last_success_result = MagicMock()

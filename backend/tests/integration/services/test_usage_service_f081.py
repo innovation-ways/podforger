@@ -169,9 +169,7 @@ async def test_f081_track_consumption_creates_consumption_records(
 
 
 @pytest.mark.asyncio
-async def test_f081_monthly_used_before_alacarte(
-    session, pro_user_with_subscription, pro_tier
-):
+async def test_f081_monthly_used_before_alacarte(session, pro_user_with_subscription, pro_tier):
     """Monthly credits used before a-la-carte."""
     user = pro_user_with_subscription
 
@@ -268,9 +266,11 @@ async def test_f081_split_consumption_when_monthly_exhausted(
     )
 
     # Verify split consumption records
-    stmt = select(ConsumptionRecord).where(
-        ConsumptionRecord.usage_record_id == usage_record.usage_record_id
-    ).order_by(ConsumptionRecord.source_type)
+    stmt = (
+        select(ConsumptionRecord)
+        .where(ConsumptionRecord.usage_record_id == usage_record.usage_record_id)
+        .order_by(ConsumptionRecord.source_type)
+    )
     result = await session.execute(stmt)
     records = list(result.scalars().all())
 
@@ -357,10 +357,14 @@ async def test_f081_fifo_consumption_from_multiple_purchases(
     )
 
     # Verify FIFO: old purchase first, then new
-    stmt = select(ConsumptionRecord).where(
-        ConsumptionRecord.usage_record_id == usage_record.usage_record_id,
-        ConsumptionRecord.source_type == "alacarte",
-    ).order_by(ConsumptionRecord.consumption_record_id)
+    stmt = (
+        select(ConsumptionRecord)
+        .where(
+            ConsumptionRecord.usage_record_id == usage_record.usage_record_id,
+            ConsumptionRecord.source_type == "alacarte",
+        )
+        .order_by(ConsumptionRecord.consumption_record_id)
+    )
     result = await session.execute(stmt)
     records = list(result.scalars().all())
 
@@ -383,9 +387,7 @@ async def test_f081_fifo_consumption_from_multiple_purchases(
 
 
 @pytest.mark.asyncio
-async def test_f081_get_alacarte_balance_deducts_consumption(
-    session, test_user, free_tier
-):
+async def test_f081_get_alacarte_balance_deducts_consumption(session, test_user, free_tier):
     """get_alacarte_balance should subtract a-la-carte consumption."""
     # Add a-la-carte purchase
     purchase = UsageRecord(
@@ -428,9 +430,7 @@ async def test_f081_get_alacarte_balance_deducts_consumption(
 
 
 @pytest.mark.asyncio
-async def test_f081_insufficient_credits_raises_error(
-    session, test_user, free_tier
-):
+async def test_f081_insufficient_credits_raises_error(session, test_user, free_tier):
     """Consumption exceeding available credits should raise ValueError."""
     # Create episode for consumption
     podcast = Podcast(podcast_id=1005, user_id=test_user.id, title="Test Podcast")
@@ -496,9 +496,7 @@ async def test_f081_consumption_idempotency(
 
 
 @pytest.mark.asyncio
-async def test_f081_legacy_consumption_counted_in_monthly(
-    session, test_user, free_tier
-):
+async def test_f081_legacy_consumption_counted_in_monthly(session, test_user, free_tier):
     """Legacy consumption (without consumption_records) should be counted."""
     # Create legacy consumption (pre-F081)
     now = datetime.utcnow()

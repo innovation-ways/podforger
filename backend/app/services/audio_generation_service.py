@@ -7,6 +7,7 @@ Handles segment-by-segment TTS audio generation with multi-speaker support.
 import asyncio
 import re
 from collections.abc import Callable
+from typing import cast
 
 import structlog
 from sqlalchemy import select
@@ -111,7 +112,7 @@ class AudioGenerationService:
             episode = await self.db.get(Episode, segment.episode_id)
             podcast = None  # Initialize to avoid NameError in else branch
 
-            if episode and hasattr(episode, 'podcast_id') and episode.podcast_id:
+            if episode and hasattr(episode, "podcast_id") and episode.podcast_id:
                 podcast = await self.db.get(Podcast, episode.podcast_id)
                 if podcast:
                     final_path = get_segment_audio_path(
@@ -180,7 +181,7 @@ class AudioGenerationService:
                     script_text=segment.script_text,
                     voice_files=voice_files,
                     num_speakers=len(voice_files),
-                    language=language,
+                    language=language or "en",
                     tts_provider=tts_provider,
                 )
 
@@ -308,7 +309,7 @@ class AudioGenerationService:
                 duration_seconds=duration_seconds,
             )
 
-            return final_uri
+            return cast(str, final_uri)
 
         except Exception as e:
             # Mark as failed
@@ -321,7 +322,7 @@ class AudioGenerationService:
                 segment_id=segment_id,
                 error=str(e),
             )
-            raise RuntimeError(f"Audio generation failed for segment {segment_id}: {e}")
+            raise RuntimeError(f"Audio generation failed for segment {segment_id}: {e}") from e
 
     async def generate_segment_audio(
         self,
@@ -404,18 +405,18 @@ class AudioGenerationService:
                 # Use EpisodeService.transition_state to ensure cleanup of article/topic associations
                 from app.services.episode_service import EpisodeService
                 from app.services.episode_state_machine import EpisodeStatus
+
                 episode_service = EpisodeService(self.db)
                 try:
                     await episode_service.transition_state(
-                        episode_id=episode_id,
-                        new_state=EpisodeStatus.FAILED.value
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
                     )
                 except Exception as transition_error:
                     # If transition fails, fall back to direct update
                     logger.warning(
                         "transition_state_failed_fallback_to_direct",
                         episode_id=episode_id,
-                        error=str(transition_error)
+                        error=str(transition_error),
                     )
                     episode.status = "failed"
                     await self.db.commit()
@@ -520,7 +521,7 @@ class AudioGenerationService:
                 str(output_path),
             ]
 
-            result = subprocess.run(
+            subprocess.run(
                 cmd,
                 capture_output=True,
                 text=True,
@@ -547,7 +548,7 @@ class AudioGenerationService:
                 error=str(e),
                 stderr=e.stderr,
             )
-            raise RuntimeError(f"FFmpeg audio merge failed: {e.stderr}")
+            raise RuntimeError(f"FFmpeg audio merge failed: {e.stderr}") from None
 
         finally:
             # Cleanup all temp files

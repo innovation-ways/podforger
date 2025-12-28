@@ -21,7 +21,7 @@ class TopicCreate(BaseModel):
         "json_schema_extra": {
             "example": {
                 "title": "The Future of AI in Healthcare",
-                "description": "Exploring recent breakthroughs in AI-powered medical diagnosis and treatment planning"
+                "description": "Exploring recent breakthroughs in AI-powered medical diagnosis and treatment planning",
             }
         }
     }
@@ -46,12 +46,7 @@ class TopicUpdate(BaseModel):
     status: str | None = Field(None, description="Topic status: 'active', 'used', or 'archived'")
 
     model_config = {
-        "json_schema_extra": {
-            "example": {
-                "title": "Updated Topic Title",
-                "status": "archived"
-            }
-        }
+        "json_schema_extra": {"example": {"title": "Updated Topic Title", "status": "archived"}}
     }
 
 
@@ -67,70 +62,56 @@ class TopicResponse(BaseModel):
         ...,
         validation_alias=AliasChoices("title", "topic_title"),
         serialization_alias="topicTitle",
-        description="Topic title"
+        description="Topic title",
     )
     description: str | None = Field(
         None,
         validation_alias=AliasChoices("description", "topic_description"),
         serialization_alias="topicDescription",
-        description="Topic description"
+        description="Topic description",
     )
 
     # Metadata - Add camelCase aliases
     topic_source: str = Field(
-        ...,
-        alias="topicSource",
-        description="Source: 'manual', 'llm', or 'search'"
+        ..., alias="topicSource", description="Source: 'manual', 'llm', or 'search'"
     )
     is_used: bool = Field(
-        ...,
-        alias="isUsed",
-        description="Whether topic has been used in an episode"
+        ..., alias="isUsed", description="Whether topic has been used in an episode"
     )
     used_in_episode_id: int | None = Field(
-        None,
-        alias="usedInEpisodeId",
-        description="Episode ID if used"
+        None, alias="usedInEpisodeId", description="Episode ID if used"
     )
     status: str = Field(..., description="Status: 'active', 'used', or 'archived'")
 
     # Stats - Add camelCase aliases
     relevance_score: int | None = Field(
-        None,
-        alias="relevanceScore",
-        description="Relevance score (0-100)"
+        None, alias="relevanceScore", description="Relevance score (0-100)"
     )
     source_article_count: int = Field(
-        0,
-        alias="sourceArticleCount",
-        description="Number of source articles"
+        0, alias="sourceArticleCount", description="Number of source articles"
     )
 
     # Timestamps - Add camelCase alias
-    created_date: datetime = Field(
-        ...,
-        alias="createdDate",
-        description="Creation timestamp"
-    )
+    created_date: datetime = Field(..., alias="createdDate", description="Creation timestamp")
 
     model_config = ConfigDict(
         from_attributes=True,
         populate_by_name=True,  # CRITICAL: Accept both snake_case and camelCase
         json_schema_extra={
             "example": {
-                "topicId": 456,              # ✅ camelCase in examples
-                "podcastId": 123,            # ✅ camelCase
+                "topicId": 456,  # ✅ camelCase in examples
+                "podcastId": 123,  # ✅ camelCase
                 "topicTitle": "AI in Healthcare",  # ✅ camelCase (fixed)
                 "topicDescription": "Recent breakthroughs in medical AI",  # ✅ camelCase (fixed)
-                "topicSource": "manual",     # ✅ camelCase
-                "isUsed": False,             # ✅ camelCase
-                "usedInEpisodeId": None,     # ✅ camelCase
+                "topicSource": "manual",  # ✅ camelCase
+                "isUsed": False,  # ✅ camelCase
+                "usedInEpisodeId": None,  # ✅ camelCase
                 "status": "active",
-                "relevanceScore": 100,       # ✅ camelCase
-                "sourceArticleCount": 0,     # ✅ camelCase
-                "createdDate": "2025-11-14T10:30:00Z"  # ✅ camelCase
+                "relevanceScore": 100,  # ✅ camelCase
+                "sourceArticleCount": 0,  # ✅ camelCase
+                "createdDate": "2025-11-14T10:30:00Z",  # ✅ camelCase
             }
-        }
+        },
     )
 
 
@@ -149,7 +130,7 @@ class TopicListResponse(BaseModel):
                 "topics": [],
                 "total": 25,
                 "page": 1,
-                "pageSize": 20  # ✅ camelCase in example
+                "pageSize": 20,  # ✅ camelCase in example
             }
-        }
+        },
     )

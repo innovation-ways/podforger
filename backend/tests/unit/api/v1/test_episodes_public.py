@@ -32,25 +32,10 @@ class TestListPublicEpisodes:
 
         # Arrange - Create mock database and user
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
-        user = User(
-            user_id=1,
-            first_name="Jane",
-            last_name="Smith",
-            email="jane@example.com"
-        )
-        podcast = Podcast(
-            podcast_id=1,
-            user_id=1,
-            title="Tech Talk",
-            is_active=True
-        )
+        user = User(user_id=1, first_name="Jane", last_name="Smith", email="jane@example.com")
+        podcast = Podcast(podcast_id=1, user_id=1, title="Tech Talk", is_active=True)
         # Set user relationship manually (not in constructor)
         podcast.user = user
         podcast.content_areas = []
@@ -65,7 +50,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 20, 10, 0, 0),
-                podcast=podcast
+                podcast=podcast,
             ),
             Episode(
                 episode_id=2,
@@ -76,7 +61,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 19, 10, 0, 0),
-                podcast=podcast
+                podcast=podcast,
             ),
             Episode(
                 episode_id=3,
@@ -87,8 +72,8 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 18, 10, 0, 0),
-                podcast=podcast
-            )
+                podcast=podcast,
+            ),
         ]
 
         # Mock database query results
@@ -105,18 +90,14 @@ class TestListPublicEpisodes:
 
         # Use explicit call order: 1=count, 2=episodes, 3=users
         mock_db.execute.side_effect = [
-            mock_count_result,      # 1st call: count query
-            mock_episodes_result,   # 2nd call: episodes query
-            mock_users_result,      # 3rd call: users query
+            mock_count_result,  # 1st call: count query
+            mock_episodes_result,  # 2nd call: episodes query
+            mock_users_result,  # 3rd call: users query
         ]
 
         # Act
         response = await list_public_episodes(
-            content_area=None,
-            page=1,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area=None, page=1, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert
@@ -147,25 +128,10 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
-        user = User(
-            user_id=1,
-            first_name="John",
-            last_name="Doe",
-            email="john@example.com"
-        )
-        podcast = Podcast(
-            podcast_id=1,
-            user_id=1,
-            title="Podcast",
-            is_active=True
-        )
+        user = User(user_id=1, first_name="John", last_name="Doe", email="john@example.com")
+        podcast = Podcast(podcast_id=1, user_id=1, title="Podcast", is_active=True)
         # Set user relationship manually (not in constructor)
         podcast.user = user
         podcast.content_areas = []
@@ -181,7 +147,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, (i % 28) + 1, 10, 0, 0),  # Valid day 1-28
-                podcast=podcast
+                podcast=podcast,
             )
             for i in range(21, 41)
         ]
@@ -199,18 +165,14 @@ class TestListPublicEpisodes:
 
         # Use explicit call order: 1=count, 2=episodes, 3=users
         mock_db.execute.side_effect = [
-            mock_count_result,      # 1st call: count query
-            mock_episodes_result,   # 2nd call: episodes query
-            mock_users_result,      # 3rd call: users query
+            mock_count_result,  # 1st call: count query
+            mock_episodes_result,  # 2nd call: episodes query
+            mock_users_result,  # 3rd call: users query
         ]
 
         # Act
         response = await list_public_episodes(
-            content_area=None,
-            page=2,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area=None, page=2, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert
@@ -234,32 +196,13 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
-        user = User(
-            user_id=1,
-            first_name="Jane",
-            last_name="Smith",
-            email="jane@example.com"
-        )
-        podcast = Podcast(
-            podcast_id=1,
-            user_id=1,
-            title="Tech Podcast",
-            is_active=True
-        )
+        user = User(user_id=1, first_name="Jane", last_name="Smith", email="jane@example.com")
+        podcast = Podcast(podcast_id=1, user_id=1, title="Tech Podcast", is_active=True)
         # Set user relationship manually (not in constructor)
         podcast.user = user
-        content_area = ContentArea(
-            content_area_id=1,
-            name="Technology",
-            slug="technology"
-        )
+        content_area = ContentArea(content_area_id=1, name="Technology", slug="technology")
         podcast.content_areas = [content_area]
 
         # Create 10 technology episodes
@@ -273,7 +216,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 20 - i, 10, 0, 0),
-                podcast=podcast
+                podcast=podcast,
             )
             for i in range(1, 11)
         ]
@@ -297,18 +240,14 @@ class TestListPublicEpisodes:
         # Use explicit call order: 1=content_area, 2=count, 3=episodes, 4=users
         mock_db.execute.side_effect = [
             mock_content_area_result,  # 1st call: content area check
-            mock_count_result,         # 2nd call: count query
-            mock_episodes_result,      # 3rd call: episodes query
-            mock_users_result,         # 4th call: users query
+            mock_count_result,  # 2nd call: count query
+            mock_episodes_result,  # 3rd call: episodes query
+            mock_users_result,  # 4th call: users query
         ]
 
         # Act
         response = await list_public_episodes(
-            content_area="technology",
-            page=1,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area="technology", page=1, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert
@@ -329,12 +268,7 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
         # Mock content area not found
         mock_content_area_result = MagicMock()
@@ -344,11 +278,7 @@ class TestListPublicEpisodes:
         # Act & Assert
         with pytest.raises(HTTPException) as exc_info:
             await list_public_episodes(
-                content_area="invalid-slug",
-                page=1,
-                per_page=20,
-                db=mock_db,
-                current_user=mock_user
+                content_area="invalid-slug", page=1, per_page=20, db=mock_db, current_user=mock_user
             )
 
         assert exc_info.value.status_code == 404
@@ -367,12 +297,7 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
         mock_result = MagicMock()
         mock_result.unique.return_value.scalars.return_value.all.return_value = []
@@ -382,7 +307,7 @@ class TestListPublicEpisodes:
 
         async def execute_side_effect(query):
             query_str = str(query)
-            if 'count' in query_str.lower():
+            if "count" in query_str.lower():
                 return mock_count_result
             return mock_result
 
@@ -390,11 +315,7 @@ class TestListPublicEpisodes:
 
         # Act
         response = await list_public_episodes(
-            content_area=None,
-            page=1,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area=None, page=1, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert
@@ -417,25 +338,10 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
-        user = User(
-            user_id=1,
-            first_name="Jane",
-            last_name="Smith",
-            email="jane@example.com"
-        )
-        podcast = Podcast(
-            podcast_id=1,
-            user_id=1,
-            title="Podcast",
-            is_active=True
-        )
+        user = User(user_id=1, first_name="Jane", last_name="Smith", email="jane@example.com")
+        podcast = Podcast(podcast_id=1, user_id=1, title="Podcast", is_active=True)
         # Set user relationship manually (not in constructor)
         podcast.user = user
         podcast.content_areas = []
@@ -451,7 +357,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 22, 10, 0, 0),  # Newest
-                podcast=podcast
+                podcast=podcast,
             ),
             Episode(
                 episode_id=2,
@@ -462,7 +368,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 20, 10, 0, 0),
-                podcast=podcast
+                podcast=podcast,
             ),
             Episode(
                 episode_id=1,
@@ -473,8 +379,8 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 18, 10, 0, 0),  # Oldest
-                podcast=podcast
-            )
+                podcast=podcast,
+            ),
         ]
 
         mock_episodes_result = MagicMock()
@@ -489,18 +395,14 @@ class TestListPublicEpisodes:
 
         # Use explicit call order: 1=count, 2=episodes, 3=users
         mock_db.execute.side_effect = [
-            mock_count_result,      # 1st call: count query
-            mock_episodes_result,   # 2nd call: episodes query
-            mock_users_result,      # 3rd call: users query
+            mock_count_result,  # 1st call: count query
+            mock_episodes_result,  # 2nd call: episodes query
+            mock_users_result,  # 3rd call: users query
         ]
 
         # Act
         response = await list_public_episodes(
-            content_area=None,
-            page=1,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area=None, page=1, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert
@@ -525,27 +427,17 @@ class TestListPublicEpisodes:
 
         # Arrange
         mock_db = AsyncMock()
-        mock_user = User(
-            user_id=999,
-            email="test@example.com",
-            first_name="Test",
-            last_name="User"
-        )
+        mock_user = User(user_id=999, email="test@example.com", first_name="Test", last_name="User")
 
-        user = User(
-            user_id=1,
-            first_name="Jane",
-            last_name="Smith",
-            email="jane@example.com"
-        )
-        cover_image_bytes = b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR...'  # Mock PNG bytes
+        user = User(user_id=1, first_name="Jane", last_name="Smith", email="jane@example.com")
+        cover_image_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR..."  # Mock PNG bytes
         podcast = Podcast(
             podcast_id=1,
             user_id=1,
             title="Podcast",
             cover_image=cover_image_bytes,
             cover_image_content_type="image/png",
-            is_active=True
+            is_active=True,
         )
         # Set user relationship manually (not in constructor)
         podcast.user = user
@@ -561,7 +453,7 @@ class TestListPublicEpisodes:
                 is_active=True,
                 is_public=True,
                 published_date=datetime(2025, 11, 20, 10, 0, 0),
-                podcast=podcast
+                podcast=podcast,
             )
         ]
 
@@ -577,18 +469,14 @@ class TestListPublicEpisodes:
 
         # Use explicit call order: 1=count, 2=episodes, 3=users
         mock_db.execute.side_effect = [
-            mock_count_result,      # 1st call: count query
-            mock_episodes_result,   # 2nd call: episodes query
-            mock_users_result,      # 3rd call: users query
+            mock_count_result,  # 1st call: count query
+            mock_episodes_result,  # 2nd call: episodes query
+            mock_users_result,  # 3rd call: users query
         ]
 
         # Act
         response = await list_public_episodes(
-            content_area=None,
-            page=1,
-            per_page=20,
-            db=mock_db,
-            current_user=mock_user
+            content_area=None, page=1, per_page=20, db=mock_db, current_user=mock_user
         )
 
         # Assert

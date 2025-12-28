@@ -6,6 +6,7 @@ Requires admin role.
 
 See: docs/design/DD-F080-Feedback-System.md Section 4.3
 """
+
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -36,11 +37,12 @@ feedback_service = FeedbackService(rate_limiter=FeedbackRateLimiter())
 # Admin Endpoints
 # =============================================================================
 
+
 @router.get(
     "",
     response_model=AdminFeedbackListResponse,
     summary="List all feedback submissions",
-    description="Get paginated list of all feedback submissions with filters and stats. Admin only."
+    description="Get paginated list of all feedback submissions with filters and stats. Admin only.",
 )
 async def list_feedback(
     session: AsyncSession = Depends(get_db),
@@ -48,7 +50,7 @@ async def list_feedback(
     limit: int = Query(25, ge=1, le=100),
     offset: int = Query(0, ge=0),
     status_filter: str | None = Query(None, alias="status", description="Filter by status"),
-    feedback_type: str | None = Query(None, alias="feedbackType", description="Filter by type")
+    feedback_type: str | None = Query(None, alias="feedbackType", description="Filter by type"),
 ) -> AdminFeedbackListResponse:
     """
     List all feedback submissions with filtering and pagination.
@@ -61,7 +63,7 @@ async def list_feedback(
         limit=limit,
         offset=offset,
         status=status_filter,
-        feedback_type=feedback_type
+        feedback_type=feedback_type,
     )
 
     # Get stats
@@ -72,7 +74,7 @@ async def list_feedback(
         total=total,
         offset=offset,
         limit=limit,
-        stats=stats
+        stats=stats,
     )
 
 
@@ -80,11 +82,10 @@ async def list_feedback(
     "/stats",
     response_model=dict[str, Any],
     summary="Get feedback statistics",
-    description="Get feedback submission statistics. Admin only."
+    description="Get feedback submission statistics. Admin only.",
 )
 async def get_feedback_stats(
-    session: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_admin)
+    session: AsyncSession = Depends(get_db), admin_user: User = Depends(require_admin)
 ) -> dict[str, Any]:
     """
     Get feedback statistics.
@@ -98,27 +99,24 @@ async def get_feedback_stats(
     "/{feedback_id}",
     response_model=FeedbackDetailResponse,
     summary="Get feedback details",
-    description="Get detailed view of a single feedback submission. Admin only."
+    description="Get detailed view of a single feedback submission. Admin only.",
 )
 async def get_feedback(
     feedback_id: int,
     session: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_admin)
+    admin_user: User = Depends(require_admin),
 ) -> FeedbackDetailResponse:
     """
     Get detailed view of a feedback submission.
 
     Includes all fields including admin-only fields.
     """
-    submission = await feedback_service.get_submission(
-        session=session,
-        feedback_id=feedback_id
-    )
+    submission = await feedback_service.get_submission(session=session, feedback_id=feedback_id)
 
     if not submission:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Feedback submission {feedback_id} not found"
+            detail=f"Feedback submission {feedback_id} not found",
         )
 
     return FeedbackDetailResponse.model_validate(submission)
@@ -128,13 +126,13 @@ async def get_feedback(
     "/{feedback_id}",
     response_model=FeedbackDetailResponse,
     summary="Update feedback",
-    description="Update feedback status and/or admin notes. Admin only."
+    description="Update feedback status and/or admin notes. Admin only.",
 )
 async def update_feedback(
     feedback_id: int,
     data: FeedbackUpdate,
     session: AsyncSession = Depends(get_db),
-    admin_user: User = Depends(require_admin)
+    admin_user: User = Depends(require_admin),
 ) -> FeedbackDetailResponse:
     """
     Update a feedback submission.
@@ -146,7 +144,7 @@ async def update_feedback(
             session=session,
             feedback_id=feedback_id,
             status=data.status,
-            admin_notes=data.admin_notes
+            admin_notes=data.admin_notes,
         )
 
         await session.commit()
@@ -156,10 +154,7 @@ async def update_feedback(
     except FeedbackNotFoundError as e:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Feedback submission {feedback_id} not found"
+            detail=f"Feedback submission {feedback_id} not found",
         ) from e
     except InvalidStatusError as e:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(e)
-        ) from e
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e

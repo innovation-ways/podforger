@@ -23,9 +23,7 @@ class TestUserSchedulesEndpoint:
     """Test /users/me/schedules endpoint."""
 
     @pytest.fixture
-    async def podcast_with_schedule(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def podcast_with_schedule(self, session: AsyncSession, regular_user: User):
         """Create a podcast with schedule for testing (no cover image)."""
         # Create podcast WITHOUT cover image (to test the fix)
         podcast = Podcast(
@@ -34,16 +32,14 @@ class TestUserSchedulesEndpoint:
             description="Test description",
             status="active",
             cover_image=None,  # No cover image
-            cover_image_content_type=None
+            cover_image_content_type=None,
         )
         session.add(podcast)
         await session.flush()
 
         # Create user-podcast association
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -54,7 +50,7 @@ class TestUserSchedulesEndpoint:
             cron_expression="0 9 * * *",
             description="Daily episode",
             is_active=True,
-            next_run=datetime.now(timezone.utc) + timedelta(hours=1)
+            next_run=datetime.now(timezone.utc) + timedelta(hours=1),
         )
         session.add(schedule)
         await session.commit()
@@ -64,9 +60,7 @@ class TestUserSchedulesEndpoint:
         return podcast, schedule
 
     @pytest.fixture
-    async def podcast_with_cover_and_schedule(
-        self, session: AsyncSession, regular_user: User
-    ):
+    async def podcast_with_cover_and_schedule(self, session: AsyncSession, regular_user: User):
         """Create a podcast WITH cover image and schedule for testing."""
         # Create podcast WITH cover image
         podcast = Podcast(
@@ -75,16 +69,14 @@ class TestUserSchedulesEndpoint:
             description="Test description with cover",
             status="active",
             cover_image=b"fake_image_data",  # Has cover image
-            cover_image_content_type="image/png"
+            cover_image_content_type="image/png",
         )
         session.add(podcast)
         await session.flush()
 
         # Create user-podcast association
         user_podcast = UserPodcast(
-            user_id=regular_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -95,7 +87,7 @@ class TestUserSchedulesEndpoint:
             cron_expression="0 10 * * *",
             description="Daily episode with cover",
             is_active=True,
-            next_run=datetime.now(timezone.utc) + timedelta(hours=2)
+            next_run=datetime.now(timezone.utc) + timedelta(hours=2),
         )
         session.add(schedule)
         await session.commit()
@@ -106,8 +98,12 @@ class TestUserSchedulesEndpoint:
 
     @pytest.mark.asyncio
     async def test_get_schedules_returns_cover_url_without_cover_image(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        session: AsyncSession, podcast_with_schedule
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        session: AsyncSession,
+        podcast_with_schedule,
     ):
         """
         Test that podcast_cover_url is ALWAYS returned even when podcast has no cover.
@@ -118,8 +114,7 @@ class TestUserSchedulesEndpoint:
         podcast, schedule = podcast_with_schedule
 
         response = await client.get(
-            "/api/v1/users/me/schedules",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/schedules", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -139,25 +134,30 @@ class TestUserSchedulesEndpoint:
 
         # CRITICAL: podcast_cover_url should NOT be None
         # This was the bug - it was returning None for podcasts without cover images
-        assert found_schedule["podcast_cover_url"] is not None, \
+        assert found_schedule["podcast_cover_url"] is not None, (
             "podcast_cover_url should never be None - must always return cover endpoint URL"
+        )
 
         # Verify the URL format
         expected_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
-        assert found_schedule["podcast_cover_url"] == expected_url, \
+        assert found_schedule["podcast_cover_url"] == expected_url, (
             f"Cover URL should be {expected_url}, got {found_schedule['podcast_cover_url']}"
+        )
 
     @pytest.mark.asyncio
     async def test_get_schedules_returns_cover_url_with_cover_image(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        session: AsyncSession, podcast_with_cover_and_schedule
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        session: AsyncSession,
+        podcast_with_cover_and_schedule,
     ):
         """Test that podcast_cover_url is returned when podcast has cover image."""
         podcast, schedule = podcast_with_cover_and_schedule
 
         response = await client.get(
-            "/api/v1/users/me/schedules",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/schedules", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -179,8 +179,13 @@ class TestUserSchedulesEndpoint:
 
     @pytest.mark.asyncio
     async def test_get_schedules_multiple_podcasts_all_have_cover_urls(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        session: AsyncSession, podcast_with_schedule, podcast_with_cover_and_schedule
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        session: AsyncSession,
+        podcast_with_schedule,
+        podcast_with_cover_and_schedule,
     ):
         """
         Test that ALL podcasts return cover URLs regardless of cover image status.
@@ -191,8 +196,7 @@ class TestUserSchedulesEndpoint:
         podcast_with_cover, _ = podcast_with_cover_and_schedule
 
         response = await client.get(
-            "/api/v1/users/me/schedules",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/schedules", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -201,8 +205,9 @@ class TestUserSchedulesEndpoint:
 
         # ALL schedules should have non-null podcast_cover_url
         for sched in data["schedules"]:
-            assert sched["podcast_cover_url"] is not None, \
+            assert sched["podcast_cover_url"] is not None, (
                 f"Schedule {sched['schedule_id']} has null podcast_cover_url"
+            )
 
     @pytest.mark.asyncio
     async def test_get_schedules_requires_auth(self, client: AsyncClient):
@@ -216,8 +221,7 @@ class TestUserSchedulesEndpoint:
     ):
         """Test schedules endpoint returns empty list when user has no podcasts."""
         response = await client.get(
-            "/api/v1/users/me/schedules",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/schedules", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -227,8 +231,12 @@ class TestUserSchedulesEndpoint:
 
     @pytest.mark.asyncio
     async def test_cover_url_format_consistent(
-        self, client: AsyncClient, regular_user: User, user_token: str,
-        session: AsyncSession, podcast_with_schedule
+        self,
+        client: AsyncClient,
+        regular_user: User,
+        user_token: str,
+        session: AsyncSession,
+        podcast_with_schedule,
     ):
         """
         Test that cover URL format is consistent and does not include query strings.
@@ -238,8 +246,7 @@ class TestUserSchedulesEndpoint:
         podcast, _ = podcast_with_schedule
 
         response = await client.get(
-            "/api/v1/users/me/schedules",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/users/me/schedules", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 200
@@ -249,10 +256,9 @@ class TestUserSchedulesEndpoint:
             cover_url = sched["podcast_cover_url"]
             assert cover_url is not None
             # URL should NOT contain query parameters (causes Next.js Image issues)
-            assert "?" not in cover_url, \
-                f"Cover URL should not have query string: {cover_url}"
+            assert "?" not in cover_url, f"Cover URL should not have query string: {cover_url}"
             # URL should follow expected pattern
-            assert cover_url.startswith("/api/v1/podcasts/"), \
+            assert cover_url.startswith("/api/v1/podcasts/"), (
                 f"Cover URL should start with /api/v1/podcasts/: {cover_url}"
-            assert cover_url.endswith("/cover"), \
-                f"Cover URL should end with /cover: {cover_url}"
+            )
+            assert cover_url.endswith("/cover"), f"Cover URL should end with /cover: {cover_url}"

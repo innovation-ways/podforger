@@ -9,6 +9,7 @@ Handles:
 
 import logging
 from datetime import datetime, timedelta
+from typing import TypedDict
 
 import structlog
 from sqlalchemy import and_, select
@@ -16,6 +17,13 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.billing import UsageRecord
 from app.services.notification_service import NotificationService
+
+
+class UserExpirationInfo(TypedDict):
+    """Type for user expiration info tracking."""
+
+    total_minutes: int
+    earliest_expiration: datetime
 
 logger_struct = structlog.get_logger()
 logger = logging.getLogger(__name__)
@@ -60,11 +68,7 @@ class ExpirationService:
 
         if not expired_records:
             logger.info("No expired a la carte minutes to process")
-            return {
-                "expired_count": 0,
-                "total_minutes_expired": 0,
-                "affected_users": 0
-            }
+            return {"expired_count": 0, "total_minutes_expired": 0, "affected_users": 0}
 
         # Create expiration records
         total_minutes = 0
@@ -77,7 +81,7 @@ class ExpirationService:
                 record_type="expired",
                 minutes=-record.minutes,  # Negative to consume
                 expires_at=record.expires_at,
-                description=f"Expired {record.record_type} from {record.created_at.strftime('%Y-%m-%d')}"
+                description=f"Expired {record.record_type} from {record.created_at.strftime('%Y-%m-%d')}",
             )
             self.db.add(expiration_record)
 
@@ -92,7 +96,7 @@ class ExpirationService:
                 user_id=record.user_id,
                 usage_record_id=record.usage_record_id,
                 expired_minutes=expiration_record.minutes,
-                expiration_date=record.expires_at
+                expiration_date=record.expires_at,
             )
 
         await self.db.commit()
@@ -100,7 +104,7 @@ class ExpirationService:
         result = {
             "expired_count": len(expired_records),
             "total_minutes_expired": int(total_minutes),
-            "affected_users": len(affected_users)
+            "affected_users": len(affected_users),
         }
 
         logger.info(
@@ -135,19 +139,13 @@ class ExpirationService:
 
         if not expiring_records:
             logger.info("No a la carte minutes expiring in next 7 days")
-            return {
-                "warnings_sent": 0,
-                "total_users_notified": 0
-            }
+            return {"warnings_sent": 0, "total_users_notified": 0}
 
         # Group by user
-        user_expirations = {}
+        user_expirations: dict[int, UserExpirationInfo] = {}
         for user_id, minutes, expires_at in expiring_records:
             if user_id not in user_expirations:
-                user_expirations[user_id] = {
-                    "total_minutes": 0,
-                    "earliest_expiration": expires_at
-                }
+                user_expirations[user_id] = {"total_minutes": 0, "earliest_expiration": expires_at}
             user_expirations[user_id]["total_minutes"] += minutes
             if expires_at < user_expirations[user_id]["earliest_expiration"]:
                 user_expirations[user_id]["earliest_expiration"] = expires_at
@@ -159,7 +157,7 @@ class ExpirationService:
                 await self.notification_service.send_expiration_warning(
                     user_id=user_id,
                     expiring_minutes=data["total_minutes"],
-                    expiration_date=data["earliest_expiration"]
+                    expiration_date=data["earliest_expiration"],
                 )
                 warnings_sent += 1
             except Exception as e:
@@ -167,10 +165,7 @@ class ExpirationService:
 
         logger.info(f"Sent {warnings_sent} expiration warnings to {len(user_expirations)} users")
 
-        return {
-            "warnings_sent": warnings_sent,
-            "total_users_notified": len(user_expirations)
-        }
+        return {"warnings_sent": warnings_sent, "total_users_notified": len(user_expirations)}
 
     async def _get_expired_records(self) -> list[UsageRecord]:
         """
@@ -183,7 +178,7 @@ class ExpirationService:
             and_(
                 UsageRecord.record_type.in_(["purchase", "manual_grant"]),
                 UsageRecord.expires_at < datetime.utcnow(),
-                UsageRecord.minutes > 0  # Only records with positive balance
+                UsageRecord.minutes > 0,  # Only records with positive balance
             )
         )
         result = await self.db.execute(stmt)
@@ -199,16 +194,12 @@ class ExpirationService:
         now = datetime.utcnow()
         seven_days_from_now = now + timedelta(days=7)
 
-        stmt = select(
-            UsageRecord.user_id,
-            UsageRecord.minutes,
-            UsageRecord.expires_at
-        ).where(
+        stmt = select(UsageRecord.user_id, UsageRecord.minutes, UsageRecord.expires_at).where(
             and_(
                 UsageRecord.record_type.in_(["purchase", "manual_grant"]),
                 UsageRecord.expires_at >= now,
                 UsageRecord.expires_at <= seven_days_from_now,
-                UsageRecord.minutes > 0
+                UsageRecord.minutes > 0,
             )
         )
         result = await self.db.execute(stmt)

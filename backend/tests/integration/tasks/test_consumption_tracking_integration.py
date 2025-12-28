@@ -69,9 +69,7 @@ class TestConsumptionTrackingIntegration:
 
         # Create UserPodcast relationship
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -95,7 +93,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,
             description="Episode 1: Test Episode",
-            episode_number=1
+            episode_number=1,
         )
 
         # Assert - Record created correctly
@@ -108,8 +106,7 @@ class TestConsumptionTrackingIntegration:
 
         # Verify in database
         stmt = select(UsageRecord).where(
-            UsageRecord.episode_id == episode.episode_id,
-            UsageRecord.record_type == "consumption"
+            UsageRecord.episode_id == episode.episode_id, UsageRecord.record_type == "consumption"
         )
         result = await session.execute(stmt)
         db_record = result.scalar_one()
@@ -138,9 +135,7 @@ class TestConsumptionTrackingIntegration:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -163,7 +158,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,
             description="First call",
-            episode_number=1
+            episode_number=1,
         )
 
         record2 = await usage_service.track_consumption(
@@ -171,7 +166,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,  # Same minutes
             description="Second call",  # Different description
-            episode_number=1
+            episode_number=1,
         )
 
         # Assert - Same record returned (idempotent)
@@ -179,8 +174,7 @@ class TestConsumptionTrackingIntegration:
 
         # Verify only one record exists
         stmt = select(func.count(UsageRecord.usage_record_id)).where(
-            UsageRecord.episode_id == episode.episode_id,
-            UsageRecord.record_type == "consumption"
+            UsageRecord.episode_id == episode.episode_id, UsageRecord.record_type == "consumption"
         )
         result = await session.execute(stmt)
         count = result.scalar_one()
@@ -209,9 +203,7 @@ class TestConsumptionTrackingIntegration:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -241,7 +233,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,
             description="Episode 1",
-            episode_number=1
+            episode_number=1,
         )
 
         # Assert - Balance updated
@@ -274,9 +266,7 @@ class TestConsumptionTrackingIntegration:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -305,7 +295,7 @@ class TestConsumptionTrackingIntegration:
                 episode_id=episode.episode_id,
                 minutes=minutes,
                 description=f"Episode {i + 1}",
-                episode_number=i + 1
+                episode_number=i + 1,
             )
 
         # Assert - All consumption accumulated
@@ -338,9 +328,7 @@ class TestConsumptionTrackingIntegration:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -364,7 +352,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,
             description="Episode 1",
-            episode_number=1
+            episode_number=1,
         )
         after = datetime.now(timezone.utc)
 
@@ -407,9 +395,7 @@ class TestConsumptionTrackingIntegration:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -432,7 +418,7 @@ class TestConsumptionTrackingIntegration:
             episode_id=episode.episode_id,
             minutes=10.0,
             description="Episode 1",
-            episode_number=1
+            episode_number=1,
         )
 
         # Assert - No expiration
@@ -472,9 +458,7 @@ class TestQuotaExceededScenarios:
         await session.flush()
 
         user_podcast = UserPodcast(
-            user_id=regular_user.id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=regular_user.id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
 
@@ -500,5 +484,5 @@ class TestQuotaExceededScenarios:
                 episode_id=episode.episode_id,
                 minutes=float(episode_duration_minutes),
                 description="Episode 1",
-                episode_number=1
+                episode_number=1,
             )

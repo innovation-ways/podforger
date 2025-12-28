@@ -2,6 +2,7 @@
 
 Tests model creation, property calculations, and default values.
 """
+
 import pytest
 
 from app.models.minute_package import MinutePackage

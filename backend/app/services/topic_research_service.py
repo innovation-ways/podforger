@@ -9,6 +9,7 @@ and LLM for generating summaries.
 """
 
 from datetime import UTC, datetime
+from typing import cast
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -302,8 +303,7 @@ class TopicResearchService:
             potential MissingGreenlet issues with SQLAlchemy objects.
         """
         return self._build_search_query_from_values(
-            topic.topic_title,
-            topic.topic_description or ""
+            topic.topic_title, topic.topic_description or ""
         )
 
     def _build_search_query_from_values(
@@ -390,7 +390,7 @@ class TopicResearchService:
                 max_tokens=500,
             )
 
-            return response.get("content", "")
+            return cast(str, response.get("content", ""))
 
         except Exception as e:
             logger.warning(

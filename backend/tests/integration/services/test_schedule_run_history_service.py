@@ -23,7 +23,7 @@ async def scheduled_task(session, test_podcast, factory):
         payload_template={"podcast_id": test_podcast.podcast_id},
         cron_expression="0 8 * * *",
         is_active=True,
-        user_timezone="UTC"
+        user_timezone="UTC",
     )
     session.add(task)
     await session.commit()
@@ -39,8 +39,7 @@ class TestStartAndCompleteRun:
         service = ScheduleRunHistoryService(session)
 
         run = await service.start_run(
-            schedule_id=scheduled_task.schedule_id,
-            podcast_id=test_podcast.podcast_id
+            schedule_id=scheduled_task.schedule_id, podcast_id=test_podcast.podcast_id
         )
 
         assert run.run_id is not None
@@ -54,14 +53,11 @@ class TestStartAndCompleteRun:
         service = ScheduleRunHistoryService(session)
 
         run = await service.start_run(
-            schedule_id=scheduled_task.schedule_id,
-            podcast_id=test_podcast.podcast_id
+            schedule_id=scheduled_task.schedule_id, podcast_id=test_podcast.podcast_id
         )
 
         result = await service.complete_run(
-            run=run,
-            status=ScheduleRunHistory.STATUS_SUCCESS,
-            episode_id=test_episode.episode_id
+            run=run, status=ScheduleRunHistory.STATUS_SUCCESS, episode_id=test_episode.episode_id
         )
 
         assert result["run_status"] == "success"
@@ -73,14 +69,11 @@ class TestStartAndCompleteRun:
         service = ScheduleRunHistoryService(session)
 
         run = await service.start_run(
-            schedule_id=scheduled_task.schedule_id,
-            podcast_id=test_podcast.podcast_id
+            schedule_id=scheduled_task.schedule_id, podcast_id=test_podcast.podcast_id
         )
 
         result = await service.complete_run(
-            run=run,
-            status=ScheduleRunHistory.STATUS_FAILED,
-            error_message="Connection timeout"
+            run=run, status=ScheduleRunHistory.STATUS_FAILED, error_message="Connection timeout"
         )
 
         assert result["run_status"] == "failed"
@@ -91,19 +84,13 @@ class TestStartAndCompleteRun:
         service = ScheduleRunHistoryService(session)
 
         run = await service.start_run(
-            schedule_id=scheduled_task.schedule_id,
-            podcast_id=test_podcast.podcast_id
+            schedule_id=scheduled_task.schedule_id, podcast_id=test_podcast.podcast_id
         )
 
-        quota_info = {
-            "required_minutes": 30,
-            "available_minutes": 10
-        }
+        quota_info = {"required_minutes": 30, "available_minutes": 10}
 
         result = await service.complete_run(
-            run=run,
-            status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA,
-            quota_info=quota_info
+            run=run, status=ScheduleRunHistory.STATUS_SKIPPED_QUOTA, quota_info=quota_info
         )
 
         assert result["run_status"] == "skipped_quota"
@@ -125,7 +112,7 @@ class TestLogRun:
             run_status=ScheduleRunHistory.STATUS_SUCCESS,
             started_at=started_at,
             duration_ms=300000,  # 5 minutes
-            episode_id=test_episode.episode_id
+            episode_id=test_episode.episode_id,
         )
 
         assert result["run_id"] is not None
@@ -142,7 +129,7 @@ class TestLogRun:
             podcast_id=test_podcast.podcast_id,
             run_status=ScheduleRunHistory.STATUS_FAILED,
             started_at=datetime.now(timezone.utc),
-            error_message="API rate limit exceeded"
+            error_message="API rate limit exceeded",
         )
 
         assert result["run_status"] == "failed"
@@ -156,15 +143,11 @@ class TestGetHistoryBySchedule:
         """Test getting history when empty."""
         service = ScheduleRunHistoryService(session)
 
-        result = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id
-        )
+        result = await service.get_history_by_schedule(schedule_id=scheduled_task.schedule_id)
 
         assert result == []
 
-    async def test_get_history_by_schedule_with_data(
-        self, session, scheduled_task, test_podcast
-    ):
+    async def test_get_history_by_schedule_with_data(self, session, scheduled_task, test_podcast):
         """Test getting history with data."""
         service = ScheduleRunHistoryService(session)
 
@@ -174,18 +157,14 @@ class TestGetHistoryBySchedule:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=ScheduleRunHistory.STATUS_SUCCESS,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
-        result = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id
-        )
+        result = await service.get_history_by_schedule(schedule_id=scheduled_task.schedule_id)
 
         assert len(result) == 5
 
-    async def test_get_history_by_schedule_pagination(
-        self, session, scheduled_task, test_podcast
-    ):
+    async def test_get_history_by_schedule_pagination(self, session, scheduled_task, test_podcast):
         """Test history pagination."""
         service = ScheduleRunHistoryService(session)
 
@@ -195,23 +174,19 @@ class TestGetHistoryBySchedule:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=ScheduleRunHistory.STATUS_SUCCESS,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
         # Get first page
         page1 = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id,
-            limit=3,
-            offset=0
+            schedule_id=scheduled_task.schedule_id, limit=3, offset=0
         )
 
         assert len(page1) == 3
 
         # Get second page
         page2 = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id,
-            limit=3,
-            offset=3
+            schedule_id=scheduled_task.schedule_id, limit=3, offset=3
         )
 
         assert len(page2) == 3
@@ -228,12 +203,11 @@ class TestGetHistoryBySchedule:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=status,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
         result = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id,
-            status_filter="success"
+            schedule_id=scheduled_task.schedule_id, status_filter="success"
         )
 
         assert len(result) == 2
@@ -253,12 +227,10 @@ class TestCountHistoryBySchedule:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=ScheduleRunHistory.STATUS_SUCCESS,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
-        count = await service.count_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id
-        )
+        count = await service.count_history_by_schedule(schedule_id=scheduled_task.schedule_id)
 
         assert count == 5
 
@@ -273,12 +245,11 @@ class TestCountHistoryBySchedule:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=status,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
         count = await service.count_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id,
-            status_filter="success"
+            schedule_id=scheduled_task.schedule_id, status_filter="success"
         )
 
         assert count == 2
@@ -296,12 +267,10 @@ class TestGetHistoryByPodcast:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=ScheduleRunHistory.STATUS_SUCCESS,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
-        result = await service.get_history_by_podcast(
-            podcast_id=test_podcast.podcast_id
-        )
+        result = await service.get_history_by_podcast(podcast_id=test_podcast.podcast_id)
 
         assert len(result) == 3
 
@@ -316,13 +285,10 @@ class TestGetHistoryByPodcast:
             schedule_id=scheduled_task.schedule_id,
             podcast_id=test_podcast.podcast_id,
             run_status=ScheduleRunHistory.STATUS_SUCCESS,
-            started_at=datetime.now(timezone.utc)
+            started_at=datetime.now(timezone.utc),
         )
 
-        result = await service.get_history_by_podcast(
-            podcast_id=test_podcast.podcast_id,
-            days=30
-        )
+        result = await service.get_history_by_podcast(podcast_id=test_podcast.podcast_id, days=30)
 
         assert len(result) == 1
 
@@ -338,7 +304,7 @@ class TestGetRunById:
             schedule_id=scheduled_task.schedule_id,
             podcast_id=test_podcast.podcast_id,
             run_status=ScheduleRunHistory.STATUS_SUCCESS,
-            started_at=datetime.now(timezone.utc)
+            started_at=datetime.now(timezone.utc),
         )
 
         result = await service.get_run_by_id(run_id=logged["run_id"])
@@ -367,12 +333,10 @@ class TestGetRecentRuns:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=ScheduleRunHistory.STATUS_SUCCESS,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
-        result = await service.get_recent_runs(
-            user_id=test_user.user_id
-        )
+        result = await service.get_recent_runs(user_id=test_user.user_id)
 
         assert len(result) == 3
 
@@ -386,12 +350,10 @@ class TestGetRecentRuns:
             schedule_id=scheduled_task.schedule_id,
             podcast_id=test_podcast.podcast_id,
             run_status=ScheduleRunHistory.STATUS_SUCCESS,
-            started_at=datetime.now(timezone.utc)
+            started_at=datetime.now(timezone.utc),
         )
 
-        result = await service.get_recent_runs(
-            user_id=test_user.user_id
-        )
+        result = await service.get_recent_runs(user_id=test_user.user_id)
 
         assert len(result) == 1
         assert "podcast_title" in result[0]
@@ -404,17 +366,13 @@ class TestGetScheduleStats:
         """Test getting stats when no runs exist."""
         service = ScheduleRunHistoryService(session)
 
-        stats = await service.get_schedule_stats(
-            schedule_id=scheduled_task.schedule_id
-        )
+        stats = await service.get_schedule_stats(schedule_id=scheduled_task.schedule_id)
 
         assert stats["total_runs"] == 0
         assert stats["successful_runs"] == 0
         assert stats["success_rate"] == 0
 
-    async def test_get_schedule_stats_with_data(
-        self, session, scheduled_task, test_podcast
-    ):
+    async def test_get_schedule_stats_with_data(self, session, scheduled_task, test_podcast):
         """Test getting stats with run data."""
         service = ScheduleRunHistoryService(session)
 
@@ -426,12 +384,10 @@ class TestGetScheduleStats:
                 podcast_id=test_podcast.podcast_id,
                 run_status=status,
                 started_at=datetime.now(timezone.utc),
-                duration_ms=60000 if status == "success" else None
+                duration_ms=60000 if status == "success" else None,
             )
 
-        stats = await service.get_schedule_stats(
-            schedule_id=scheduled_task.schedule_id
-        )
+        stats = await service.get_schedule_stats(schedule_id=scheduled_task.schedule_id)
 
         assert stats["total_runs"] == 5
         assert stats["successful_runs"] == 3
@@ -453,12 +409,10 @@ class TestGetPodcastStats:
                 schedule_id=scheduled_task.schedule_id,
                 podcast_id=test_podcast.podcast_id,
                 run_status=status,
-                started_at=datetime.now(timezone.utc)
+                started_at=datetime.now(timezone.utc),
             )
 
-        stats = await service.get_podcast_stats(
-            podcast_id=test_podcast.podcast_id
-        )
+        stats = await service.get_podcast_stats(podcast_id=test_podcast.podcast_id)
 
         assert stats["total_runs"] == 3
         assert stats["successful_runs"] == 2
@@ -477,16 +431,14 @@ class TestCleanupOldRecords:
             schedule_id=scheduled_task.schedule_id,
             podcast_id=test_podcast.podcast_id,
             run_status=ScheduleRunHistory.STATUS_SUCCESS,
-            started_at=datetime.now(timezone.utc)
+            started_at=datetime.now(timezone.utc),
         )
 
         # Cleanup (recent should not be deleted)
         deleted = await service.cleanup_old_records(retention_days=30)
 
         # Verify recent run still exists
-        result = await service.get_history_by_schedule(
-            schedule_id=scheduled_task.schedule_id
-        )
+        result = await service.get_history_by_schedule(schedule_id=scheduled_task.schedule_id)
 
         assert len(result) == 1
 

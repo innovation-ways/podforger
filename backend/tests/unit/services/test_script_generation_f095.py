@@ -57,7 +57,9 @@ class TestScriptGenerationF095:
         return [caster1, caster2]
 
     @pytest.mark.asyncio
-    async def test_build_intro_prompt_includes_llm_instructions(self, service, mock_episode, mock_casters):
+    async def test_build_intro_prompt_includes_llm_instructions(
+        self, service, mock_episode, mock_casters
+    ):
         """Intro prompt should include podcast LLM instructions."""
         # Act
         await service._build_intro_prompt(mock_episode, mock_casters)
@@ -69,7 +71,9 @@ class TestScriptGenerationF095:
         assert "podcast_llm_instructions" in call_kwargs["variables"]
 
     @pytest.mark.asyncio
-    async def test_build_outro_prompt_includes_llm_instructions(self, service, mock_episode, mock_casters):
+    async def test_build_outro_prompt_includes_llm_instructions(
+        self, service, mock_episode, mock_casters
+    ):
         """Outro prompt should include podcast LLM instructions."""
         # Act
         await service._build_outro_prompt(mock_episode, mock_casters)
@@ -125,7 +129,9 @@ class TestScriptGenerationF095:
         assert "podcast_llm_instructions" in call_kwargs["variables"]
 
     @pytest.mark.asyncio
-    async def test_build_main_transition_prompt_includes_llm_instructions(self, service, mock_casters):
+    async def test_build_main_transition_prompt_includes_llm_instructions(
+        self, service, mock_casters
+    ):
         """Main transition prompt should include podcast LLM instructions."""
         # Act
         await service._build_transition_prompt("main_transition", "news", "topic", mock_casters)
@@ -137,7 +143,9 @@ class TestScriptGenerationF095:
         assert "podcast_llm_instructions" in call_kwargs["variables"]
 
     @pytest.mark.asyncio
-    async def test_build_quick_transition_prompt_includes_llm_instructions(self, service, mock_casters):
+    async def test_build_quick_transition_prompt_includes_llm_instructions(
+        self, service, mock_casters
+    ):
         """Quick transition prompt should include podcast LLM instructions."""
         # Act
         await service._build_transition_prompt("quick_transition", "topic", "topic", mock_casters)

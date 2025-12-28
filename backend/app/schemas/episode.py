@@ -21,8 +21,12 @@ class EpisodeGenerateRequest(BaseModel):
 class EpisodeRegenerateRequest(BaseModel):
     """Schema for episode regeneration request."""
 
-    regenerate_topics: bool = Field(False, alias="regenerateTopics", description="Regenerate topics")
-    regenerate_scripts: bool = Field(True, alias="regenerateScripts", description="Regenerate scripts")
+    regenerate_topics: bool = Field(
+        False, alias="regenerateTopics", description="Regenerate topics"
+    )
+    regenerate_scripts: bool = Field(
+        True, alias="regenerateScripts", description="Regenerate scripts"
+    )
     regenerate_audio: bool = Field(False, alias="regenerateAudio", description="Regenerate audio")
 
     model_config = ConfigDict(populate_by_name=True)
@@ -70,6 +74,7 @@ class EpisodeSegmentResponse(BaseModel):
 
 
 # DD-12: Additional schemas for Episode Management API
+
 
 class EpisodeListItem(BaseModel):
     """Episode item in list view."""
@@ -144,7 +149,9 @@ class EpisodeDetailResponse(BaseModel):
 class EpisodeGenerationRequest(BaseModel):
     """Request to trigger episode generation."""
 
-    podcast_id: int = Field(..., alias="podcastId", description="Podcast ID to generate episode for", example=1)
+    podcast_id: int = Field(
+        ..., alias="podcastId", description="Podcast ID to generate episode for", examples=[1]
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -192,6 +199,7 @@ class EpisodeStatisticsResponse(BaseModel):
 
 
 # F056: Recent Episodes Module Schemas
+
 
 class RecentEpisodeItem(BaseModel):
     """Episode item with podcast info and status mapping for recent episodes list."""
@@ -251,6 +259,7 @@ class PodcastCountResponse(BaseModel):
 
 # F025: Episode Publishing Schemas
 
+
 class EpisodePublishResponse(BaseModel):
     """Schema for publish/unpublish responses."""
 
@@ -264,8 +273,10 @@ class EpisodePublishResponse(BaseModel):
 
 # F026: Public Library Browsing Page Schemas
 
+
 class ContentAreaItem(BaseModel):
     """Content area information."""
+
     content_area_id: int = Field(..., serialization_alias="contentAreaId")
     name: str
     slug: str
@@ -275,16 +286,20 @@ class ContentAreaItem(BaseModel):
 
 class PodcastInfo(BaseModel):
     """Nested podcast information for public episode."""
+
     podcast_id: int = Field(..., serialization_alias="podcastId")
     title: str
     cover_image_url: str | None = Field(None, serialization_alias="coverImageUrl")
-    content_areas: list[ContentAreaItem] = Field(default_factory=list, serialization_alias="contentAreas")
+    content_areas: list[ContentAreaItem] = Field(
+        default_factory=list, serialization_alias="contentAreas"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
 
 class CreatorInfo(BaseModel):
     """Creator (user) information for public episode."""
+
     user_id: int = Field(..., serialization_alias="userId")
     first_name: str = Field(..., serialization_alias="firstName")
     last_name: str = Field(..., serialization_alias="lastName")
@@ -322,13 +337,18 @@ class PublicEpisodeListResponse(BaseModel):
     page: int = Field(..., description="Current page number (1-based)")
     per_page: int = Field(..., serialization_alias="perPage", description="Episodes per page")
     pages: int = Field(..., description="Total number of pages")
-    has_next: bool = Field(..., serialization_alias="hasNext", description="Whether there is a next page")
-    has_prev: bool = Field(..., serialization_alias="hasPrev", description="Whether there is a previous page")
+    has_next: bool = Field(
+        ..., serialization_alias="hasNext", description="Whether there is a next page"
+    )
+    has_prev: bool = Field(
+        ..., serialization_alias="hasPrev", description="Whether there is a previous page"
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
 
 # Episode Navigation Schemas (Episode Detail Redesign)
+
 
 class AdjacentEpisodeInfo(BaseModel):
     """Basic info for an adjacent episode in navigation."""
@@ -350,6 +370,7 @@ class AdjacentEpisodesResponse(BaseModel):
 
 
 # Segment Caster Details (Episode Detail Redesign)
+
 
 class SegmentCasterInfo(BaseModel):
     """Detailed caster information for segment display."""

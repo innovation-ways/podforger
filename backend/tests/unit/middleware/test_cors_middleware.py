@@ -69,8 +69,10 @@ class TestOptionsPreflightRequest:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     @pytest.fixture
@@ -270,8 +272,10 @@ class TestActualRequest:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     @pytest.fixture
@@ -423,8 +427,10 @@ class TestEdgeCases:
     @pytest.fixture
     def mock_app(self):
         """Create mock ASGI app."""
+
         async def app(scope, receive, send):
             pass
+
         return app
 
     def _create_request(

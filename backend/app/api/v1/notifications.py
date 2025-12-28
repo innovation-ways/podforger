@@ -52,23 +52,20 @@ async def list_notifications(
             unread_only=unread_only,
             notification_type=notification_type,
             limit=limit,
-            offset=offset
+            offset=offset,
         )
 
         unread_count = await service.get_unread_count(user_id=current_user.user_id)
 
         # Get total count for pagination (efficient COUNT query)
-        total = await service.get_total_count(
-            user_id=current_user.user_id,
-            unread_only=unread_only
-        )
+        total = await service.get_total_count(user_id=current_user.user_id, unread_only=unread_only)
 
         return NotificationListResponse(
             notifications=[NotificationRead.model_validate(n) for n in notifications],
             total=total,
             unread_count=unread_count,
             offset=offset,
-            limit=limit
+            limit=limit,
         )
 
     except Exception as e:
@@ -113,8 +110,7 @@ async def get_notification(
     service = UserNotificationService(session)
 
     notification = await service.get_notification_by_id(
-        notification_id=notification_id,
-        user_id=current_user.user_id
+        notification_id=notification_id, user_id=current_user.user_id
     )
 
     if not notification:
@@ -139,17 +135,13 @@ async def mark_notification_read(
 
     try:
         success = await service.mark_as_read(
-            notification_id=notification_id,
-            user_id=current_user.user_id
+            notification_id=notification_id, user_id=current_user.user_id
         )
 
         if not success:
             raise HTTPException(status_code=404, detail="Notification not found")
 
-        return NotificationMarkReadResponse(
-            success=True,
-            message="Notification marked as read"
-        )
+        return NotificationMarkReadResponse(success=True, message="Notification marked as read")
 
     except HTTPException:
         raise
@@ -158,7 +150,7 @@ async def mark_notification_read(
             "mark_read_error",
             user_id=current_user.user_id,
             notification_id=notification_id,
-            error=str(e)
+            error=str(e),
         )
         raise HTTPException(status_code=500, detail="Failed to mark notification as read") from None
 
@@ -179,14 +171,13 @@ async def mark_all_notifications_read(
     try:
         count = await service.mark_all_as_read(user_id=current_user.user_id)
 
-        return NotificationMarkAllReadResponse(
-            success=True,
-            marked_count=count
-        )
+        return NotificationMarkAllReadResponse(success=True, marked_count=count)
 
     except Exception as e:
         logger.error("mark_all_read_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to mark notifications as read") from None
+        raise HTTPException(
+            status_code=500, detail="Failed to mark notifications as read"
+        ) from None
 
 
 @router.post(
@@ -213,26 +204,24 @@ async def mark_notifications_read_bulk(
         if request.notification_ids:
             # Mark specific notifications
             count = await service.mark_as_read_bulk(
-                user_id=current_user.user_id,
-                notification_ids=request.notification_ids
+                user_id=current_user.user_id, notification_ids=request.notification_ids
             )
         else:
             # Mark all as read
             count = await service.mark_all_as_read(user_id=current_user.user_id)
 
-        return BulkMarkReadResponse(
-            success=True,
-            marked_count=count
-        )
+        return BulkMarkReadResponse(success=True, marked_count=count)
 
     except Exception as e:
         logger.error(
             "mark_read_bulk_error",
             user_id=current_user.user_id,
             notification_ids=request.notification_ids,
-            error=str(e)
+            error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Failed to mark notifications as read") from None
+        raise HTTPException(
+            status_code=500, detail="Failed to mark notifications as read"
+        ) from None
 
 
 @router.delete(
@@ -251,17 +240,13 @@ async def delete_notification(
 
     try:
         success = await service.delete_notification(
-            notification_id=notification_id,
-            user_id=current_user.user_id
+            notification_id=notification_id, user_id=current_user.user_id
         )
 
         if not success:
             raise HTTPException(status_code=404, detail="Notification not found")
 
-        return NotificationDeleteResponse(
-            success=True,
-            message="Notification deleted successfully"
-        )
+        return NotificationDeleteResponse(success=True, message="Notification deleted successfully")
 
     except HTTPException:
         raise
@@ -270,6 +255,6 @@ async def delete_notification(
             "delete_notification_error",
             user_id=current_user.user_id,
             notification_id=notification_id,
-            error=str(e)
+            error=str(e),
         )
         raise HTTPException(status_code=500, detail="Failed to delete notification") from None

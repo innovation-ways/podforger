@@ -5,7 +5,7 @@ Tracks execution history for scheduled tasks with 30-day retention.
 """
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import Column, DateTime, ForeignKey, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -27,15 +27,11 @@ class ScheduleRunHistory(Base):
 
     Retention: 30 days (cleaned up by scheduled job)
     """
+
     __tablename__ = "schedule_run_history"
 
     # Primary Key
-    run_id = Column(
-        Integer,
-        primary_key=True,
-        autoincrement=True,
-        comment="Unique run identifier"
-    )
+    run_id = Column(Integer, primary_key=True, autoincrement=True, comment="Unique run identifier")
 
     # Foreign Keys
     schedule_id = Column(
@@ -43,20 +39,20 @@ class ScheduleRunHistory(Base):
         ForeignKey("scheduled_tasks.schedule_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
-        comment="Reference to scheduled task"
+        comment="Reference to scheduled task",
     )
     podcast_id = Column(
         Integer,
         ForeignKey("podcasts.podcast_id", ondelete="SET NULL"),
         nullable=True,
         index=True,
-        comment="Reference to podcast (may be null if podcast deleted)"
+        comment="Reference to podcast (may be null if podcast deleted)",
     )
     episode_id = Column(
         Integer,
         ForeignKey("episodes.episode_id", ondelete="SET NULL"),
         nullable=True,
-        comment="Reference to created episode (null if skipped/failed)"
+        comment="Reference to created episode (null if skipped/failed)",
     )
 
     # Run Status
@@ -64,7 +60,7 @@ class ScheduleRunHistory(Base):
         String(20),
         nullable=False,
         index=True,
-        comment="Run outcome: success, failed, skipped_quota, skipped_paused"
+        comment="Run outcome: success, failed, skipped_quota, skipped_paused",
     )
 
     # Timing
@@ -72,31 +68,17 @@ class ScheduleRunHistory(Base):
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
-        comment="When the run started"
+        comment="When the run started",
     )
-    completed_at = Column(
-        DateTime(timezone=True),
-        nullable=True,
-        comment="When the run completed"
-    )
-    duration_ms = Column(
-        Integer,
-        nullable=True,
-        comment="Run duration in milliseconds"
-    )
+    completed_at = Column(DateTime(timezone=True), nullable=True, comment="When the run completed")
+    duration_ms = Column(Integer, nullable=True, comment="Run duration in milliseconds")
 
     # Error Information
-    error_message = Column(
-        Text,
-        nullable=True,
-        comment="Error message if run failed"
-    )
+    error_message = Column(Text, nullable=True, comment="Error message if run failed")
 
     # Quota Information (for skipped_quota status)
     quota_info = Column(
-        JSONB,
-        nullable=True,
-        comment="Quota details: {required_minutes, available_minutes}"
+        JSONB, nullable=True, comment="Quota details: {required_minutes, available_minutes}"
     )
 
     # Timestamps
@@ -105,7 +87,7 @@ class ScheduleRunHistory(Base):
         nullable=False,
         server_default=func.now(),
         index=True,
-        comment="Record creation timestamp"
+        comment="Record creation timestamp",
     )
 
     # Relationships
@@ -147,7 +129,7 @@ class ScheduleRunHistory(Base):
     @property
     def was_successful(self) -> bool:
         """Check if run was successful."""
-        return self.run_status == self.STATUS_SUCCESS
+        return cast(bool, self.run_status == self.STATUS_SUCCESS)
 
     @property
     def was_skipped(self) -> bool:
@@ -159,10 +141,7 @@ class ScheduleRunHistory(Base):
         )
 
     def complete(
-        self,
-        status: str,
-        error_message: str | None = None,
-        episode_id: int | None = None
+        self, status: str, error_message: str | None = None, episode_id: int | None = None
     ) -> None:
         """
         Mark run as complete.

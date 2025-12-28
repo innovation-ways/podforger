@@ -8,6 +8,7 @@ Failed tasks automatically retry with exponential backoff.
 
 import enum
 from datetime import UTC, datetime
+from typing import Any, cast
 
 from sqlalchemy import CheckConstraint, Column, DateTime, Index, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB
@@ -18,6 +19,7 @@ from app.core.database import Base
 
 class TaskStatus(str, enum.Enum):
     """Task status enumeration"""
+
     PENDING = "pending"
     RUNNING = "running"
     COMPLETED = "completed"
@@ -34,13 +36,16 @@ class TaskQueue(Base):
 
     Schema matches DD-03 specification exactly.
     """
+
     __tablename__ = "task_queue"
 
     # Primary Key
     task_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Task Definition
-    task_type = Column(String(100), nullable=False, index=True, comment="Type of task executor to run")
+    task_type = Column(
+        String(100), nullable=False, index=True, comment="Type of task executor to run"
+    )
     task_payload = Column(JSONB, nullable=False, comment="Task parameters as JSON")
 
     # Status Tracking
@@ -49,86 +54,61 @@ class TaskQueue(Base):
         nullable=False,
         server_default=TaskStatus.PENDING.value,
         index=True,
-        comment="Current task status"
+        comment="Current task status",
     )
     priority = Column(
-        Integer,
-        nullable=False,
-        server_default="5",
-        comment="Priority 1=highest, 10=lowest"
+        Integer, nullable=False, server_default="5", comment="Priority 1=highest, 10=lowest"
     )
 
     # Retry Logic
     retry_count = Column(
-        Integer,
-        nullable=False,
-        server_default="0",
-        comment="Number of times task has been retried"
+        Integer, nullable=False, server_default="0", comment="Number of times task has been retried"
     )
     max_retries = Column(
-        Integer,
-        nullable=False,
-        server_default="3",
-        comment="Maximum number of retry attempts"
+        Integer, nullable=False, server_default="3", comment="Maximum number of retry attempts"
     )
 
     # Progress tracking
     progress_percentage = Column(
-        Integer,
-        nullable=False,
-        server_default="0",
-        comment="Task completion percentage (0-100)"
+        Integer, nullable=False, server_default="0", comment="Task completion percentage (0-100)"
     )
 
     # Scheduling
     scheduled_for = Column(
-        DateTime(timezone=True),
-        nullable=True,
-        index=True,
-        comment="When task should be executed"
+        DateTime(timezone=True), nullable=True, index=True, comment="When task should be executed"
     )
 
     # Execution Tracking
     started_at = Column(
-        DateTime(timezone=True),
-        nullable=True,
-        comment="When task execution started"
+        DateTime(timezone=True), nullable=True, comment="When task execution started"
     )
     completed_at = Column(
-        DateTime(timezone=True),
-        nullable=True,
-        comment="When task execution completed"
+        DateTime(timezone=True), nullable=True, comment="When task execution completed"
     )
-    error_message = Column(
-        Text,
-        nullable=True,
-        comment="Error message if task failed"
-    )
-    result = Column(
-        JSONB,
-        nullable=True,
-        comment="Task execution result as JSON"
-    )
+    error_message = Column(Text, nullable=True, comment="Error message if task failed")
+    result = Column(JSONB, nullable=True, comment="Task execution result as JSON")
 
     # Timestamps
     created_date = Column(
         DateTime(timezone=True),
         nullable=False,
         server_default=func.now(),
-        comment="When task was created"
+        comment="When task was created",
     )
 
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            status.in_([
-                TaskStatus.PENDING.value,
-                TaskStatus.RUNNING.value,
-                TaskStatus.COMPLETED.value,
-                TaskStatus.FAILED.value,
-                TaskStatus.CANCELLED.value
-            ]),
-            name="check_task_status"
+            status.in_(
+                [
+                    TaskStatus.PENDING.value,
+                    TaskStatus.RUNNING.value,
+                    TaskStatus.COMPLETED.value,
+                    TaskStatus.FAILED.value,
+                    TaskStatus.CANCELLED.value,
+                ]
+            ),
+            name="check_task_status",
         ),
         # Composite index for efficient queue polling
         # Query: SELECT * FROM task_queue WHERE status = 'pending' AND scheduled_for <= NOW() ORDER BY priority, scheduled_for
@@ -137,7 +117,7 @@ class TaskQueue(Base):
             "status",
             "priority",
             "scheduled_for",
-            postgresql_where=(status == TaskStatus.PENDING.value)
+            postgresql_where=(status == TaskStatus.PENDING.value),
         ),
     )
 
@@ -167,36 +147,36 @@ class TaskQueue(Base):
     def duration_seconds(self) -> float | None:
         """Calculate task execution duration in seconds"""
         if self.started_at and self.completed_at:
-            return (self.completed_at - self.started_at).total_seconds()
+            return float((self.completed_at - self.started_at).total_seconds())
         return None
 
     @property
     def is_retriable(self) -> bool:
         """Check if task can be retried"""
-        return self.retry_count < self.max_retries
+        return cast(bool, self.retry_count < self.max_retries)
 
     @property
     def is_scheduled_for_future(self) -> bool:
         """Check if task is scheduled for future execution"""
         if self.scheduled_for is None:
             return False
-        return self.scheduled_for > datetime.now(UTC)
+        return cast(bool, self.scheduled_for > datetime.now(UTC))
 
     # Aliases for test compatibility
     @property
-    def payload(self) -> dict:
+    def payload(self) -> dict[str, Any]:
         """Alias for task_payload"""
-        return self.task_payload
+        return cast(dict[str, Any], self.task_payload)
 
     @payload.setter
-    def payload(self, value: dict) -> None:
+    def payload(self, value: dict[str, Any]) -> None:
         """Setter for task_payload alias"""
         self.task_payload = value
 
     @property
     def scheduled_at(self) -> datetime | None:
         """Alias for scheduled_for"""
-        return self.scheduled_for
+        return cast(datetime | None, self.scheduled_for)
 
     @scheduled_at.setter
     def scheduled_at(self, value: datetime | None) -> None:

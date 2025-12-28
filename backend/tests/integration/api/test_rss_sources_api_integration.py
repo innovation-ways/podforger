@@ -18,9 +18,7 @@ pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 class TestRSSSourceCreation:
     """Tests for creating RSS sources."""
 
-    async def test_create_rss_source_as_admin(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_create_rss_source_as_admin(self, async_client: AsyncClient, admin_token: str):
         """Test creating an RSS source as admin."""
         source_data = {
             "name": "TechCrunch",
@@ -60,9 +58,7 @@ class TestRSSSourceCreation:
         # Regular users should be forbidden
         assert response.status_code in [401, 403]
 
-    async def test_create_rss_source_unauthenticated(
-        self, async_client: AsyncClient
-    ):
+    async def test_create_rss_source_unauthenticated(self, async_client: AsyncClient):
         """Test that unauthenticated users cannot create RSS sources."""
         source_data = {
             "name": "Test Source",
@@ -76,9 +72,7 @@ class TestRSSSourceCreation:
 
         assert response.status_code == 401
 
-    async def test_create_rss_source_validation(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_create_rss_source_validation(self, async_client: AsyncClient, admin_token: str):
         """Test RSS source creation validation."""
         # Invalid URL
         source_data = {
@@ -148,9 +142,7 @@ class TestRSSSourceRetrieving:
         data = response.json()
         assert data["name"] == "Existing Source"
 
-    async def test_get_nonexistent_rss_source(
-        self, async_client: AsyncClient, user_token: str
-    ):
+    async def test_get_nonexistent_rss_source(self, async_client: AsyncClient, user_token: str):
         """Test getting a nonexistent RSS source."""
         response = await async_client.get(
             "/api/v1/rss-sources/999999",
@@ -278,9 +270,7 @@ class TestRSSSourceUpdating:
 
         assert response.status_code in [401, 403]
 
-    async def test_update_nonexistent_rss_source(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_update_nonexistent_rss_source(self, async_client: AsyncClient, admin_token: str):
         """Test updating a nonexistent RSS source."""
         update_data = {"name": "Won't Work"}
 
@@ -310,7 +300,11 @@ class TestRSSSourceDeletion:
         return source
 
     async def test_delete_rss_source(
-        self, async_client: AsyncClient, admin_token: str, source_to_delete: RSSSource, session: AsyncSession
+        self,
+        async_client: AsyncClient,
+        admin_token: str,
+        source_to_delete: RSSSource,
+        session: AsyncSession,
     ):
         """Test soft-deleting an RSS source."""
         response = await async_client.delete(
@@ -335,9 +329,7 @@ class TestRSSSourceDeletion:
 
         assert response.status_code in [401, 403]
 
-    async def test_delete_nonexistent_rss_source(
-        self, async_client: AsyncClient, admin_token: str
-    ):
+    async def test_delete_nonexistent_rss_source(self, async_client: AsyncClient, admin_token: str):
         """Test deleting a nonexistent RSS source."""
         response = await async_client.delete(
             "/api/v1/rss-sources/999999",

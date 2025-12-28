@@ -2,6 +2,7 @@
 
 Enforces password complexity requirements for security.
 """
+
 import re
 
 
@@ -10,10 +11,10 @@ class PasswordValidator:
 
     MIN_LENGTH = 12
     REQUIRED_PATTERNS = [
-        (r'[A-Z]', "uppercase letter"),
-        (r'[a-z]', "lowercase letter"),
-        (r'[0-9]', "digit"),
-        (r'[!@#$%^&*(),.?":{}|<>]', "special character")
+        (r"[A-Z]", "uppercase letter"),
+        (r"[a-z]", "lowercase letter"),
+        (r"[0-9]", "digit"),
+        (r'[!@#$%^&*(),.?":{}|<>]', "special character"),
     ]
 
     def validate(self, password: str) -> tuple[bool, str | None]:

@@ -33,7 +33,7 @@ class NotificationService:
         """
         self.db = db
 
-    async def check_and_send_quota_notifications(self, user_id: int):
+    async def check_and_send_quota_notifications(self, user_id: int) -> None:
         """
         Check quota thresholds and send notifications.
 
@@ -69,11 +69,8 @@ class NotificationService:
             await self._send_100_percent_notification(user_id, balance)
 
     async def _send_80_percent_notification(
-        self,
-        user_id: int,
-        percentage: float,
-        balance: dict
-    ):
+        self, user_id: int, percentage: float, balance: dict[str, int]
+    ) -> None:
         """
         Send in-app notification for 80% threshold.
 
@@ -91,7 +88,7 @@ class NotificationService:
             user_id=user_id,
             percentage_used=percentage,
             monthly_used=balance["monthly_used"],
-            monthly_quota=balance["monthly_quota"]
+            monthly_quota=balance["monthly_quota"],
         )
 
         # TODO: Create in-app notification record when notifications table exists
@@ -105,7 +102,9 @@ class NotificationService:
         # self.db.add(notification)
         # await self.db.commit()
 
-    async def _send_100_percent_notification(self, user_id: int, balance: dict):
+    async def _send_100_percent_notification(
+        self, user_id: int, balance: dict[str, int]
+    ) -> None:
         """
         Send email + in-app notification for 100% threshold.
 
@@ -128,7 +127,7 @@ class NotificationService:
             user_id=user_id,
             user_email=user.email,
             monthly_quota=balance["monthly_quota"],
-            alacarte_balance=balance["alacarte_balance"]
+            alacarte_balance=balance["alacarte_balance"],
         )
 
         # TODO: Send email when email service is implemented
@@ -157,11 +156,8 @@ class NotificationService:
         # await self.db.commit()
 
     async def send_expiration_warning(
-        self,
-        user_id: int,
-        expiring_minutes: int,
-        expiration_date: datetime
-    ):
+        self, user_id: int, expiring_minutes: int, expiration_date: datetime
+    ) -> None:
         """
         Send a la carte expiration warning email.
 
@@ -184,7 +180,7 @@ class NotificationService:
             user_id=user_id,
             user_email=user.email,
             expiring_minutes=expiring_minutes,
-            expiration_date=expiration_date
+            expiration_date=expiration_date,
         )
 
         # TODO: Send email when email service is implemented

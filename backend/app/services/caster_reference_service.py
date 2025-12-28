@@ -6,6 +6,7 @@ Used by the podcast wizard API for caster selection.
 """
 
 from pathlib import Path
+from typing import cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,8 +59,7 @@ def has_voice_sample_file(voice_filename: str) -> bool:
 
 
 async def get_casters_by_content_areas(
-    db: AsyncSession,
-    content_area_slugs: list[str]
+    db: AsyncSession, content_area_slugs: list[str]
 ) -> list[CasterRef]:
     """
     Get caster references filtered by content areas.
@@ -71,13 +71,14 @@ async def get_casters_by_content_areas(
     Returns:
         List of CasterRef instances
     """
-    query = select(CasterRef).where(
-        CasterRef.content_area_slug.in_(content_area_slugs),
-        CasterRef.is_active == True
-    ).order_by(CasterRef.caster_name)
+    query = (
+        select(CasterRef)
+        .where(CasterRef.content_area_slug.in_(content_area_slugs), CasterRef.is_active)
+        .order_by(CasterRef.caster_name)
+    )
 
     result = await db.execute(query)
-    return result.scalars().all()
+    return cast(list[CasterRef], result.scalars().all())
 
 
 async def get_all_active_casters(db: AsyncSession) -> list[CasterRef]:
@@ -90,12 +91,14 @@ async def get_all_active_casters(db: AsyncSession) -> list[CasterRef]:
     Returns:
         List of CasterRef instances
     """
-    query = select(CasterRef).where(
-        CasterRef.is_active == True
-    ).order_by(CasterRef.content_area_slug, CasterRef.caster_name)
+    query = (
+        select(CasterRef)
+        .where(CasterRef.is_active)
+        .order_by(CasterRef.content_area_slug, CasterRef.caster_name)
+    )
 
     result = await db.execute(query)
-    return result.scalars().all()
+    return cast(list[CasterRef], result.scalars().all())
 
 
 def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceResponse:
@@ -131,11 +134,11 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
         hasAvatar=caster.has_avatar,
         hasVoiceSample=caster.has_voice_sample,
         avatarUrl=avatar_url,
-        voiceSampleUrl=voice_sample_url
+        voiceSampleUrl=voice_sample_url,
     )
 
 
-async def get_caster_ref_by_id(db: AsyncSession, caster_ref_id: int) -> CasterRef:
+async def get_caster_ref_by_id(db: AsyncSession, caster_ref_id: int) -> CasterRef | None:
     """
     Get caster reference by ID.
 
@@ -146,10 +149,8 @@ async def get_caster_ref_by_id(db: AsyncSession, caster_ref_id: int) -> CasterRe
     Returns:
         CasterRef instance or None
     """
-    result = await db.execute(
-        select(CasterRef).where(CasterRef.caster_ref_id == caster_ref_id)
-    )
-    return result.scalar_one_or_none()
+    result = await db.execute(select(CasterRef).where(CasterRef.caster_ref_id == caster_ref_id))
+    return cast(CasterRef | None, result.scalar_one_or_none())
 
 
 async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
@@ -216,11 +217,8 @@ async def validate_casters_exist(db: AsyncSession, caster_ids: list[int]) -> boo
     result = await db.execute(
         select(func.count())
         .select_from(CasterRef)
-        .where(
-            CasterRef.caster_ref_id.in_(caster_ids),
-            CasterRef.is_active == True
-        )
+        .where(CasterRef.caster_ref_id.in_(caster_ids), CasterRef.is_active)
     )
-    count = result.scalar()
+    count = result.scalar() or 0
 
     return count == len(caster_ids)

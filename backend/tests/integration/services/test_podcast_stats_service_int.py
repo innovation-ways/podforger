@@ -37,9 +37,7 @@ class TestPodcastStatsService:
         return {"id": user.user_id, "email": user.email}
 
     @pytest.fixture
-    async def public_podcast(
-        self, session: AsyncSession, owner_user: dict
-    ) -> Podcast:
+    async def public_podcast(self, session: AsyncSession, owner_user: dict) -> Podcast:
         """Create a public podcast with stats."""
         podcast = Podcast(
             user_id=owner_user["id"],
@@ -56,9 +54,7 @@ class TestPodcastStatsService:
         return podcast
 
     @pytest.fixture
-    async def private_podcast(
-        self, session: AsyncSession, owner_user: dict
-    ) -> Podcast:
+    async def private_podcast(self, session: AsyncSession, owner_user: dict) -> Podcast:
         """Create a private podcast."""
         podcast = Podcast(
             user_id=owner_user["id"],
@@ -130,9 +126,7 @@ class TestPodcastStatsService:
         owner_user: dict,
     ):
         """Test getting podcast stats as owner."""
-        stats = await stats_service.get_podcast_stats(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_podcast_stats(public_podcast.podcast_id, owner_user["id"])
 
         assert stats["podcast_id"] == public_podcast.podcast_id
         assert stats["subscriber_count"] == 50
@@ -161,9 +155,7 @@ class TestPodcastStatsService:
         session.add(podcast)
         await session.commit()
 
-        stats = await stats_service.get_podcast_stats(
-            podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_podcast_stats(podcast.podcast_id, owner_user["id"])
 
         assert stats["episode_count"] == 0
         assert stats["average_plays_per_episode"] == 0.0
@@ -176,9 +168,7 @@ class TestPodcastStatsService:
     ):
         """Test stats access denied for non-owner."""
         with pytest.raises(ValueError, match="Access denied"):
-            await stats_service.get_podcast_stats(
-                public_podcast.podcast_id, other_user["id"]
-            )
+            await stats_service.get_podcast_stats(public_podcast.podcast_id, other_user["id"])
 
     async def test_get_podcast_stats_not_found(
         self,
@@ -217,9 +207,7 @@ class TestPodcastStatsService:
         session.add_all([completed, pending])
         await session.commit()
 
-        stats = await stats_service.get_podcast_stats(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_podcast_stats(public_podcast.podcast_id, owner_user["id"])
 
         # Should only count the completed episode
         assert stats["episode_count"] == 1
@@ -388,9 +376,7 @@ class TestPodcastStatsService:
         owner_user: dict,
     ):
         """Test getting episode stats for a podcast."""
-        stats = await stats_service.get_episode_stats(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_episode_stats(public_podcast.podcast_id, owner_user["id"])
 
         assert stats["podcast_id"] == public_podcast.podcast_id
         assert len(stats["episodes"]) == 5
@@ -420,9 +406,7 @@ class TestPodcastStatsService:
         session.add(podcast)
         await session.commit()
 
-        stats = await stats_service.get_episode_stats(
-            podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_episode_stats(podcast.podcast_id, owner_user["id"])
 
         assert stats["episodes"] == []
 
@@ -434,9 +418,7 @@ class TestPodcastStatsService:
     ):
         """Test episode stats access denied for non-owner."""
         with pytest.raises(ValueError, match="Access denied"):
-            await stats_service.get_episode_stats(
-                public_podcast.podcast_id, other_user["id"]
-            )
+            await stats_service.get_episode_stats(public_podcast.podcast_id, other_user["id"])
 
     # =========================================================================
     # get_subscriber_growth Tests
@@ -503,9 +485,7 @@ class TestPodcastStatsService:
     ):
         """Test growth data access denied for non-owner."""
         with pytest.raises(ValueError, match="Access denied"):
-            await stats_service.get_subscriber_growth(
-                public_podcast.podcast_id, other_user["id"]
-            )
+            await stats_service.get_subscriber_growth(public_podcast.podcast_id, other_user["id"])
 
     # =========================================================================
     # get_top_episodes Tests
@@ -537,9 +517,7 @@ class TestPodcastStatsService:
         owner_user: dict,
     ):
         """Test top episodes uses default limit of 10."""
-        top = await stats_service.get_top_episodes(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        top = await stats_service.get_top_episodes(public_podcast.podcast_id, owner_user["id"])
 
         # We only have 5 episodes, should return all
         assert len(top["episodes"]) == 5
@@ -560,9 +538,7 @@ class TestPodcastStatsService:
         session.add(podcast)
         await session.commit()
 
-        top = await stats_service.get_top_episodes(
-            podcast.podcast_id, owner_user["id"]
-        )
+        top = await stats_service.get_top_episodes(podcast.podcast_id, owner_user["id"])
 
         assert top["episodes"] == []
 
@@ -574,9 +550,7 @@ class TestPodcastStatsService:
     ):
         """Test top episodes access denied for non-owner."""
         with pytest.raises(ValueError, match="Access denied"):
-            await stats_service.get_top_episodes(
-                public_podcast.podcast_id, other_user["id"]
-            )
+            await stats_service.get_top_episodes(public_podcast.podcast_id, other_user["id"])
 
     async def test_get_top_episodes_excludes_inactive(
         self,
@@ -606,9 +580,7 @@ class TestPodcastStatsService:
         session.add_all([active, inactive])
         await session.commit()
 
-        top = await stats_service.get_top_episodes(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        top = await stats_service.get_top_episodes(public_podcast.podcast_id, owner_user["id"])
 
         # Should only include active episode
         assert len(top["episodes"]) == 1
@@ -625,9 +597,7 @@ class TestPodcastStatsService:
         owner_user: dict,
     ):
         """Test that owner can see stats for private podcasts."""
-        stats = await stats_service.get_podcast_stats(
-            private_podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_podcast_stats(private_podcast.podcast_id, owner_user["id"])
 
         assert stats["podcast_id"] == private_podcast.podcast_id
         assert stats["total_play_count"] == 100
@@ -651,9 +621,7 @@ class TestPodcastStatsService:
         session.add(episode)
         await session.commit()
 
-        stats = await stats_service.get_episode_stats(
-            public_podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_episode_stats(public_podcast.podcast_id, owner_user["id"])
 
         assert len(stats["episodes"]) == 1
         assert stats["episodes"][0]["play_count"] == 0
@@ -688,11 +656,8 @@ class TestPodcastStatsService:
         session.add(episode)
         await session.commit()
 
-        stats = await stats_service.get_podcast_stats(
-            podcast.podcast_id, owner_user["id"]
-        )
+        stats = await stats_service.get_podcast_stats(podcast.podcast_id, owner_user["id"])
 
         assert stats["subscriber_count"] == 1000000
         assert stats["total_play_count"] == 500000000
         assert stats["average_plays_per_episode"] == 500000000.0
-

@@ -25,16 +25,9 @@ class TestPricingAPI:
         assert data["currentUserTier"] is None
 
     @pytest.mark.asyncio
-    async def test_get_pricing_authenticated(
-        self,
-        client: AsyncClient,
-        auth_headers: dict
-    ):
+    async def test_get_pricing_authenticated(self, client: AsyncClient, auth_headers: dict):
         """Verify authenticated user gets their tier info."""
-        response = await client.get(
-            "/api/v1/pricing",
-            headers=auth_headers
-        )
+        response = await client.get("/api/v1/pricing", headers=auth_headers)
 
         assert response.status_code == 200
         data = response.json()
@@ -100,10 +93,7 @@ class TestPricingAPI:
         # Tier configurations should be seeded during test setup
         assert data["tiers"], "Expected tier configurations to be seeded"
 
-        pro_tier = next(
-            (t for t in data["tiers"] if t["tierName"] == "pro"),
-            None
-        )
+        pro_tier = next((t for t in data["tiers"] if t["tierName"] == "pro"), None)
 
         assert pro_tier is not None, "Expected 'pro' tier to be present in seeded data"
         assert pro_tier["pricing"] is not None
@@ -151,10 +141,7 @@ class TestPricingAPI:
         assert response.status_code == 200
         data = response.json()
 
-        free_tier = next(
-            (t for t in data["tiers"] if t["tierName"] == "free"),
-            None
-        )
+        free_tier = next((t for t in data["tiers"] if t["tierName"] == "free"), None)
 
         if free_tier:
             # Free tier should either have null pricing or price_cents = 0
@@ -171,10 +158,7 @@ class TestPricingAPI:
         assert response.status_code == 200
         data = response.json()
 
-        pro_tier = next(
-            (t for t in data["tiers"] if t["tierName"] == "pro"),
-            None
-        )
+        pro_tier = next((t for t in data["tiers"] if t["tierName"] == "pro"), None)
 
         if pro_tier:
             assert pro_tier["isHighlighted"] is True
@@ -208,9 +192,7 @@ class TestPricingAPI:
             assert isinstance(tier["retentionDays"], int)
             assert isinstance(tier["sortOrder"], int)
             # maxPodcasts can be int or null
-            assert tier["maxPodcasts"] is None or isinstance(
-                tier["maxPodcasts"], int
-            )
+            assert tier["maxPodcasts"] is None or isinstance(tier["maxPodcasts"], int)
 
 
 class TestPricingAPICaching:

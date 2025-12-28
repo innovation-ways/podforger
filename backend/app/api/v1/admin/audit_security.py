@@ -294,9 +294,7 @@ async def list_audit_logs(
     # Get total count - need to include User join if email filter is used
     if email:
         count_query = (
-            select(func.count())
-            .select_from(AuditLog)
-            .outerjoin(User, AuditLog.user_id == User.id)
+            select(func.count()).select_from(AuditLog).outerjoin(User, AuditLog.user_id == User.id)
         )
     else:
         count_query = select(func.count()).select_from(AuditLog)
@@ -715,9 +713,7 @@ async def list_security_incidents(
     # Fetch user info for each incident
     for incident in incidents:
         if incident.user_id:
-            user_result = await session.execute(
-                select(User).where(User.id == incident.user_id)
-            )
+            user_result = await session.execute(select(User).where(User.id == incident.user_id))
             incident.user = user_result.scalar_one_or_none()
 
         if incident.resolved_by:
@@ -858,9 +854,7 @@ async def resolve_security_incident(
         incident.user = user_result.scalar_one_or_none()
 
     # Fetch resolved_by user
-    resolved_by_result = await session.execute(
-        select(User).where(User.id == incident.resolved_by)
-    )
+    resolved_by_result = await session.execute(select(User).where(User.id == incident.resolved_by))
     incident.resolved_by_user = resolved_by_result.scalar_one_or_none()
 
     logger.info(

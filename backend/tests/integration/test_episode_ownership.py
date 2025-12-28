@@ -8,7 +8,9 @@ hierarchy validation (owner > editor > viewer) and cross-podcast access denial.
 import pytest
 
 # Skip entire module - EpisodeService creates /output directory during import
-pytestmark = pytest.mark.skip(reason="Requires /output directory - EpisodeService creates filesystem paths during init")
+pytestmark = pytest.mark.skip(
+    reason="Requires /output directory - EpisodeService creates filesystem paths during init"
+)
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -24,10 +26,7 @@ from tests.utils.factories import TestDataFactory
 async def test_user(session: AsyncSession, factory) -> User:
     """Create test user."""
     return await factory.create_user(
-        session,
-        email="test@example.com",
-        first_name="Test",
-        last_name="User"
+        session, email="test@example.com", first_name="Test", last_name="User"
     )
 
 
@@ -35,10 +34,7 @@ async def test_user(session: AsyncSession, factory) -> User:
 async def other_user(session: AsyncSession, factory) -> User:
     """Create another test user."""
     return await factory.create_user(
-        session,
-        email="other@example.com",
-        first_name="Other",
-        last_name="User"
+        session, email="other@example.com", first_name="Other", last_name="User"
     )
 
 
@@ -47,10 +43,7 @@ async def owner_podcast(session: AsyncSession, test_user: User, factory) -> Podc
     """Create podcast owned by test_user."""
     # factory.create_podcast already creates UserPodcast with role="owner"
     podcast = await factory.create_podcast(
-        session,
-        user=test_user,
-        title="Owner Podcast",
-        description="Podcast owned by test user"
+        session, user=test_user, title="Owner Podcast", description="Podcast owned by test user"
     )
     return podcast
 
@@ -63,11 +56,12 @@ async def editor_podcast(session: AsyncSession, test_user: User, factory) -> Pod
         session,
         user=test_user,
         title="Editor Podcast",
-        description="Podcast where test user is editor"
+        description="Podcast where test user is editor",
     )
 
     # Update the role from owner to editor
     from sqlalchemy import select, update
+
     stmt = (
         update(UserPodcast)
         .where(UserPodcast.user_id == test_user.user_id)
@@ -88,11 +82,12 @@ async def viewer_podcast(session: AsyncSession, test_user: User, factory) -> Pod
         session,
         user=test_user,
         title="Viewer Podcast",
-        description="Podcast where test user is viewer"
+        description="Podcast where test user is viewer",
     )
 
     # Update the role from owner to viewer
     from sqlalchemy import select, update
+
     stmt = (
         update(UserPodcast)
         .where(UserPodcast.user_id == test_user.user_id)
@@ -121,7 +116,10 @@ async def test_owner_can_list_episodes(
     """Should allow owner to list podcast episodes."""
     # Create episode
     episode = Episode(
-        podcast_id=owner_podcast.podcast_id, episode_number=1, title="Test Episode", status="completed"
+        podcast_id=owner_podcast.podcast_id,
+        episode_number=1,
+        title="Test Episode",
+        status="completed",
     )
     session.add(episode)
     await session.commit()
@@ -175,7 +173,11 @@ async def test_non_owner_cannot_access(
 
 # Test 5: Role hierarchy verification
 async def test_role_hierarchy(
-    episode_service: EpisodeService, test_user: User, owner_podcast: Podcast, editor_podcast: Podcast, viewer_podcast: Podcast
+    episode_service: EpisodeService,
+    test_user: User,
+    owner_podcast: Podcast,
+    editor_podcast: Podcast,
+    viewer_podcast: Podcast,
 ) -> None:
     """Should verify owner > editor > viewer role hierarchy."""
     # Owner has all permissions
@@ -219,7 +221,10 @@ async def test_validate_episode_podcast(
     """Should validate that episode belongs to specified podcast."""
     # Create episode
     episode = Episode(
-        podcast_id=owner_podcast.podcast_id, episode_number=1, title="Test Episode", status="completed"
+        podcast_id=owner_podcast.podcast_id,
+        episode_number=1,
+        title="Test Episode",
+        status="completed",
     )
     session.add(episode)
     await session.commit()

@@ -3,7 +3,6 @@ Admin API endpoints for Caster management.
 React-Admin CRUD interface for podcast casters (hosts/guests).
 """
 
-
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
@@ -21,17 +20,16 @@ from app.services.prompt_injection_validator import PromptInjectionValidator
 logger = structlog.get_logger()
 
 router = APIRouter(
-    prefix="/api/v1/admin/casters",
-    tags=["admin-casters"],
-    dependencies=[Depends(require_admin)]
+    prefix="/api/v1/admin/casters", tags=["admin-casters"], dependencies=[Depends(require_admin)]
 )
 
 
 def camel_to_snake(name: str) -> str:
     """Convert camelCase to snake_case."""
     import re
-    name = re.sub('(.)([A-Z][a-z]+)', r'\1_\2', name)
-    return re.sub('([a-z0-9])([A-Z])', r'\1_\2', name).lower()
+
+    name = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", name)
+    return re.sub("([a-z0-9])([A-Z])", r"\1_\2", name).lower()
 
 
 @router.get("", response_model=dict)
@@ -55,7 +53,7 @@ async def list_casters(
     language_code: str | None = Query(None),
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, list[dict[str, object]] | int]:
     """List casters with pagination, sorting, and filtering."""
 
     # Normalize sort parameters (prefer camelCase from react-admin)
@@ -85,7 +83,7 @@ async def list_casters(
             or_(
                 Caster.caster_name.ilike(f"%{q}%"),
                 Caster.voice_filename.ilike(f"%{q}%"),
-                Caster.caster_bio.ilike(f"%{q}%")
+                Caster.caster_bio.ilike(f"%{q}%"),
             )
         )
 
@@ -125,7 +123,9 @@ async def list_casters(
     casters = result.scalars().all()
 
     return {
-        "items": [CasterResponse.model_validate(caster).model_dump(by_alias=True) for caster in casters],
+        "items": [
+            CasterResponse.model_validate(caster).model_dump(by_alias=True) for caster in casters
+        ],
         "total": total,
     }
 
@@ -135,17 +135,14 @@ async def get_caster(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Get single caster by ID."""
-    result = await session.execute(
-        select(Caster).where(Caster.caster_id == caster_id)
-    )
+    result = await session.execute(select(Caster).where(Caster.caster_id == caster_id))
     caster = result.scalar_one_or_none()
 
     if not caster:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Caster {caster_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
         )
 
     return CasterResponse.model_validate(caster).model_dump(by_alias=True)
@@ -157,16 +154,20 @@ async def create_caster(
     data: CasterCreateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Create new caster."""
 
     # Sanitize XSS from text fields
     validator = PromptInjectionValidator()
     caster_data = data.model_dump()
     if caster_data.get("caster_name"):
-        caster_data["caster_name"] = validator.sanitize_content(caster_data["caster_name"], max_length=200)
+        caster_data["caster_name"] = validator.sanitize_content(
+            caster_data["caster_name"], max_length=200
+        )
     if caster_data.get("caster_bio"):
-        caster_data["caster_bio"] = validator.sanitize_content(caster_data["caster_bio"], max_length=1000)
+        caster_data["caster_bio"] = validator.sanitize_content(
+            caster_data["caster_bio"], max_length=1000
+        )
 
     caster = Caster(**caster_data)
     session.add(caster)
@@ -177,7 +178,7 @@ async def create_caster(
         "admin_caster_created",
         caster_id=caster.caster_id,
         admin_id=admin.id,
-        name=caster.caster_name
+        name=caster.caster_name,
     )
 
     return CasterResponse.model_validate(caster).model_dump(by_alias=True)
@@ -189,17 +190,14 @@ async def update_caster(
     data: CasterUpdateRequest,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> dict[str, object]:
     """Update caster with validated fields."""
-    result = await session.execute(
-        select(Caster).where(Caster.caster_id == caster_id)
-    )
+    result = await session.execute(select(Caster).where(Caster.caster_id == caster_id))
     caster = result.scalar_one_or_none()
 
     if not caster:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Caster {caster_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
         )
 
     # Update only fields that were provided (exclude None values)
@@ -209,7 +207,7 @@ async def update_caster(
         "admin_caster_update_received",
         caster_id=caster_id,
         fields_to_update=list(update_data.keys()),
-        admin_id=admin.id
+        admin_id=admin.id,
     )
 
     for field, value in update_data.items():
@@ -225,7 +223,7 @@ async def update_caster(
         "admin_caster_updated",
         caster_id=caster_id,
         admin_id=admin.id,
-        updated_fields=list(update_data.keys())
+        updated_fields=list(update_data.keys()),
     )
 
     return CasterResponse.model_validate(caster).model_dump(by_alias=True)
@@ -236,24 +234,17 @@ async def delete_caster(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
     admin: User = Depends(require_admin),
-):
+) -> None:
     """Delete caster."""
-    result = await session.execute(
-        select(Caster).where(Caster.caster_id == caster_id)
-    )
+    result = await session.execute(select(Caster).where(Caster.caster_id == caster_id))
     caster = result.scalar_one_or_none()
 
     if not caster:
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Caster {caster_id} not found"
+            status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
         )
 
     await session.delete(caster)
     await session.commit()
 
-    logger.info(
-        "admin_caster_deleted",
-        caster_id=caster_id,
-        admin_id=admin.id
-    )
+    logger.info("admin_caster_deleted", caster_id=caster_id, admin_id=admin.id)

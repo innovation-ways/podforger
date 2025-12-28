@@ -32,18 +32,12 @@ async def get_usage_history(
         None,
         description="Filter by event types: monthly_quota, purchase, consumption, expired, manual_grant",
     ),
-    from_date: datetime | None = Query(
-        None, description="Start date filter (ISO format)"
-    ),
-    to_date: datetime | None = Query(
-        None, description="End date filter (ISO format)"
-    ),
+    from_date: datetime | None = Query(None, description="Start date filter (ISO format)"),
+    to_date: datetime | None = Query(None, description="End date filter (ISO format)"),
     cursor: str | None = Query(
         None, description="Pagination cursor (usage_record_id from previous page)"
     ),
-    limit: int = Query(
-        50, ge=1, le=100, description="Items per page (default: 50, max: 100)"
-    ),
+    limit: int = Query(50, ge=1, le=100, description="Items per page (default: 50, max: 100)"),
     current_user: User = Depends(get_current_user),
     tier_service: TierService = Depends(get_tier_service),
     db: AsyncSession = Depends(get_db),

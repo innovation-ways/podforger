@@ -42,23 +42,17 @@ class RSSSource(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(
         TIMESTAMP(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
     )
     last_fetched_date = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Relationships
-    articles = relationship(
-        "RSSArticle", back_populates="source", cascade="all, delete-orphan"
-    )
+    articles = relationship("RSSArticle", back_populates="source", cascade="all, delete-orphan")
     # New relationship for DD-F004
     content_areas = relationship(
-        "ContentArea",
-        secondary="content_area_rss_sources",
-        back_populates="rss_sources"
+        "ContentArea", secondary="content_area_rss_sources", back_populates="rss_sources"
     )
 
     def __repr__(self) -> str:
@@ -88,14 +82,10 @@ class RSSArticle(Base):
 
     # Timestamps
     published_date = Column(TIMESTAMP(timezone=True), nullable=False)
-    fetched_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    fetched_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
-    __table_args__ = (
-        UniqueConstraint("source_id", "url", name="uq_rss_article_source_url"),
-    )
+    __table_args__ = (UniqueConstraint("source_id", "url", name="uq_rss_article_source_url"),)
 
     # Relationships
     source = relationship("RSSSource", back_populates="articles")

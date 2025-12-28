@@ -53,21 +53,15 @@ class TestPasswordResetTokenExpiration:
 
         return token
 
-    async def test_valid_reset_token_not_expired(
-        self, session: AsyncSession, valid_reset_token
-    ):
+    async def test_valid_reset_token_not_expired(self, session: AsyncSession, valid_reset_token):
         """Test that valid reset token is not expired."""
         assert valid_reset_token.is_expired is False
 
-    async def test_expired_reset_token(
-        self, session: AsyncSession, expired_reset_token
-    ):
+    async def test_expired_reset_token(self, session: AsyncSession, expired_reset_token):
         """Test that expired reset token is identified."""
         assert expired_reset_token.is_expired is True
 
-    async def test_token_is_used_property(
-        self, session: AsyncSession, valid_reset_token
-    ):
+    async def test_token_is_used_property(self, session: AsyncSession, valid_reset_token):
         """Test is_used property on token."""
         # Initially not used
         assert valid_reset_token.is_used is False
@@ -115,34 +109,26 @@ class TestExpiredTokenCleanup:
 
         return valid_tokens, expired_tokens
 
-    async def test_find_expired_tokens(
-        self, session: AsyncSession, mixed_tokens
-    ):
+    async def test_find_expired_tokens(self, session: AsyncSession, mixed_tokens):
         """Test finding all expired tokens."""
         valid_tokens, expired_tokens = mixed_tokens
         now = datetime.now(UTC)
 
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         found_expired = list(result.scalars().all())
 
         assert len(found_expired) == len(expired_tokens)
 
-    async def test_delete_expired_tokens(
-        self, session: AsyncSession, mixed_tokens
-    ):
+    async def test_delete_expired_tokens(self, session: AsyncSession, mixed_tokens):
         """Test deleting expired tokens."""
         valid_tokens, expired_tokens = mixed_tokens
         now = datetime.now(UTC)
 
         # Find and delete expired tokens
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         tokens_to_delete = list(result.scalars().all())
 
@@ -151,9 +137,7 @@ class TestExpiredTokenCleanup:
         await session.commit()
 
         # Verify only valid tokens remain
-        result = await session.execute(
-            select(PasswordResetToken)
-        )
+        result = await session.execute(select(PasswordResetToken))
         remaining = list(result.scalars().all())
 
         assert len(remaining) == len(valid_tokens)
@@ -162,9 +146,7 @@ class TestExpiredTokenCleanup:
 class TestTokenExtension:
     """Tests for extending token expiration."""
 
-    async def test_extend_password_reset_token(
-        self, session: AsyncSession, factory
-    ):
+    async def test_extend_password_reset_token(self, session: AsyncSession, factory):
         """Test extending a password reset token's expiration."""
         user = await factory.create_user(session)
 
@@ -194,10 +176,7 @@ class TestBulkExpirationOperations:
         """Create many tokens for bulk operations."""
         users = []
         for i in range(5):
-            user = await factory.create_user(
-                session,
-                email=f"bulk_user_{i}@test.com"
-            )
+            user = await factory.create_user(session, email=f"bulk_user_{i}@test.com")
             users.append(user)
 
         # Create tokens for each user
@@ -215,33 +194,25 @@ class TestBulkExpirationOperations:
 
         return users
 
-    async def test_count_expired_tokens(
-        self, session: AsyncSession, many_tokens
-    ):
+    async def test_count_expired_tokens(self, session: AsyncSession, many_tokens):
         """Test counting expired tokens."""
         now = datetime.now(UTC)
 
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         expired = list(result.scalars().all())
 
         # Should have 5 expired tokens (one per user)
         assert len(expired) == 5
 
-    async def test_bulk_delete_expired(
-        self, session: AsyncSession, many_tokens
-    ):
+    async def test_bulk_delete_expired(self, session: AsyncSession, many_tokens):
         """Test bulk deleting expired tokens."""
         now = datetime.now(UTC)
 
         # Delete all expired
         result = await session.execute(
-            select(PasswordResetToken).where(
-                PasswordResetToken.expires_at < now
-            )
+            select(PasswordResetToken).where(PasswordResetToken.expires_at < now)
         )
         expired = list(result.scalars().all())
 
@@ -250,9 +221,7 @@ class TestBulkExpirationOperations:
         await session.commit()
 
         # Verify remaining are all valid
-        result = await session.execute(
-            select(PasswordResetToken)
-        )
+        result = await session.execute(select(PasswordResetToken))
         remaining = list(result.scalars().all())
 
         for token in remaining:
@@ -262,9 +231,7 @@ class TestBulkExpirationOperations:
 class TestExpirationEdgeCases:
     """Tests for expiration edge cases."""
 
-    async def test_token_expiring_exactly_now(
-        self, session: AsyncSession, factory
-    ):
+    async def test_token_expiring_exactly_now(self, session: AsyncSession, factory):
         """Test token that expires exactly now."""
         user = await factory.create_user(session)
         now = datetime.now(UTC)

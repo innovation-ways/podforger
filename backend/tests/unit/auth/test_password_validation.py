@@ -2,6 +2,7 @@
 
 TDD: Write tests FIRST - these will fail until implementation.
 """
+
 import pytest
 from app.auth.password_validator import PasswordValidator
 from app.auth.password import hash_password, verify_password

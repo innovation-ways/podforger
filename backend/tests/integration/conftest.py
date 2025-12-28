@@ -40,6 +40,7 @@ from httpx import AsyncClient
 # Session Fixture Alias
 # ============================================================================
 
+
 @pytest_asyncio.fixture
 async def db_session(session: AsyncSession) -> AsyncSession:
     """Alias for session fixture from root conftest."""
@@ -49,6 +50,7 @@ async def db_session(session: AsyncSession) -> AsyncSession:
 # ============================================================================
 # Authentication Fixture Aliases (for backward compatibility)
 # ============================================================================
+
 
 @pytest_asyncio.fixture
 async def admin_jwt_token(admin_token: str) -> str:
@@ -85,6 +87,7 @@ def user_headers(user_token: str) -> dict:
 # Podcast and Episode Convenience Fixtures
 # ============================================================================
 
+
 @pytest_asyncio.fixture
 async def user_podcast_with_episodes(session: AsyncSession, factory):
     """Create podcast with episodes for testing."""
@@ -105,6 +108,7 @@ async def test_podcast_with_owner(session: AsyncSession, test_user, factory):
 # RSS Source Alias
 # ============================================================================
 
+
 @pytest_asyncio.fixture
 async def sample_rss_source(rss_source):
     """Alias for rss_source fixture."""
@@ -114,6 +118,7 @@ async def sample_rss_source(rss_source):
 # ============================================================================
 # JWT Token Alias
 # ============================================================================
+
 
 @pytest_asyncio.fixture
 async def jwt_token(test_user_token: str) -> str:

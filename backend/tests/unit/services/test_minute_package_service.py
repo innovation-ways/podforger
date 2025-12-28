@@ -2,6 +2,7 @@
 
 Tests service methods for listing, retrieving, and processing package purchases.
 """
+
 import pytest
 from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -140,9 +141,7 @@ class TestGetPackageById(TestMinutePackageService):
 
         assert package is None
 
-    async def test_get_package_by_id_different_packages(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_get_package_by_id_different_packages(self, service, mock_db, sample_packages):
         """Test get_package_by_id returns correct package."""
         for expected_pkg in sample_packages:
             mock_result = MagicMock()
@@ -158,9 +157,7 @@ class TestGetPackageById(TestMinutePackageService):
 class TestProcessPurchase(TestMinutePackageService):
     """Test process_purchase method."""
 
-    async def test_process_purchase_creates_usage_record(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_creates_usage_record(self, service, mock_db, sample_packages):
         """Test process_purchase creates usage_record with correct data."""
         package = sample_packages[0]  # starter: 30 min, $15
         mock_db.add = MagicMock()
@@ -180,9 +177,7 @@ class TestProcessPurchase(TestMinutePackageService):
         assert usage_record.minutes == 30
         assert "30 Minutes" in usage_record.description
 
-    async def test_process_purchase_creates_invoice(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_creates_invoice(self, service, mock_db, sample_packages):
         """Test process_purchase creates invoice with correct data."""
         package = sample_packages[0]
         mock_db.add = MagicMock()
@@ -203,9 +198,7 @@ class TestProcessPurchase(TestMinutePackageService):
         assert invoice.status == "paid"
         assert invoice.currency == "usd"
 
-    async def test_process_purchase_sets_expiration(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_sets_expiration(self, service, mock_db, sample_packages):
         """Test process_purchase sets correct expiration date."""
         package = sample_packages[0]  # expires_months=12
         mock_db.add = MagicMock()
@@ -225,9 +218,7 @@ class TestProcessPurchase(TestMinutePackageService):
         assert usage_record.expires_at > expected_expiry - timedelta(days=5)
         assert usage_record.expires_at < expected_expiry + timedelta(days=5)
 
-    async def test_process_purchase_custom_expiration(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_custom_expiration(self, service, mock_db, sample_packages):
         """Test process_purchase with custom expiration period."""
         # Create package with 6 month expiry
         package = MinutePackage(
@@ -257,9 +248,7 @@ class TestProcessPurchase(TestMinutePackageService):
         assert usage_record.expires_at > expected_expiry - timedelta(days=5)
         assert usage_record.expires_at < expected_expiry + timedelta(days=5)
 
-    async def test_process_purchase_adds_to_session(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_adds_to_session(self, service, mock_db, sample_packages):
         """Test process_purchase adds records to database session."""
         package = sample_packages[0]
         mock_db.add = MagicMock()
@@ -312,9 +301,7 @@ class TestProcessPurchase(TestMinutePackageService):
         assert usage_record.minutes == 250
         assert invoice.amount_total_cents == 8750
 
-    async def test_process_purchase_different_users(
-        self, service, mock_db, sample_packages
-    ):
+    async def test_process_purchase_different_users(self, service, mock_db, sample_packages):
         """Test process_purchase for different users."""
         package = sample_packages[0]
         mock_db.add = MagicMock()

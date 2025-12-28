@@ -43,7 +43,7 @@ async def test_create_scheduled_task(session: AsyncSession) -> None:
         task_type="fetch_rss",
         payload_template={"source_id": 1},
         cron_expression="0 */6 * * *",  # Every 6 hours
-        description="Fetch RSS every 6 hours"
+        description="Fetch RSS every 6 hours",
     )
 
     assert schedule_id is not None
@@ -79,9 +79,7 @@ async def test_invalid_cron_expression(session: AsyncSession) -> None:
 
     with pytest.raises(ValueError, match="Invalid cron expression"):
         await scheduler.create_scheduled_task(
-            task_type="test",
-            payload_template={},
-            cron_expression="invalid cron"
+            task_type="test", payload_template={}, cron_expression="invalid cron"
         )
 
 
@@ -102,15 +100,11 @@ async def test_scheduler_start_loads_tasks(session: AsyncSession) -> None:
     # Create scheduled tasks
     scheduler1 = TaskScheduler(session)
     schedule_id1 = await scheduler1.create_scheduled_task(
-        task_type="active_task",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="active_task", payload_template={}, cron_expression="0 0 * * *"
     )
 
     schedule_id2 = await scheduler1.create_scheduled_task(
-        task_type="inactive_task",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="inactive_task", payload_template={}, cron_expression="0 0 * * *"
     )
 
     # Deactivate second task
@@ -149,7 +143,7 @@ async def test_scheduled_task_enqueus_task(session: AsyncSession) -> None:
     schedule_id = await scheduler.create_scheduled_task(
         task_type="test_task",
         payload_template={"key": "value"},
-        cron_expression="* * * * *"  # Every minute
+        cron_expression="* * * * *",  # Every minute
     )
 
     # Manually trigger execution
@@ -157,9 +151,7 @@ async def test_scheduled_task_enqueus_task(session: AsyncSession) -> None:
 
     # Verify task enqueued
     queue_service = TaskQueueService(session)
-    tasks = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_type == "test_task")
-    )
+    tasks = await session.execute(select(TaskQueue).where(TaskQueue.task_type == "test_task"))
     task = tasks.scalar_one()
 
     assert task.payload == {"key": "value"}
@@ -191,9 +183,7 @@ async def test_deactivate_scheduled_task(session: AsyncSession) -> None:
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="test",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="test", payload_template={}, cron_expression="0 0 * * *"
     )
 
     # Verify job exists
@@ -227,9 +217,7 @@ async def test_activate_scheduled_task(session: AsyncSession) -> None:
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="test",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="test", payload_template={}, cron_expression="0 0 * * *"
     )
 
     # Deactivate then reactivate
@@ -265,13 +253,13 @@ async def test_update_scheduled_task_cron(session: AsyncSession) -> None:
     schedule_id = await scheduler.create_scheduled_task(
         task_type="test",
         payload_template={},
-        cron_expression="0 0 * * *"  # Daily
+        cron_expression="0 0 * * *",  # Daily
     )
 
     # Update to hourly
     await scheduler.update_cron_expression(
         schedule_id,
-        "0 * * * *"  # Hourly
+        "0 * * * *",  # Hourly
     )
 
     # Verify updated in database
@@ -303,9 +291,7 @@ async def test_delete_scheduled_task(session: AsyncSession) -> None:
     await scheduler.start()
 
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="test",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="test", payload_template={}, cron_expression="0 0 * * *"
     )
 
     # Delete
@@ -367,9 +353,7 @@ async def test_cron_next_run_calculation(session: AsyncSession) -> None:
 
     # Create daily task at midnight
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="daily_task",
-        payload_template={},
-        cron_expression="0 0 * * *"
+        task_type="daily_task", payload_template={}, cron_expression="0 0 * * *"
     )
 
     result = await session.execute(
@@ -447,18 +431,16 @@ async def test_scheduled_task_with_dynamic_payload(session: AsyncSession) -> Non
         payload_template={
             "report_type": "daily",
             "date": "{date}",  # Placeholder for current date
-            "timestamp": "{timestamp}"
+            "timestamp": "{timestamp}",
         },
-        cron_expression="0 0 * * *"
+        cron_expression="0 0 * * *",
     )
 
     # Trigger execution
     await scheduler._execute_scheduled_task(schedule_id)
 
     # Verify placeholders replaced
-    result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_type == "daily_report")
-    )
+    result = await session.execute(select(TaskQueue).where(TaskQueue.task_type == "daily_report"))
     task = result.scalar_one()
 
     assert "{date}" not in str(task.payload)
@@ -485,9 +467,7 @@ async def test_scheduler_handles_execution_error(session: AsyncSession) -> None:
     scheduler = TaskScheduler(session)
 
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="failing_scheduled",
-        payload_template={},
-        cron_expression="* * * * *"
+        task_type="failing_scheduled", payload_template={}, cron_expression="* * * * *"
     )
 
     # Mock task queue to fail
@@ -529,9 +509,7 @@ async def test_process_due_schedules_with_no_due_tasks(session: AsyncSession) ->
     # Create task with next_run in future
     future_time = datetime.now(timezone.utc) + timedelta(hours=1)
     await scheduler.create_scheduled_task(
-        task_type="future_task",
-        payload_template={"key": "value"},
-        cron_expression="0 0 * * *"
+        task_type="future_task", payload_template={"key": "value"}, cron_expression="0 0 * * *"
     )
 
     # Process with current time - nothing should be due
@@ -565,7 +543,7 @@ async def test_process_due_schedules_with_single_due_task(session: AsyncSession)
     schedule_id = await scheduler.create_scheduled_task(
         task_type="due_task",
         payload_template={"podcast_id": 123},
-        cron_expression="0 */6 * * *"  # Every 6 hours
+        cron_expression="0 */6 * * *",  # Every 6 hours
     )
 
     # Manually set next_run to past
@@ -584,9 +562,7 @@ async def test_process_due_schedules_with_single_due_task(session: AsyncSession)
     assert count == 1
 
     # Verify task enqueued
-    queue_result = await session.execute(
-        select(TaskQueue).where(TaskQueue.task_type == "due_task")
-    )
+    queue_result = await session.execute(select(TaskQueue).where(TaskQueue.task_type == "due_task"))
     queued_task = queue_result.scalar_one()
     assert queued_task.payload == {"podcast_id": 123}
     assert queued_task.priority == 4
@@ -621,9 +597,7 @@ async def test_process_due_schedules_with_multiple_due_tasks(session: AsyncSessi
     schedule_ids = []
     for i in range(3):
         schedule_id = await scheduler.create_scheduled_task(
-            task_type=f"task_{i}",
-            payload_template={"index": i},
-            cron_expression="0 */6 * * *"
+            task_type=f"task_{i}", payload_template={"index": i}, cron_expression="0 */6 * * *"
         )
         schedule_ids.append(schedule_id)
 
@@ -673,16 +647,12 @@ async def test_process_due_schedules_skips_inactive_tasks(session: AsyncSession)
 
     # Create active task
     active_id = await scheduler.create_scheduled_task(
-        task_type="active_task",
-        payload_template={},
-        cron_expression="0 */6 * * *"
+        task_type="active_task", payload_template={}, cron_expression="0 */6 * * *"
     )
 
     # Create inactive task
     inactive_id = await scheduler.create_scheduled_task(
-        task_type="inactive_task",
-        payload_template={},
-        cron_expression="0 */6 * * *"
+        task_type="inactive_task", payload_template={}, cron_expression="0 */6 * * *"
     )
     await scheduler.deactivate_scheduled_task(inactive_id)
 
@@ -720,7 +690,9 @@ async def test_process_due_schedules_skips_inactive_tasks(session: AsyncSession)
 @pytest.mark.integration
 @pytest.mark.requires_db
 @pytest.mark.asyncio
-async def test_process_due_schedules_handles_execution_errors_gracefully(session: AsyncSession) -> None:
+async def test_process_due_schedules_handles_execution_errors_gracefully(
+    session: AsyncSession,
+) -> None:
     """
     Test process_due_schedules continues processing after error.
 
@@ -741,9 +713,7 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(session
     schedule_ids = []
     for i in range(3):
         schedule_id = await scheduler.create_scheduled_task(
-            task_type=f"task_{i}",
-            payload_template={"index": i},
-            cron_expression="0 */6 * * *"
+            task_type=f"task_{i}", payload_template={"index": i}, cron_expression="0 */6 * * *"
         )
         schedule_ids.append(schedule_id)
 
@@ -760,6 +730,7 @@ async def test_process_due_schedules_handles_execution_errors_gracefully(session
 
     # Mock enqueue to fail for task_1 only
     original_enqueue = scheduler.queue_service.enqueue
+
     async def mock_enqueue(task_type, payload, priority):
         if task_type == "task_1":
             raise Exception("Simulated enqueue failure")
@@ -804,12 +775,8 @@ async def test_process_due_schedules_expands_payload_placeholders(session: Async
     # Create task with placeholders
     schedule_id = await scheduler.create_scheduled_task(
         task_type="daily_episode",
-        payload_template={
-            "podcast_id": 456,
-            "date": "{date}",
-            "timestamp": "{timestamp}"
-        },
-        cron_expression="0 9 * * *"
+        payload_template={"podcast_id": 456, "date": "{date}", "timestamp": "{timestamp}"},
+        cron_expression="0 9 * * *",
     )
 
     # Set to past
@@ -862,7 +829,7 @@ async def test_process_due_schedules_recalculates_next_run_correctly(session: As
     schedule_id = await scheduler.create_scheduled_task(
         task_type="hourly_task",
         payload_template={},
-        cron_expression="0 * * * *"  # Every hour at minute 0
+        cron_expression="0 * * * *",  # Every hour at minute 0
     )
 
     # Set next_run to past
@@ -908,9 +875,7 @@ async def test_process_due_schedules_default_current_time(session: AsyncSession)
 
     # Create task with past next_run
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="default_time_task",
-        payload_template={},
-        cron_expression="0 */6 * * *"
+        task_type="default_time_task", payload_template={}, cron_expression="0 */6 * * *"
     )
 
     # Set to past

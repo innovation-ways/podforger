@@ -71,7 +71,9 @@ class TestEmailChangeServiceRequest:
     @pytest.fixture
     def service(self, mock_session):
         """Create service instance with mock session."""
-        with patch("app.services.email_change_service.EmailVerificationRateLimiter") as mock_limiter_cls:
+        with patch(
+            "app.services.email_change_service.EmailVerificationRateLimiter"
+        ) as mock_limiter_cls:
             with patch("app.services.email_change_service.BrevoEmailService") as mock_email_cls:
                 mock_limiter = AsyncMock()
                 mock_limiter.check_email_change_rate_limit = AsyncMock(return_value=True)

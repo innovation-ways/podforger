@@ -3,6 +3,7 @@ Unit tests for PodforgerConfig model (DD-F004 Phase 1).
 
 Tests configuration storage and retrieval.
 """
+
 import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -23,7 +24,7 @@ class TestPodforgerConfigModel:
             config_value="test_value",
             value_type="string",
             description="Test configuration",
-            is_editable=True
+            is_editable=True,
         )
         db_session.add(config)
         await db_session.commit()
@@ -41,10 +42,7 @@ class TestPodforgerConfigModel:
         """Should enforce unique constraint on (module, config_key)"""
         # Create first config
         config1 = PodforgerConfig(
-            module="global",
-            config_key="duplicate_key",
-            config_value="value1",
-            value_type="string"
+            module="global", config_key="duplicate_key", config_value="value1", value_type="string"
         )
         db_session.add(config1)
         await db_session.commit()
@@ -54,7 +52,7 @@ class TestPodforgerConfigModel:
             module="global",
             config_key="duplicate_key",  # Same module + key
             config_value="value2",
-            value_type="string"
+            value_type="string",
         )
         db_session.add(config2)
 
@@ -66,10 +64,7 @@ class TestPodforgerConfigModel:
         """Should query configuration by module and key"""
         # Create test config
         config = PodforgerConfig(
-            module="episodes",
-            config_key="max_duration",
-            config_value="60",
-            value_type="integer"
+            module="episodes", config_key="max_duration", config_value="60", value_type="integer"
         )
         db_session.add(config)
         await db_session.commit()
@@ -77,8 +72,7 @@ class TestPodforgerConfigModel:
         # Query it back
         result = await db_session.execute(
             select(PodforgerConfig).where(
-                PodforgerConfig.module == "episodes",
-                PodforgerConfig.config_key == "max_duration"
+                PodforgerConfig.module == "episodes", PodforgerConfig.config_key == "max_duration"
             )
         )
         found_config = result.scalar_one_or_none()
@@ -91,10 +85,7 @@ class TestPodforgerConfigModel:
     async def test_default_values(self, db_session: AsyncSession):
         """Should apply default values correctly"""
         config = PodforgerConfig(
-            module="test",
-            config_key="test",
-            config_value="value",
-            value_type="string"
+            module="test", config_key="test", config_value="value", value_type="string"
         )
         db_session.add(config)
         await db_session.commit()
@@ -110,10 +101,7 @@ class TestPodforgerConfigModel:
     async def test_repr_method(self, db_session: AsyncSession):
         """Should have a readable string representation"""
         config = PodforgerConfig(
-            module="global",
-            config_key="test_key",
-            config_value="test_value",
-            value_type="string"
+            module="global", config_key="test_key", config_value="test_value", value_type="string"
         )
 
         repr_str = repr(config)

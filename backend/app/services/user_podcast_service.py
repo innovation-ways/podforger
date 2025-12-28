@@ -6,6 +6,7 @@ collaborator management, and statistics.
 """
 
 from datetime import UTC, datetime
+from typing import cast
 
 import structlog
 from sqlalchemy import and_, func, select
@@ -29,9 +30,7 @@ class UserPodcastService:
         """Initialize service with database session."""
         self.session = session
 
-    async def get_user_podcasts(
-        self, user_id: int, limit: int = 20, offset: int = 0
-    ) -> dict:
+    async def get_user_podcasts(self, user_id: int, limit: int = 20, offset: int = 0) -> dict:
         """Get all podcasts owned by user with pagination."""
         query = (
             select(Podcast, UserPodcast.role)
@@ -108,9 +107,7 @@ class UserPodcastService:
             "eligible_guest_casters": podcast.eligible_guest_casters,
         }
 
-    async def set_podcast_privacy(
-        self, user_id: int, podcast_id: int, is_public: bool
-    ) -> dict:
+    async def set_podcast_privacy(self, user_id: int, podcast_id: int, is_public: bool) -> dict:
         """Set podcast privacy (owner only)."""
         # Check ownership
         user_podcast_query = select(UserPodcast).where(
@@ -127,8 +124,7 @@ class UserPodcastService:
 
         # Update podcast (exclude deleted)
         podcast_query = select(Podcast).where(
-            Podcast.podcast_id == podcast_id,
-            Podcast.status != 'deleted'
+            Podcast.podcast_id == podcast_id, Podcast.status != "deleted"
         )
         podcast_result = await self.session.execute(podcast_query)
         podcast = podcast_result.scalar_one_or_none()
@@ -317,9 +313,7 @@ class UserPodcastService:
 
         # Get episode count
         episode_count_query = (
-            select(func.count())
-            .select_from(Episode)
-            .where(Episode.podcast_id == podcast_id)
+            select(func.count()).select_from(Episode).where(Episode.podcast_id == podcast_id)
         )
         episode_count_result = await self.session.execute(episode_count_query)
         episode_count = episode_count_result.scalar_one()
@@ -335,9 +329,8 @@ class UserPodcastService:
         last_episode_date = last_episode_result.scalar_one_or_none()
 
         # Get total duration
-        duration_query = (
-            select(func.sum(Episode.audio_duration_seconds))
-            .where(Episode.podcast_id == podcast_id)
+        duration_query = select(func.sum(Episode.audio_duration_seconds)).where(
+            Episode.podcast_id == podcast_id
         )
         duration_result = await self.session.execute(duration_query)
         total_duration_seconds = duration_result.scalar_one() or 0
@@ -353,9 +346,7 @@ class UserPodcastService:
         """Get user dashboard summary."""
         # Count total podcasts
         total_query = (
-            select(func.count())
-            .select_from(UserPodcast)
-            .where(UserPodcast.user_id == user_id)
+            select(func.count()).select_from(UserPodcast).where(UserPodcast.user_id == user_id)
         )
         total_result = await self.session.execute(total_query)
         total_podcasts = total_result.scalar_one()
@@ -365,7 +356,7 @@ class UserPodcastService:
             select(func.count())
             .select_from(Podcast)
             .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
-            .where(and_(UserPodcast.user_id == user_id, Podcast.is_public == True))
+            .where(and_(UserPodcast.user_id == user_id, Podcast.is_public))
         )
         public_result = await self.session.execute(public_query)
         public_podcasts = public_result.scalar_one()
@@ -383,7 +374,13 @@ class UserPodcastService:
 
         # Get recent episodes
         recent_query = (
-            select(Episode.episode_id, Episode.title, Episode.created_date, Podcast.podcast_id, Podcast.title)
+            select(
+                Episode.episode_id,
+                Episode.title,
+                Episode.created_date,
+                Podcast.podcast_id,
+                Podcast.title,
+            )
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
             .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
             .where(UserPodcast.user_id == user_id)
@@ -409,9 +406,7 @@ class UserPodcastService:
             "recent_episodes": recent_episodes,
         }
 
-    async def add_user_to_podcast(
-        self, user_id: int, podcast_id: int, role: str = "owner"
-    ) -> dict:
+    async def add_user_to_podcast(self, user_id: int, podcast_id: int, role: str = "owner") -> dict:
         """
         Add user to podcast with specified role.
 
@@ -462,9 +457,7 @@ class UserPodcastService:
 
         return {"user_id": user_id, "podcast_id": podcast_id, "role": role}
 
-    async def remove_user_from_podcast(
-        self, user_id: int, podcast_id: int
-    ) -> bool:
+    async def remove_user_from_podcast(self, user_id: int, podcast_id: int) -> bool:
         """
         Remove user from podcast.
 
@@ -516,7 +509,7 @@ class UserPodcastService:
         )
         result = await self.session.execute(query)
         role = result.scalar_one_or_none()
-        return role
+        return cast(str | None, role)
 
     async def get_monthly_stats(self, user_id: int) -> dict:
         """
@@ -541,9 +534,7 @@ class UserPodcastService:
         stmt = (
             select(
                 func.count(Episode.episode_id).label("episodes_count"),
-                func.coalesce(func.sum(Episode.audio_duration_seconds), 0).label(
-                    "total_seconds"
-                ),
+                func.coalesce(func.sum(Episode.audio_duration_seconds), 0).label("total_seconds"),
                 func.count(func.distinct(Podcast.podcast_id)).label("active_podcasts"),
             )
             .select_from(Episode)
@@ -554,7 +545,7 @@ class UserPodcastService:
                     UserPodcast.user_id == user_id,
                     Episode.status == EpisodeStatus.COMPLETED.value,
                     Episode.completed_date >= period_start,
-                    Episode.is_active == True,
+                    Episode.is_active,
                 )
             )
         )

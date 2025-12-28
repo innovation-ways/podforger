@@ -81,9 +81,7 @@ class TestEpisodePublishingRateLimiting:
 
         assert is_allowed is False
 
-    async def test_higher_tier_has_higher_limit(
-        self, session: AsyncSession, rate_limiter
-    ):
+    async def test_higher_tier_has_higher_limit(self, session: AsyncSession, rate_limiter):
         """Test that higher tiers have higher rate limits."""
         free_limit = rate_limiter.get_daily_limit_for_tier("free")
         pro_limit = rate_limiter.get_daily_limit_for_tier("pro")
@@ -99,9 +97,7 @@ class TestEpisodePublishTracking:
         """Create rate limiter instance."""
         return EpisodePublishingRateLimiter(session)
 
-    async def test_record_publish_tracks_event(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_record_publish_tracks_event(self, session: AsyncSession, rate_limiter, factory):
         """Test that recording a publish tracks the event."""
         user = await factory.create_user(session)
         podcast = await factory.create_podcast(session, user=user)
@@ -124,9 +120,7 @@ class TestEpisodePublishTracking:
 
         assert final_count == initial_count + 1
 
-    async def test_get_remaining_publishes(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_get_remaining_publishes(self, session: AsyncSession, rate_limiter, factory):
         """Test getting remaining publishes for a user."""
         user = await factory.create_user(session)
         podcast = await factory.create_podcast(session, user=user)
@@ -144,9 +138,7 @@ class TestEpisodePublishTracking:
 class TestEpisodePublishRateLimitReset:
     """Tests for rate limit reset behavior."""
 
-    async def test_rate_limit_resets_daily(
-        self, session: AsyncSession, factory
-    ):
+    async def test_rate_limit_resets_daily(self, session: AsyncSession, factory):
         """Test that rate limit resets at start of new day."""
         user = await factory.create_user(session)
         podcast = await factory.create_podcast(session, user=user)
@@ -228,9 +220,7 @@ class TestTierBasedLimits:
 class TestCrossUserIsolation:
     """Tests for ensuring rate limits are isolated per user."""
 
-    async def test_user_limits_are_independent(
-        self, session: AsyncSession, factory
-    ):
+    async def test_user_limits_are_independent(self, session: AsyncSession, factory):
         """Test that rate limits are independent per user."""
         user1 = await factory.create_user(session, email="user1@test.com")
         user2 = await factory.create_user(session, email="user2@test.com")

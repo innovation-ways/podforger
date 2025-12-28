@@ -54,7 +54,7 @@ async def pro_user(session: AsyncSession) -> User:
         hashed_password="hashed",
         is_active=True,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.commit()
@@ -62,10 +62,7 @@ async def pro_user(session: AsyncSession) -> User:
 
     # Create Pro subscription plan first
     plan = SubscriptionPlan(
-        name="pro_plan_f025",
-        display_name="Pro Plan",
-        price_cents=1900,
-        monthly_minutes=240
+        name="pro_plan_f025", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
     )
     session.add(plan)
     await session.flush()  # Get auto-generated plan_id
@@ -79,7 +76,7 @@ async def pro_user(session: AsyncSession) -> User:
         status="active",
         current_period_start=datetime.utcnow(),
         current_period_end=datetime(2099, 12, 31),  # Far future
-        stripe_subscription_id="sub_test_pro_f025"
+        stripe_subscription_id="sub_test_pro_f025",
     )
     session.add(subscription)
     await session.commit()
@@ -95,7 +92,7 @@ async def free_user(session: AsyncSession) -> User:
         hashed_password="hashed",
         is_active=True,
         is_verified=True,
-        is_superuser=False
+        is_superuser=False,
     )
     session.add(user)
     await session.commit()
@@ -111,7 +108,7 @@ async def admin_user(session: AsyncSession) -> User:
         hashed_password="hashed",
         is_active=True,
         is_verified=True,
-        is_superuser=True
+        is_superuser=True,
     )
     session.add(user)
     await session.commit()
@@ -129,7 +126,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
         title="Test Podcast",
         description="Test",
         language_code="en",
-        target_duration_minutes=20
+        target_duration_minutes=20,
     )
     session.add(podcast)
     await session.commit()
@@ -137,9 +134,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
 
     # Create UserPodcast association with owner role
     user_podcast = UserPodcast(
-        user_id=pro_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=pro_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast)
     await session.commit()
@@ -150,7 +145,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
         title="Test Episode",
         status="completed",
         is_public=False,
-        published_at=None
+        published_at=None,
     )
     session.add(episode)
     await session.commit()
@@ -176,7 +171,7 @@ async def tier_configs(session: AsyncSession):
         has_youtube_integration=False,
         has_rss_feeds=False,
         is_active=True,
-        sort_order=1
+        sort_order=1,
     )
 
     # Get or create pro tier
@@ -194,7 +189,7 @@ async def tier_configs(session: AsyncSession):
         has_youtube_integration=False,
         has_rss_feeds=True,
         is_active=True,
-        sort_order=2
+        sort_order=2,
     )
     await session.commit()
 
@@ -240,7 +235,7 @@ class TestPublishEndpoint:
         pro_user: User,
         completed_episode: Episode,
         tier_configs,
-        pro_user_token: str  # Assuming fixture exists
+        pro_user_token: str,  # Assuming fixture exists
     ):
         """
         Pro user successfully publishes completed episode.
@@ -252,7 +247,7 @@ class TestPublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -278,7 +273,7 @@ class TestPublishEndpoint:
         session: AsyncSession,
         free_user: User,
         free_user_token: str,
-        tier_configs
+        tier_configs,
     ):
         """
         Free user cannot publish episode.
@@ -290,19 +285,13 @@ class TestPublishEndpoint:
         from app.models.associations import UserPodcast
 
         # Create episode owned by free_user
-        podcast = Podcast(
-            user_id=free_user.user_id,
-            title="Free Podcast",
-            language_code="en"
-        )
+        podcast = Podcast(user_id=free_user.user_id, title="Free Podcast", language_code="en")
         session.add(podcast)
         await session.commit()
 
         # Create UserPodcast association with owner role
         user_podcast = UserPodcast(
-            user_id=free_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=free_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -311,7 +300,7 @@ class TestPublishEndpoint:
             podcast_id=podcast.podcast_id,
             episode_number=1,
             title="Free Episode",
-            status="completed"
+            status="completed",
         )
         session.add(episode)
         await session.commit()
@@ -319,7 +308,7 @@ class TestPublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -334,7 +323,7 @@ class TestPublishEndpoint:
         client: AsyncClient,
         completed_episode: Episode,
         free_user: User,
-        free_user_token: str  # Different user token
+        free_user_token: str,  # Different user token
     ):
         """
         Non-owner cannot publish episode.
@@ -346,7 +335,7 @@ class TestPublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -360,7 +349,7 @@ class TestPublishEndpoint:
         session: AsyncSession,
         pro_user: User,
         tier_configs,
-        pro_user_token: str
+        pro_user_token: str,
     ):
         """
         Cannot publish incomplete episode.
@@ -372,19 +361,13 @@ class TestPublishEndpoint:
         from app.models.associations import UserPodcast
 
         # Create incomplete episode
-        podcast = Podcast(
-            user_id=pro_user.user_id,
-            title="Test Podcast",
-            language_code="en"
-        )
+        podcast = Podcast(user_id=pro_user.user_id, title="Test Podcast", language_code="en")
         session.add(podcast)
         await session.commit()
 
         # Create UserPodcast association with owner role
         user_podcast = UserPodcast(
-            user_id=pro_user.user_id,
-            podcast_id=podcast.podcast_id,
-            role="owner"
+            user_id=pro_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
         await session.commit()
@@ -393,7 +376,7 @@ class TestPublishEndpoint:
             podcast_id=podcast.podcast_id,
             episode_number=1,
             title="Incomplete",
-            status="pending"  # Not completed
+            status="pending",  # Not completed
         )
         session.add(episode)
         await session.commit()
@@ -401,7 +384,7 @@ class TestPublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -417,7 +400,7 @@ class TestPublishEndpoint:
         session: AsyncSession,
         completed_episode: Episode,
         tier_configs,
-        pro_user_token: str
+        pro_user_token: str,
     ):
         """
         Publishing already-public episode is idempotent.
@@ -438,7 +421,7 @@ class TestPublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -448,11 +431,7 @@ class TestPublishEndpoint:
         assert "already published" in data["message"].lower()
 
     @pytest.mark.asyncio
-    async def test_publish_episode_not_found(
-        self,
-        client: AsyncClient,
-        pro_user_token: str
-    ):
+    async def test_publish_episode_not_found(self, client: AsyncClient, pro_user_token: str):
         """
         404 when episode doesn't exist.
 
@@ -462,8 +441,7 @@ class TestPublishEndpoint:
         """
         # Act
         response = await client.post(
-            "/api/v1/episodes/999999/publish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            "/api/v1/episodes/999999/publish", headers={"Authorization": f"Bearer {pro_user_token}"}
         )
 
         # Assert
@@ -480,7 +458,7 @@ class TestUnpublishEndpoint:
         client: AsyncClient,
         session: AsyncSession,
         completed_episode: Episode,
-        pro_user_token: str
+        pro_user_token: str,
     ):
         """
         Owner successfully unpublishes episode.
@@ -501,7 +479,7 @@ class TestUnpublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/unpublish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -526,7 +504,7 @@ class TestUnpublishEndpoint:
         client: AsyncClient,
         session: AsyncSession,
         completed_episode: Episode,
-        admin_user_token: str  # Admin token
+        admin_user_token: str,  # Admin token
     ):
         """
         Admin can unpublish any episode.
@@ -547,7 +525,7 @@ class TestUnpublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/unpublish",
-            headers={"Authorization": f"Bearer {admin_user_token}"}
+            headers={"Authorization": f"Bearer {admin_user_token}"},
         )
 
         # Assert
@@ -567,7 +545,7 @@ class TestUnpublishEndpoint:
         self,
         client: AsyncClient,
         completed_episode: Episode,
-        free_user_token: str  # Different user
+        free_user_token: str,  # Different user
     ):
         """
         Non-owner, non-admin cannot unpublish.
@@ -579,7 +557,7 @@ class TestUnpublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/unpublish",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -587,10 +565,7 @@ class TestUnpublishEndpoint:
 
     @pytest.mark.asyncio
     async def test_unpublish_idempotent_already_private(
-        self,
-        client: AsyncClient,
-        completed_episode: Episode,
-        pro_user_token: str
+        self, client: AsyncClient, completed_episode: Episode, pro_user_token: str
     ):
         """
         Unpublishing already-private episode is idempotent.
@@ -605,7 +580,7 @@ class TestUnpublishEndpoint:
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/unpublish",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -620,10 +595,7 @@ class TestGetEpisodeAccessControl:
 
     @pytest.mark.asyncio
     async def test_owner_can_access_private_episode(
-        self,
-        client: AsyncClient,
-        completed_episode: Episode,
-        pro_user_token: str
+        self, client: AsyncClient, completed_episode: Episode, pro_user_token: str
     ):
         """
         Owner can access their private episode.
@@ -638,7 +610,7 @@ class TestGetEpisodeAccessControl:
         # Act
         response = await client.get(
             f"/api/v1/episodes/{completed_episode.episode_id}",
-            headers={"Authorization": f"Bearer {pro_user_token}"}
+            headers={"Authorization": f"Bearer {pro_user_token}"},
         )
 
         # Assert
@@ -653,7 +625,7 @@ class TestGetEpisodeAccessControl:
         client: AsyncClient,
         session: AsyncSession,
         completed_episode: Episode,
-        free_user_token: str
+        free_user_token: str,
     ):
         """
         Free user can access public episode.
@@ -674,7 +646,7 @@ class TestGetEpisodeAccessControl:
         # Act
         response = await client.get(
             f"/api/v1/episodes/{completed_episode.episode_id}",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -685,10 +657,7 @@ class TestGetEpisodeAccessControl:
 
     @pytest.mark.asyncio
     async def test_free_user_cannot_access_private_episode(
-        self,
-        client: AsyncClient,
-        completed_episode: Episode,
-        free_user_token: str
+        self, client: AsyncClient, completed_episode: Episode, free_user_token: str
     ):
         """
         Free user cannot access private episode they don't own.
@@ -703,7 +672,7 @@ class TestGetEpisodeAccessControl:
         # Act
         response = await client.get(
             f"/api/v1/episodes/{completed_episode.episode_id}",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -719,7 +688,7 @@ class TestStreamEpisodeAudioAccessControl:
         client: AsyncClient,
         session: AsyncSession,
         completed_episode: Episode,
-        free_user_token: str
+        free_user_token: str,
     ):
         """
         Any user can stream public episode audio.
@@ -741,7 +710,7 @@ class TestStreamEpisodeAudioAccessControl:
         # Act
         response = await client.get(
             f"/api/v1/episodes/{completed_episode.episode_id}/audio",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert
@@ -750,10 +719,7 @@ class TestStreamEpisodeAudioAccessControl:
 
     @pytest.mark.asyncio
     async def test_non_owner_cannot_stream_private_episode(
-        self,
-        client: AsyncClient,
-        completed_episode: Episode,
-        free_user_token: str
+        self, client: AsyncClient, completed_episode: Episode, free_user_token: str
     ):
         """
         Non-owner cannot stream private episode audio.
@@ -768,7 +734,7 @@ class TestStreamEpisodeAudioAccessControl:
         # Act
         response = await client.get(
             f"/api/v1/episodes/{completed_episode.episode_id}/audio",
-            headers={"Authorization": f"Bearer {free_user_token}"}
+            headers={"Authorization": f"Bearer {free_user_token}"},
         )
 
         # Assert

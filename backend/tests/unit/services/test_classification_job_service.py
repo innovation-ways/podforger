@@ -33,9 +33,11 @@ def create_mock_session_for_job_service():
 
     # Capture job when added
     original_add = mock_session.add
+
     def add_side_effect(obj):
         if isinstance(obj, ClassificationJob):
             created_job["job"] = obj
+
     mock_session.add = Mock(side_effect=add_side_effect)
 
     # Set job_id when refresh is called
@@ -43,6 +45,7 @@ def create_mock_session_for_job_service():
         if isinstance(obj, ClassificationJob) and obj.job_id is None:
             obj.job_id = created_job["job_id_counter"]
             created_job["job_id_counter"] += 1
+
     mock_session.refresh = AsyncMock(side_effect=refresh_side_effect)
 
     # Return job from execute().scalar_one()
@@ -576,15 +579,11 @@ class TestGetUnclassifiedArticles:
 
         # Mock all articles query (returns 5 articles)
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,), (3,), (4,), (5,)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,), (4,), (5,)]))
 
         # Mock classified articles query (articles 1 and 3 already classified)
         mock_classified_result = Mock()
-        mock_classified_result.__iter__ = Mock(
-            return_value=iter([(1,), (3,)])
-        )
+        mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (3,)]))
 
         mock_session.execute = AsyncMock(
             side_effect=[mock_all_articles_result, mock_classified_result]
@@ -593,9 +592,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=1, limit=100
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=1, limit=100)
 
         # Assert
         assert len(unclassified) == 3
@@ -613,15 +610,11 @@ class TestGetUnclassifiedArticles:
 
         # 10 articles total
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(i,) for i in range(1, 11)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(i,) for i in range(1, 11)]))
 
         # 2 articles already classified
         mock_classified_result = Mock()
-        mock_classified_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,)])
-        )
+        mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (2,)]))
 
         mock_session.execute = AsyncMock(
             side_effect=[mock_all_articles_result, mock_classified_result]
@@ -630,9 +623,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=2, limit=5
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=2, limit=5)
 
         # Assert
         assert len(unclassified) == 5
@@ -647,9 +638,7 @@ class TestGetUnclassifiedArticles:
 
         # 5 articles total
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,), (3,), (4,), (5,)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,), (4,), (5,)]))
 
         # No classified articles
         mock_classified_result = Mock()
@@ -662,9 +651,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=3, limit=10
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=3, limit=10)
 
         # Assert
         assert len(unclassified) == 5
@@ -678,15 +665,11 @@ class TestGetUnclassifiedArticles:
 
         # 3 articles total
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,), (3,)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,)]))
 
         # All 3 articles classified
         mock_classified_result = Mock()
-        mock_classified_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,), (3,)])
-        )
+        mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,)]))
 
         mock_session.execute = AsyncMock(
             side_effect=[mock_all_articles_result, mock_classified_result]
@@ -695,9 +678,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=4, limit=100
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=4, limit=100)
 
         # Assert
         assert unclassified == []
@@ -722,9 +703,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=5, limit=100
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=5, limit=100)
 
         # Assert
         assert unclassified == []
@@ -737,9 +716,7 @@ class TestGetUnclassifiedArticles:
 
         # Return 150 articles
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(i,) for i in range(1, 151)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(i,) for i in range(1, 151)]))
 
         # No classified articles
         mock_classified_result = Mock()
@@ -766,16 +743,12 @@ class TestGetUnclassifiedArticles:
 
         # 5 articles total
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,), (3,), (4,), (5,)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(1,), (2,), (3,), (4,), (5,)]))
 
         # Articles 1 and 2 classified for THIS podcast
         # (Other podcasts' classifications don't matter)
         mock_classified_result = Mock()
-        mock_classified_result.__iter__ = Mock(
-            return_value=iter([(1,), (2,)])
-        )
+        mock_classified_result.__iter__ = Mock(return_value=iter([(1,), (2,)]))
 
         mock_session.execute = AsyncMock(
             side_effect=[mock_all_articles_result, mock_classified_result]
@@ -784,9 +757,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=7, limit=100
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=7, limit=100)
 
         # Assert
         assert len(unclassified) == 3
@@ -805,9 +776,7 @@ class TestGetUnclassifiedArticles:
 
         # Mock result - should only include articles with content
         mock_all_articles_result = Mock()
-        mock_all_articles_result.__iter__ = Mock(
-            return_value=iter([(10,), (20,), (30,)])
-        )
+        mock_all_articles_result.__iter__ = Mock(return_value=iter([(10,), (20,), (30,)]))
 
         mock_classified_result = Mock()
         mock_classified_result.__iter__ = Mock(return_value=iter([]))
@@ -819,9 +788,7 @@ class TestGetUnclassifiedArticles:
         service = ClassificationJobService(mock_session)
 
         # Act
-        unclassified = await service.get_unclassified_articles(
-            podcast_id=8, limit=100
-        )
+        unclassified = await service.get_unclassified_articles(podcast_id=8, limit=100)
 
         # Assert
         assert len(unclassified) == 3

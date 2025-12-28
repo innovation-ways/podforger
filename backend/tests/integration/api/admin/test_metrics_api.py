@@ -9,6 +9,7 @@ Tests cover:
 
 Tests follow TDD principles to ensure metrics are properly defined.
 """
+
 import pytest
 from prometheus_client import REGISTRY
 
@@ -89,11 +90,7 @@ class TestHelperFunctions:
         """Should create new counter if it doesn't exist."""
         from app.api.v1.admin.metrics import _get_or_create_counter
 
-        counter = _get_or_create_counter(
-            "test_counter_new",
-            "Test counter description",
-            ["label1"]
-        )
+        counter = _get_or_create_counter("test_counter_new", "Test counter description", ["label1"])
 
         assert counter is not None
         assert counter._name == "test_counter_new"
@@ -104,16 +101,12 @@ class TestHelperFunctions:
 
         # Create first time
         counter1 = _get_or_create_counter(
-            "test_counter_existing",
-            "Test counter description",
-            ["label1"]
+            "test_counter_existing", "Test counter description", ["label1"]
         )
 
         # Get second time (should return same instance)
         counter2 = _get_or_create_counter(
-            "test_counter_existing",
-            "Test counter description",
-            ["label1"]
+            "test_counter_existing", "Test counter description", ["label1"]
         )
 
         assert counter1 is counter2
@@ -123,10 +116,7 @@ class TestHelperFunctions:
         from app.api.v1.admin.metrics import _get_or_create_histogram
 
         histogram = _get_or_create_histogram(
-            "test_histogram_new",
-            "Test histogram description",
-            ["label1"],
-            buckets=[0.1, 0.5, 1.0]
+            "test_histogram_new", "Test histogram description", ["label1"], buckets=[0.1, 0.5, 1.0]
         )
 
         assert histogram is not None

@@ -35,9 +35,7 @@ class TaskQueue(Base):
     scheduled_for = Column(TIMESTAMP(timezone=True), nullable=True)
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     completed_at = Column(TIMESTAMP(timezone=True), nullable=True)
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Constraints
     __table_args__ = (
@@ -74,9 +72,7 @@ class ScheduledTask(Base):
     run_count = Column(Integer, nullable=False, server_default="0")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     def __repr__(self) -> str:
         return f"<ScheduledTask(id={self.scheduled_task_id}, name='{self.task_name}')>"

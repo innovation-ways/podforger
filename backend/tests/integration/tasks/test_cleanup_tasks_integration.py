@@ -98,11 +98,7 @@ class TestTemporaryFileCleanup:
         jobs = []
         for i, days_old in enumerate([30, 60, 90, 7]):
             # Create a segment for this job
-            segment = await factory.create_segment(
-                session,
-                episode=episode,
-                segment_order=i
-            )
+            segment = await factory.create_segment(session, episode=episode, segment_order=i)
 
             job = TTSJob(
                 segment_id=segment.segment_id,
@@ -263,11 +259,7 @@ class TestCleanupReporting:
         episode = await factory.create_episode(session, podcast=podcast)
         for i in range(5):
             # Create a segment for each job
-            segment = await factory.create_segment(
-                session,
-                episode=episode,
-                segment_order=i
-            )
+            segment = await factory.create_segment(session, episode=episode, segment_order=i)
 
             job = TTSJob(
                 segment_id=segment.segment_id,
@@ -319,11 +311,7 @@ class TestCleanupSafetyChecks:
         episode = await factory.create_episode(session, podcast=podcast)
 
         # Create a segment for the TTS job
-        segment = await factory.create_segment(
-            session,
-            episode=episode,
-            segment_order=0
-        )
+        segment = await factory.create_segment(session, episode=episode, segment_order=0)
 
         # Create recent TTS job
         job = TTSJob(

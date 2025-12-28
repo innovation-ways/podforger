@@ -6,6 +6,7 @@ Handles in-app notifications for schedule events, errors, and completions.
 """
 
 from datetime import UTC, datetime, timedelta
+from typing import cast
 
 import structlog
 from sqlalchemy import and_, func, select, update
@@ -32,7 +33,7 @@ class UserNotificationService:
         unread_only: bool = False,
         notification_type: str | None = None,
         limit: int = 50,
-        offset: int = 0
+        offset: int = 0,
     ) -> list[dict]:
         """
         Get notifications for a user.
@@ -47,9 +48,7 @@ class UserNotificationService:
         Returns:
             List of notification dictionaries
         """
-        query = select(UserNotification).where(
-            UserNotification.user_id == user_id
-        )
+        query = select(UserNotification).where(UserNotification.user_id == user_id)
 
         if unread_only:
             query = query.where(UserNotification.is_read == False)  # noqa: E712
@@ -65,11 +64,7 @@ class UserNotificationService:
 
         return [self._notification_to_dict(n) for n in notifications]
 
-    async def get_notification_by_id(
-        self,
-        notification_id: int,
-        user_id: int
-    ) -> dict | None:
+    async def get_notification_by_id(self, notification_id: int, user_id: int) -> dict | None:
         """
         Get a specific notification.
 
@@ -83,7 +78,7 @@ class UserNotificationService:
         query = select(UserNotification).where(
             and_(
                 UserNotification.notification_id == notification_id,
-                UserNotification.user_id == user_id
+                UserNotification.user_id == user_id,
             )
         )
         result = await self.session.execute(query)
@@ -106,17 +101,13 @@ class UserNotificationService:
         query = select(func.count(UserNotification.notification_id)).where(
             and_(
                 UserNotification.user_id == user_id,
-                UserNotification.is_read == False  # noqa: E712
+                UserNotification.is_read == False,  # noqa: E712
             )
         )
         result = await self.session.execute(query)
         return result.scalar() or 0
 
-    async def get_total_count(
-        self,
-        user_id: int,
-        unread_only: bool = False
-    ) -> int:
+    async def get_total_count(self, user_id: int, unread_only: bool = False) -> int:
         """
         Count total notifications for a user (efficient for pagination).
 
@@ -149,7 +140,7 @@ class UserNotificationService:
         message: str,
         related_entity_type: str | None = None,
         related_entity_id: int | None = None,
-        action_url: str | None = None
+        action_url: str | None = None,
     ) -> dict:
         """
         Create a new notification.
@@ -173,7 +164,7 @@ class UserNotificationService:
             message=message,
             related_entity_type=related_entity_type,
             related_entity_id=related_entity_id,
-            action_url=action_url
+            action_url=action_url,
         )
 
         self.session.add(notification)
@@ -184,7 +175,7 @@ class UserNotificationService:
             "notification_created",
             notification_id=notification.notification_id,
             user_id=user_id,
-            notification_type=notification_type
+            notification_type=notification_type,
         )
 
         return self._notification_to_dict(notification)
@@ -195,7 +186,7 @@ class UserNotificationService:
         podcast_id: int,
         podcast_title: str,
         reason: str,
-        error_message: str | None = None
+        error_message: str | None = None,
     ) -> dict:
         """
         Create notification for paused schedule.
@@ -213,11 +204,15 @@ class UserNotificationService:
         title = f"Schedule Paused: {podcast_title}"
 
         if reason == "failure":
-            message = f"The schedule for '{podcast_title}' has been paused after 3 consecutive failures."
+            message = (
+                f"The schedule for '{podcast_title}' has been paused after 3 consecutive failures."
+            )
             if error_message:
                 message += f" Last error: {error_message}"
         elif reason == "quota_exhausted":
-            message = f"The schedule for '{podcast_title}' has been paused due to insufficient quota."
+            message = (
+                f"The schedule for '{podcast_title}' has been paused due to insufficient quota."
+            )
         else:
             message = f"The schedule for '{podcast_title}' has been manually paused."
 
@@ -228,7 +223,7 @@ class UserNotificationService:
             message=message,
             related_entity_type="podcast",
             related_entity_id=podcast_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/settings"
+            action_url=f"/dashboard/podcasts/{podcast_id}/settings",
         )
 
     async def create_quota_insufficient_notification(
@@ -237,7 +232,7 @@ class UserNotificationService:
         podcast_id: int,
         podcast_title: str,
         required_minutes: int,
-        available_minutes: int
+        available_minutes: int,
     ) -> dict:
         """
         Create notification for insufficient quota.
@@ -266,16 +261,11 @@ class UserNotificationService:
             message=message,
             related_entity_type="podcast",
             related_entity_id=podcast_id,
-            action_url="/dashboard/usage"
+            action_url="/dashboard/usage",
         )
 
     async def create_episode_failed_notification(
-        self,
-        user_id: int,
-        podcast_id: int,
-        podcast_title: str,
-        episode_id: int,
-        error_message: str
+        self, user_id: int, podcast_id: int, podcast_title: str, episode_id: int, error_message: str
     ) -> dict:
         """
         Create notification for failed episode generation.
@@ -300,16 +290,11 @@ class UserNotificationService:
             message=message,
             related_entity_type="episode",
             related_entity_id=episode_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}"
+            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
     async def create_episode_completed_notification(
-        self,
-        user_id: int,
-        podcast_id: int,
-        podcast_title: str,
-        episode_id: int,
-        episode_title: str
+        self, user_id: int, podcast_id: int, podcast_title: str, episode_id: int, episode_title: str
     ) -> dict:
         """
         Create notification for completed episode.
@@ -334,18 +319,14 @@ class UserNotificationService:
             message=message,
             related_entity_type="episode",
             related_entity_id=episode_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}"
+            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
     # =========================================================================
     # Update Methods
     # =========================================================================
 
-    async def mark_as_read(
-        self,
-        notification_id: int,
-        user_id: int
-    ) -> bool:
+    async def mark_as_read(self, notification_id: int, user_id: int) -> bool:
         """
         Mark a notification as read.
 
@@ -359,7 +340,7 @@ class UserNotificationService:
         query = select(UserNotification).where(
             and_(
                 UserNotification.notification_id == notification_id,
-                UserNotification.user_id == user_id
+                UserNotification.user_id == user_id,
             )
         )
         result = await self.session.execute(query)
@@ -371,11 +352,7 @@ class UserNotificationService:
         notification.is_read = True
         await self.session.commit()
 
-        logger.debug(
-            "notification_marked_read",
-            notification_id=notification_id,
-            user_id=user_id
-        )
+        logger.debug("notification_marked_read", notification_id=notification_id, user_id=user_id)
 
         return True
 
@@ -394,7 +371,7 @@ class UserNotificationService:
             .where(
                 and_(
                     UserNotification.user_id == user_id,
-                    UserNotification.is_read == False  # noqa: E712
+                    UserNotification.is_read == False,  # noqa: E712
                 )
             )
             .values(is_read=True)
@@ -403,19 +380,11 @@ class UserNotificationService:
         await self.session.commit()
 
         count = result.rowcount
-        logger.info(
-            "notifications_marked_all_read",
-            user_id=user_id,
-            count=count
-        )
+        logger.info("notifications_marked_all_read", user_id=user_id, count=count)
 
-        return count
+        return cast(int, count)
 
-    async def mark_as_read_bulk(
-        self,
-        user_id: int,
-        notification_ids: list[int]
-    ) -> int:
+    async def mark_as_read_bulk(self, user_id: int, notification_ids: list[int]) -> int:
         """
         Mark multiple notifications as read (DD-F060 Section 5.1).
 
@@ -435,7 +404,7 @@ class UserNotificationService:
                 and_(
                     UserNotification.user_id == user_id,
                     UserNotification.notification_id.in_(notification_ids),
-                    UserNotification.is_read == False  # noqa: E712
+                    UserNotification.is_read == False,  # noqa: E712
                 )
             )
             .values(is_read=True)
@@ -448,20 +417,16 @@ class UserNotificationService:
             "notifications_marked_read_bulk",
             user_id=user_id,
             requested_ids=len(notification_ids),
-            marked_count=count
+            marked_count=count,
         )
 
-        return count
+        return cast(int, count)
 
     # =========================================================================
     # Delete Methods
     # =========================================================================
 
-    async def delete_notification(
-        self,
-        notification_id: int,
-        user_id: int
-    ) -> bool:
+    async def delete_notification(self, notification_id: int, user_id: int) -> bool:
         """
         Delete a notification.
 
@@ -475,7 +440,7 @@ class UserNotificationService:
         query = select(UserNotification).where(
             and_(
                 UserNotification.notification_id == notification_id,
-                UserNotification.user_id == user_id
+                UserNotification.user_id == user_id,
             )
         )
         result = await self.session.execute(query)
@@ -487,18 +452,11 @@ class UserNotificationService:
         await self.session.delete(notification)
         await self.session.commit()
 
-        logger.info(
-            "notification_deleted",
-            notification_id=notification_id,
-            user_id=user_id
-        )
+        logger.info("notification_deleted", notification_id=notification_id, user_id=user_id)
 
         return True
 
-    async def delete_old_notifications(
-        self,
-        days: int = 30
-    ) -> int:
+    async def delete_old_notifications(self, days: int = 30) -> int:
         """
         Delete notifications older than specified days (cleanup job).
 
@@ -513,21 +471,15 @@ class UserNotificationService:
         cutoff_date = datetime.now(UTC) - timedelta(days=days)
 
         # Use bulk DELETE for efficiency (avoids N+1 individual deletes)
-        delete_stmt = delete(UserNotification).where(
-            UserNotification.created_date < cutoff_date
-        )
+        delete_stmt = delete(UserNotification).where(UserNotification.created_date < cutoff_date)
         result = await self.session.execute(delete_stmt)
         count = result.rowcount
 
         await self.session.commit()
 
-        logger.info(
-            "old_notifications_deleted",
-            days=days,
-            count=count
-        )
+        logger.info("old_notifications_deleted", days=days, count=count)
 
-        return count
+        return cast(int, count)
 
     # =========================================================================
     # Helper Methods
@@ -545,5 +497,7 @@ class UserNotificationService:
             "related_entity_id": notification.related_entity_id,
             "is_read": notification.is_read,
             "action_url": notification.action_url,
-            "created_date": notification.created_date.isoformat() if notification.created_date else None
+            "created_date": notification.created_date.isoformat()
+            if notification.created_date
+            else None,
         }

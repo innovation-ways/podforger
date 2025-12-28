@@ -12,8 +12,9 @@ Timeout behavior:
 
 import asyncio
 import json
-from datetime import datetime, timezone
-from typing import Optional
+from collections.abc import Callable
+from datetime import UTC, datetime
+from typing import cast
 
 import structlog
 from sqlalchemy import text
@@ -172,7 +173,7 @@ class VibeVoiceClient:
                 "tts_provider": tts_provider,
             },
         )
-        job_id = result.scalar_one()
+        job_id = cast(int, result.scalar_one())
         await db.commit()
 
         logger.info(
@@ -237,7 +238,7 @@ class VibeVoiceClient:
         self,
         db: AsyncSession,
         job_id: int,
-        progress_callback: Optional[callable] = None,
+        progress_callback: Callable | None = None,
     ) -> str:
         """
         Wait for TTS job to complete by polling database.
@@ -278,7 +279,7 @@ class VibeVoiceClient:
         while True:
             job_data = await self.poll_tts_job(db, job_id)
             status = job_data["status"]
-            submitted_at = job_data.get("submitted_at")
+            _submitted_at = job_data.get("submitted_at")
             started_at = job_data.get("started_at")
 
             if status == TTSJobStatus.COMPLETED:
@@ -291,7 +292,7 @@ class VibeVoiceClient:
                     audio_file_path=audio_file_path,
                     duration=job_data.get("audio_duration_seconds"),
                 )
-                return audio_file_path
+                return cast(str, audio_file_path)
 
             elif status == TTSJobStatus.FAILED:
                 error_msg = job_data.get("error_message", "Unknown error")
@@ -327,7 +328,7 @@ class VibeVoiceClient:
                     else:
                         started_ts = started_at
 
-                    now_ts = datetime.now(timezone.utc).timestamp()
+                    now_ts = datetime.now(UTC).timestamp()
                     processing_elapsed = now_ts - started_ts
 
                     if processing_elapsed > processing_timeout:

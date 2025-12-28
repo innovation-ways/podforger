@@ -200,11 +200,11 @@ class TestExecuteEpisodeConcatenation:
 
         with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.audio_tasks.AudioConcatenationService", return_value=mock_concatenator):
+            with patch(
+                "app.tasks.audio_tasks.AudioConcatenationService", return_value=mock_concatenator
+            ):
                 await execute_episode_concatenation(
-                    episode_id=50,
-                    crossfade_ms=500,
-                    job_id="job_concat"
+                    episode_id=50, crossfade_ms=500, job_id="job_concat"
                 )
 
         mock_concatenator.concatenate_episode.assert_called_once_with(episode_id=50)
@@ -220,12 +220,12 @@ class TestExecuteEpisodeConcatenation:
 
         with patch("app.tasks.audio_tasks.async_session_maker") as mock_maker:
             mock_maker.return_value.__aenter__.return_value = mock_session
-            with patch("app.tasks.audio_tasks.AudioConcatenationService", return_value=mock_concatenator):
+            with patch(
+                "app.tasks.audio_tasks.AudioConcatenationService", return_value=mock_concatenator
+            ):
                 with pytest.raises(Exception, match="Concatenation failed"):
                     await execute_episode_concatenation(
-                        episode_id=50,
-                        crossfade_ms=500,
-                        job_id="job_concat"
+                        episode_id=50, crossfade_ms=500, job_id="job_concat"
                     )
 
     @pytest.mark.asyncio
@@ -245,7 +245,7 @@ class TestExecuteEpisodeConcatenation:
                 await execute_episode_concatenation(
                     episode_id=50,
                     crossfade_ms=1000,  # Custom value
-                    job_id="job_concat"
+                    job_id="job_concat",
                 )
 
                 # Verify crossfade was passed to constructor
@@ -282,7 +282,9 @@ class TestExecuteFullEpisodeAudioPipeline:
             mock_maker.return_value.__aenter__.return_value = mock_session
             with patch("app.tasks.audio_tasks.AudioGenerationService", return_value=mock_service):
                 # First call for generation, second call for failed transition
-                with patch("app.services.episode_service.EpisodeService", return_value=mock_episode_service):
+                with patch(
+                    "app.services.episode_service.EpisodeService", return_value=mock_episode_service
+                ):
                     with pytest.raises(Exception, match="Generation failed"):
                         await execute_full_episode_audio_pipeline({"episode_id": 50})
 

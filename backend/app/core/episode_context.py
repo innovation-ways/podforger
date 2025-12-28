@@ -5,13 +5,15 @@ Provides async context manager for episode-scoped logging with automatic
 episode_id binding to structlog context variables.
 """
 
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from typing import Any
 
 import structlog
 
 
 @asynccontextmanager
-async def episode_context(episode_id: int, segment_id: int | None = None):
+async def episode_context(episode_id: int, segment_id: int | None = None) -> AsyncGenerator[None, Any]:
     """
     Async context manager for episode-scoped logging.
 

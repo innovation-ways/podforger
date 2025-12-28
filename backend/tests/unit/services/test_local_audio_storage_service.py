@@ -34,10 +34,7 @@ def storage_service(temp_storage_dir):
     """Create LocalAudioStorageService instance with temp directory."""
     from app.services.local_audio_storage_service import LocalAudioStorageService
 
-    service = LocalAudioStorageService(
-        base_path=temp_storage_dir,
-        base_url=None
-    )
+    service = LocalAudioStorageService(base_path=temp_storage_dir, base_url=None)
     return service
 
 
@@ -47,8 +44,7 @@ def storage_service_with_base_url(temp_storage_dir):
     from app.services.local_audio_storage_service import LocalAudioStorageService
 
     service = LocalAudioStorageService(
-        base_path=temp_storage_dir,
-        base_url="http://localhost:8000/audio"
+        base_path=temp_storage_dir, base_url="http://localhost:8000/audio"
     )
     return service
 
@@ -67,7 +63,7 @@ class TestLocalAudioStorageServiceInit:
         """Should initialize with default /output base path."""
         from app.services.local_audio_storage_service import LocalAudioStorageService
 
-        with patch.object(Path, 'mkdir') as mock_mkdir:
+        with patch.object(Path, "mkdir") as mock_mkdir:
             service = LocalAudioStorageService()
 
             assert service.base_path == Path("/output")
@@ -88,10 +84,7 @@ class TestLocalAudioStorageServiceInit:
         from app.services.local_audio_storage_service import LocalAudioStorageService
 
         base_url = "http://localhost:8000/audio"
-        service = LocalAudioStorageService(
-            base_path=temp_storage_dir,
-            base_url=base_url
-        )
+        service = LocalAudioStorageService(base_path=temp_storage_dir, base_url=base_url)
 
         assert service.base_path == Path(temp_storage_dir)
         assert service.base_url == base_url
@@ -231,13 +224,15 @@ class TestUploadAudio:
         object_key = "episodes/episode.wav"
 
         # Mock write_bytes to raise OSError
-        with patch.object(Path, 'write_bytes', side_effect=OSError("Disk full")):
+        with patch.object(Path, "write_bytes", side_effect=OSError("Disk full")):
             # Act & Assert
             with pytest.raises(OSError, match="Disk full"):
                 await storage_service.upload_audio(sample_audio_data, object_key)
 
     @pytest.mark.asyncio
-    async def test_upload_audio_returns_correct_uri_format(self, storage_service, sample_audio_data):
+    async def test_upload_audio_returns_correct_uri_format(
+        self, storage_service, sample_audio_data
+    ):
         """Should return file URI in correct format."""
         # Arrange
         object_key = "test/file.wav"
@@ -371,7 +366,9 @@ class TestFileExists:
 class TestGeneratePublicUrl:
     """Test public URL generation."""
 
-    def test_generate_public_url_with_base_url(self, storage_service_with_base_url, sample_audio_data):
+    def test_generate_public_url_with_base_url(
+        self, storage_service_with_base_url, sample_audio_data
+    ):
         """Should generate HTTP URL when base_url is configured."""
         # Arrange
         file_path = storage_service_with_base_url.base_path / "episodes" / "episode.wav"
@@ -425,10 +422,14 @@ class TestGeneratePublicUrl:
         assert result == file_uri
         assert result.startswith("file://")
 
-    def test_generate_public_url_nested_path(self, storage_service_with_base_url, sample_audio_data):
+    def test_generate_public_url_nested_path(
+        self, storage_service_with_base_url, sample_audio_data
+    ):
         """Should generate correct HTTP URL for nested paths."""
         # Arrange
-        file_path = storage_service_with_base_url.base_path / "deep" / "nested" / "path" / "file.wav"
+        file_path = (
+            storage_service_with_base_url.base_path / "deep" / "nested" / "path" / "file.wav"
+        )
         file_path.parent.mkdir(parents=True, exist_ok=True)
         file_path.write_bytes(sample_audio_data)
         file_uri = f"file://{file_path}"
@@ -452,16 +453,12 @@ class TestGetAudioDuration:
         file_uri = f"file://{file_path}"
 
         # Mock FFprobe response
-        ffprobe_output = json.dumps({
-            "format": {
-                "duration": "42.5"
-            }
-        })
+        ffprobe_output = json.dumps({"format": {"duration": "42.5"}})
 
         mock_result = Mock()
         mock_result.stdout = ffprobe_output
 
-        with patch('subprocess.run', return_value=mock_result) as mock_run:
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
             # Act
             result = await storage_service.get_audio_duration(file_uri)
 
@@ -494,7 +491,7 @@ class TestGetAudioDuration:
             mock_result = Mock()
             mock_result.stdout = ffprobe_output
 
-            with patch('subprocess.run', return_value=mock_result):
+            with patch("subprocess.run", return_value=mock_result):
                 # Act
                 result = await storage_service.get_audio_duration(file_uri)
 
@@ -530,13 +527,15 @@ class TestGetAudioDuration:
         file_uri = f"file://{file_path}"
 
         # Mock FFprobe failure
-        with patch('subprocess.run', side_effect=subprocess.CalledProcessError(1, 'ffprobe')):
+        with patch("subprocess.run", side_effect=subprocess.CalledProcessError(1, "ffprobe")):
             # Act & Assert
             with pytest.raises(RuntimeError, match="Failed to extract audio duration"):
                 await storage_service.get_audio_duration(file_uri)
 
     @pytest.mark.asyncio
-    async def test_get_audio_duration_ffprobe_not_installed(self, storage_service, sample_audio_data):
+    async def test_get_audio_duration_ffprobe_not_installed(
+        self, storage_service, sample_audio_data
+    ):
         """Should raise RuntimeError if FFprobe is not installed."""
         # Arrange
         file_path = storage_service.base_path / "test.wav"
@@ -544,7 +543,7 @@ class TestGetAudioDuration:
         file_uri = f"file://{file_path}"
 
         # Mock FFprobe not found
-        with patch('subprocess.run', side_effect=FileNotFoundError("ffprobe not found")):
+        with patch("subprocess.run", side_effect=FileNotFoundError("ffprobe not found")):
             # Act & Assert
             with pytest.raises(RuntimeError, match="Failed to extract audio duration"):
                 await storage_service.get_audio_duration(file_uri)
@@ -561,13 +560,15 @@ class TestGetAudioDuration:
         mock_result = Mock()
         mock_result.stdout = "invalid json {"
 
-        with patch('subprocess.run', return_value=mock_result):
+        with patch("subprocess.run", return_value=mock_result):
             # Act & Assert
             with pytest.raises(RuntimeError, match="Failed to extract audio duration"):
                 await storage_service.get_audio_duration(file_uri)
 
     @pytest.mark.asyncio
-    async def test_get_audio_duration_ffprobe_correct_args(self, storage_service, sample_audio_data):
+    async def test_get_audio_duration_ffprobe_correct_args(
+        self, storage_service, sample_audio_data
+    ):
         """Should call FFprobe with correct arguments."""
         # Arrange
         file_path = storage_service.base_path / "test.wav"
@@ -578,7 +579,7 @@ class TestGetAudioDuration:
         mock_result = Mock()
         mock_result.stdout = ffprobe_output
 
-        with patch('subprocess.run', return_value=mock_result) as mock_run:
+        with patch("subprocess.run", return_value=mock_result) as mock_run:
             # Act
             await storage_service.get_audio_duration(file_uri)
 
@@ -586,14 +587,17 @@ class TestGetAudioDuration:
             call_args = mock_run.call_args[0][0]
             assert call_args == [
                 "ffprobe",
-                "-v", "error",
-                "-show_entries", "format=duration",
-                "-of", "json",
+                "-v",
+                "error",
+                "-show_entries",
+                "format=duration",
+                "-of",
+                "json",
                 str(file_path),
             ]
 
             # Check subprocess.run kwargs
             call_kwargs = mock_run.call_args[1]
-            assert call_kwargs['capture_output'] is True
-            assert call_kwargs['text'] is True
-            assert call_kwargs['check'] is True
+            assert call_kwargs["capture_output"] is True
+            assert call_kwargs["text"] is True
+            assert call_kwargs["check"] is True

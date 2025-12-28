@@ -12,6 +12,7 @@ from datetime import datetime
 # Mock Database Session
 # ============================================================================
 
+
 @pytest.fixture
 def mock_db_session():
     """Mock database session for unit tests."""
@@ -25,13 +26,16 @@ def mock_db_session():
     session.flush = AsyncMock()
     return session
 
+
 # ============================================================================
 # Test Data Factories
 # ============================================================================
 
+
 @pytest.fixture
 def podcast_factory():
     """Factory for creating test podcast data."""
+
     def _create_podcast(**kwargs):
         defaults = {
             "podcast_id": 1,
@@ -45,7 +49,9 @@ def podcast_factory():
         }
         defaults.update(kwargs)
         return defaults
+
     return _create_podcast
+
 
 # ============================================================================
 # Pytest Markers

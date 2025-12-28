@@ -4,7 +4,6 @@ Storage Service Factory
 Creates appropriate storage service based on configuration.
 """
 
-
 import structlog
 
 from app.core.config import settings
@@ -51,6 +50,4 @@ def create_storage_service() -> AudioStorageService | LocalAudioStorageService:
         )
 
     else:
-        raise ValueError(
-            f"Invalid STORAGE_MODE: {storage_mode}. Must be 'local' or 's3'"
-        )
+        raise ValueError(f"Invalid STORAGE_MODE: {storage_mode}. Must be 'local' or 's3'")

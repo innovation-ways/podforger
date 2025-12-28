@@ -103,9 +103,7 @@ class TestEmailVerificationAttemptTracking:
         """Create rate limiter instance."""
         return EmailVerificationRateLimiter(session)
 
-    async def test_record_attempt_creates_event(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_record_attempt_creates_event(self, session: AsyncSession, rate_limiter, factory):
         """Test that recording an attempt creates an event."""
         user = await factory.create_user(session)
 
@@ -118,17 +116,13 @@ class TestEmailVerificationAttemptTracking:
 
         # Verify event was created
         result = await session.execute(
-            select(EmailVerificationEvent).where(
-                EmailVerificationEvent.user_id == user.id
-            )
+            select(EmailVerificationEvent).where(EmailVerificationEvent.user_id == user.id)
         )
         events = list(result.scalars().all())
 
         assert len(events) >= 1
 
-    async def test_get_remaining_attempts(
-        self, session: AsyncSession, rate_limiter, factory
-    ):
+    async def test_get_remaining_attempts(self, session: AsyncSession, rate_limiter, factory):
         """Test getting remaining attempts count."""
         user = await factory.create_user(session)
 
@@ -152,9 +146,7 @@ class TestEmailVerificationAttemptTracking:
 class TestEmailVerificationRateLimitPerEmail:
     """Tests for per-email rate limiting."""
 
-    async def test_different_emails_have_separate_limits(
-        self, session: AsyncSession, factory
-    ):
+    async def test_different_emails_have_separate_limits(self, session: AsyncSession, factory):
         """Test that different email addresses have separate rate limits."""
         user1 = await factory.create_user(session, email="user1@example.com")
         user2 = await factory.create_user(session, email="user2@example.com")
@@ -174,9 +166,7 @@ class TestEmailVerificationRateLimitPerEmail:
 
         assert remaining_user2 == rate_limiter.max_requests_per_hour
 
-    async def test_rate_limit_by_ip_address(
-        self, session: AsyncSession, factory
-    ):
+    async def test_rate_limit_by_ip_address(self, session: AsyncSession, factory):
         """Test rate limiting also considers IP address."""
         user = await factory.create_user(session)
         rate_limiter = EmailVerificationRateLimiter(session)

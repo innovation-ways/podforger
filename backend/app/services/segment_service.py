@@ -62,32 +62,30 @@ class SegmentService:
         # Check if file exists
         if not os.path.exists(segment.audio_file_path):
             logger.error(
-                "audio_file_not_found",
-                segment_id=segment_id,
-                path=segment.audio_file_path
+                "audio_file_not_found", segment_id=segment_id, path=segment.audio_file_path
             )
             raise FileNotFoundError(f"Audio file not found: {segment.audio_file_path}")
 
         # Read audio file
-        with open(segment.audio_file_path, 'rb') as f:
+        with open(segment.audio_file_path, "rb") as f:
             audio_bytes = f.read()
 
         # Determine content type from file extension
         ext = os.path.splitext(segment.audio_file_path)[1].lower()
         content_type_map = {
-            '.mp3': 'audio/mpeg',
-            '.wav': 'audio/wav',
-            '.ogg': 'audio/ogg',
-            '.m4a': 'audio/mp4',
-            '.flac': 'audio/flac',
+            ".mp3": "audio/mpeg",
+            ".wav": "audio/wav",
+            ".ogg": "audio/ogg",
+            ".m4a": "audio/mp4",
+            ".flac": "audio/flac",
         }
-        content_type = content_type_map.get(ext, 'audio/mpeg')  # Default to mp3
+        content_type = content_type_map.get(ext, "audio/mpeg")  # Default to mp3
 
         logger.info(
             "segment_audio_retrieved",
             segment_id=segment_id,
             size_bytes=len(audio_bytes),
-            content_type=content_type
+            content_type=content_type,
         )
 
         return audio_bytes, content_type

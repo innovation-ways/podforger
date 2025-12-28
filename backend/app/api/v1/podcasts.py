@@ -79,11 +79,21 @@ async def get_podcast_with_access_check(
             )
 
     # Debug: Check if content_areas are loaded
-    logger.debug("get_podcast_response", podcast_id=podcast.podcast_id, content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0)
+    logger.debug(
+        "get_podcast_response",
+        podcast_id=podcast.podcast_id,
+        content_areas_count=len(podcast.content_areas) if podcast.content_areas else 0,
+    )
 
     # Explicitly convert to dict to ensure relationships are serialized
-    content_areas_list = [ContentAreaResponse.model_validate(ca) for ca in podcast.content_areas] if podcast.content_areas else []
-    content_area_ids_list = [ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else []
+    content_areas_list = (
+        [ContentAreaResponse.model_validate(ca) for ca in podcast.content_areas]
+        if podcast.content_areas
+        else []
+    )
+    content_area_ids_list = (
+        [ca.content_area_id for ca in podcast.content_areas] if podcast.content_areas else []
+    )
 
     # Calculate episode stats
     from sqlalchemy import func, select
@@ -92,26 +102,25 @@ async def get_podcast_with_access_check(
 
     # Count completed episodes (total)
     stats_query = select(func.count(Episode.episode_id)).where(
-        Episode.podcast_id == podcast_id,
-        Episode.status == 'completed'
+        Episode.podcast_id == podcast_id, Episode.status == "completed"
     )
     completed_result = await session.execute(stats_query)
     completed_count = completed_result.scalar() or 0
 
     # Count public episodes (is_public = true AND status = completed)
     public_query = select(func.count(Episode.episode_id)).where(
-        Episode.podcast_id == podcast_id,
-        Episode.status == 'completed',
-        Episode.is_public == True
+        Episode.podcast_id == podcast_id, Episode.status == "completed", Episode.is_public
     )
     public_result = await session.execute(public_query)
     public_count = public_result.scalar() or 0
 
     # Get last completed episode date
-    last_episode_query = select(Episode.completed_date).where(
-        Episode.podcast_id == podcast_id,
-        Episode.status == 'completed'
-    ).order_by(Episode.completed_date.desc()).limit(1)
+    last_episode_query = (
+        select(Episode.completed_date)
+        .where(Episode.podcast_id == podcast_id, Episode.status == "completed")
+        .order_by(Episode.completed_date.desc())
+        .limit(1)
+    )
     last_date_result = await session.execute(last_episode_query)
     last_date = last_date_result.scalar()
 
@@ -120,7 +129,7 @@ async def get_podcast_with_access_check(
         published=public_count,
         draft=0,
         generating=0,
-        last_generated_date=last_date.isoformat() if last_date else None
+        last_generated_date=last_date.isoformat() if last_date else None,
     )
 
     # Generate cover image URL if podcast has cover image data
@@ -142,7 +151,7 @@ async def get_podcast_with_access_check(
         # Fetch host caster to get its caster_ref_id
         host_caster_query = select(Caster).where(
             Caster.caster_id.in_(podcast.eligible_host_casters),
-            Caster.podcast_id == podcast.podcast_id
+            Caster.podcast_id == podcast.podcast_id,
         )
         host_result = await session.execute(host_caster_query)
         host_caster = host_result.scalars().first()
@@ -153,7 +162,7 @@ async def get_podcast_with_access_check(
         # Fetch guest casters to get their caster_ref_ids
         guest_casters_query = select(Caster).where(
             Caster.caster_id.in_(podcast.eligible_guest_casters),
-            Caster.podcast_id == podcast.podcast_id
+            Caster.podcast_id == podcast.podcast_id,
         )
         guest_result = await session.execute(guest_casters_query)
         guest_casters = guest_result.scalars().all()
@@ -184,10 +193,17 @@ async def get_podcast_with_access_check(
         "guest_caster_ids": guest_caster_ref_ids,
     }
 
-    logger.debug("podcast_dict_content_areas", content_areas_in_dict=len(podcast_dict["content_areas"]), content_area_names=[ca.name for ca in podcast_dict["content_areas"]])
+    logger.debug(
+        "podcast_dict_content_areas",
+        content_areas_in_dict=len(podcast_dict["content_areas"]),
+        content_area_names=[ca.name for ca in podcast_dict["content_areas"]],
+    )
 
     response = PodcastResponse(**podcast_dict)
-    logger.debug("podcast_response_model", content_areas_in_response=len(response.content_areas) if response.content_areas else 0)
+    logger.debug(
+        "podcast_response_model",
+        content_areas_in_response=len(response.content_areas) if response.content_areas else 0,
+    )
 
     return response
 
@@ -222,8 +238,8 @@ async def create_podcast(
                 "quota_type": "podcasts",
                 "current": quota_check["current_count"],
                 "max": quota_check["max_allowed"],
-                "upgradeRequired": True
-            }
+                "upgradeRequired": True,
+            },
         )
 
     service = PodcastService(db)
@@ -235,7 +251,7 @@ async def create_podcast(
             description=podcast_data.description,
             description_llm=podcast_data.description_llm,  # F095
             language_code=podcast_data.language_code,
-            target_duration_minutes=podcast_data.target_duration_minutes,
+            target_duration_minutes=int(podcast_data.target_duration_minutes),
             topic_focus=podcast_data.topic_focus,
             eligible_host_casters=podcast_data.eligible_host_casters,
             eligible_guest_casters=podcast_data.eligible_guest_casters,
@@ -263,7 +279,7 @@ async def create_podcast(
 async def get_podcast_count(
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Get podcast count for authenticated user.
 
@@ -276,7 +292,7 @@ async def get_podcast_count(
     service = PodcastService(db)
     result = await service.get_podcast_count(user.user_id)
 
-    return PodcastCountResponse(**result)
+    return result
 
 
 @router.get(
@@ -335,8 +351,10 @@ async def list_podcasts(
     podcast_responses = []
     for item in result["items"]:
         # Debug: Check if episode_stats exists
-        logger.debug(f"Podcast {item.podcast_id}: has episode_stats = {hasattr(item, 'episode_stats')}")
-        if hasattr(item, 'episode_stats'):
+        logger.debug(
+            f"Podcast {item.podcast_id}: has episode_stats = {hasattr(item, 'episode_stats')}"
+        )
+        if hasattr(item, "episode_stats"):
             logger.debug(f"Episode stats: {item.episode_stats}")
 
         # Generate cover image URL if podcast has cover image data
@@ -348,9 +366,11 @@ async def list_podcasts(
             cover_image_url = f"/api/v1/podcasts/{item.podcast_id}/cover?v={cache_buster}"
 
         podcast_dict = {
-            **{k: v for k, v in item.__dict__.items() if not k.startswith('_')},
-            'episode_stats': EpisodeStats(**item.episode_stats) if hasattr(item, 'episode_stats') else None,
-            'cover_image_url': cover_image_url,
+            **{k: v for k, v in item.__dict__.items() if not k.startswith("_")},
+            "episode_stats": EpisodeStats(**item.episode_stats)
+            if hasattr(item, "episode_stats")
+            else None,
+            "cover_image_url": cover_image_url,
         }
         podcast_responses.append(PodcastResponse.model_validate(podcast_dict))
 
@@ -389,9 +409,7 @@ async def update_podcast(
     podcast = await service.get_podcast(podcast_id)
     if podcast and podcast.read_only:
         logger.warning(
-            "podcast_readonly_update_blocked",
-            podcast_id=podcast_id,
-            user_id=current_user.user_id
+            "podcast_readonly_update_blocked", podcast_id=podcast_id, user_id=current_user.user_id
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -399,8 +417,8 @@ async def update_podcast(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
                 "podcast_id": podcast_id,
-                "upgradeRequired": True
-            }
+                "upgradeRequired": True,
+            },
         )
 
     try:
@@ -417,15 +435,16 @@ async def update_podcast(
 
         # F095: Only pass description_llm if it was explicitly provided in the request
         # This allows us to distinguish between "not provided" and "set to None to clear"
-        description_llm_value = ...  # Default to Ellipsis (not provided)
-        if 'description_llm' in podcast_data.model_fields_set:
+        description_llm_value: str | None = None
+        description_llm_provided = "description_llm" in podcast_data.model_fields_set
+        if description_llm_provided:
             description_llm_value = podcast_data.description_llm
 
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
             description=podcast_data.description,
-            description_llm=description_llm_value,  # F095
+            description_llm=description_llm_value if description_llm_provided else None,  # F095
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
@@ -474,9 +493,7 @@ async def update_podcast_details(
     podcast = await service.get_podcast(podcast_id)
     if podcast and podcast.read_only:
         logger.warning(
-            "podcast_readonly_update_blocked",
-            podcast_id=podcast_id,
-            user_id=current_user.user_id
+            "podcast_readonly_update_blocked", podcast_id=podcast_id, user_id=current_user.user_id
         )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -484,8 +501,8 @@ async def update_podcast_details(
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
                 "podcast_id": podcast_id,
-                "upgrade_required": True
-            }
+                "upgrade_required": True,
+            },
         )
 
     try:
@@ -501,15 +518,16 @@ async def update_podcast_details(
 
         # F095: Only pass description_llm if it was explicitly provided in the request
         # This allows us to distinguish between "not provided" and "set to None to clear"
-        description_llm_value = ...  # Default to Ellipsis (not provided)
-        if 'description_llm' in podcast_data.model_fields_set:
+        description_llm_value: str | None = None
+        description_llm_provided = "description_llm" in podcast_data.model_fields_set
+        if description_llm_provided:
             description_llm_value = podcast_data.description_llm
 
         podcast = await service.update_podcast(
             podcast_id=podcast_id,
             title=podcast_data.title,
             description=podcast_data.description,
-            description_llm=description_llm_value,  # F095
+            description_llm=description_llm_value if description_llm_provided else None,  # F095
             language_code=podcast_data.language_code,
             target_duration_minutes=podcast_data.target_duration_minutes,
             topic_focus=podcast_data.topic_focus,
@@ -523,12 +541,16 @@ async def update_podcast_details(
             publication_schedule=podcast_data.publication_schedule,
         )
 
-        logger.info("api_podcast_details_updated", podcast_id=podcast_id, user_id=current_user.user_id)
+        logger.info(
+            "api_podcast_details_updated", podcast_id=podcast_id, user_id=current_user.user_id
+        )
 
         return PodcastResponse.model_validate(podcast)
 
     except ValueError as e:
-        logger.warning("api_update_podcast_details_validation_error", error=str(e), podcast_id=podcast_id)
+        logger.warning(
+            "api_update_podcast_details_validation_error", error=str(e), podcast_id=podcast_id
+        )
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
 
 
@@ -566,6 +588,7 @@ async def delete_podcast(
 # F083: Public Library Subscriptions - Owner Stats Endpoints
 # NOTE: Must be declared BEFORE /{podcast_id}/stats to avoid route conflict
 
+
 @router.get(
     "/my-public/stats",
     summary="Get stats for all my public podcasts",
@@ -574,7 +597,7 @@ async def delete_podcast(
 async def get_my_public_podcasts_stats(
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Get statistics for all public podcasts owned by user.
 
@@ -755,12 +778,16 @@ async def classify_articles(
     )
 
     # Get LLM config for classification
-    llm_config_query = select(LLMConfiguration).where(
-        and_(
-            LLMConfiguration.is_active == True,
-            LLMConfiguration.usage_context == "classification",
+    llm_config_query = (
+        select(LLMConfiguration)
+        .where(
+            and_(
+                LLMConfiguration.is_active,
+                LLMConfiguration.usage_context == "classification",
+            )
         )
-    ).order_by(LLMConfiguration.priority.desc())
+        .order_by(LLMConfiguration.priority.desc())
+    )
 
     result = await session.execute(llm_config_query)
     llm_config = result.scalars().first()
@@ -903,6 +930,7 @@ async def classify_articles(
 
 # F056: Podcast owner stats endpoints
 
+
 @router.get(
     "/{podcast_id}/owner-stats",
     summary="Get detailed podcast stats (owner only)",
@@ -912,7 +940,7 @@ async def get_podcast_owner_stats(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Get detailed podcast statistics for owners.
 
@@ -937,10 +965,10 @@ async def get_podcast_owner_stats(
     except ValueError as e:
         error_msg = str(e).lower()
         if "not found" in error_msg:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         if "access denied" in error_msg:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return {
         "podcastId": result["podcast_id"],
@@ -960,7 +988,7 @@ async def get_podcast_episode_stats(
     podcast_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-):
+) -> dict:
     """
     Get play statistics for all episodes in a podcast.
 
@@ -985,10 +1013,10 @@ async def get_podcast_episode_stats(
     except ValueError as e:
         error_msg = str(e).lower()
         if "not found" in error_msg:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         if "access denied" in error_msg:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return {
         "podcastId": result["podcast_id"],
@@ -1016,7 +1044,7 @@ async def get_subscriber_growth(
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     days: int = Query(30, ge=1, le=365),
-):
+) -> dict:
     """
     Get subscriber growth data over time.
 
@@ -1043,10 +1071,10 @@ async def get_subscriber_growth(
     except ValueError as e:
         error_msg = str(e).lower()
         if "not found" in error_msg:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         if "access denied" in error_msg:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return {
         "podcastId": result["podcast_id"],
@@ -1070,7 +1098,7 @@ async def get_top_episodes(
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
     limit: int = Query(10, ge=1, le=50),
-):
+) -> dict:
     """
     Get top episodes by play count.
 
@@ -1097,10 +1125,10 @@ async def get_top_episodes(
     except ValueError as e:
         error_msg = str(e).lower()
         if "not found" in error_msg:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         if "access denied" in error_msg:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
 
     return {
         "podcastId": result["podcast_id"],

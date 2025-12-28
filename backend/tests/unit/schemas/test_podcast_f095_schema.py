@@ -22,7 +22,10 @@ class TestPodcastSchemaF095:
             description="Short description",
             descriptionLlm="Detailed AI instructions for content generation. Focus on practical applications.",
         )
-        assert data.description_llm == "Detailed AI instructions for content generation. Focus on practical applications."
+        assert (
+            data.description_llm
+            == "Detailed AI instructions for content generation. Focus on practical applications."
+        )
 
     def test_podcast_create_description_llm_optional(self):
         """descriptionLlm should be optional."""

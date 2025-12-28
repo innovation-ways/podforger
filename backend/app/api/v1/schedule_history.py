@@ -39,16 +39,13 @@ async def get_recent_runs(
     service = ScheduleRunHistoryService(session)
 
     try:
-        runs = await service.get_recent_runs(
-            user_id=current_user.user_id,
-            limit=limit
-        )
+        runs = await service.get_recent_runs(user_id=current_user.user_id, limit=limit)
 
         return ScheduleRunHistoryListResponse(
             runs=[ScheduleRunHistoryRead.model_validate(r) for r in runs],
             total=len(runs),
             offset=0,
-            limit=limit
+            limit=limit,
         )
 
     except Exception as e:
@@ -75,23 +72,19 @@ async def get_schedule_history(
 
     try:
         runs = await service.get_history_by_schedule(
-            schedule_id=schedule_id,
-            limit=limit,
-            offset=offset,
-            status_filter=status
+            schedule_id=schedule_id, limit=limit, offset=offset, status_filter=status
         )
 
         # Get total for pagination (efficient COUNT query)
         total = await service.count_history_by_schedule(
-            schedule_id=schedule_id,
-            status_filter=status
+            schedule_id=schedule_id, status_filter=status
         )
 
         return ScheduleRunHistoryListResponse(
             runs=[ScheduleRunHistoryRead.model_validate(r) for r in runs],
             total=total,
             offset=offset,
-            limit=limit
+            limit=limit,
         )
 
     except Exception as e:
@@ -99,7 +92,7 @@ async def get_schedule_history(
             "get_schedule_history_error",
             user_id=current_user.user_id,
             schedule_id=schedule_id,
-            error=str(e)
+            error=str(e),
         )
         raise HTTPException(status_code=500, detail="Failed to retrieve schedule history") from None
 
@@ -123,23 +116,17 @@ async def get_podcast_history(
 
     try:
         runs = await service.get_history_by_podcast(
-            podcast_id=podcast_id,
-            limit=limit,
-            offset=offset,
-            days=days
+            podcast_id=podcast_id, limit=limit, offset=offset, days=days
         )
 
         # Get total for pagination (efficient COUNT query)
-        total = await service.count_history_by_podcast(
-            podcast_id=podcast_id,
-            days=days
-        )
+        total = await service.count_history_by_podcast(podcast_id=podcast_id, days=days)
 
         return ScheduleRunHistoryListResponse(
             runs=[ScheduleRunHistoryRead.model_validate(r) for r in runs],
             total=total,
             offset=offset,
-            limit=limit
+            limit=limit,
         )
 
     except Exception as e:
@@ -147,7 +134,7 @@ async def get_podcast_history(
             "get_podcast_history_error",
             user_id=current_user.user_id,
             podcast_id=podcast_id,
-            error=str(e)
+            error=str(e),
         )
         raise HTTPException(status_code=500, detail="Failed to retrieve podcast history") from None
 
@@ -190,10 +177,7 @@ async def get_schedule_stats(
     service = ScheduleRunHistoryService(session)
 
     try:
-        stats = await service.get_schedule_stats(
-            schedule_id=schedule_id,
-            days=days
-        )
+        stats = await service.get_schedule_stats(schedule_id=schedule_id, days=days)
 
         return ScheduleStatsResponse.model_validate(stats)
 
@@ -202,9 +186,11 @@ async def get_schedule_stats(
             "get_schedule_stats_error",
             user_id=current_user.user_id,
             schedule_id=schedule_id,
-            error=str(e)
+            error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Failed to retrieve schedule statistics") from None
+        raise HTTPException(
+            status_code=500, detail="Failed to retrieve schedule statistics"
+        ) from None
 
 
 @router.get(
@@ -223,10 +209,7 @@ async def get_podcast_stats(
     service = ScheduleRunHistoryService(session)
 
     try:
-        stats = await service.get_podcast_stats(
-            podcast_id=podcast_id,
-            days=days
-        )
+        stats = await service.get_podcast_stats(podcast_id=podcast_id, days=days)
 
         return PodcastStatsResponse.model_validate(stats)
 
@@ -235,6 +218,8 @@ async def get_podcast_stats(
             "get_podcast_stats_error",
             user_id=current_user.user_id,
             podcast_id=podcast_id,
-            error=str(e)
+            error=str(e),
         )
-        raise HTTPException(status_code=500, detail="Failed to retrieve podcast statistics") from None
+        raise HTTPException(
+            status_code=500, detail="Failed to retrieve podcast statistics"
+        ) from None

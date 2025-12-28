@@ -48,46 +48,27 @@ class ConsumptionRecord(Base):
         Integer,
         ForeignKey("usage_records.usage_record_id", ondelete="CASCADE"),
         nullable=False,
-        index=True
+        index=True,
     )
-    source_type = Column(
-        String(20),
-        nullable=False,
-        index=True
-    )
+    source_type = Column(String(20), nullable=False, index=True)
     source_usage_record_id = Column(
         Integer,
         ForeignKey("usage_records.usage_record_id", ondelete="SET NULL"),
         nullable=True,
-        index=True
+        index=True,
     )
     minutes = Column(Integer, nullable=False)
-    created_at = Column(
-        DateTime(timezone=True),
-        server_default=func.now(),
-        nullable=False
-    )
+    created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
 
     # Relationships
     usage_record = relationship(
-        "UsageRecord",
-        foreign_keys=[usage_record_id],
-        back_populates="consumption_breakdown"
+        "UsageRecord", foreign_keys=[usage_record_id], back_populates="consumption_breakdown"
     )
-    source_purchase = relationship(
-        "UsageRecord",
-        foreign_keys=[source_usage_record_id]
-    )
+    source_purchase = relationship("UsageRecord", foreign_keys=[source_usage_record_id])
 
     __table_args__ = (
-        CheckConstraint(
-            "source_type IN ('monthly', 'alacarte')",
-            name="valid_source_type"
-        ),
-        CheckConstraint(
-            "minutes > 0",
-            name="positive_minutes"
-        ),
+        CheckConstraint("source_type IN ('monthly', 'alacarte')", name="valid_source_type"),
+        CheckConstraint("minutes > 0", name="positive_minutes"),
     )
 
     def __repr__(self) -> str:

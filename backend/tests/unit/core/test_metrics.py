@@ -16,6 +16,7 @@ from prometheus_client import Counter, Histogram, Gauge, Info, REGISTRY
 def metrics_module():
     """Import metrics module once per test module."""
     from app.core import metrics
+
     return metrics
 
 
@@ -439,5 +440,7 @@ class TestMetricsCanBeUsed:
     def test_can_set_gauge(self, metrics_module):
         """Test gauges can be set."""
         metrics_module.episodes_by_state.labels(state="completed", podcast_id="test-metrics").set(5)
-        value = metrics_module.episodes_by_state.labels(state="completed", podcast_id="test-metrics")._value.get()
+        value = metrics_module.episodes_by_state.labels(
+            state="completed", podcast_id="test-metrics"
+        )._value.get()
         assert value == 5

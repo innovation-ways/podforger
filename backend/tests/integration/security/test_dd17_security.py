@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 # Skip module - app initialization hangs on Celery/Redis connection
 # See conftest.py for detailed root cause analysis and recommended fixes
-pytestmark = pytest.mark.skip(reason="App initialization hangs on Celery/Redis connection - see conftest.py for details")
+pytestmark = pytest.mark.skip(
+    reason="App initialization hangs on Celery/Redis connection - see conftest.py for details"
+)
 
 
 class TestAuthenticationRequirements:
@@ -43,8 +45,7 @@ class TestAuthenticationRequirements:
     async def test_update_profile_requires_authentication(self, client: AsyncClient):
         """Test profile update requires authentication."""
         response = await client.patch(
-            "/api/v1/users/me/profile",
-            json={"first_name": "Hacker", "last_name": "User"}
+            "/api/v1/users/me/profile", json={"first_name": "Hacker", "last_name": "User"}
         )
 
         assert response.status_code == 401
@@ -62,7 +63,7 @@ class TestAuthorizationRules:
         client.headers["Authorization"] = f"Bearer {user_token}"
         response = await client.patch(
             f"/api/v1/podcasts/{other_user_podcast.podcast_id}/details",
-            json={"title": "Hijacked Podcast"}
+            json={"title": "Hijacked Podcast"},
         )
 
         assert response.status_code in [403, 404]
@@ -76,7 +77,7 @@ class TestAuthorizationRules:
         client.headers["Authorization"] = f"Bearer {viewer_token}"
         response = await client.patch(
             f"/api/v1/podcasts/{view_only_podcast.podcast_id}/details",
-            json={"title": "Modified Title"}
+            json={"title": "Modified Title"},
         )
 
         assert response.status_code == 403
@@ -133,8 +134,7 @@ class TestInputValidation:
         # Attempt SQL injection via search parameter
         malicious_search = "'; DROP TABLE users; --"
         response = await client.get(
-            "/api/v1/casters/references",
-            params={"search": malicious_search}
+            "/api/v1/casters/references", params={"search": malicious_search}
         )
 
         # Should return 200 with empty results, not crash
@@ -145,20 +145,14 @@ class TestInputValidation:
     async def test_invalid_email_format_rejected(self, client: AsyncClient, user_token: str):
         """Test invalid email format is rejected with 422."""
         client.headers["Authorization"] = f"Bearer {user_token}"
-        response = await client.patch(
-            "/api/v1/users/me/profile",
-            json={"email": "not-an-email"}
-        )
+        response = await client.patch("/api/v1/users/me/profile", json={"email": "not-an-email"})
 
         assert response.status_code == 422
 
     @pytest.mark.asyncio
     async def test_negative_pagination_parameters_rejected(self, client: AsyncClient):
         """Test negative limit/offset parameters are rejected."""
-        response = await client.get(
-            "/api/v1/podcasts/public",
-            params={"limit": -10, "offset": -5}
-        )
+        response = await client.get("/api/v1/podcasts/public", params={"limit": -10, "offset": -5})
 
         assert response.status_code == 422
 
@@ -203,8 +197,7 @@ class TestTokenExpiration:
 
         # Use expired token
         response = await client.get(
-            "/users/me/profile",
-            headers={"Authorization": "Bearer expired_token"}
+            "/users/me/profile", headers={"Authorization": "Bearer expired_token"}
         )
 
         assert response.status_code == 401

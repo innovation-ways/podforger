@@ -8,7 +8,7 @@ Tasks:
   on their subscription anniversary date.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import sqlalchemy as sa
 import structlog
@@ -91,17 +91,11 @@ async def _process_monthly_grants(session: AsyncSession) -> dict[str, int]:
 
     for sub, plan in subscriptions:
         # Calculate which month of the annual subscription this is
-        months_elapsed = _calculate_months_elapsed(
-            sub.current_period_start, today
-        )
+        months_elapsed = _calculate_months_elapsed(sub.current_period_start, today)
 
         # Skip if already granted this month (idempotency)
         if await _already_granted_this_month(session, sub.user_id, today):
-            logger.info(
-                "quota_already_granted",
-                user_id=sub.user_id,
-                month=today.month
-            )
+            logger.info("quota_already_granted", user_id=sub.user_id, month=today.month)
             skipped_count += 1
             continue
 
@@ -138,7 +132,7 @@ async def _process_monthly_grants(session: AsyncSession) -> dict[str, int]:
     }
 
 
-def _calculate_months_elapsed(start_date: datetime, today) -> int:
+def _calculate_months_elapsed(start_date: datetime, today: date) -> int:
     """
     Calculate how many months have elapsed since subscription start.
 
@@ -155,14 +149,10 @@ def _calculate_months_elapsed(start_date: datetime, today) -> int:
     start = start_date.date() if hasattr(start_date, "date") else start_date
     months = (today.year - start.year) * 12 + (today.month - start.month)
     # 1-indexed and capped at 12
-    return min(months + 1, 12)
+    return int(min(months + 1, 12))
 
 
-async def _already_granted_this_month(
-    session: AsyncSession,
-    user_id: int,
-    today
-) -> bool:
+async def _already_granted_this_month(session: AsyncSession, user_id: int, today: date) -> bool:
     """
     Check if monthly quota was already granted this month (idempotency).
 

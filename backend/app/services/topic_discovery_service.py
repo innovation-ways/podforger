@@ -52,7 +52,7 @@ class TopicDiscoveryService:
             List of discovered Topic objects
         """
         # Log to Langfuse if enabled
-        trace = langfuse_client.create_trace(
+        _trace = langfuse_client.create_trace(
             name="topic_discovery",
             metadata={
                 "podcast_id": podcast_id,
@@ -77,7 +77,7 @@ class TopicDiscoveryService:
 
         # Generate topics from clusters
         topics = []
-        for i, cluster in enumerate(clusters[:target_count]):
+        for _i, cluster in enumerate(clusters[:target_count]):
             topic_data = await self._call_llm_for_topics(cluster, podcast_id)
 
             # Check for duplicates
@@ -164,10 +164,10 @@ class TopicDiscoveryService:
         def normalize_text(text: str) -> list[str]:
             """Normalize text: lowercase, remove punctuation, split into words."""
             text = text.lower()
-            text = re.sub(r'[^\w\s]', ' ', text)
+            text = re.sub(r"[^\w\s]", " ", text)
             words = text.split()
             # Remove common stop words
-            stop_words = {'in', 'the', 'a', 'an', 'and', 'or', 'but', 'of', 'to', 'for'}
+            stop_words = {"in", "the", "a", "an", "and", "or", "but", "of", "to", "for"}
             return [word for word in words if word not in stop_words and len(word) > 1]
 
         def word_matches(word1: str, word2: str) -> bool:
@@ -175,10 +175,10 @@ class TopicDiscoveryService:
             if word1 == word2:
                 return True
             # Simple stemming: remove common suffixes
-            for suffix in ['s', 'es', 'ing', 'ed']:
-                if word1.endswith(suffix) and word1[:-len(suffix)] == word2:
+            for suffix in ["s", "es", "ing", "ed"]:
+                if word1.endswith(suffix) and word1[: -len(suffix)] == word2:
                     return True
-                if word2.endswith(suffix) and word2[:-len(suffix)] == word1:
+                if word2.endswith(suffix) and word2[: -len(suffix)] == word1:
                     return True
             return False
 
@@ -190,13 +190,11 @@ class TopicDiscoveryService:
             # Calculate similarity with fuzzy matching (bidirectional)
             # Count how many words from title match words in existing
             title_matches = sum(
-                1 for tw in title_words
-                if any(word_matches(tw, ew) for ew in existing_words)
+                1 for tw in title_words if any(word_matches(tw, ew) for ew in existing_words)
             )
             # Count how many words from existing match words in title
             existing_matches = sum(
-                1 for ew in existing_words
-                if any(word_matches(ew, tw) for tw in title_words)
+                1 for ew in existing_words if any(word_matches(ew, tw) for tw in title_words)
             )
 
             # Calculate coverage for both directions
@@ -215,13 +213,13 @@ class TopicDiscoveryService:
                 combined_similarity = 0.0
 
             if combined_similarity >= similarity_threshold:
-                    logger.info(
-                        "Duplicate topic detected",
-                        title=title,
-                        existing_title=existing.topic_title,
-                        similarity=combined_similarity,
-                    )
-                    return True
+                logger.info(
+                    "Duplicate topic detected",
+                    title=title,
+                    existing_title=existing.topic_title,
+                    similarity=combined_similarity,
+                )
+                return True
 
         return False
 
@@ -260,16 +258,16 @@ class TopicDiscoveryService:
             select(Topic)
             .where(Topic.podcast_id == podcast_id)
             .where(Topic.status == "active")
-            .where(Topic.is_used == False)
+            .where(not Topic.is_used)
             .order_by(
                 # Priority: manual=1, llm=2, search=3
                 case(
                     (Topic.topic_source == "manual", 1),
                     (Topic.topic_source == "llm", 2),
                     (Topic.topic_source == "search", 3),
-                    else_=4
+                    else_=4,
                 ),
-                Topic.created_date.desc()
+                Topic.created_date.desc(),
             )
             .limit(target_count)
         )
@@ -422,7 +420,7 @@ class TopicDiscoveryService:
             List of discovered Topic objects
         """
         # Log to Langfuse if enabled
-        trace = langfuse_client.create_trace(
+        _trace = langfuse_client.create_trace(
             name="topic_discovery_standalone",
             metadata={
                 "podcast_id": podcast_id,
@@ -445,8 +443,8 @@ class TopicDiscoveryService:
         recent_topics = await self._get_recent_topics(podcast_id, limit=10)
         recent_topic_titles = [t.topic_title for t in recent_topics]
 
-        topics = []
-        for i in range(target_count):
+        topics: list[Topic] = []
+        for _i in range(target_count):
             # Include already-generated topics in this batch to avoid duplicates
             all_recent_titles = recent_topic_titles + [t.topic_title for t in topics]
 
@@ -558,7 +556,9 @@ class TopicDiscoveryService:
             }
 
         # Build context for the prompt
-        content_areas_text = ", ".join(content_areas) if content_areas else "General interest topics"
+        content_areas_text = (
+            ", ".join(content_areas) if content_areas else "General interest topics"
+        )
         topic_focus_text = topic_focus if topic_focus else "No specific focus"
         recent_topics_text = "\n".join(f"- {t}" for t in recent_topics) if recent_topics else "None"
 

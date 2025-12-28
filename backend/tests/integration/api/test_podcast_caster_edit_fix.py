@@ -26,8 +26,7 @@ from app.models.user import User
 
 @pytest.fixture
 async def setup_podcast_with_casters(
-    async_session: AsyncSession,
-    test_user: User
+    async_session: AsyncSession, test_user: User
 ) -> tuple[Podcast, list[Caster]]:
     """Create a podcast with casters for testing."""
     # First, get or create a caster reference
@@ -90,9 +89,7 @@ async def setup_podcast_with_casters(
 
     # Create ownership entry
     user_podcast = UserPodcast(
-        user_id=test_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=test_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     async_session.add(user_podcast)
 
@@ -129,8 +126,10 @@ class TestPodcastCasterEditFix:
 
         # The API should return caster_ref_id values (not caster_id values)
         assert data["hostCasterId"] == host_caster.caster_ref_id
-        assert host_caster.caster_ref_id in data["guestCasterIds"] or \
-               guest_caster.caster_ref_id in data["guestCasterIds"]
+        assert (
+            host_caster.caster_ref_id in data["guestCasterIds"]
+            or guest_caster.caster_ref_id in data["guestCasterIds"]
+        )
 
     @pytest.mark.asyncio
     async def test_update_with_existing_caster_ids_succeeds(
@@ -186,10 +185,12 @@ class TestPodcastCasterEditFix:
 
         # Get different caster references for selection
         caster_ref_result = await async_session.execute(
-            select(CasterRef).where(
+            select(CasterRef)
+            .where(
                 CasterRef.is_active == True,
-                ~CasterRef.caster_ref_id.in_([c.caster_ref_id for c in casters])
-            ).limit(2)
+                ~CasterRef.caster_ref_id.in_([c.caster_ref_id for c in casters]),
+            )
+            .limit(2)
         )
         new_refs = caster_ref_result.scalars().all()
 

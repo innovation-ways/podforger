@@ -208,10 +208,7 @@ async def test_check_feature_access_pro_user(mock_db_session, mock_pro_tier_conf
     mock_db_session.execute.side_effect = [mock_tier_result, mock_config_result]
 
     # Act
-    has_access = await tier_service.check_feature_access(
-        user_id=1,
-        feature="can_publish_publicly"
-    )
+    has_access = await tier_service.check_feature_access(user_id=1, feature="can_publish_publicly")
 
     # Assert
     assert has_access is True
@@ -232,10 +229,7 @@ async def test_check_feature_access_free_user(mock_db_session, mock_free_tier_co
     mock_db_session.execute.side_effect = [mock_tier_result, mock_config_result]
 
     # Act
-    has_access = await tier_service.check_feature_access(
-        user_id=1,
-        feature="can_publish_publicly"
-    )
+    has_access = await tier_service.check_feature_access(user_id=1, feature="can_publish_publicly")
 
     # Assert
     assert has_access is False
@@ -256,10 +250,7 @@ async def test_check_feature_access_unknown_feature(mock_db_session, mock_free_t
     mock_db_session.execute.side_effect = [mock_tier_result, mock_config_result]
 
     # Act
-    has_access = await tier_service.check_feature_access(
-        user_id=1,
-        feature="unknown_feature"
-    )
+    has_access = await tier_service.check_feature_access(user_id=1, feature="unknown_feature")
 
     # Assert
     assert has_access is False
@@ -272,7 +263,7 @@ async def test_get_all_tiers(mock_db_session, mock_free_tier_config, mock_pro_ti
     mock_result = MagicMock()
     mock_result.scalars.return_value.all.return_value = [
         mock_free_tier_config,
-        mock_pro_tier_config
+        mock_pro_tier_config,
     ]
     mock_db_session.execute.return_value = mock_result
 
@@ -293,7 +284,7 @@ async def test_get_tier_comparison(mock_db_session, mock_free_tier_config, mock_
     mock_result = MagicMock()
     mock_result.scalars.return_value.all.return_value = [
         mock_free_tier_config,
-        mock_pro_tier_config
+        mock_pro_tier_config,
     ]
     mock_db_session.execute.return_value = mock_result
 

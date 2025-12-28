@@ -47,8 +47,8 @@ async def test_episodes(session: AsyncSession, test_podcast_for_episodes: Podcas
             session,
             podcast=test_podcast_for_episodes,
             episode_number=i + 1,
-            title=f"Episode {i+1}",
-            description=f"Test episode {i+1}",
+            title=f"Episode {i + 1}",
+            description=f"Test episode {i + 1}",
             status=status,
         )
         episodes.append(episode)
@@ -120,7 +120,9 @@ async def test_list_episodes_filter_by_podcast(
     client_admin: AsyncClient, test_episodes: list, test_podcast_for_episodes: Podcast
 ):
     """Test filtering episodes by podcast."""
-    response = await client_admin.get(f"/api/v1/admin/episodes?podcast_id={test_podcast_for_episodes.podcast_id}")
+    response = await client_admin.get(
+        f"/api/v1/admin/episodes?podcast_id={test_podcast_for_episodes.podcast_id}"
+    )
     assert response.status_code == 200
 
     data = response.json()
@@ -142,7 +144,9 @@ async def test_list_episodes_filter_by_status(client_admin: AsyncClient, test_ep
 @pytest.mark.asyncio
 async def test_list_episodes_sorting(client_admin: AsyncClient, test_episodes: list):
     """Test sorting episodes."""
-    response = await client_admin.get("/api/v1/admin/episodes?sort_field=episode_number&sort_order=ASC")
+    response = await client_admin.get(
+        "/api/v1/admin/episodes?sort_field=episode_number&sort_order=ASC"
+    )
     assert response.status_code == 200
 
 
@@ -176,7 +180,9 @@ async def test_get_episode_not_found(client_admin: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_create_episode_success(client_admin: AsyncClient, test_podcast_for_episodes: Podcast):
+async def test_create_episode_success(
+    client_admin: AsyncClient, test_podcast_for_episodes: Podcast
+):
     """Test creating episode."""
     episode_data = {
         "podcast_id": test_podcast_for_episodes.podcast_id,
@@ -215,7 +221,9 @@ async def test_update_episode_success(client_admin: AsyncClient, test_episodes: 
         "description": "Updated description",
     }
 
-    response = await client_admin.put(f"/api/v1/admin/episodes/{episode.episode_id}", json=update_data)
+    response = await client_admin.put(
+        f"/api/v1/admin/episodes/{episode.episode_id}", json=update_data
+    )
     assert response.status_code == 200
 
 
@@ -292,7 +300,9 @@ async def test_retry_episode_not_failed(client_admin: AsyncClient, test_episodes
 
 
 @pytest.mark.asyncio
-async def test_delete_episode_success(client_admin: AsyncClient, session: AsyncSession, test_podcast_for_episodes: Podcast):
+async def test_delete_episode_success(
+    client_admin: AsyncClient, session: AsyncSession, test_podcast_for_episodes: Podcast
+):
     """Test deleting episode."""
     factory = TestDataFactory()
     episode = await factory.create_episode(
@@ -332,9 +342,7 @@ async def test_bulk_delete_episodes(client_admin: AsyncClient, test_episodes: li
         "episodeIds": episode_ids  # Use camelCase as per Pydantic alias
     }
 
-    response = await client_admin.post(
-        "/api/v1/admin/episodes/bulk-delete", json=delete_data
-    )
+    response = await client_admin.post("/api/v1/admin/episodes/bulk-delete", json=delete_data)
     assert response.status_code == 200
 
 
@@ -370,7 +378,9 @@ async def test_episodes_sql_injection_prevention(client_admin: AsyncClient):
 
 
 @pytest.mark.asyncio
-async def test_episodes_xss_prevention(client_admin: AsyncClient, test_podcast_for_episodes: Podcast):
+async def test_episodes_xss_prevention(
+    client_admin: AsyncClient, test_podcast_for_episodes: Podcast
+):
     """Test XSS prevention."""
     xss_data = {
         "podcast_id": test_podcast_for_episodes.podcast_id,

@@ -7,8 +7,9 @@ Integrates with state machine and article selection services.
 F088: Enhanced with ensure_classified_articles for integrated classification
 during episode generation workflow.
 """
+
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import func, select
@@ -26,7 +27,13 @@ from app.core.metrics import (
 )
 from app.models import Episode, EpisodeArticle, LLMConfiguration, Podcast
 from app.models.topic import EpisodeTopic, Topic
-from app.schemas.episode import EpisodeSegmentResponse
+from app.schemas.episode import (
+    EpisodeSegmentDetailResponse,
+    NewsArticleResponse,
+    SegmentCasterInfo,
+    TopicInfoResponse,
+    TopicReferenceResponse,
+)
 from app.services.article_selection_service import ArticleSelectionService
 from app.services.config_service import get_config_value
 from app.services.episode_state_machine import (
@@ -124,10 +131,7 @@ class EpisodeService:
         return int(podcast.get_calculated_duration_minutes() * 0.66)
 
     async def create_episode(
-        self,
-        podcast_id: int,
-        title: str | None = None,
-        description: str | None = None
+        self, podcast_id: int, title: str | None = None, description: str | None = None
     ) -> Episode:
         """
         Create new episode with auto-incremented episode number
@@ -150,7 +154,7 @@ class EpisodeService:
             description=description,
             status=EpisodeStatus.PENDING.value,
             created_date=datetime.now(UTC),
-            updated_at=datetime.now(UTC)
+            updated_at=datetime.now(UTC),
         )
 
         self.session.add(episode)
@@ -165,26 +169,20 @@ class EpisodeService:
             episode_id=episode.episode_id,
             podcast_id=podcast_id,
             episode_number=next_number,
-            status=episode.status
+            status=episode.status,
         )
 
         return episode
 
     async def _get_next_episode_number(self, podcast_id: int) -> int:
         """Get next episode number for podcast"""
-        query = select(func.max(Episode.episode_number)).where(
-            Episode.podcast_id == podcast_id
-        )
+        query = select(func.max(Episode.episode_number)).where(Episode.podcast_id == podcast_id)
         result = await self.session.execute(query)
         max_number = result.scalar()
 
         return (max_number or 0) + 1
 
-    async def transition_state(
-        self,
-        episode_id: int,
-        new_state: str
-    ) -> Episode:
+    async def transition_state(self, episode_id: int, new_state: str) -> Episode:
         """
         Transition episode to new state with validation
 
@@ -210,9 +208,7 @@ class EpisodeService:
         except InvalidTransitionError as e:
             # Metrics: Track failed transitions
             episode_state_transition_failures.labels(
-                from_state=current_state,
-                to_state=new_state,
-                error_type="invalid_transition"
+                from_state=current_state, to_state=new_state, error_type="invalid_transition"
             ).inc()
 
             # Langfuse: Log failed transition
@@ -239,8 +235,7 @@ class EpisodeService:
         elif new_state == EpisodeStatus.FAILED.value:
             # Metrics: Track failed episodes
             episodes_failed.labels(
-                podcast_id=str(episode.podcast_id),
-                failed_state=current_state
+                podcast_id=str(episode.podcast_id), failed_state=current_state
             ).inc()
 
             # Clean up article and topic associations to allow reuse
@@ -252,9 +247,7 @@ class EpisodeService:
 
         # Metrics: Track successful transitions
         episode_state_transitions.labels(
-            from_state=current_state,
-            to_state=new_state,
-            podcast_id=str(episode.podcast_id)
+            from_state=current_state, to_state=new_state, podcast_id=str(episode.podcast_id)
         ).inc()
 
         # Langfuse: Log state transition
@@ -271,10 +264,10 @@ class EpisodeService:
             episode_id=episode_id,
             previous_state=current_state,
             new_state=new_state,
-            langfuse_trace_id=trace_id
+            langfuse_trace_id=trace_id,
         )
 
-        return episode
+        return cast(Episode, episode)
 
     async def _cleanup_failed_episode_associations(self, episode_id: int) -> None:
         """
@@ -289,23 +282,17 @@ class EpisodeService:
         from sqlalchemy import delete, update
 
         # Step 1: Delete episode-article associations
-        article_delete = delete(EpisodeArticle).where(
-            EpisodeArticle.episode_id == episode_id
-        )
+        article_delete = delete(EpisodeArticle).where(EpisodeArticle.episode_id == episode_id)
         article_result = await self.session.execute(article_delete)
         articles_deleted = article_result.rowcount
 
         # Step 2: Get topic IDs that were assigned to this episode
-        topic_query = select(EpisodeTopic.topic_id).where(
-            EpisodeTopic.episode_id == episode_id
-        )
+        topic_query = select(EpisodeTopic.topic_id).where(EpisodeTopic.episode_id == episode_id)
         topic_result = await self.session.execute(topic_query)
         topic_ids = [row[0] for row in topic_result.fetchall()]
 
         # Step 3: Delete episode-topic associations
-        topic_delete = delete(EpisodeTopic).where(
-            EpisodeTopic.episode_id == episode_id
-        )
+        topic_delete = delete(EpisodeTopic).where(EpisodeTopic.episode_id == episode_id)
         await self.session.execute(topic_delete)
 
         # Step 4: Reset topics to unused (only if not used by other episodes)
@@ -316,10 +303,8 @@ class EpisodeService:
                 .where(
                     Topic.topic_id.in_(topic_ids),
                     ~Topic.topic_id.in_(
-                        select(EpisodeTopic.topic_id).where(
-                            EpisodeTopic.episode_id != episode_id
-                        )
-                    )
+                        select(EpisodeTopic.topic_id).where(EpisodeTopic.episode_id != episode_id)
+                    ),
                 )
                 .values(is_used=False, used_in_episode_id=None)
             )
@@ -333,10 +318,7 @@ class EpisodeService:
         )
 
     async def select_and_associate_articles(
-        self,
-        episode_id: int,
-        target_count: int | None = None,
-        min_confidence_score: int = 75
+        self, episode_id: int, target_count: int | None = None, min_confidence_score: int = 75
     ) -> dict:
         """
         Select articles and associate with episode
@@ -370,7 +352,7 @@ class EpisodeService:
         selected_articles = await self.article_selector.select_articles_for_episode(
             podcast_id=podcast.podcast_id,
             target_article_count=target_count,
-            min_confidence_score=min_confidence_score
+            min_confidence_score=min_confidence_score,
         )
 
         # Create associations
@@ -379,7 +361,7 @@ class EpisodeService:
             association = EpisodeArticle(
                 episode_id=episode_id,
                 article_id=article.article_id,
-                assigned_date=datetime.now(UTC)
+                assigned_date=datetime.now(UTC),
             )
             self.session.add(association)
             article_ids.append(article.article_id)
@@ -393,18 +375,12 @@ class EpisodeService:
             "articles_associated_with_episode",
             episode_id=episode_id,
             article_count=len(article_ids),
-            article_ids=article_ids
+            article_ids=article_ids,
         )
 
-        return {
-            "selected_count": len(article_ids),
-            "article_ids": article_ids
-        }
+        return {"selected_count": len(article_ids), "article_ids": article_ids}
 
-    async def get_episode_with_articles(
-        self,
-        episode_id: int
-    ) -> dict | None:
+    async def get_episode_with_articles(self, episode_id: int) -> dict | None:
         """
         Retrieve episode with associated articles
 
@@ -421,11 +397,7 @@ class EpisodeService:
         # Get associated articles
         articles = await self.article_selector.get_episode_articles(episode_id)
 
-        return {
-            "episode": episode,
-            "articles": articles,
-            "article_count": len(articles)
-        }
+        return {"episode": episode, "articles": articles, "article_count": len(articles)}
 
     async def get_episode_status(self, episode_id: int) -> str | None:
         """Get current episode status"""
@@ -507,6 +479,7 @@ class EpisodeService:
 
         # Apply sorting (most recent first)
         from sqlalchemy import desc
+
         query = query.order_by(desc(Episode.episode_number))
 
         # Apply pagination
@@ -604,10 +577,7 @@ class EpisodeService:
         # NEW: Get articles via episode_articles junction table with RSS source
         articles_query = (
             select(
-                RSSArticle,
-                RSSSource,
-                EpisodeArticle.used_in_segment,
-                EpisodeArticle.assigned_date
+                RSSArticle, RSSSource, EpisodeArticle.used_in_segment, EpisodeArticle.assigned_date
             )
             .join(EpisodeArticle, RSSArticle.article_id == EpisodeArticle.article_id)
             .join(RSSSource, RSSArticle.source_id == RSSSource.rss_id)
@@ -631,13 +601,19 @@ class EpisodeService:
             "status": episode.status,
             "script_content": episode.script_content,
             "audio_file_path": audio_file_path,
-            "audio_stream_url": f"/api/v1/episodes/{episode.episode_id}/audio" if episode.audio_file_path else None,
+            "audio_stream_url": f"/api/v1/episodes/{episode.episode_id}/audio"
+            if episode.audio_file_path
+            else None,
             "audio_duration_seconds": episode.audio_duration_seconds,
             "audio_file_size_bytes": episode.audio_file_size_bytes,
             "total_cost_usd": float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
             "created_date": episode.created_date.isoformat() if episode.created_date else None,
-            "completed_date": episode.completed_date.isoformat() if episode.completed_date else None,
-            "published_date": episode.published_date.isoformat() if episode.published_date else None,
+            "completed_date": episode.completed_date.isoformat()
+            if episode.completed_date
+            else None,
+            "published_date": episode.published_date.isoformat()
+            if episode.published_date
+            else None,
             # F025: Public/Private Episode Publishing fields
             "is_public": episode.is_public if episode.is_public is not None else False,
             "published_at": episode.published_at.isoformat() if episode.published_at else None,
@@ -655,7 +631,7 @@ class EpisodeService:
                     "relevance_score": topic.relevance_score,
                     "source_article_count": topic.source_article_count,
                     "created_date": topic.created_date.isoformat() if topic.created_date else None,
-                    "research_sources": []  # TODO: Implement research_sources if table exists
+                    "research_sources": [],  # TODO: Implement research_sources if table exists
                 }
                 for topic in topics
             ],
@@ -665,16 +641,15 @@ class EpisodeService:
                     "title": article.title,
                     "url": article.url,
                     "summary": article.summary or article.content[:500] if article.content else "",
-                    "published_at": article.published_date.isoformat() if article.published_date else None,
-                    "rss_source": {
-                        "source_id": source.rss_id,
-                        "source_name": source.rss_name
-                    },
+                    "published_at": article.published_date.isoformat()
+                    if article.published_date
+                    else None,
+                    "rss_source": {"source_id": source.rss_id, "source_name": source.rss_name},
                     "used_in_segment": used_in_segment,
                     "assigned_date": assigned_date.isoformat() if assigned_date else None,
                 }
                 for article, source, used_in_segment, assigned_date in articles_rows
-            ]
+            ],
         }
 
         logger.info(
@@ -682,7 +657,7 @@ class EpisodeService:
             episode_id=episode_id,
             segments_count=len(segments),
             topics_count=len(topics),
-            articles_count=len(articles_rows)
+            articles_count=len(articles_rows),
         )
 
         return response
@@ -719,10 +694,13 @@ class EpisodeService:
         ]
 
         result = await self.session.execute(
-            select(Episode).where(
+            select(Episode)
+            .where(
                 Episode.podcast_id == podcast_id,
                 Episode.status.in_(in_progress_statuses),
-            ).order_by(Episode.created_date.desc()).limit(1)
+            )
+            .order_by(Episode.created_date.desc())
+            .limit(1)
         )
         existing_episode = result.scalar_one_or_none()
 
@@ -766,14 +744,10 @@ class EpisodeService:
         """
         logger.info("getting_episode_status", episode_id=episode_id)
 
-
         from app.models.episode import EpisodeSegment
 
         # Get episode with segments
-        query = (
-            select(Episode)
-            .where(Episode.episode_id == episode_id)
-        )
+        query = select(Episode).where(Episode.episode_id == episode_id)
 
         result = await self.session.execute(query)
         episode = result.scalar_one_or_none()
@@ -940,7 +914,12 @@ class EpisodeService:
         Returns:
             True if user has access, False otherwise.
         """
-        logger.debug("checking_podcast_access", user_id=user_id, podcast_id=podcast_id, required_role=required_role)
+        logger.debug(
+            "checking_podcast_access",
+            user_id=user_id,
+            podcast_id=podcast_id,
+            required_role=required_role,
+        )
 
         from app.models.associations import UserPodcast
 
@@ -1002,7 +981,7 @@ class EpisodeService:
                 "episode_access_granted_public",
                 episode_id=episode_id,
                 user_id=user_id,
-                is_public=True
+                is_public=True,
             )
             return True
 
@@ -1012,7 +991,7 @@ class EpisodeService:
                 "episode_access_granted_owner",
                 episode_id=episode_id,
                 user_id=user_id,
-                is_public=False
+                is_public=False,
             )
             return True
 
@@ -1021,7 +1000,7 @@ class EpisodeService:
             episode_id=episode_id,
             user_id=user_id,
             is_public=episode.is_public,
-            podcast_owner_id=podcast_owner_id
+            podcast_owner_id=podcast_owner_id,
         )
         return False
 
@@ -1050,11 +1029,7 @@ class EpisodeService:
 
     # F056: Recent Episodes Module methods
 
-    async def get_recent_episodes(
-        self,
-        user_id: int,
-        limit: int = 5
-    ) -> dict:
+    async def get_recent_episodes(self, user_id: int, limit: int = 5) -> dict:
         """
         Get recent episodes for user across all their podcasts.
 
@@ -1087,18 +1062,15 @@ class EpisodeService:
         query = (
             select(
                 Episode,
-                Podcast.title.label('podcast_title'),
+                Podcast.title.label("podcast_title"),
                 Podcast.podcast_id,
                 Podcast.cover_image,
                 EpisodeStatusMapping.display_status,
-                EpisodeStatusMapping.icon.label('status_icon'),
-                EpisodeStatusMapping.color.label('status_color')
+                EpisodeStatusMapping.icon.label("status_icon"),
+                EpisodeStatusMapping.color.label("status_color"),
             )
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
-            .outerjoin(
-                EpisodeStatusMapping,
-                Episode.status == EpisodeStatusMapping.db_status
-            )
+            .outerjoin(EpisodeStatusMapping, Episode.status == EpisodeStatusMapping.db_status)
             .where(Podcast.user_id == user_id)
             .where(Episode.status == EpisodeStatus.COMPLETED.value)
             .order_by(Episode.created_date.desc())
@@ -1121,45 +1093,53 @@ class EpisodeService:
         # Build response items
         items = []
         for row in rows:
-            (episode, podcast_title, podcast_id, cover_image,
-             display_status, icon, color) = row
+            (episode, podcast_title, podcast_id, cover_image, display_status, icon, color) = row
 
             # Generate podcast cover URL (always available via default logo fallback)
             podcast_cover_url = f"/api/v1/podcasts/{podcast_id}/cover"
 
-            items.append({
-                'episode_id': episode.episode_id,
-                'podcast_id': podcast_id,
-                'podcast_title': podcast_title,
-                'podcast_cover_url': podcast_cover_url,
-                'episode_number': episode.episode_number,
-                'title': episode.title,
-                'description': episode.description,
-                'status': episode.status,
-                'display_status': display_status or episode.status,  # Fallback to db_status
-                'status_icon': icon,
-                'status_color': color,
-                'audio_file_path': (
-                    self.storage.generate_public_url(episode.audio_file_path)
-                    if episode.audio_file_path and episode.audio_file_path.startswith("file://")
-                    else episode.audio_file_path
-                ),
-                'audio_duration_seconds': episode.audio_duration_seconds,
-                'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
-                'created_date': episode.created_date.isoformat() if episode.created_date else None,
-                'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
-                'published_date': episode.published_date.isoformat() if episode.published_date else None,
-                # F025: Public/Private Episode Publishing fields
-                'is_public': getattr(episode, 'is_public', False) or False,
-                'published_at': episode.published_at if hasattr(episode, 'published_at') else None,
-            })
+            items.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "podcast_id": podcast_id,
+                    "podcast_title": podcast_title,
+                    "podcast_cover_url": podcast_cover_url,
+                    "episode_number": episode.episode_number,
+                    "title": episode.title,
+                    "description": episode.description,
+                    "status": episode.status,
+                    "display_status": display_status or episode.status,  # Fallback to db_status
+                    "status_icon": icon,
+                    "status_color": color,
+                    "audio_file_path": (
+                        self.storage.generate_public_url(episode.audio_file_path)
+                        if episode.audio_file_path and episode.audio_file_path.startswith("file://")
+                        else episode.audio_file_path
+                    ),
+                    "audio_duration_seconds": episode.audio_duration_seconds,
+                    "total_cost_usd": float(episode.total_cost_usd)
+                    if episode.total_cost_usd
+                    else 0.0,
+                    "created_date": episode.created_date.isoformat()
+                    if episode.created_date
+                    else None,
+                    "completed_date": episode.completed_date.isoformat()
+                    if episode.completed_date
+                    else None,
+                    "published_date": episode.published_date.isoformat()
+                    if episode.published_date
+                    else None,
+                    # F025: Public/Private Episode Publishing fields
+                    "is_public": getattr(episode, "is_public", False) or False,
+                    "published_at": episode.published_at
+                    if hasattr(episode, "published_at")
+                    else None,
+                }
+            )
 
         logger.info("recent_episodes_retrieved", user_id=user_id, total=total, returned=len(items))
 
-        return {
-            'total': total,
-            'items': items
-        }
+        return {"total": total, "items": items}
 
     async def get_all_episodes_filtered(
         self,
@@ -1169,7 +1149,7 @@ class EpisodeService:
         podcast_id: int | None = None,
         status: str | None = None,
         date_from: str | None = None,
-        date_to: str | None = None
+        date_to: str | None = None,
     ) -> dict:
         """
         Get all episodes for user with filtering and pagination.
@@ -1209,30 +1189,27 @@ class EpisodeService:
             try:
                 date_from_dt = date_type.fromisoformat(date_from)
             except ValueError:
-                raise ValueError(f"Invalid date_from format: {date_from}. Use YYYY-MM-DD")
+                raise ValueError(f"Invalid date_from format: {date_from}. Use YYYY-MM-DD") from None
 
         if date_to:
             try:
                 date_to_dt = date_type.fromisoformat(date_to)
             except ValueError:
-                raise ValueError(f"Invalid date_to format: {date_to}. Use YYYY-MM-DD")
+                raise ValueError(f"Invalid date_to format: {date_to}. Use YYYY-MM-DD") from None
 
         # Build base query with JOINs
         query = (
             select(
                 Episode,
-                Podcast.title.label('podcast_title'),
+                Podcast.title.label("podcast_title"),
                 Podcast.podcast_id,
                 Podcast.cover_image,
                 EpisodeStatusMapping.display_status,
-                EpisodeStatusMapping.icon.label('status_icon'),
-                EpisodeStatusMapping.color.label('status_color')
+                EpisodeStatusMapping.icon.label("status_icon"),
+                EpisodeStatusMapping.color.label("status_color"),
             )
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
-            .outerjoin(
-                EpisodeStatusMapping,
-                Episode.status == EpisodeStatusMapping.db_status
-            )
+            .outerjoin(EpisodeStatusMapping, Episode.status == EpisodeStatusMapping.db_status)
             .where(Podcast.user_id == user_id)
         )
 
@@ -1268,53 +1245,57 @@ class EpisodeService:
         # Build response items
         items = []
         for row in rows:
-            (episode, podcast_title, podcast_id_val, cover_image,
-             display_status, icon, color) = row
+            (episode, podcast_title, podcast_id_val, cover_image, display_status, icon, color) = row
 
             # Generate podcast cover URL (always available via default logo fallback)
             podcast_cover_url = f"/api/v1/podcasts/{podcast_id_val}/cover"
 
-            items.append({
-                'episode_id': episode.episode_id,
-                'podcast_id': podcast_id_val,
-                'podcast_title': podcast_title,
-                'podcast_cover_url': podcast_cover_url,
-                'episode_number': episode.episode_number,
-                'title': episode.title,
-                'description': episode.description,
-                'status': episode.status,
-                'display_status': display_status or episode.status,
-                'status_icon': icon,
-                'status_color': color,
-                'audio_file_path': (
-                    self.storage.generate_public_url(episode.audio_file_path)
-                    if episode.audio_file_path and episode.audio_file_path.startswith("file://")
-                    else episode.audio_file_path
-                ),
-                'audio_duration_seconds': episode.audio_duration_seconds,
-                'total_cost_usd': float(episode.total_cost_usd) if episode.total_cost_usd else 0.0,
-                'created_date': episode.created_date.isoformat() if episode.created_date else None,
-                'completed_date': episode.completed_date.isoformat() if episode.completed_date else None,
-                'published_date': episode.published_date.isoformat() if episode.published_date else None,
-                # F025: Public/Private Episode Publishing fields
-                'is_public': episode.is_public,
-                'published_at': episode.published_at,
-            })
+            items.append(
+                {
+                    "episode_id": episode.episode_id,
+                    "podcast_id": podcast_id_val,
+                    "podcast_title": podcast_title,
+                    "podcast_cover_url": podcast_cover_url,
+                    "episode_number": episode.episode_number,
+                    "title": episode.title,
+                    "description": episode.description,
+                    "status": episode.status,
+                    "display_status": display_status or episode.status,
+                    "status_icon": icon,
+                    "status_color": color,
+                    "audio_file_path": (
+                        self.storage.generate_public_url(episode.audio_file_path)
+                        if episode.audio_file_path and episode.audio_file_path.startswith("file://")
+                        else episode.audio_file_path
+                    ),
+                    "audio_duration_seconds": episode.audio_duration_seconds,
+                    "total_cost_usd": float(episode.total_cost_usd)
+                    if episode.total_cost_usd
+                    else 0.0,
+                    "created_date": episode.created_date.isoformat()
+                    if episode.created_date
+                    else None,
+                    "completed_date": episode.completed_date.isoformat()
+                    if episode.completed_date
+                    else None,
+                    "published_date": episode.published_date.isoformat()
+                    if episode.published_date
+                    else None,
+                    # F025: Public/Private Episode Publishing fields
+                    "is_public": episode.is_public,
+                    "published_at": episode.published_at,
+                }
+            )
 
         logger.info(
             "filtered_episodes_retrieved",
             user_id=user_id,
             total=total,
             page=page,
-            returned=len(items)
+            returned=len(items),
         )
 
-        return {
-            'total': total,
-            'page': page,
-            'per_page': per_page,
-            'items': items
-        }
+        return {"total": total, "page": page, "per_page": per_page, "items": items}
 
     # ========== F058: Enhanced Podcast View API ==========
 
@@ -1335,9 +1316,7 @@ class EpisodeService:
         from app.models.episode import EpisodeSegment
 
         # Verify episode exists
-        result = await self.session.execute(
-            select(Episode).where(Episode.episode_id == episode_id)
-        )
+        result = await self.session.execute(select(Episode).where(Episode.episode_id == episode_id))
         episode = result.scalar_one_or_none()
         if not episode:
             raise ValueError(f"Episode {episode_id} not found")
@@ -1369,10 +1348,7 @@ class EpisodeService:
         ]
 
     async def update_episode_metadata(
-        self,
-        episode_id: int,
-        title: str | None = None,
-        description: str | None = None
+        self, episode_id: int, title: str | None = None, description: str | None = None
     ) -> Episode:
         """
         Update episode title and description (F058).
@@ -1389,9 +1365,7 @@ class EpisodeService:
             ValueError: If episode not found
         """
         # Get episode
-        result = await self.session.execute(
-            select(Episode).where(Episode.episode_id == episode_id)
-        )
+        result = await self.session.execute(select(Episode).where(Episode.episode_id == episode_id))
         episode = result.scalar_one_or_none()
 
         if not episode:
@@ -1407,15 +1381,13 @@ class EpisodeService:
         await self.session.commit()
         await self.session.refresh(episode)
 
-        logger.info("episode_metadata_updated", episode_id=episode_id, title=title, description=description)
+        logger.info(
+            "episode_metadata_updated", episode_id=episode_id, title=title, description=description
+        )
 
-        return episode
+        return cast(Episode, episode)
 
-    async def generate_share_token(
-        self,
-        episode_id: int,
-        expires_hours: int = 72
-    ) -> str:
+    async def generate_share_token(self, episode_id: int, expires_hours: int = 72) -> str:
         """
         Generate JWT share token for episode (F058).
 
@@ -1435,9 +1407,7 @@ class EpisodeService:
         import jwt
 
         # Verify episode exists
-        result = await self.session.execute(
-            select(Episode).where(Episode.episode_id == episode_id)
-        )
+        result = await self.session.execute(select(Episode).where(Episode.episode_id == episode_id))
         episode = result.scalar_one_or_none()
 
         if not episode:
@@ -1457,11 +1427,7 @@ class EpisodeService:
         # Generate token
         token = jwt.encode(payload, secret_key, algorithm="HS256")
 
-        logger.info(
-            "share_token_generated",
-            episode_id=episode_id,
-            expires_at=expiry.isoformat()
-        )
+        logger.info("share_token_generated", episode_id=episode_id, expires_at=expiry.isoformat())
 
         return token
 
@@ -1490,7 +1456,7 @@ class EpisodeService:
         result = await self.session.execute(query)
         config = result.scalar_one_or_none()
 
-        return config
+        return cast(int | None, config)
 
     async def ensure_classified_articles(
         self,
@@ -1696,14 +1662,12 @@ class EpisodeService:
         segment_delays = await self._get_segment_delay_configs()
 
         # Get crossfade value (default 0ms when missing)
-        crossfade_ms = await get_config_value(
-            self.session, "tts", "crossfade_ms", default=0
-        )
+        crossfade_ms = await get_config_value(self.session, "tts", "crossfade_ms", default=0)
         crossfade_seconds = int(crossfade_ms) / 1000.0
 
         enhanced_segments = []
-        cumulative_duration = 0  # Sum of segment durations (without delays)
-        cumulative_delay = 0  # Sum of delays
+        cumulative_duration: float = 0  # Sum of segment durations (without delays)
+        cumulative_delay: float = 0  # Sum of delays
 
         for idx, seg in enumerate(segments):
             # Get delay for this segment type (in seconds)
@@ -1733,9 +1697,7 @@ class EpisodeService:
                 topic_info = await self._get_topic_info(seg.topic_id)
 
             # Get casters for this segment
-            casters = await self._get_casters_for_segment(
-                seg.participating_casters or []
-            )
+            casters = await self._get_casters_for_segment(seg.participating_casters or [])
 
             # Determine which news articles to include (only for news segments)
             segment_news_articles = []
@@ -1798,16 +1760,12 @@ class EpisodeService:
 
         delays = {}
         for segment_type, config_key in delay_config_map.items():
-            delay_ms = await get_config_value(
-                self.session, "tts", config_key, default=0
-            )
+            delay_ms = await get_config_value(self.session, "tts", config_key, default=0)
             delays[segment_type] = int(delay_ms) if delay_ms else 0
 
         return delays
 
-    async def _get_topic_info(
-        self, topic_id: int
-    ) -> "TopicInfoResponse | None":
+    async def _get_topic_info(self, topic_id: int) -> "TopicInfoResponse | None":
         """
         Get topic information with research references.
 
@@ -1820,15 +1778,11 @@ class EpisodeService:
         Returns:
             TopicInfoResponse or None if topic not found
         """
-        from app.core.utils import extract_domain_from_url
-        from app.models.llm_extended import TopicSearchResult
         from app.models.topic import Topic
-        from app.schemas.episode import TopicInfoResponse, TopicReferenceResponse
+        from app.schemas.episode import TopicInfoResponse
 
         # Get topic
-        result = await self.session.execute(
-            select(Topic).where(Topic.topic_id == topic_id)
-        )
+        result = await self.session.execute(select(Topic).where(Topic.topic_id == topic_id))
         topic = result.scalar_one_or_none()
 
         if not topic:
@@ -1909,9 +1863,7 @@ class EpisodeService:
 
         return references
 
-    async def _get_news_articles(
-        self, episode_id: int
-    ) -> list["NewsArticleResponse"]:
+    async def _get_news_articles(self, episode_id: int) -> list["NewsArticleResponse"]:
         """
         Get news articles associated with an episode.
 
@@ -1956,9 +1908,7 @@ class EpisodeService:
 
         return news_articles
 
-    async def _get_casters_for_segment(
-        self, caster_ids: list[int]
-    ) -> list["SegmentCasterInfo"]:
+    async def _get_casters_for_segment(self, caster_ids: list[int]) -> list["SegmentCasterInfo"]:
         """
         Get caster information for segment participating casters.
 
@@ -1976,9 +1926,7 @@ class EpisodeService:
         if not caster_ids:
             return []
 
-        result = await self.session.execute(
-            select(Caster).where(Caster.caster_id.in_(caster_ids))
-        )
+        result = await self.session.execute(select(Caster).where(Caster.caster_id.in_(caster_ids)))
         casters = result.scalars().all()
 
         return [

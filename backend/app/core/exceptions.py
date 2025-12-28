@@ -14,12 +14,8 @@ class QuotaExceededException(Exception):
     """
 
     def __init__(
-        self,
-        message: str,
-        quota_type: str = "monthly",
-        remaining: int = 0,
-        **extra_context
-    ):
+        self, message: str, quota_type: str = "monthly", remaining: int = 0, **extra_context: object
+    ) -> None:
         """
         Initialize QuotaExceededException.
 
@@ -35,14 +31,14 @@ class QuotaExceededException(Exception):
         self.extra_context = extra_context
         super().__init__(self.message)
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Convert exception to API-friendly dictionary."""
         return {
             "error": "QUOTA_EXCEEDED",
             "message": self.message,
             "quota_type": self.quota_type,
             "remaining": self.remaining,
-            **self.extra_context
+            **self.extra_context,
         }
 
 
@@ -68,12 +64,12 @@ class SingleEpisodeLimitException(Exception):
         )
         super().__init__(self.message)
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Convert exception to API-friendly dictionary."""
         return {
             "error": "SINGLE_EPISODE_LIMIT",
             "message": self.message,
-            "processing_count": self.processing_count
+            "processing_count": self.processing_count,
         }
 
 
@@ -84,7 +80,7 @@ class InsufficientQuotaError(Exception):
     Similar to QuotaExceededException but used for fail-safe checks.
     """
 
-    def __init__(self, message: str, **context):
+    def __init__(self, message: str, **context: object) -> None:
         """
         Initialize InsufficientQuotaError.
 
@@ -104,7 +100,7 @@ class TooManyRequestsError(Exception):
     Used for single episode generation limit enforcement.
     """
 
-    def __init__(self, message: str, retry_after: int = None):
+    def __init__(self, message: str, retry_after: int | None = None) -> None:
         """
         Initialize TooManyRequestsError.
 
@@ -147,7 +143,7 @@ class InsufficientArticlesError(Exception):
         self.podcast_id = podcast_id
         super().__init__(self.message)
 
-    def to_dict(self):
+    def to_dict(self) -> dict:
         """Convert exception to API-friendly dictionary."""
         return {
             "error": "INSUFFICIENT_ARTICLES",

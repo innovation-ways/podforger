@@ -4,6 +4,7 @@ Content Extractor Service.
 Handles full article content extraction using Playwright and readability-lxml.
 """
 
+from typing import Any
 
 from playwright.async_api import TimeoutError as PlaywrightTimeout
 from playwright.async_api import async_playwright
@@ -37,12 +38,9 @@ class ContentExtractor:
         """
         self.min_content_length = min_content_length
         self.target_word_count = target_word_count
-        self.user_agent = (
-            "Mozilla/5.0 (compatible; PodForger/1.0; "
-            "+https://podforger.com/bot)"
-        )
+        self.user_agent = "Mozilla/5.0 (compatible; PodForger/1.0; +https://podforger.com/bot)"
 
-    async def extract_content(self, url: str) -> dict[str, any] | None:
+    async def extract_content(self, url: str) -> dict[str, Any] | None:
         """
         Extract full article content from URL.
 
@@ -65,9 +63,7 @@ class ContentExtractor:
             # Use Playwright to fetch page with JavaScript rendering
             async with async_playwright() as p:
                 browser = await p.chromium.launch(headless=True)
-                context = await browser.new_context(
-                    user_agent=self.user_agent
-                )
+                context = await browser.new_context(user_agent=self.user_agent)
                 page = await context.new_page()
 
                 try:
@@ -136,7 +132,7 @@ class ContentExtractor:
                 word_count=word_count,
                 target_word_count=self.target_word_count,
                 meets_target=word_count >= self.target_word_count,
-                title=title
+                title=title,
             )
 
             return {
@@ -144,7 +140,7 @@ class ContentExtractor:
                 "title": title,
                 "word_count": word_count,
                 "meets_target": word_count >= self.target_word_count,
-                "extraction_method": "playwright"
+                "extraction_method": "playwright",
             }
 
         except Exception as e:

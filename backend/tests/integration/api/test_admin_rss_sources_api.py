@@ -22,7 +22,6 @@ class TestAdminRSSSourcesList:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should return id, name, category, is_active, fetch_interval_minutes, last_fetched_at in list."""
         # Create test RSS source with all fields
@@ -73,7 +72,6 @@ class TestAdminRSSSourcesList:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should filter RSS sources by is_active status."""
         # Create active and inactive sources with unique names for identification
@@ -112,7 +110,6 @@ class TestAdminRSSSourcesList:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should filter RSS sources by category."""
         # Create sources with different categories
@@ -147,7 +144,6 @@ class TestAdminRSSSourcesGet:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should return all fields including name, category, description, and timestamps."""
         # Create test source
@@ -204,7 +200,6 @@ class TestAdminRSSSourcesCreate:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should create RSS source with all fields using correct field names."""
         payload = {
@@ -236,9 +231,7 @@ class TestAdminRSSSourcesCreate:
         assert "updated_at" in data
 
         # Verify database record
-        result = await session.execute(
-            select(RSSSource).where(RSSSource.rss_id == data["id"])
-        )
+        result = await session.execute(select(RSSSource).where(RSSSource.rss_id == data["id"]))
         source = result.scalar_one()
         assert source.rss_name == "New Source"
         assert source.description == "A new RSS source"
@@ -269,7 +262,6 @@ class TestAdminRSSSourcesCreate:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should reject duplicate feed URLs."""
         # Create existing source
@@ -304,7 +296,6 @@ class TestAdminRSSSourcesUpdate:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should update all fields including name, category, description in database."""
         # Create source
@@ -357,7 +348,6 @@ class TestAdminRSSSourcesUpdate:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should allow updating only some fields (PATCH semantics with PUT)."""
         # Create source
@@ -396,7 +386,6 @@ class TestAdminRSSSourcesDelete:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Should delete RSS source from database."""
         # Create source
@@ -416,9 +405,7 @@ class TestAdminRSSSourcesDelete:
         assert response.status_code == 204
 
         # Verify deleted
-        result = await session.execute(
-            select(RSSSource).where(RSSSource.rss_id == source.rss_id)
-        )
+        result = await session.execute(select(RSSSource).where(RSSSource.rss_id == source.rss_id))
         assert result.scalar_one_or_none() is None
 
 
@@ -430,7 +417,6 @@ class TestAdminRSSSourcesFieldMapping:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Frontend 'name' field should map to database 'rss_name' column."""
         payload = {"name": "Test Name", "feed_url": "https://test.com/feed/"}
@@ -444,9 +430,7 @@ class TestAdminRSSSourcesFieldMapping:
         data = response.json()
 
         # Verify database has rss_name
-        result = await session.execute(
-            select(RSSSource).where(RSSSource.rss_id == data["id"])
-        )
+        result = await session.execute(select(RSSSource).where(RSSSource.rss_id == data["id"]))
         source = result.scalar_one()
         assert source.rss_name == "Test Name"
 
@@ -455,7 +439,6 @@ class TestAdminRSSSourcesFieldMapping:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Frontend 'id' field should map to database 'rss_id' column."""
         source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")
@@ -477,7 +460,6 @@ class TestAdminRSSSourcesFieldMapping:
         self,
         client_admin: AsyncClient,
         session: AsyncSession,
-
     ):
         """Frontend should use created_at/updated_at/last_fetched_at (not created_date etc)."""
         source = RSSSource(rss_name="Test", feed_url="https://test.com/feed/")

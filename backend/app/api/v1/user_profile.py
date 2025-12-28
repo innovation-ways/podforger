@@ -5,7 +5,6 @@ Authenticated endpoints for user profile viewing and updating.
 Enhanced with user details, preferences, and avatar support.
 """
 
-
 import structlog
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -84,7 +83,7 @@ async def update_user_profile(
         return UserProfile.model_validate(updated)
     except Exception as e:
         logger.error("update_user_profile_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to update profile")
+        raise HTTPException(status_code=500, detail="Failed to update profile") from e
 
 
 @router.get(
@@ -106,7 +105,7 @@ async def get_user_activity(
         return UserActivityStats.model_validate(stats)
     except Exception as e:
         logger.error("get_user_activity_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to get activity stats")
+        raise HTTPException(status_code=500, detail="Failed to get activity stats") from e
 
 
 @router.get(
@@ -174,7 +173,7 @@ async def update_user_preferences(
         return UserPreferencesRead.model_validate(updated)
     except Exception as e:
         logger.error("update_preferences_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to update preferences")
+        raise HTTPException(status_code=500, detail="Failed to update preferences") from e
 
 
 @router.put(
@@ -208,7 +207,7 @@ async def replace_user_preferences(
         return UserPreferencesRead.model_validate(updated)
     except Exception as e:
         logger.error("replace_preferences_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to replace preferences")
+        raise HTTPException(status_code=500, detail="Failed to replace preferences") from e
 
 
 # Avatar endpoints
@@ -247,10 +246,10 @@ async def upload_avatar(
 
     except ValueError as e:
         logger.warning("avatar_upload_failed", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=400, detail=str(e))
+        raise HTTPException(status_code=400, detail=str(e)) from e
     except Exception as e:
         logger.error("avatar_upload_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to upload avatar")
+        raise HTTPException(status_code=500, detail="Failed to upload avatar") from e
 
 
 @router.get(
@@ -327,4 +326,4 @@ async def delete_avatar(
 
     except Exception as e:
         logger.error("avatar_delete_error", user_id=current_user.user_id, error=str(e))
-        raise HTTPException(status_code=500, detail="Failed to delete avatar")
+        raise HTTPException(status_code=500, detail="Failed to delete avatar") from e

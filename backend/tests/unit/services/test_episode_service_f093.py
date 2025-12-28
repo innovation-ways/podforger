@@ -497,6 +497,7 @@ class TestSegmentTimingCalculation:
     @pytest.mark.asyncio
     async def test_get_segment_delay_configs_defaults_to_zero(self, service):
         """Missing delay configs default to 0."""
+
         async def mock_get_config(*args, **kwargs):
             return kwargs.get("default", 0)  # Always return default
 
@@ -596,9 +597,7 @@ class TestSegmentTimingCalculation:
             return kwargs.get("default", 0)
 
         with patch("app.services.episode_service.get_config_value", new=mock_get_config):
-            result = await service._build_enhanced_segments(
-                [mock_intro, mock_news], episode_id=1
-            )
+            result = await service._build_enhanced_segments([mock_intro, mock_news], episode_id=1)
 
         # Intro: starts at 0.5s (delay)
         assert result[0].start_time_seconds == 0.5
@@ -710,9 +709,7 @@ class TestSegmentTimingCalculation:
             return 0  # All delays are 0
 
         with patch("app.services.episode_service.get_config_value", new=mock_get_config):
-            result = await service._build_enhanced_segments(
-                [mock_intro, mock_news], episode_id=1
-            )
+            result = await service._build_enhanced_segments([mock_intro, mock_news], episode_id=1)
 
         # With zero delays:
         # seg[0]: delay[0] = 0

@@ -6,7 +6,7 @@ Represents podcast hosts and guests with voice profiles.
 
 import ast
 import enum
-from typing import Any
+from typing import Any, cast
 
 from sqlalchemy import (
     ARRAY,
@@ -47,12 +47,14 @@ class Caster(Base):
     caster_id = Column(Integer, primary_key=True, autoincrement=True)
 
     # Foreign Keys
-    podcast_id = Column(Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=True)
+    podcast_id = Column(
+        Integer, ForeignKey("podcasts.podcast_id", ondelete="CASCADE"), nullable=True
+    )
     caster_ref_id = Column(
         Integer,
         ForeignKey("casters_ref.caster_ref_id", ondelete="SET NULL"),
         nullable=True,
-        comment="Reference to master caster template (DD-F004)"
+        comment="Reference to master caster template (DD-F004)",
     )
 
     # Core Fields
@@ -77,9 +79,7 @@ class Caster(Base):
     is_active = Column(Boolean, nullable=False, server_default="true")
 
     # Timestamps
-    created_date = Column(
-        TIMESTAMP(timezone=True), nullable=False, server_default=func.now()
-    )
+    created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 
     # Relationships
     caster_ref = relationship("CasterRef", back_populates="casters", foreign_keys=[caster_ref_id])
@@ -89,7 +89,7 @@ class Caster(Base):
         CheckConstraint("role IN ('host', 'guest')", name="ck_caster_role"),
         CheckConstraint(
             "avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL",
-            name="ck_casters_avatar_content_type"
+            name="ck_casters_avatar_content_type",
         ),
     )
 
@@ -116,9 +116,9 @@ class Caster(Base):
             return self.personality_traits
 
         # Try to parse as Python dict string (e.g., from str(dict))
-        if self.personality_traits.strip().startswith('{'):
+        if self.personality_traits.strip().startswith("{"):
             try:
-                return ast.literal_eval(self.personality_traits)
+                return cast(dict[str, Any], ast.literal_eval(self.personality_traits))
             except (ValueError, SyntaxError):
                 pass
 

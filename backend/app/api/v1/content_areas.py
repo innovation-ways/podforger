@@ -4,6 +4,7 @@ Content areas API endpoints.
 Provides endpoints for listing and retrieving content areas.
 """
 
+from typing import cast
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -22,9 +23,8 @@ router = APIRouter(
 
 @router.get("", response_model=list[ContentAreaResponse])
 async def get_content_areas(
-    ids: list[int] | None = Query(None),
-    db: AsyncSession = Depends(get_db)
-):
+    ids: list[int] | None = Query(None), db: AsyncSession = Depends(get_db)
+) -> list[ContentAreaResponse]:
     """
     Get all active content areas ordered by display_order.
 
@@ -34,10 +34,7 @@ async def get_content_areas(
 
     Returns only active content areas for user selection.
     """
-    stmt = (
-        select(ContentArea)
-        .where(ContentArea.is_active == True)
-    )
+    stmt = select(ContentArea).where(ContentArea.is_active)
 
     # Filter by IDs if provided (for React Admin getMany)
     if ids:
@@ -48,14 +45,11 @@ async def get_content_areas(
     result = await db.execute(stmt)
     content_areas = result.scalars().all()
 
-    return content_areas
+    return cast(list[ContentAreaResponse], content_areas)
 
 
 @router.get("/{content_area_id}", response_model=ContentAreaResponse)
-async def get_content_area(
-    content_area_id: int,
-    db: AsyncSession = Depends(get_db)
-):
+async def get_content_area(content_area_id: int, db: AsyncSession = Depends(get_db)) -> ContentAreaResponse:
     """
     Get single content area by ID.
 
@@ -75,4 +69,4 @@ async def get_content_area(
     if not content_area:
         raise HTTPException(status_code=404, detail="Content area not found")
 
-    return content_area
+    return cast(ContentAreaResponse, content_area)

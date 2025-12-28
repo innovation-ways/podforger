@@ -178,7 +178,9 @@ class TestRssFetchAllTask:
 
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = [
-            mock_source1, mock_source2, mock_source3
+            mock_source1,
+            mock_source2,
+            mock_source3,
         ]
         mock_session.execute.return_value = mock_result
 

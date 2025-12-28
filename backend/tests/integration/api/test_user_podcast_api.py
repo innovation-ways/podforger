@@ -26,16 +26,14 @@ async def test_podcast_with_owner(session: AsyncSession, regular_user, other_use
         target_duration_minutes=30,
         topic_focus="technology",
         is_public=False,
-        is_active=True
+        is_active=True,
     )
     session.add(podcast)
     await session.flush()
 
     # Create UserPodcast entry for owner
     user_podcast = UserPodcast(
-        user_id=regular_user.user_id,
-        podcast_id=podcast.podcast_id,
-        role="owner"
+        user_id=regular_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast)
     await session.commit()
@@ -61,9 +59,7 @@ class TestUserPodcastListing:
         assert "total" in data
 
     @pytest.mark.asyncio
-    async def test_get_user_podcasts_unauthenticated_fails(
-        self, client: AsyncClient
-    ):
+    async def test_get_user_podcasts_unauthenticated_fails(self, client: AsyncClient):
         """Test that unauthenticated request returns 401."""
 
         response = await client.get("/api/v1/users/me/podcasts")
@@ -94,8 +90,7 @@ class TestPodcastPrivacyAPI:
 
         podcast = test_podcast_with_owner
         response = await client_user.patch(
-            f"/api/v1/users/me/podcasts/{podcast.podcast_id}/privacy",
-            json={"is_public": True}
+            f"/api/v1/users/me/podcasts/{podcast.podcast_id}/privacy", json={"is_public": True}
         )
 
         assert response.status_code == 200
@@ -110,8 +105,7 @@ class TestPodcastPrivacyAPI:
 
         # User tries to change privacy of non-existent/other user's podcast
         response = await client_user.patch(
-            "/api/v1/users/me/podcasts/99/privacy",
-            json={"is_public": True}
+            "/api/v1/users/me/podcasts/99/privacy", json={"is_public": True}
         )
 
         assert response.status_code == 403
@@ -129,7 +123,7 @@ class TestCollaboratorManagementAPI:
         podcast = test_podcast_with_owner
         response = await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "editor"}
+            json={"user_id": other_user.user_id, "role": "editor"},
         )
 
         assert response.status_code == 201
@@ -144,7 +138,9 @@ class TestCollaboratorManagementAPI:
         """Test listing podcast collaborators."""
 
         podcast = test_podcast_with_owner
-        response = await client_user.get(f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators")
+        response = await client_user.get(
+            f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators"
+        )
 
         assert response.status_code == 200
         data = response.json()
@@ -161,7 +157,7 @@ class TestCollaboratorManagementAPI:
         # First add the collaborator
         await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "editor"}
+            json={"user_id": other_user.user_id, "role": "editor"},
         )
 
         # Then remove them
@@ -181,13 +177,13 @@ class TestCollaboratorManagementAPI:
         # First add the collaborator
         await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "editor"}
+            json={"user_id": other_user.user_id, "role": "editor"},
         )
 
         # Then update their role
         response = await client_user.patch(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators/{other_user.user_id}",
-            json={"role": "owner"}
+            json={"role": "owner"},
         )
 
         assert response.status_code == 200
@@ -239,13 +235,15 @@ class TestValidationAndErrors:
         assert response.status_code == 404
 
     @pytest.mark.asyncio
-    async def test_invalid_role_returns_422(self, client_user: AsyncClient, test_podcast_with_owner, other_user):
+    async def test_invalid_role_returns_422(
+        self, client_user: AsyncClient, test_podcast_with_owner, other_user
+    ):
         """Test adding collaborator with invalid role."""
 
         podcast = test_podcast_with_owner
         response = await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "invalid"}
+            json={"user_id": other_user.user_id, "role": "invalid"},
         )
 
         assert response.status_code == 422
@@ -260,14 +258,14 @@ class TestValidationAndErrors:
         # First add the collaborator
         response1 = await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "editor"}
+            json={"user_id": other_user.user_id, "role": "editor"},
         )
         assert response1.status_code == 201
 
         # Try to add the same collaborator again
         response = await client_user.post(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/collaborators",
-            json={"user_id": other_user.user_id, "role": "editor"}
+            json={"user_id": other_user.user_id, "role": "editor"},
         )
 
         assert response.status_code == 409

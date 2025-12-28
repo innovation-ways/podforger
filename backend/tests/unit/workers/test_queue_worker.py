@@ -715,9 +715,7 @@ class TestQueueWorkerMain:
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("app.workers.queue_worker.sessionmaker"):
                 with patch.dict("os.environ", {"WORKER_ID": "env-worker-1"}):
-                    with patch(
-                        "app.workers.queue_worker.QueueWorker"
-                    ) as mock_worker_class:
+                    with patch("app.workers.queue_worker.QueueWorker") as mock_worker_class:
                         mock_worker = AsyncMock()
                         mock_worker_class.return_value = mock_worker
 
@@ -737,9 +735,7 @@ class TestQueueWorkerMain:
                     if "WORKER_ID" in os.environ:
                         del os.environ["WORKER_ID"]
 
-                    with patch(
-                        "app.workers.queue_worker.QueueWorker"
-                    ) as mock_worker_class:
+                    with patch("app.workers.queue_worker.QueueWorker") as mock_worker_class:
                         mock_worker = AsyncMock()
                         mock_worker_class.return_value = mock_worker
 
@@ -754,9 +750,7 @@ class TestQueueWorkerMain:
         """Test main starts the worker."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("app.workers.queue_worker.sessionmaker"):
-                with patch(
-                    "app.workers.queue_worker.QueueWorker"
-                ) as mock_worker_class:
+                with patch("app.workers.queue_worker.QueueWorker") as mock_worker_class:
                     mock_worker = AsyncMock()
                     mock_worker_class.return_value = mock_worker
 
@@ -769,9 +763,7 @@ class TestQueueWorkerMain:
         """Test main handles KeyboardInterrupt gracefully."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("app.workers.queue_worker.sessionmaker"):
-                with patch(
-                    "app.workers.queue_worker.QueueWorker"
-                ) as mock_worker_class:
+                with patch("app.workers.queue_worker.QueueWorker") as mock_worker_class:
                     mock_worker = AsyncMock()
                     mock_worker.start.side_effect = KeyboardInterrupt()
                     mock_worker_class.return_value = mock_worker
@@ -784,9 +776,7 @@ class TestQueueWorkerMain:
         """Test main exits with code 1 on exception."""
         with patch("app.workers.queue_worker.create_async_engine"):
             with patch("app.workers.queue_worker.sessionmaker"):
-                with patch(
-                    "app.workers.queue_worker.QueueWorker"
-                ) as mock_worker_class:
+                with patch("app.workers.queue_worker.QueueWorker") as mock_worker_class:
                     mock_worker = AsyncMock()
                     mock_worker.start.side_effect = Exception("Fatal error")
                     mock_worker_class.return_value = mock_worker

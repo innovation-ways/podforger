@@ -167,10 +167,7 @@ class TestCreateProvider:
     def test_create_provider_unknown_provider(self):
         """Should raise TTSProviderError for unknown provider."""
         # Act & Assert
-        with pytest.raises(
-            TTSProviderError,
-            match="Unknown TTS provider 'nonexistent'"
-        ):
+        with pytest.raises(TTSProviderError, match="Unknown TTS provider 'nonexistent'"):
             TTSProviderFactory.create_provider("nonexistent", {})
 
     def test_create_provider_error_message_includes_available_providers(self):
@@ -385,13 +382,16 @@ class TestRegisterProvider:
 
     def test_register_provider_success(self):
         """Should register custom provider successfully."""
+
         # Arrange
         class CustomProvider(TTSProvider):
             """Custom test provider."""
 
-            async def generate_audio(self, text, voice_files, language="en",
-                                     num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 from app.services.tts_providers.base import TTSJobResult
+
                 return TTSJobResult(b"audio", 1.0, 5)
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -413,11 +413,14 @@ class TestRegisterProvider:
 
     def test_register_provider_case_insensitive_name(self):
         """Should convert name to lowercase."""
+
         # Arrange
         class CustomProvider(TTSProvider):
-            async def generate_audio(self, text, voice_files, language="en",
-                                     num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 from app.services.tts_providers.base import TTSJobResult
+
                 return TTSJobResult(b"audio", 1.0, 5)
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -439,6 +442,7 @@ class TestRegisterProvider:
 
     def test_register_provider_invalid_class_type(self):
         """Should raise TypeError if class doesn't inherit from TTSProvider."""
+
         # Arrange
         class NotAProvider:
             pass
@@ -455,11 +459,14 @@ class TestRegisterProvider:
 
     def test_register_provider_logs_registration(self):
         """Should log provider registration."""
+
         # Arrange
         class CustomProvider(TTSProvider):
-            async def generate_audio(self, text, voice_files, language="en",
-                                     num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 from app.services.tts_providers.base import TTSJobResult
+
                 return TTSJobResult(b"audio", 1.0, 5)
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -484,15 +491,18 @@ class TestRegisterProvider:
 
     def test_register_provider_can_be_used_after_registration(self):
         """Should be able to create registered provider."""
+
         # Arrange
         class WorkingProvider(TTSProvider):
             def __init__(self, config):
                 super().__init__(config)
                 self._api_key = config.get("api_key", "")
 
-            async def generate_audio(self, text, voice_files, language="en",
-                                     num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 from app.services.tts_providers.base import TTSJobResult
+
                 return TTSJobResult(b"working_audio", 2.0, 13)
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):
@@ -531,11 +541,14 @@ class TestProviderRegistry:
 
     def test_registry_isolation_between_tests(self):
         """Should have isolated registry state between tests (via fixture)."""
+
         # Arrange
         class IsolatedProvider(TTSProvider):
-            async def generate_audio(self, text, voice_files, language="en",
-                                     num_speakers=1, progress_callback=None):
+            async def generate_audio(
+                self, text, voice_files, language="en", num_speakers=1, progress_callback=None
+            ):
                 from app.services.tts_providers.base import TTSJobResult
+
                 return TTSJobResult(b"", 0, 0)
 
             async def validate_audio(self, audio_data, expected_duration_seconds=None):

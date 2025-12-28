@@ -36,11 +36,13 @@ try:
 
     class Base(DeclarativeBase):
         """Base class for all SQLAlchemy models."""
+
         metadata = metadata
 except ImportError:
     # SQLAlchemy 1.4 compatibility
     from sqlalchemy.ext.declarative import declarative_base
-    Base = declarative_base(metadata=metadata)
+
+    Base = declarative_base(metadata=metadata)  # type: ignore[misc]
 
 
 # Ensure database URL uses async driver

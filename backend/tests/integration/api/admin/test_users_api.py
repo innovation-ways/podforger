@@ -274,7 +274,9 @@ async def test_create_user_duplicate_email(client_admin: AsyncClient, regular_us
 
 
 @pytest.mark.asyncio
-async def test_update_user_success(client_admin: AsyncClient, session: AsyncSession, regular_user: User):
+async def test_update_user_success(
+    client_admin: AsyncClient, session: AsyncSession, regular_user: User
+):
     """Test updating user returns 200 and updated data."""
     update_data = {
         "name": "Updated Name",
@@ -282,7 +284,9 @@ async def test_update_user_success(client_admin: AsyncClient, session: AsyncSess
         "status": "inactive",
     }
 
-    response = await client_admin.put(f"/api/v1/admin/users/{regular_user.user_id}", json=update_data)
+    response = await client_admin.put(
+        f"/api/v1/admin/users/{regular_user.user_id}", json=update_data
+    )
     assert response.status_code == 200
 
     data = response.json()
@@ -382,14 +386,18 @@ async def test_bulk_delete_users(client_admin: AsyncClient, session: AsyncSessio
 
     user_ids = [user.user_id for user in users]
 
-    response = await client_admin.delete(f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}")
+    response = await client_admin.delete(
+        f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}"
+    )
     assert response.status_code == 200
     data = response.json()
     assert data["deletedCount"] == 3
 
 
 @pytest.mark.asyncio
-async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: AsyncSession, admin_user: User):
+async def test_bulk_delete_excludes_self(
+    client_admin: AsyncClient, session: AsyncSession, admin_user: User
+):
     """Test bulk delete excludes admin's own ID."""
     # Create user to delete
     factory = TestDataFactory()
@@ -406,7 +414,9 @@ async def test_bulk_delete_excludes_self(client_admin: AsyncClient, session: Asy
     await session.commit()
 
     # Try to delete both admin and another user
-    response = await client_admin.delete(f"/api/v1/admin/users?ids={admin_user.user_id}&ids={user.user_id}")
+    response = await client_admin.delete(
+        f"/api/v1/admin/users?ids={admin_user.user_id}&ids={user.user_id}"
+    )
     assert response.status_code == 200
     data = response.json()
     # Should only delete the other user, not admin
@@ -438,7 +448,7 @@ async def test_bulk_update_users(client_admin: AsyncClient, session: AsyncSessio
     update_data = {"role": "admin", "status": "inactive"}
     response = await client_admin.put(
         f"/api/v1/admin/users?ids={user_ids[0]}&ids={user_ids[1]}&ids={user_ids[2]}",
-        json=update_data
+        json=update_data,
     )
     assert response.status_code == 200
     data = response.json()

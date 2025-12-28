@@ -260,8 +260,7 @@ class TaskExecutor:
 
         try:
             await asyncio.wait_for(
-                asyncio.gather(*self._active_tasks, return_exceptions=True),
-                timeout=timeout
+                asyncio.gather(*self._active_tasks, return_exceptions=True), timeout=timeout
             )
         except TimeoutError:
             logger.warning(

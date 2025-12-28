@@ -11,6 +11,8 @@ DD-F060 Enhancements:
 - Schedule lifecycle tracking with history
 """
 
+from typing import cast
+
 import structlog
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -58,7 +60,7 @@ class EpisodeSchedulingService:
         episode_frequency: str,
         publication_schedule: dict | None,
         target_duration_minutes: int = 15,
-        user_timezone: str = "UTC"
+        user_timezone: str = "UTC",
     ) -> list[int]:
         """
         Create scheduled tasks for podcast episode generation.
@@ -107,37 +109,35 @@ class EpisodeSchedulingService:
                 []  # Returns empty list
         """
         # Manual frequency: no scheduled tasks
-        if episode_frequency == 'manual':
+        if episode_frequency == "manual":
             logger.info("episode_scheduling_skipped_manual", podcast_id=podcast_id)
             return []
 
         # Validate publication_schedule provided (must not be None)
         if publication_schedule is None:
-            raise ValueError(
-                f"publication_schedule required for {episode_frequency} frequency"
-            )
+            raise ValueError(f"publication_schedule required for {episode_frequency} frequency")
 
         # Validate timeOfDay is provided
-        time_of_day = publication_schedule.get('timeOfDay')
+        time_of_day = publication_schedule.get("timeOfDay")
         if not time_of_day:
             raise ValueError("timeOfDay required in publication_schedule")
 
         # Validate frequency-specific fields BEFORE calculating launch time
-        if episode_frequency == 'daily':
+        if episode_frequency == "daily":
             pass  # No additional validation needed
 
-        elif episode_frequency == 'weekly':
-            day_of_week = publication_schedule.get('dayOfWeek')
+        elif episode_frequency == "weekly":
+            day_of_week = publication_schedule.get("dayOfWeek")
             if day_of_week is None:
                 raise ValueError("dayOfWeek required for weekly frequency")
 
-        elif episode_frequency == 'weekly_custom':
-            days = publication_schedule.get('days')
+        elif episode_frequency == "weekly_custom":
+            days = publication_schedule.get("days")
             if not days:
                 raise ValueError("days array required for weekly_custom frequency")
 
-        elif episode_frequency == 'monthly':
-            day_of_month = publication_schedule.get('dayOfMonth')
+        elif episode_frequency == "monthly":
+            day_of_month = publication_schedule.get("dayOfMonth")
             if day_of_month is None:
                 raise ValueError("dayOfMonth required for monthly frequency")
 
@@ -152,21 +152,21 @@ class EpisodeSchedulingService:
         schedule_ids = []
 
         # Create schedule based on frequency type
-        if episode_frequency == 'daily':
+        if episode_frequency == "daily":
             schedule_id = await self._create_daily_schedule(
                 podcast_id, launch_hour, launch_minute, time_of_day, user_timezone
             )
             schedule_ids.append(schedule_id)
 
-        elif episode_frequency == 'weekly':
-            day_of_week = publication_schedule.get('dayOfWeek')
+        elif episode_frequency == "weekly":
+            day_of_week = cast(int, publication_schedule.get("dayOfWeek", 0))
             schedule_id = await self._create_weekly_schedule(
                 podcast_id, day_of_week, launch_hour, launch_minute, time_of_day, user_timezone
             )
             schedule_ids.append(schedule_id)
 
-        elif episode_frequency == 'weekly_custom':
-            days = publication_schedule.get('days')
+        elif episode_frequency == "weekly_custom":
+            days = cast(list[int], publication_schedule.get("days", []))
             # Create one schedule per day
             for day in days:
                 schedule_id = await self._create_weekly_schedule(
@@ -174,8 +174,8 @@ class EpisodeSchedulingService:
                 )
                 schedule_ids.append(schedule_id)
 
-        elif episode_frequency == 'monthly':
-            day_of_month = publication_schedule.get('dayOfMonth')
+        elif episode_frequency == "monthly":
+            day_of_month = cast(int, publication_schedule.get("dayOfMonth", 1))
             schedule_id = await self._create_monthly_schedule(
                 podcast_id, day_of_month, launch_hour, launch_minute, time_of_day, user_timezone
             )
@@ -187,7 +187,7 @@ class EpisodeSchedulingService:
             frequency=episode_frequency,
             schedule_count=len(schedule_ids),
             schedule_ids=schedule_ids,
-            user_timezone=user_timezone
+            user_timezone=user_timezone,
         )
 
         return schedule_ids
@@ -198,7 +198,7 @@ class EpisodeSchedulingService:
         episode_frequency: str,
         publication_schedule: dict | None,
         target_duration_minutes: int = 15,
-        user_timezone: str = "UTC"
+        user_timezone: str = "UTC",
     ) -> list[int]:
         """
         Update podcast episode schedules (delete old, create new).
@@ -230,10 +230,13 @@ class EpisodeSchedulingService:
         await self.delete_episode_schedules(podcast_id)
 
         # Create new schedules (unless manual)
-        if episode_frequency != 'manual' and publication_schedule:
+        if episode_frequency != "manual" and publication_schedule:
             return await self.create_episode_schedules(
-                podcast_id, episode_frequency, publication_schedule,
-                target_duration_minutes, user_timezone
+                podcast_id,
+                episode_frequency,
+                publication_schedule,
+                target_duration_minutes,
+                user_timezone,
             )
 
         return []
@@ -258,8 +261,8 @@ class EpisodeSchedulingService:
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
-                    ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id)
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, "episode_generation"]),
+                    ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
                 )
             )
         )
@@ -270,11 +273,7 @@ class EpisodeSchedulingService:
             await self.task_scheduler.delete_scheduled_task(task.schedule_id)
             count += 1
 
-        logger.info(
-            "episode_schedules_deleted",
-            podcast_id=podcast_id,
-            count=count
-        )
+        logger.info("episode_schedules_deleted", podcast_id=podcast_id, count=count)
 
         return count
 
@@ -299,9 +298,9 @@ class EpisodeSchedulingService:
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
-                    ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id),
-                    ScheduledTask.is_active == True
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, "episode_generation"]),
+                    ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
+                    ScheduledTask.is_active,
                 )
             )
         )
@@ -314,12 +313,7 @@ class EpisodeSchedulingService:
 
         await self.db.commit()
 
-        logger.info(
-            "episode_schedules_paused",
-            podcast_id=podcast_id,
-            count=count,
-            reason=reason
-        )
+        logger.info("episode_schedules_paused", podcast_id=podcast_id, count=count, reason=reason)
 
         return count
 
@@ -339,9 +333,9 @@ class EpisodeSchedulingService:
         result = await self.db.execute(
             select(ScheduledTask).where(
                 and_(
-                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, 'episode_generation']),
-                    ScheduledTask.payload_template['podcast_id'].astext == str(podcast_id),
-                    ScheduledTask.is_active == False
+                    ScheduledTask.task_type.in_([SCHEDULED_TASK_TYPE, "episode_generation"]),
+                    ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id),
+                    not ScheduledTask.is_active,
                 )
             )
         )
@@ -354,11 +348,7 @@ class EpisodeSchedulingService:
 
         await self.db.commit()
 
-        logger.info(
-            "episode_schedules_resumed",
-            podcast_id=podcast_id,
-            count=count
-        )
+        logger.info("episode_schedules_resumed", podcast_id=podcast_id, count=count)
 
         return count
 
@@ -397,9 +387,7 @@ class EpisodeSchedulingService:
         hour, minute = map(int, time_of_day.split(":"))
 
         # Get RTF from config (default 1.0)
-        rtf = await get_config_value(
-            self.db, 'global', 'rtf_schedule_value', 1.0
-        )
+        rtf = await get_config_value(self.db, "global", "rtf_schedule_value", 1.0)
 
         # Calculate RTF-based offset
         offset_minutes = int(target_duration_minutes * rtf)
@@ -408,7 +396,7 @@ class EpisodeSchedulingService:
             "rtf_offset_calculated",
             target_duration=target_duration_minutes,
             rtf=rtf,
-            offset_minutes=offset_minutes
+            offset_minutes=offset_minutes,
         )
 
         # Calculate launch time
@@ -423,12 +411,7 @@ class EpisodeSchedulingService:
         return launch_hour, launch_minute
 
     async def _create_daily_schedule(
-        self,
-        podcast_id: int,
-        hour: int,
-        minute: int,
-        scheduled_time: str,
-        user_timezone: str
+        self, podcast_id: int, hour: int, minute: int, scheduled_time: str, user_timezone: str
     ) -> int:
         """
         Create daily episode generation schedule.
@@ -451,7 +434,7 @@ class EpisodeSchedulingService:
             "podcast_id": podcast_id,
             "scheduled_date": "{{current_date}}",
             "scheduled_time": scheduled_time,
-            "trigger": "scheduled"
+            "trigger": "scheduled",
         }
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
@@ -460,7 +443,7 @@ class EpisodeSchedulingService:
             cron_expression=cron_expression,
             description=f"Daily episode generation for podcast {podcast_id}",
             is_active=True,
-            user_timezone=user_timezone
+            user_timezone=user_timezone,
         )
 
         return schedule_id
@@ -472,7 +455,7 @@ class EpisodeSchedulingService:
         hour: int,
         minute: int,
         scheduled_time: str,
-        user_timezone: str
+        user_timezone: str,
     ) -> int:
         """
         Create weekly episode generation schedule.
@@ -512,14 +495,11 @@ class EpisodeSchedulingService:
             "scheduled_date": "{{current_date}}",
             "scheduled_time": scheduled_time,
             "trigger": "scheduled",
-            "day_of_week": day_of_week
+            "day_of_week": day_of_week,
         }
 
         # Human-readable day names for description
-        day_names = [
-            'Monday', 'Tuesday', 'Wednesday', 'Thursday',
-            'Friday', 'Saturday', 'Sunday'
-        ]
+        day_names = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
         day_name = day_names[day_of_week - 1]  # ISO 8601: 1=Monday
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
@@ -528,7 +508,7 @@ class EpisodeSchedulingService:
             cron_expression=cron_expression,
             description=f"Weekly episode generation for podcast {podcast_id} ({day_name})",
             is_active=True,
-            user_timezone=user_timezone
+            user_timezone=user_timezone,
         )
 
         return schedule_id
@@ -540,7 +520,7 @@ class EpisodeSchedulingService:
         hour: int,
         minute: int,
         scheduled_time: str,
-        user_timezone: str
+        user_timezone: str,
     ) -> int:
         """
         Create monthly episode generation schedule.
@@ -568,7 +548,7 @@ class EpisodeSchedulingService:
             "scheduled_date": "{{current_date}}",
             "scheduled_time": scheduled_time,
             "trigger": "scheduled",
-            "day_of_month": day_of_month
+            "day_of_month": day_of_month,
         }
 
         schedule_id = await self.task_scheduler.create_scheduled_task(
@@ -577,7 +557,7 @@ class EpisodeSchedulingService:
             cron_expression=cron_expression,
             description=f"Monthly episode generation for podcast {podcast_id} (day {day_of_month})",
             is_active=True,
-            user_timezone=user_timezone
+            user_timezone=user_timezone,
         )
 
         return schedule_id

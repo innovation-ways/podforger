@@ -3,6 +3,7 @@ Unit tests for EpisodeSchedulingService (DD-F004 Phase 4, DD-F060 Enhanced).
 
 Tests cron expression generation, RTF-based timing, and schedule lifecycle management.
 """
+
 import pytest
 from unittest.mock import AsyncMock, Mock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +25,7 @@ class TestEpisodeSchedulingService:
     @pytest.fixture
     def service(self, mock_db):
         """Create service instance with mocked dependencies"""
-        with patch('app.services.episode_scheduling_service.TaskScheduler'):
+        with patch("app.services.episode_scheduling_service.TaskScheduler"):
             service = EpisodeSchedulingService(mock_db)
             service.task_scheduler = AsyncMock()
             return service
@@ -43,13 +44,16 @@ class TestEpisodeSchedulingService:
 
         # RTF 1.0: 15min * 1.0 = 15min offset
         # 09:00 - 15min = 08:45
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=456)
 
             # Act
             schedule_ids = await service.create_episode_schedules(
-                podcast_id, episode_frequency, publication_schedule,
-                target_duration_minutes, user_timezone
+                podcast_id,
+                episode_frequency,
+                publication_schedule,
+                target_duration_minutes,
+                user_timezone,
             )
 
             # Assert
@@ -58,11 +62,11 @@ class TestEpisodeSchedulingService:
 
             # Verify cron expression: 09:00 - 15min (RTF*duration) = 08:45
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            assert call_args.kwargs['cron_expression'] == "45 8 * * *"
-            assert call_args.kwargs['task_type'] == SCHEDULED_TASK_TYPE
-            assert call_args.kwargs['payload_template']['podcast_id'] == 123
-            assert call_args.kwargs['payload_template']['scheduled_time'] == "09:00"
-            assert call_args.kwargs['user_timezone'] == "America/New_York"
+            assert call_args.kwargs["cron_expression"] == "45 8 * * *"
+            assert call_args.kwargs["task_type"] == SCHEDULED_TASK_TYPE
+            assert call_args.kwargs["payload_template"]["podcast_id"] == 123
+            assert call_args.kwargs["payload_template"]["scheduled_time"] == "09:00"
+            assert call_args.kwargs["user_timezone"] == "America/New_York"
 
     @pytest.mark.asyncio
     async def test_daily_schedule_with_wrap_around_time(self, service):
@@ -71,18 +75,17 @@ class TestEpisodeSchedulingService:
         # 00:15 - 30min = 23:45 (previous day)
         publication_schedule = {"timeOfDay": "00:15"}
 
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.5):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.5):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act - 20 * 1.5 = 30min offset
             await service.create_episode_schedules(
-                1, "daily", publication_schedule,
-                target_duration_minutes=20, user_timezone="UTC"
+                1, "daily", publication_schedule, target_duration_minutes=20, user_timezone="UTC"
             )
 
             # Assert - should wrap to 23:45
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            assert call_args.kwargs['cron_expression'] == "45 23 * * *"
+            assert call_args.kwargs["cron_expression"] == "45 23 * * *"
 
     @pytest.mark.asyncio
     async def test_rtf_based_offset_calculation(self, service):
@@ -91,16 +94,15 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 30min * 2.0 = 60min offset
         # 12:00 - 60min = 11:00
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             await service.create_episode_schedules(
-                1, "daily", publication_schedule,
-                target_duration_minutes=30, user_timezone="UTC"
+                1, "daily", publication_schedule, target_duration_minutes=30, user_timezone="UTC"
             )
 
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            assert call_args.kwargs['cron_expression'] == "0 11 * * *"
+            assert call_args.kwargs["cron_expression"] == "0 11 * * *"
 
     # ==================== Weekly Schedule Tests ====================
 
@@ -112,7 +114,7 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
         # 09:00 - 30min = 08:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -121,7 +123,7 @@ class TestEpisodeSchedulingService:
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
             # ISO 1 % 7 = 1 (Monday in cron)
-            assert call_args.kwargs['cron_expression'] == "30 8 * * 1"
+            assert call_args.kwargs["cron_expression"] == "30 8 * * 1"
 
     @pytest.mark.asyncio
     async def test_create_weekly_schedule_sunday(self, service):
@@ -131,7 +133,7 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
         # 10:00 - 30min = 09:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -140,7 +142,7 @@ class TestEpisodeSchedulingService:
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
             # ISO 7 % 7 = 0 (Sunday in cron)
-            assert call_args.kwargs['cron_expression'] == "30 9 * * 0"
+            assert call_args.kwargs["cron_expression"] == "30 9 * * 0"
 
     @pytest.mark.asyncio
     async def test_weekly_schedule_missing_day_of_week(self, service):
@@ -162,7 +164,7 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
         # 09:00 - 30min = 08:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(side_effect=[10, 11, 12])
 
             # Act
@@ -179,9 +181,9 @@ class TestEpisodeSchedulingService:
 
             calls = service.task_scheduler.create_scheduled_task.call_args_list
             # Days: 1%7=1, 3%7=3, 5%7=5
-            assert calls[0].kwargs['cron_expression'] == "30 8 * * 1"  # Monday
-            assert calls[1].kwargs['cron_expression'] == "30 8 * * 3"  # Wednesday
-            assert calls[2].kwargs['cron_expression'] == "30 8 * * 5"  # Friday
+            assert calls[0].kwargs["cron_expression"] == "30 8 * * 1"  # Monday
+            assert calls[1].kwargs["cron_expression"] == "30 8 * * 3"  # Wednesday
+            assert calls[2].kwargs["cron_expression"] == "30 8 * * 5"  # Friday
 
     @pytest.mark.asyncio
     async def test_weekly_custom_missing_days(self, service):
@@ -203,7 +205,7 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
         # 09:00 - 30min = 08:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -211,7 +213,7 @@ class TestEpisodeSchedulingService:
 
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            assert call_args.kwargs['cron_expression'] == "30 8 1 * *"
+            assert call_args.kwargs["cron_expression"] == "30 8 1 * *"
 
     @pytest.mark.asyncio
     async def test_monthly_schedule_day_31(self, service):
@@ -221,7 +223,7 @@ class TestEpisodeSchedulingService:
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
         # 12:00 - 30min = 11:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             service.task_scheduler.create_scheduled_task = AsyncMock(return_value=1)
 
             # Act
@@ -230,7 +232,7 @@ class TestEpisodeSchedulingService:
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
             # Cron will automatically skip February, April, etc.
-            assert call_args.kwargs['cron_expression'] == "30 11 31 * *"
+            assert call_args.kwargs["cron_expression"] == "30 11 31 * *"
 
     @pytest.mark.asyncio
     async def test_monthly_missing_day_of_month(self, service):
@@ -249,9 +251,7 @@ class TestEpisodeSchedulingService:
         """Should not create schedules for manual frequency"""
         # Act
         schedule_ids = await service.create_episode_schedules(
-            podcast_id=1,
-            episode_frequency="manual",
-            publication_schedule=None
+            podcast_id=1, episode_frequency="manual", publication_schedule=None
         )
 
         # Assert
@@ -304,7 +304,7 @@ class TestEpisodeSchedulingService:
             episode_frequency="weekly_custom",
             publication_schedule=publication_schedule,
             target_duration_minutes=20,
-            user_timezone="America/Los_Angeles"
+            user_timezone="America/Los_Angeles",
         )
 
         # Assert
@@ -322,9 +322,7 @@ class TestEpisodeSchedulingService:
 
         # Act
         new_schedule_ids = await service.update_episode_schedules(
-            podcast_id=123,
-            episode_frequency="manual",
-            publication_schedule=None
+            podcast_id=123, episode_frequency="manual", publication_schedule=None
         )
 
         # Assert
@@ -409,7 +407,7 @@ class TestEpisodeSchedulingService:
         """Should use RTF formula: offset = duration * rtf (DD-F060)"""
         # Arrange: RTF 1.0, 15min duration = 15min offset
         # 09:00 - 15min = 08:45
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.0):
             # Act
             hour, minute = await service._calculate_launch_time("09:00", 15)
 
@@ -422,7 +420,7 @@ class TestEpisodeSchedulingService:
         """Should apply RTF multiplier to duration (DD-F060)"""
         # Arrange: RTF 1.5, 20min duration = 30min offset
         # 10:00 - 30min = 09:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.5):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.5):
             # Act
             hour, minute = await service._calculate_launch_time("10:00", 20)
 
@@ -435,7 +433,7 @@ class TestEpisodeSchedulingService:
         """Should wrap around midnight correctly with RTF (DD-F060)"""
         # Arrange: RTF 1.0, 30min duration = 30min offset
         # 00:15 - 30min = 23:45
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.0):
             # Act
             hour, minute = await service._calculate_launch_time("00:15", 30)
 
@@ -448,7 +446,7 @@ class TestEpisodeSchedulingService:
         """Should handle exact midnight correctly with RTF (DD-F060)"""
         # Arrange: RTF 1.0, 30min duration = 30min offset
         # 00:00 - 30min = 23:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=1.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=1.0):
             # Act
             hour, minute = await service._calculate_launch_time("00:00", 30)
 
@@ -461,7 +459,7 @@ class TestEpisodeSchedulingService:
         """Should handle high RTF values (DD-F060)"""
         # Arrange: RTF 2.0, 45min duration = 90min offset
         # 10:00 - 90min = 08:30
-        with patch('app.services.episode_scheduling_service.get_config_value', return_value=2.0):
+        with patch("app.services.episode_scheduling_service.get_config_value", return_value=2.0):
             # Act
             hour, minute = await service._calculate_launch_time("10:00", 45)
 

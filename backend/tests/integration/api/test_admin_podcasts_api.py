@@ -30,30 +30,21 @@ class TestAdminPodcastsAuthentication:
         assert response.status_code == 401
 
     @pytest.mark.asyncio
-    async def test_list_podcasts_requires_admin_role(
-        self,
-        client: AsyncClient,
-        user_token: str
-    ):
+    async def test_list_podcasts_requires_admin_role(self, client: AsyncClient, user_token: str):
         """Should return 403 when user is not admin."""
         response = await client.get(
-            "/api/v1/admin/podcasts",
-            headers={"Authorization": f"Bearer {user_token}"}
+            "/api/v1/admin/podcasts", headers={"Authorization": f"Bearer {user_token}"}
         )
 
         assert response.status_code == 403
 
     @pytest.mark.asyncio
     async def test_list_podcasts_succeeds_for_admin(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str
+        self, client: AsyncClient, session: AsyncSession, admin_token: str
     ):
         """Should return 200 and podcast list for admin user."""
         response = await client.get(
-            "/api/v1/admin/podcasts",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/podcasts", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -63,10 +54,7 @@ class TestAdminPodcastsAuthentication:
 
     @pytest.mark.asyncio
     async def test_get_podcast_requires_authentication(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, regular_user: User
     ):
         """Should return 401 when no authentication token provided."""
         # Create test podcast
@@ -88,11 +76,7 @@ class TestAdminPodcastsAuthentication:
 
     @pytest.mark.asyncio
     async def test_get_podcast_requires_admin_role(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        regular_user: User,
-        user_token: str
+        self, client: AsyncClient, session: AsyncSession, regular_user: User, user_token: str
     ):
         """Should return 403 when user is not admin."""
         # Create test podcast
@@ -110,7 +94,7 @@ class TestAdminPodcastsAuthentication:
 
         response = await client.get(
             f"/api/v1/admin/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {user_token}"}
+            headers={"Authorization": f"Bearer {user_token}"},
         )
 
         assert response.status_code == 403
@@ -121,11 +105,7 @@ class TestAdminPodcastsListEndpoint:
 
     @pytest.mark.asyncio
     async def test_list_podcasts_default_pagination(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, regular_user: User
     ):
         """Test listing podcasts with default pagination."""
         # Create test podcasts
@@ -143,8 +123,7 @@ class TestAdminPodcastsListEndpoint:
 
         # List podcasts
         response = await client.get(
-            "/api/v1/admin/podcasts",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/podcasts", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -156,11 +135,7 @@ class TestAdminPodcastsListEndpoint:
 
     @pytest.mark.asyncio
     async def test_list_podcasts_with_pagination(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, regular_user: User
     ):
         """Test pagination works correctly."""
         # Create 15 test podcasts
@@ -179,7 +154,7 @@ class TestAdminPodcastsListEndpoint:
         # Page 1
         response1 = await client.get(
             "/api/v1/admin/podcasts?limit=10&page=1",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response1.status_code == 200
         page1_data = response1.json()
@@ -188,7 +163,7 @@ class TestAdminPodcastsListEndpoint:
         # Page 2
         response2 = await client.get(
             "/api/v1/admin/podcasts?limit=10&page=2",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response2.status_code == 200
         page2_data = response2.json()
@@ -201,11 +176,7 @@ class TestAdminPodcastsListEndpoint:
 
     @pytest.mark.asyncio
     async def test_list_podcasts_sorting_by_title(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, regular_user: User
     ):
         """Test sorting podcasts by title."""
         # Create podcasts with specific titles
@@ -225,7 +196,7 @@ class TestAdminPodcastsListEndpoint:
         # Ascending - Note: The endpoint uses 'title' as sort field
         response_asc = await client.get(
             "/api/v1/admin/podcasts?sort_field=title&sort_order=ASC&limit=100",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response_asc.status_code == 200
         titles_asc = [item["title"] for item in response_asc.json()["items"]]
@@ -237,7 +208,7 @@ class TestAdminPodcastsListEndpoint:
         # Descending
         response_desc = await client.get(
             "/api/v1/admin/podcasts?sort_field=title&sort_order=DESC&limit=100",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
         assert response_desc.status_code == 200
         titles_desc = [item["title"] for item in response_desc.json()["items"]]
@@ -252,11 +223,7 @@ class TestAdminPodcastsDataIntegrity:
 
     @pytest.mark.asyncio
     async def test_list_podcasts_returns_all_required_fields(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, regular_user: User
     ):
         """Should return all podcast fields in response."""
         # Create podcast with all fields
@@ -274,8 +241,7 @@ class TestAdminPodcastsDataIntegrity:
         await session.refresh(podcast)
 
         response = await client.get(
-            "/api/v1/admin/podcasts",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/podcasts", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 200
@@ -296,11 +262,7 @@ class TestAdminPodcastsDataIntegrity:
 
     @pytest.mark.asyncio
     async def test_get_podcast_by_id_returns_complete_data(
-        self,
-        client: AsyncClient,
-        session: AsyncSession,
-        admin_token: str,
-        regular_user: User
+        self, client: AsyncClient, session: AsyncSession, admin_token: str, regular_user: User
     ):
         """Should return complete podcast data for single podcast."""
         podcast = Podcast(
@@ -318,7 +280,7 @@ class TestAdminPodcastsDataIntegrity:
 
         response = await client.get(
             f"/api/v1/admin/podcasts/{podcast.podcast_id}",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            headers={"Authorization": f"Bearer {admin_token}"},
         )
 
         assert response.status_code == 200
@@ -335,15 +297,10 @@ class TestAdminPodcastsDataIntegrity:
         assert "createdDate" in data
 
     @pytest.mark.asyncio
-    async def test_get_podcast_not_found(
-        self,
-        client: AsyncClient,
-        admin_token: str
-    ):
+    async def test_get_podcast_not_found(self, client: AsyncClient, admin_token: str):
         """Test getting non-existent podcast returns 404."""
         response = await client.get(
-            "/api/v1/admin/podcasts/999999",
-            headers={"Authorization": f"Bearer {admin_token}"}
+            "/api/v1/admin/podcasts/999999", headers={"Authorization": f"Bearer {admin_token}"}
         )
 
         assert response.status_code == 404

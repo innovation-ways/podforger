@@ -6,6 +6,7 @@ Handles invoice management, a la carte minute purchases, and refund calculations
 
 import logging
 from datetime import datetime, timedelta
+from typing import cast
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,7 +22,7 @@ class BillingService:
     Service for billing operations (invoices, refunds, usage).
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.subscription_service = SubscriptionService()
 
     async def create_invoice_record(
@@ -80,7 +81,9 @@ class BillingService:
         await db.flush()
         await db.refresh(invoice)
 
-        logger.info(f"Created invoice {invoice.invoice_id}: {invoice_type} ${amount_total_cents/100:.2f}")
+        logger.info(
+            f"Created invoice {invoice.invoice_id}: {invoice_type} ${amount_total_cents / 100:.2f}"
+        )
         return invoice
 
     async def get_invoice_by_id(
@@ -98,7 +101,8 @@ class BillingService:
         Returns:
             Invoice object or None
         """
-        return await db.get(Invoice, invoice_id)
+        result = await db.get(Invoice, invoice_id)
+        return cast(Invoice | None, result)
 
     async def get_invoice_by_stripe_id(
         self,
@@ -117,7 +121,7 @@ class BillingService:
         """
         stmt = select(Invoice).where(Invoice.stripe_invoice_id == stripe_invoice_id)
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(Invoice | None, result.scalar_one_or_none())
 
     async def list_user_invoices(
         self,
@@ -205,7 +209,7 @@ class BillingService:
             paid_at=datetime.utcnow(),
         )
 
-        logger.info(f"User {user_id} purchased {minutes} minutes for ${amount_cents/100:.2f}")
+        logger.info(f"User {user_id} purchased {minutes} minutes for ${amount_cents / 100:.2f}")
         return usage_record, invoice
 
     async def calculate_refund_amount(
@@ -252,7 +256,7 @@ class BillingService:
         refund_amount = int(price_per_minute * minutes_remaining)
 
         logger.info(
-            f"Refund calculation: {minutes_remaining}/{total_minutes} minutes unused = ${refund_amount/100:.2f}"
+            f"Refund calculation: {minutes_remaining}/{total_minutes} minutes unused = ${refund_amount / 100:.2f}"
         )
         return refund_amount
 
@@ -321,7 +325,8 @@ class BillingService:
         Returns:
             PaymentMethod object or None
         """
-        return await db.get(PaymentMethod, payment_method_id)
+        result = await db.get(PaymentMethod, payment_method_id)
+        return cast(PaymentMethod | None, result)
 
     async def get_payment_method_by_stripe_id(
         self,
@@ -342,7 +347,7 @@ class BillingService:
             PaymentMethod.stripe_payment_method_id == stripe_payment_method_id
         )
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(PaymentMethod | None, result.scalar_one_or_none())
 
     async def list_user_payment_methods(
         self,
@@ -387,7 +392,7 @@ class BillingService:
         # Unset all other payment methods
         stmt = select(PaymentMethod).where(
             PaymentMethod.user_id == user_id,
-            PaymentMethod.is_default == True,
+            PaymentMethod.is_default,
         )
         result = await db.execute(stmt)
         for pm in result.scalars():

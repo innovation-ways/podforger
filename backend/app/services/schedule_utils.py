@@ -19,6 +19,7 @@ Functions:
 
 from dataclasses import dataclass
 from datetime import datetime, time
+from typing import cast
 from zoneinfo import ZoneInfo
 
 import structlog
@@ -79,10 +80,7 @@ def parse_cron_expression(cron: str) -> ParsedCronExpression:
     parts = cron.strip().split()
 
     if len(parts) != 5:
-        raise ValueError(
-            f"Invalid cron expression: '{cron}'. "
-            f"Expected 5 parts, got {len(parts)}"
-        )
+        raise ValueError(f"Invalid cron expression: '{cron}'. Expected 5 parts, got {len(parts)}")
 
     minute_str, hour_str, day_of_month_str, month_str, day_of_week_str = parts
 
@@ -98,9 +96,7 @@ def parse_cron_expression(cron: str) -> ParsedCronExpression:
         try:
             day_of_month = int(day_of_month_str)
         except ValueError as e:
-            raise ValueError(
-                f"Invalid cron expression: '{cron}'. Invalid day_of_month: {e}"
-            ) from e
+            raise ValueError(f"Invalid cron expression: '{cron}'. Invalid day_of_month: {e}") from e
 
     # Parse day_of_week
     day_of_week: int | str = "*"
@@ -108,9 +104,7 @@ def parse_cron_expression(cron: str) -> ParsedCronExpression:
         try:
             day_of_week = int(day_of_week_str)
         except ValueError as e:
-            raise ValueError(
-                f"Invalid cron expression: '{cron}'. Invalid day_of_week: {e}"
-            ) from e
+            raise ValueError(f"Invalid cron expression: '{cron}'. Invalid day_of_week: {e}") from e
 
     # Determine frequency
     if day_of_month != "*":
@@ -248,7 +242,7 @@ def build_cron_expression(
     return f"{minute} {hour} {dom} * {dow}"
 
 
-async def get_user_timezone(session: AsyncSession, user_id: str) -> str:
+async def get_user_timezone(session: AsyncSession, user_id: int) -> str:
     """
     Get user's timezone from user_preferences.
 
@@ -268,7 +262,7 @@ async def get_user_timezone(session: AsyncSession, user_id: str) -> str:
         logger.debug("user_timezone_not_set_using_utc", user_id=user_id)
         return "UTC"
 
-    return timezone
+    return cast(str, timezone)
 
 
 async def get_rtf_value(session: AsyncSession) -> float:
@@ -285,4 +279,4 @@ async def get_rtf_value(session: AsyncSession) -> float:
     Returns:
         RTF value (default 1.0)
     """
-    return await svc_get_config_value(session, "global", "rtf_schedule_value", 1.0)
+    return cast(float, await svc_get_config_value(session, "global", "rtf_schedule_value", 1.0))

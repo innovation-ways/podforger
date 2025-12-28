@@ -16,25 +16,23 @@ class PodcastScheduleCreateRequest(BaseModel):
     Users can only schedule episode_generation tasks for their own podcasts.
     DD-F060: Includes user_timezone for localized time display.
     """
+
     cron_expression: str = Field(
         ...,
         description="Cron expression (e.g., '0 9 * * *' for daily at 9 AM)",
-        examples=["0 9 * * *", "0 */6 * * *", "0 0 * * 1"]
+        examples=["0 9 * * *", "0 */6 * * *", "0 0 * * 1"],
     )
     description: str | None = Field(
         None,
         description="Human-readable schedule description",
         max_length=200,
-        examples=["Daily episode at 9 AM", "Weekly podcast every Monday"]
+        examples=["Daily episode at 9 AM", "Weekly podcast every Monday"],
     )
-    is_active: bool = Field(
-        True,
-        description="Whether schedule is active"
-    )
+    is_active: bool = Field(True, description="Whether schedule is active")
     user_timezone: str | None = Field(
         None,
         description="IANA timezone identifier (e.g., America/New_York)",
-        examples=["America/New_York", "Europe/London", "Asia/Tokyo"]
+        examples=["America/New_York", "Europe/London", "Asia/Tokyo"],
     )
 
     @field_validator("cron_expression")
@@ -43,9 +41,7 @@ class PodcastScheduleCreateRequest(BaseModel):
         """Validate cron expression has 5 fields."""
         fields = v.strip().split()
         if len(fields) != 5:
-            raise ValueError(
-                "Cron expression must have 5 fields: minute hour day month weekday"
-            )
+            raise ValueError("Cron expression must have 5 fields: minute hour day month weekday")
         return v
 
 
@@ -55,20 +51,15 @@ class PodcastScheduleUpdateRequest(BaseModel):
 
     DD-F060: Includes user_timezone for localized time display.
     """
+
     cron_expression: str | None = Field(
-        None,
-        description="New cron expression",
-        examples=["0 9 * * *"]
+        None, description="New cron expression", examples=["0 9 * * *"]
     )
-    description: str | None = Field(
-        None,
-        description="New description",
-        max_length=200
-    )
+    description: str | None = Field(None, description="New description", max_length=200)
     user_timezone: str | None = Field(
         None,
         description="IANA timezone identifier (e.g., America/New_York)",
-        examples=["America/New_York", "Europe/London", "Asia/Tokyo"]
+        examples=["America/New_York", "Europe/London", "Asia/Tokyo"],
     )
 
     @field_validator("cron_expression")
@@ -90,6 +81,7 @@ class PodcastScheduleResponse(BaseModel):
 
     DD-F060: Enhanced with pause tracking, failure info, and timezone.
     """
+
     schedule_id: int
     podcast_id: int
     task_type: str
@@ -103,20 +95,14 @@ class PodcastScheduleResponse(BaseModel):
 
     # DD-F060: Failure tracking and pause state
     pause_reason: str | None = Field(
-        None,
-        description="Reason for pause: manual, failure, quota_exhausted"
+        None, description="Reason for pause: manual, failure, quota_exhausted"
     )
     last_error_message: str | None = Field(
-        None,
-        description="Last error message if schedule failed"
+        None, description="Last error message if schedule failed"
     )
-    consecutive_failures: int = Field(
-        0,
-        description="Count of consecutive failed executions"
-    )
+    consecutive_failures: int = Field(0, description="Count of consecutive failed executions")
     user_timezone: str | None = Field(
-        None,
-        description="User's timezone for display (e.g., America/New_York)"
+        None, description="User's timezone for display (e.g., America/New_York)"
     )
 
     # Computed status for UI
@@ -138,33 +124,20 @@ class AdminScheduleCreateRequest(BaseModel):
 
     Admins can schedule any task type (RSS, classification, episodes).
     """
+
     task_type: str = Field(
         ...,
         description="Task type to schedule",
-        examples=["rss_fetch_single", "rss_fetch_all", "classify_articles", "episode_generation"]
+        examples=["rss_fetch_single", "rss_fetch_all", "classify_articles", "episode_generation"],
     )
     payload_template: dict = Field(
         default_factory=dict,
         description="Payload template (supports {date}, {timestamp} placeholders)",
-        examples=[
-            {"source_id": 1},
-            {"podcast_id": 123, "date": "{date}"}
-        ]
+        examples=[{"source_id": 1}, {"podcast_id": 123, "date": "{date}"}],
     )
-    cron_expression: str = Field(
-        ...,
-        description="Cron expression",
-        examples=["0 */6 * * *"]
-    )
-    description: str | None = Field(
-        None,
-        description="Human-readable description",
-        max_length=200
-    )
-    is_active: bool = Field(
-        True,
-        description="Whether schedule is active"
-    )
+    cron_expression: str = Field(..., description="Cron expression", examples=["0 */6 * * *"])
+    description: str | None = Field(None, description="Human-readable description", max_length=200)
+    is_active: bool = Field(True, description="Whether schedule is active")
 
     @field_validator("cron_expression")
     @classmethod
@@ -172,9 +145,7 @@ class AdminScheduleCreateRequest(BaseModel):
         """Validate cron expression has 5 fields."""
         fields = v.strip().split()
         if len(fields) != 5:
-            raise ValueError(
-                "Cron expression must have 5 fields: minute hour day month weekday"
-            )
+            raise ValueError("Cron expression must have 5 fields: minute hour day month weekday")
         return v
 
     @field_validator("task_type")
@@ -189,9 +160,7 @@ class AdminScheduleCreateRequest(BaseModel):
             "notification_cleanup",  # DD-F060: 30-day retention cleanup
         ]
         if v not in allowed_types:
-            raise ValueError(
-                f"Invalid task type. Must be one of: {', '.join(allowed_types)}"
-            )
+            raise ValueError(f"Invalid task type. Must be one of: {', '.join(allowed_types)}")
         return v
 
 
@@ -199,19 +168,10 @@ class AdminScheduleUpdateRequest(BaseModel):
     """
     Admin request to update system schedule.
     """
-    cron_expression: str | None = Field(
-        None,
-        description="New cron expression"
-    )
-    description: str | None = Field(
-        None,
-        description="New description",
-        max_length=200
-    )
-    payload_template: dict | None = Field(
-        None,
-        description="New payload template"
-    )
+
+    cron_expression: str | None = Field(None, description="New cron expression")
+    description: str | None = Field(None, description="New description", max_length=200)
+    payload_template: dict | None = Field(None, description="New payload template")
 
     @field_validator("cron_expression")
     @classmethod
@@ -232,6 +192,7 @@ class AdminScheduleResponse(BaseModel):
 
     DD-F060: Enhanced with pause tracking, failure info, and timezone.
     """
+
     schedule_id: int
     task_type: str
     payload_template: dict
@@ -246,20 +207,14 @@ class AdminScheduleResponse(BaseModel):
 
     # DD-F060: Failure tracking and pause state
     pause_reason: str | None = Field(
-        None,
-        description="Reason for pause: manual, failure, quota_exhausted"
+        None, description="Reason for pause: manual, failure, quota_exhausted"
     )
     last_error_message: str | None = Field(
-        None,
-        description="Last error message if schedule failed"
+        None, description="Last error message if schedule failed"
     )
-    consecutive_failures: int = Field(
-        0,
-        description="Count of consecutive failed executions"
-    )
+    consecutive_failures: int = Field(0, description="Count of consecutive failed executions")
     user_timezone: str | None = Field(
-        None,
-        description="User's timezone for display (e.g., America/New_York)"
+        None, description="User's timezone for display (e.g., America/New_York)"
     )
 
     model_config = {"from_attributes": True, "populate_by_name": True}
@@ -272,6 +227,7 @@ class UserScheduleWithPodcastResponse(BaseModel):
     Returned by /users/me/schedules endpoint for centralized schedule listing.
     Eliminates N+1 query pattern by joining schedule data with podcast info.
     """
+
     schedule_id: int
     task_type: str
     cron_expression: str
@@ -302,5 +258,6 @@ class UserScheduleListResponse(BaseModel):
 
     Returns all schedules across all user's podcasts in a single query.
     """
+
     schedules: list[UserScheduleWithPodcastResponse]
     total: int

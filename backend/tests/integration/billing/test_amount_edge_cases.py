@@ -191,14 +191,16 @@ class TestAmountEdgeCases:
         # Test multiple rounding scenarios using ROUND_HALF_UP (Stripe convention)
         test_cases = [
             # (subtotal, tax_rate, expected_tax_cents)
-            (1000, Decimal("0.075"), 75),    # 75.00 -> 75
-            (1000, Decimal("0.0755"), 76),   # 75.50 -> 76 (round up)
-            (1000, Decimal("0.0745"), 75),   # 74.50 -> 75 (round up with ROUND_HALF_UP)
-            (2999, Decimal("0.085"), 255),   # 254.915 -> 255 (round up)
+            (1000, Decimal("0.075"), 75),  # 75.00 -> 75
+            (1000, Decimal("0.0755"), 76),  # 75.50 -> 76 (round up)
+            (1000, Decimal("0.0745"), 75),  # 74.50 -> 75 (round up with ROUND_HALF_UP)
+            (2999, Decimal("0.085"), 255),  # 254.915 -> 255 (round up)
         ]
 
         for i, (subtotal, tax_rate, expected_tax) in enumerate(test_cases):
-            calculated_tax = int((Decimal(subtotal) * tax_rate).to_integral_value(rounding=ROUND_HALF_UP))
+            calculated_tax = int(
+                (Decimal(subtotal) * tax_rate).to_integral_value(rounding=ROUND_HALF_UP)
+            )
 
             # Act
             invoice = await billing_service.create_invoice_record(
@@ -216,9 +218,10 @@ class TestAmountEdgeCases:
             )
 
             # Assert
-            assert invoice.amount_tax_cents == expected_tax, \
-                f"Tax calculation failed for subtotal={subtotal}, rate={tax_rate}: " \
+            assert invoice.amount_tax_cents == expected_tax, (
+                f"Tax calculation failed for subtotal={subtotal}, rate={tax_rate}: "
                 f"expected {expected_tax}, got {invoice.amount_tax_cents}"
+            )
 
     async def test_amount_boundary_one_cent(
         self, billing_service, test_subscription_for_invoices, db_session
@@ -255,10 +258,10 @@ class TestAmountEdgeCases:
 
         # Test cases with various subtotal/tax combinations
         test_cases = [
-            (2999, 255),   # $29.99 + $2.55 tax
-            (1000, 0),     # $10.00 + $0 tax
-            (0, 0),        # $0 + $0 tax (free trial)
-            (9999, 850),   # $99.99 + $8.50 tax
+            (2999, 255),  # $29.99 + $2.55 tax
+            (1000, 0),  # $10.00 + $0 tax
+            (0, 0),  # $0 + $0 tax (free trial)
+            (9999, 850),  # $99.99 + $8.50 tax
         ]
 
         for i, (subtotal, tax) in enumerate(test_cases):

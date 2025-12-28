@@ -59,9 +59,7 @@ class TestCasterReferenceHelperFunctions:
         mock_session.execute.return_value = mock_result
 
         # Act
-        result = await get_casters_by_content_areas(
-            mock_session, ["tech-news", "business"]
-        )
+        result = await get_casters_by_content_areas(mock_session, ["tech-news", "business"])
 
         # Assert
         assert len(result) == 1
@@ -85,18 +83,20 @@ class TestCasterReferenceHelperFunctions:
     def test_build_caster_response_with_media(self, mock_caster_ref):
         """Test build_caster_response builds response with media URLs."""
         # Mock has_voice_sample_file to return True
-        with patch("app.services.caster_reference_service.has_voice_sample_file", return_value=True):
+        with patch(
+            "app.services.caster_reference_service.has_voice_sample_file", return_value=True
+        ):
             # Act
-            response = build_caster_response(
-                mock_caster_ref, base_url="https://api.example.com"
-            )
+            response = build_caster_response(mock_caster_ref, base_url="https://api.example.com")
 
         # Assert
         assert isinstance(response, CasterReferenceResponse)
         assert response.casterRefId == 1
         assert response.casterName == "Tech Host"
         assert response.avatarUrl == "https://api.example.com/casters/references/1/avatar"
-        assert response.voiceSampleUrl == "https://api.example.com/casters/references/1/voice-sample"
+        assert (
+            response.voiceSampleUrl == "https://api.example.com/casters/references/1/voice-sample"
+        )
 
     def test_build_caster_response_without_media(self, mock_caster_ref):
         """Test build_caster_response handles missing media."""
@@ -105,9 +105,7 @@ class TestCasterReferenceHelperFunctions:
         mock_caster_ref.has_voice_sample = False
 
         # Act
-        response = build_caster_response(
-            mock_caster_ref, base_url="https://api.example.com"
-        )
+        response = build_caster_response(mock_caster_ref, base_url="https://api.example.com")
 
         # Assert
         assert response.avatarUrl is None
@@ -169,9 +167,7 @@ class TestCasterReferenceHelperFunctions:
             await get_caster_avatar(mock_session, caster_ref_id=999)
 
     @pytest.mark.asyncio
-    async def test_get_caster_avatar_raises_for_no_avatar(
-        self, mock_session, mock_caster_ref
-    ):
+    async def test_get_caster_avatar_raises_for_no_avatar(self, mock_session, mock_caster_ref):
         """Test get_caster_avatar raises ValueError when no avatar."""
         # Arrange
         mock_caster_ref.avatar = None
@@ -184,9 +180,7 @@ class TestCasterReferenceHelperFunctions:
             await get_caster_avatar(mock_session, caster_ref_id=1)
 
     @pytest.mark.asyncio
-    async def test_get_caster_voice_sample_returns_bytes(
-        self, mock_session, mock_caster_ref
-    ):
+    async def test_get_caster_voice_sample_returns_bytes(self, mock_session, mock_caster_ref):
         """Test get_caster_voice_sample returns voice sample bytes."""
         from pathlib import Path
 
@@ -200,11 +194,11 @@ class TestCasterReferenceHelperFunctions:
         mock_path.suffix = ".wav"
         mock_path.read_bytes.return_value = b"voice_bytes"
 
-        with patch("app.services.caster_reference_service.get_voice_sample_path", return_value=mock_path):
+        with patch(
+            "app.services.caster_reference_service.get_voice_sample_path", return_value=mock_path
+        ):
             # Act
-            voice_bytes, content_type = await get_caster_voice_sample(
-                mock_session, caster_ref_id=1
-            )
+            voice_bytes, content_type = await get_caster_voice_sample(mock_session, caster_ref_id=1)
 
         # Assert
         assert voice_bytes == b"voice_bytes"
@@ -238,9 +232,7 @@ class TestCasterReferenceHelperFunctions:
             await get_caster_voice_sample(mock_session, caster_ref_id=1)
 
     @pytest.mark.asyncio
-    async def test_validate_casters_exist_returns_true_when_all_exist(
-        self, mock_session
-    ):
+    async def test_validate_casters_exist_returns_true_when_all_exist(self, mock_session):
         """Test validate_casters_exist returns True when all casters exist."""
         # Arrange
         mock_result = MagicMock()
@@ -254,9 +246,7 @@ class TestCasterReferenceHelperFunctions:
         assert result is True
 
     @pytest.mark.asyncio
-    async def test_validate_casters_exist_returns_false_when_some_missing(
-        self, mock_session
-    ):
+    async def test_validate_casters_exist_returns_false_when_some_missing(self, mock_session):
         """Test validate_casters_exist returns False when some casters missing."""
         # Arrange
         mock_result = MagicMock()

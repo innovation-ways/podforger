@@ -6,8 +6,9 @@ and processing completed purchases.
 
 import logging
 from datetime import UTC, datetime, timedelta
-from dateutil.relativedelta import relativedelta
+from typing import cast
 
+from dateutil.relativedelta import relativedelta  # type: ignore[import-untyped]
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,9 +44,7 @@ class MinutePackageService:
         result = await db.execute(stmt)
         return list(result.scalars().all())
 
-    async def get_package_by_id(
-        self, db: AsyncSession, package_id: int
-    ) -> MinutePackage | None:
+    async def get_package_by_id(self, db: AsyncSession, package_id: int) -> MinutePackage | None:
         """Get a package by ID.
 
         Args:
@@ -57,11 +56,9 @@ class MinutePackageService:
         """
         stmt = select(MinutePackage).where(MinutePackage.package_id == package_id)
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(MinutePackage | None, result.scalar_one_or_none())
 
-    async def get_package_by_name(
-        self, db: AsyncSession, name: str
-    ) -> MinutePackage | None:
+    async def get_package_by_name(self, db: AsyncSession, name: str) -> MinutePackage | None:
         """Get a package by name.
 
         Args:
@@ -73,7 +70,7 @@ class MinutePackageService:
         """
         stmt = select(MinutePackage).where(MinutePackage.name == name)
         result = await db.execute(stmt)
-        return result.scalar_one_or_none()
+        return cast(MinutePackage | None, result.scalar_one_or_none())
 
     async def purchase_package(
         self,
@@ -108,8 +105,7 @@ class MinutePackageService:
         await db.flush()
 
         logger.info(
-            f"Package purchased: user={user_id}, package={package.name}, "
-            f"minutes={package.minutes}"
+            f"Package purchased: user={user_id}, package={package.name}, minutes={package.minutes}"
         )
 
         return usage_record
@@ -151,9 +147,7 @@ class MinutePackageService:
         balance = result.scalar_one()
         return int(balance)
 
-    async def get_expiring_minutes(
-        self, db: AsyncSession, user_id: int, days: int
-    ) -> int:
+    async def get_expiring_minutes(self, db: AsyncSession, user_id: int, days: int) -> int:
         """Get minutes expiring within specified days.
 
         Args:
@@ -240,8 +234,7 @@ class MinutePackageService:
 
         if balance < minutes:
             logger.warning(
-                f"Insufficient balance: user={user_id}, balance={balance}, "
-                f"requested={minutes}"
+                f"Insufficient balance: user={user_id}, balance={balance}, requested={minutes}"
             )
             return False
 
@@ -256,10 +249,7 @@ class MinutePackageService:
         db.add(consumption)
         await db.flush()
 
-        logger.info(
-            f"Minutes consumed: user={user_id}, minutes={minutes}, "
-            f"episode={episode_id}"
-        )
+        logger.info(f"Minutes consumed: user={user_id}, minutes={minutes}, episode={episode_id}")
 
         return True
 
@@ -288,9 +278,7 @@ class MinutePackageService:
 
         return savings_percent
 
-    async def validate_package_for_purchase(
-        self, db: AsyncSession, package: MinutePackage
-    ) -> bool:
+    async def validate_package_for_purchase(self, db: AsyncSession, package: MinutePackage) -> bool:
         """Validate that a package can be purchased.
 
         Args:
@@ -300,7 +288,7 @@ class MinutePackageService:
         Returns:
             True if package is active and can be purchased
         """
-        return package.is_active
+        return bool(package.is_active)
 
     async def process_purchase(
         self,

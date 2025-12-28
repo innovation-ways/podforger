@@ -13,16 +13,18 @@ from app.models.podcast import Podcast
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_marks_excess_readonly(session, test_user, free_tier_config, mock_notification_service):
+async def test_execute_downgrade_marks_excess_readonly(
+    session, test_user, free_tier_config, mock_notification_service
+):
     """Test downgrade marks oldest 2 podcasts as read-only."""
     # Create 5 podcasts (Free tier limit is 3)
     podcasts = []
     for i in range(5):
         podcast = Podcast(
-            podcast_id=i+1,
+            podcast_id=i + 1,
             user_id=test_user.id,
             title=f"Podcast {i}",
-            created_date=datetime.now(UTC) - timedelta(days=5-i)  # Oldest first
+            created_date=datetime.now(UTC) - timedelta(days=5 - i),  # Oldest first
         )
         podcasts.append(podcast)
 
@@ -33,9 +35,7 @@ async def test_execute_downgrade_marks_excess_readonly(session, test_user, free_
     downgrade_service = DowngradeService(session, tier_service, mock_notification_service)
 
     result = await downgrade_service.execute_downgrade(
-        user_id=test_user.id,
-        from_tier="pro",
-        to_tier="free"
+        user_id=test_user.id, from_tier="pro", to_tier="free"
     )
 
     assert result["marked_readonly"] == 2  # 5 - 3 = 2 excess
@@ -52,17 +52,19 @@ async def test_execute_downgrade_marks_excess_readonly(session, test_user, free_
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_unpublishes_public_podcasts(session, test_user, free_tier_config, mock_notification_service):
+async def test_execute_downgrade_unpublishes_public_podcasts(
+    session, test_user, free_tier_config, mock_notification_service
+):
     """Test downgrade unpublishes excess public podcasts."""
     # Create 5 podcasts, 2 are public
     podcasts = []
     for i in range(5):
         podcast = Podcast(
-            podcast_id=i+1,
+            podcast_id=i + 1,
             user_id=test_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),  # First 2 are public
-            created_date=datetime.now(UTC) - timedelta(days=5-i)
+            created_date=datetime.now(UTC) - timedelta(days=5 - i),
         )
         podcasts.append(podcast)
 
@@ -73,9 +75,7 @@ async def test_execute_downgrade_unpublishes_public_podcasts(session, test_user,
     downgrade_service = DowngradeService(session, tier_service, mock_notification_service)
 
     result = await downgrade_service.execute_downgrade(
-        user_id=test_user.id,
-        from_tier="pro",
-        to_tier="free"
+        user_id=test_user.id, from_tier="pro", to_tier="free"
     )
 
     assert result["unpublished"] == 2  # Both excess podcasts were public
@@ -89,7 +89,9 @@ async def test_execute_downgrade_unpublishes_public_podcasts(session, test_user,
 
 
 @pytest.mark.asyncio
-async def test_execute_downgrade_no_action_within_limit(session, test_user, free_tier_config, mock_notification_service):
+async def test_execute_downgrade_no_action_within_limit(
+    session, test_user, free_tier_config, mock_notification_service
+):
     """Test downgrade does nothing when user has <= 3 podcasts."""
     # Create 2 podcasts (within Free tier limit)
     podcast1 = Podcast(podcast_id=1, user_id=test_user.id, title="Podcast 1")
@@ -101,9 +103,7 @@ async def test_execute_downgrade_no_action_within_limit(session, test_user, free
     downgrade_service = DowngradeService(session, tier_service, mock_notification_service)
 
     result = await downgrade_service.execute_downgrade(
-        user_id=test_user.id,
-        from_tier="pro",
-        to_tier="free"
+        user_id=test_user.id, from_tier="pro", to_tier="free"
     )
 
     assert result["marked_readonly"] == 0
@@ -112,16 +112,18 @@ async def test_execute_downgrade_no_action_within_limit(session, test_user, free
 
 
 @pytest.mark.asyncio
-async def test_get_affected_podcasts_preview(session, test_user, free_tier_config, mock_notification_service):
+async def test_get_affected_podcasts_preview(
+    session, test_user, free_tier_config, mock_notification_service
+):
     """Test downgrade preview shows which podcasts will be affected."""
     # Create 5 podcasts
     podcasts = [
         Podcast(
-            podcast_id=i+1,
+            podcast_id=i + 1,
             user_id=test_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),
-            created_date=datetime.now(UTC) - timedelta(days=5-i)
+            created_date=datetime.now(UTC) - timedelta(days=5 - i),
         )
         for i in range(5)
     ]
@@ -132,8 +134,7 @@ async def test_get_affected_podcasts_preview(session, test_user, free_tier_confi
     downgrade_service = DowngradeService(session, tier_service, mock_notification_service)
 
     preview = await downgrade_service.get_affected_podcasts_preview(
-        user_id=test_user.id,
-        target_tier="free"
+        user_id=test_user.id, target_tier="free"
     )
 
     assert len(preview) == 2  # 2 oldest will be affected

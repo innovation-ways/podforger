@@ -16,6 +16,7 @@ class TestPricingService:
     def service(self):
         """Fresh service instance for each test."""
         from app.services.pricing_service import PricingService
+
         svc = PricingService()
         # Ensure fresh cache for each test
         svc._cache = None
@@ -65,9 +66,7 @@ class TestPricingService:
         from app.schemas.pricing import PricingResponse
 
         # Mock the database query results
-        with patch.object(
-            service, '_fetch_pricing_from_db', return_value=[]
-        ) as mock_fetch:
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[]) as mock_fetch:
             result = await service.get_pricing(mock_db)
 
             assert isinstance(result, PricingResponse)
@@ -77,7 +76,7 @@ class TestPricingService:
     @pytest.mark.asyncio
     async def test_get_pricing_with_user_tier(self, service, mock_db):
         """Verify currentUserTier populated when provided."""
-        with patch.object(service, '_fetch_pricing_from_db', return_value=[]):
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[]):
             result = await service.get_pricing(mock_db, current_user_tier="pro")
 
             assert result.current_user_tier == "pro"
@@ -85,7 +84,7 @@ class TestPricingService:
     @pytest.mark.asyncio
     async def test_get_pricing_without_user_tier(self, service, mock_db):
         """Verify currentUserTier is None when not provided."""
-        with patch.object(service, '_fetch_pricing_from_db', return_value=[]):
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[]):
             result = await service.get_pricing(mock_db)
 
             assert result.current_user_tier is None
@@ -107,16 +106,16 @@ class TestPricingService:
                 can_publish_publicly=True,
                 has_analytics=True,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             is_highlighted=False,
             cta_text="Cached",
-            sort_order=0
+            sort_order=0,
         )
         service._cache = PricingResponse(tiers=[cached_tier], current_user_tier=None)
         service._cache_expires = datetime.now(UTC) + timedelta(minutes=5)
 
-        with patch.object(service, '_fetch_pricing_from_db') as mock_fetch:
+        with patch.object(service, "_fetch_pricing_from_db") as mock_fetch:
             result = await service.get_pricing(mock_db)
 
             # Should NOT call database
@@ -130,9 +129,7 @@ class TestPricingService:
         # No cache set (default fixture state)
         assert service._cache is None
 
-        with patch.object(
-            service, '_fetch_pricing_from_db', return_value=[]
-        ) as mock_fetch:
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[]) as mock_fetch:
             await service.get_pricing(mock_db)
 
             mock_fetch.assert_called_once_with(mock_db)
@@ -146,9 +143,7 @@ class TestPricingService:
         service._cache = PricingResponse(tiers=[], current_user_tier=None)
         service._cache_expires = datetime.now(UTC) - timedelta(minutes=1)
 
-        with patch.object(
-            service, '_fetch_pricing_from_db', return_value=[]
-        ) as mock_fetch:
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[]) as mock_fetch:
             await service.get_pricing(mock_db)
 
             mock_fetch.assert_called_once()
@@ -221,16 +216,14 @@ class TestPricingService:
                 can_publish_publicly=False,
                 has_analytics=False,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             is_highlighted=False,
             cta_text="Get Started",
-            sort_order=0
+            sort_order=0,
         )
 
-        with patch.object(
-            service, '_fetch_pricing_from_db', return_value=[mock_tier]
-        ):
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[mock_tier]):
             await service.get_pricing(mock_db)
 
             # Cache should now be populated
@@ -254,16 +247,14 @@ class TestPricingService:
                 can_publish_publicly=False,
                 has_analytics=False,
                 has_youtube_integration=False,
-                has_rss_feeds=False
+                has_rss_feeds=False,
             ),
             is_highlighted=False,
             cta_text="Test",
-            sort_order=0
+            sort_order=0,
         )
 
-        with patch.object(
-            service, '_fetch_pricing_from_db', return_value=[mock_tier]
-        ):
+        with patch.object(service, "_fetch_pricing_from_db", return_value=[mock_tier]):
             # First call - free user
             result1 = await service.get_pricing(mock_db, current_user_tier="free")
             assert result1.current_user_tier == "free"

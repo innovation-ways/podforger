@@ -6,7 +6,7 @@ Tracks execution history for scheduled tasks with 30-day retention.
 """
 
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 
 import structlog
 from sqlalchemy import and_, delete, func, select
@@ -31,11 +31,7 @@ class ScheduleRunHistoryService:
     # =========================================================================
 
     async def get_history_by_schedule(
-        self,
-        schedule_id: int,
-        limit: int = 50,
-        offset: int = 0,
-        status_filter: str | None = None
+        self, schedule_id: int, limit: int = 50, offset: int = 0, status_filter: str | None = None
     ) -> list[dict]:
         """
         Get run history for a specific schedule.
@@ -49,9 +45,7 @@ class ScheduleRunHistoryService:
         Returns:
             List of run history dictionaries
         """
-        query = select(ScheduleRunHistory).where(
-            ScheduleRunHistory.schedule_id == schedule_id
-        )
+        query = select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
 
         if status_filter:
             query = query.where(ScheduleRunHistory.run_status == status_filter)
@@ -65,9 +59,7 @@ class ScheduleRunHistoryService:
         return [run.to_dict() for run in runs]
 
     async def count_history_by_schedule(
-        self,
-        schedule_id: int,
-        status_filter: str | None = None
+        self, schedule_id: int, status_filter: str | None = None
     ) -> int:
         """
         Count run history records for a schedule (efficient for pagination).
@@ -90,11 +82,7 @@ class ScheduleRunHistoryService:
         return result.scalar() or 0
 
     async def get_history_by_podcast(
-        self,
-        podcast_id: int,
-        limit: int = 50,
-        offset: int = 0,
-        days: int = 30
+        self, podcast_id: int, limit: int = 50, offset: int = 0, days: int = 30
     ) -> list[dict]:
         """
         Get run history for a specific podcast.
@@ -113,7 +101,7 @@ class ScheduleRunHistoryService:
         query = select(ScheduleRunHistory).where(
             and_(
                 ScheduleRunHistory.podcast_id == podcast_id,
-                ScheduleRunHistory.created_date >= cutoff_date
+                ScheduleRunHistory.created_date >= cutoff_date,
             )
         )
 
@@ -125,11 +113,7 @@ class ScheduleRunHistoryService:
 
         return [run.to_dict() for run in runs]
 
-    async def count_history_by_podcast(
-        self,
-        podcast_id: int,
-        days: int = 30
-    ) -> int:
+    async def count_history_by_podcast(self, podcast_id: int, days: int = 30) -> int:
         """
         Count run history records for a podcast (efficient for pagination).
 
@@ -145,17 +129,14 @@ class ScheduleRunHistoryService:
         query = select(func.count(ScheduleRunHistory.run_id)).where(
             and_(
                 ScheduleRunHistory.podcast_id == podcast_id,
-                ScheduleRunHistory.created_date >= cutoff_date
+                ScheduleRunHistory.created_date >= cutoff_date,
             )
         )
 
         result = await self.session.execute(query)
         return result.scalar() or 0
 
-    async def get_run_by_id(
-        self,
-        run_id: int
-    ) -> dict | None:
+    async def get_run_by_id(self, run_id: int) -> dict[Any, Any] | None:
         """
         Get a specific run by ID.
 
@@ -165,21 +146,15 @@ class ScheduleRunHistoryService:
         Returns:
             Run history dictionary or None if not found
         """
-        query = select(ScheduleRunHistory).where(
-            ScheduleRunHistory.run_id == run_id
-        )
+        query = select(ScheduleRunHistory).where(ScheduleRunHistory.run_id == run_id)
         result = await self.session.execute(query)
         run = result.scalar_one_or_none()
 
         if run:
-            return run.to_dict()
+            return cast(dict[Any, Any], run.to_dict())
         return None
 
-    async def get_recent_runs(
-        self,
-        user_id: int,
-        limit: int = 20
-    ) -> list[dict]:
+    async def get_recent_runs(self, user_id: int, limit: int = 20) -> list[dict]:
         """
         Get recent runs for all schedules owned by a user.
 
@@ -194,12 +169,8 @@ class ScheduleRunHistoryService:
         query = (
             select(ScheduleRunHistory)
             .options(joinedload(ScheduleRunHistory.podcast))
-            .join(
-                ScheduleRunHistory.podcast
-            )
-            .where(
-                ScheduleRunHistory.podcast.has(user_id=user_id)
-            )
+            .join(ScheduleRunHistory.podcast)
+            .where(ScheduleRunHistory.podcast.has(user_id=user_id))
             .order_by(ScheduleRunHistory.started_at.desc())
             .limit(limit)
         )
@@ -220,11 +191,7 @@ class ScheduleRunHistoryService:
     # Create Methods
     # =========================================================================
 
-    async def start_run(
-        self,
-        schedule_id: int,
-        podcast_id: int
-    ) -> ScheduleRunHistory:
+    async def start_run(self, schedule_id: int, podcast_id: int) -> ScheduleRunHistory:
         """
         Start a new run record.
 
@@ -239,7 +206,7 @@ class ScheduleRunHistoryService:
             schedule_id=schedule_id,
             podcast_id=podcast_id,
             run_status="running",  # Initial status
-            started_at=datetime.now(UTC)
+            started_at=datetime.now(UTC),
         )
 
         self.session.add(run)
@@ -249,7 +216,7 @@ class ScheduleRunHistoryService:
             "schedule_run_started",
             run_id=run.run_id,
             schedule_id=schedule_id,
-            podcast_id=podcast_id
+            podcast_id=podcast_id,
         )
 
         return run
@@ -260,7 +227,7 @@ class ScheduleRunHistoryService:
         status: str,
         error_message: str | None = None,
         episode_id: int | None = None,
-        quota_info: dict[str, Any] | None = None
+        quota_info: dict[str, Any] | None = None,
     ) -> dict:
         """
         Complete a run record.
@@ -288,7 +255,7 @@ class ScheduleRunHistoryService:
             schedule_id=run.schedule_id,
             status=status,
             duration_ms=run.duration_ms,
-            episode_id=episode_id
+            episode_id=episode_id,
         )
 
         return run.to_dict()
@@ -302,7 +269,7 @@ class ScheduleRunHistoryService:
         duration_ms: int | None = None,
         episode_id: int | None = None,
         error_message: str | None = None,
-        quota_info: dict[str, Any] | None = None
+        quota_info: dict[str, Any] | None = None,
     ) -> dict:
         """
         Log a complete run record in one call.
@@ -331,7 +298,7 @@ class ScheduleRunHistoryService:
             duration_ms=duration_ms,
             episode_id=episode_id,
             error_message=error_message,
-            quota_info=quota_info
+            quota_info=quota_info,
         )
 
         self.session.add(run)
@@ -343,7 +310,7 @@ class ScheduleRunHistoryService:
             run_id=run.run_id,
             schedule_id=schedule_id,
             podcast_id=podcast_id,
-            status=run_status
+            status=run_status,
         )
 
         return run.to_dict()
@@ -352,11 +319,7 @@ class ScheduleRunHistoryService:
     # Statistics Methods
     # =========================================================================
 
-    async def get_schedule_stats(
-        self,
-        schedule_id: int,
-        days: int = 30
-    ) -> dict[str, Any]:
+    async def get_schedule_stats(self, schedule_id: int, days: int = 30) -> dict[str, Any]:
         """
         Get statistics for a schedule.
 
@@ -372,13 +335,12 @@ class ScheduleRunHistoryService:
         # Count by status
         count_query = (
             select(
-                ScheduleRunHistory.run_status,
-                func.count(ScheduleRunHistory.run_id).label("count")
+                ScheduleRunHistory.run_status, func.count(ScheduleRunHistory.run_id).label("count")
             )
             .where(
                 and_(
                     ScheduleRunHistory.schedule_id == schedule_id,
-                    ScheduleRunHistory.created_date >= cutoff_date
+                    ScheduleRunHistory.created_date >= cutoff_date,
                 )
             )
             .group_by(ScheduleRunHistory.run_status)
@@ -387,14 +349,11 @@ class ScheduleRunHistoryService:
         status_counts = {row[0]: row[1] for row in count_result}
 
         # Average duration for successful runs
-        avg_duration_query = (
-            select(func.avg(ScheduleRunHistory.duration_ms))
-            .where(
-                and_(
-                    ScheduleRunHistory.schedule_id == schedule_id,
-                    ScheduleRunHistory.run_status == ScheduleRunHistory.STATUS_SUCCESS,
-                    ScheduleRunHistory.created_date >= cutoff_date
-                )
+        avg_duration_query = select(func.avg(ScheduleRunHistory.duration_ms)).where(
+            and_(
+                ScheduleRunHistory.schedule_id == schedule_id,
+                ScheduleRunHistory.run_status == ScheduleRunHistory.STATUS_SUCCESS,
+                ScheduleRunHistory.created_date >= cutoff_date,
             )
         )
         avg_result = await self.session.execute(avg_duration_query)
@@ -419,14 +378,10 @@ class ScheduleRunHistoryService:
             "skipped_paused": skipped_paused,
             "success_rate": round(success_rate, 2),
             "avg_duration_ms": int(avg_duration),
-            "status_breakdown": status_counts
+            "status_breakdown": status_counts,
         }
 
-    async def get_podcast_stats(
-        self,
-        podcast_id: int,
-        days: int = 30
-    ) -> dict[str, Any]:
+    async def get_podcast_stats(self, podcast_id: int, days: int = 30) -> dict[str, Any]:
         """
         Get statistics for all schedules of a podcast.
 
@@ -442,13 +397,12 @@ class ScheduleRunHistoryService:
         # Count by status
         count_query = (
             select(
-                ScheduleRunHistory.run_status,
-                func.count(ScheduleRunHistory.run_id).label("count")
+                ScheduleRunHistory.run_status, func.count(ScheduleRunHistory.run_id).label("count")
             )
             .where(
                 and_(
                     ScheduleRunHistory.podcast_id == podcast_id,
-                    ScheduleRunHistory.created_date >= cutoff_date
+                    ScheduleRunHistory.created_date >= cutoff_date,
                 )
             )
             .group_by(ScheduleRunHistory.run_status)
@@ -467,7 +421,7 @@ class ScheduleRunHistoryService:
             .where(
                 and_(
                     ScheduleRunHistory.podcast_id == podcast_id,
-                    ScheduleRunHistory.run_status == ScheduleRunHistory.STATUS_SUCCESS
+                    ScheduleRunHistory.run_status == ScheduleRunHistory.STATUS_SUCCESS,
                 )
             )
             .order_by(ScheduleRunHistory.completed_at.desc())
@@ -483,17 +437,14 @@ class ScheduleRunHistoryService:
             "successful_runs": successful_runs,
             "success_rate": round(success_rate, 2),
             "last_successful_run": last_success.isoformat() if last_success else None,
-            "status_breakdown": status_counts
+            "status_breakdown": status_counts,
         }
 
     # =========================================================================
     # Cleanup Methods
     # =========================================================================
 
-    async def cleanup_old_records(
-        self,
-        retention_days: int = DEFAULT_RETENTION_DAYS
-    ) -> int:
+    async def cleanup_old_records(self, retention_days: int = DEFAULT_RETENTION_DAYS) -> int:
         """
         Delete records older than retention period.
 
@@ -521,9 +472,7 @@ class ScheduleRunHistoryService:
             await self.session.commit()
 
             logger.info(
-                "schedule_run_history_cleanup",
-                retention_days=retention_days,
-                deleted_count=count
+                "schedule_run_history_cleanup", retention_days=retention_days, deleted_count=count
             )
 
         return count

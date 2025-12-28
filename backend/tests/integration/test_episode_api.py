@@ -30,10 +30,7 @@ async def user_podcast(session: AsyncSession, regular_user: User, factory) -> Po
     """Create podcast owned by the authenticated regular_user from conftest."""
     # factory.create_podcast already creates UserPodcast with role="owner"
     podcast = await factory.create_podcast(
-        session,
-        user=regular_user,
-        title="API Test Podcast",
-        description="Podcast for API testing"
+        session, user=regular_user, title="API Test Podcast", description="Podcast for API testing"
     )
     return podcast
 
@@ -168,9 +165,7 @@ async def test_get_episode_status_api(
     await session.refresh(episode)
 
     # Request
-    response = await client_user.get(
-        f"/api/v1/episodes/{episode.episode_id}/status"
-    )
+    response = await client_user.get(f"/api/v1/episodes/{episode.episode_id}/status")
 
     # Assertions - API returns camelCase keys due to serialization_alias
     assert response.status_code == 200
@@ -199,9 +194,7 @@ async def test_retry_episode_api(
     await session.refresh(episode)
 
     # Request
-    response = await client_user.post(
-        f"/api/v1/episodes/{episode.episode_id}/retry"
-    )
+    response = await client_user.post(f"/api/v1/episodes/{episode.episode_id}/retry")
 
     # Assertions
     assert response.status_code == 202  # Accepted
@@ -234,14 +227,15 @@ async def test_delete_episode_api(
     # Verify soft deletion - episode should have archived_at set
     # Use same session to see changes within the transaction
     from sqlalchemy import select
+
     await session.commit()  # Ensure changes are flushed
-    result = await session.execute(
-        select(Episode).where(Episode.episode_id == episode_id)
-    )
+    result = await session.execute(select(Episode).where(Episode.episode_id == episode_id))
     deleted_episode = result.scalar_one_or_none()
     # Episode should still exist but be soft-deleted (archived_at set)
     assert deleted_episode is not None, "Episode should still exist in DB"
-    assert deleted_episode.archived_at is not None, "Episode should be soft-deleted with archived_at set"
+    assert deleted_episode.archived_at is not None, (
+        "Episode should be soft-deleted with archived_at set"
+    )
 
 
 # Test 7: Unauthorized access returns 401 or 404
@@ -264,16 +258,10 @@ async def test_cross_podcast_access_denied(
     """Should deny access to episodes from unowned podcasts."""
     # Create another user and their podcast
     other_user = await factory.create_user(
-        session,
-        email="other@example.com",
-        first_name="Other",
-        last_name="User"
+        session, email="other@example.com", first_name="Other", last_name="User"
     )
     other_podcast = await factory.create_podcast(
-        session,
-        user=other_user,
-        title="Other Podcast",
-        description="Not owned by auth user"
+        session, user=other_user, title="Other Podcast", description="Not owned by auth user"
     )
 
     # Create episode in other podcast
@@ -374,23 +362,27 @@ async def test_list_episodes_filter_by_is_public(
 
     # Create 2 private episodes
     for i in range(2):
-        session.add(Episode(
-            podcast_id=user_podcast.podcast_id,
-            episode_number=i + 1,
-            title=f"Private Episode {i + 1}",
-            status="completed",
-            is_public=False,
-        ))
+        session.add(
+            Episode(
+                podcast_id=user_podcast.podcast_id,
+                episode_number=i + 1,
+                title=f"Private Episode {i + 1}",
+                status="completed",
+                is_public=False,
+            )
+        )
 
     # Create 1 public episode
-    session.add(Episode(
-        podcast_id=user_podcast.podcast_id,
-        episode_number=3,
-        title="Public Episode",
-        status="completed",
-        is_public=True,
-        published_at=now,
-    ))
+    session.add(
+        Episode(
+            podcast_id=user_podcast.podcast_id,
+            episode_number=3,
+            title="Public Episode",
+            status="completed",
+            is_public=True,
+            published_at=now,
+        )
+    )
     await session.commit()
 
     # Request only public episodes

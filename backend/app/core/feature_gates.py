@@ -40,10 +40,7 @@ def require_tier(minimum_tier: str) -> Callable:
     """
     tier_hierarchy = {"free": 0, "pro": 1, "creator": 2}
 
-    async def dependency(
-        current_user: User,
-        db: AsyncSession = Depends(get_db)
-    ) -> User:
+    async def dependency(current_user: User, db: AsyncSession = Depends(get_db)) -> User:
         """Check tier requirement and return user if authorized."""
         tier_service = TierService(db)
         user_tier = await tier_service.get_user_tier(current_user.id)
@@ -59,8 +56,8 @@ def require_tier(minimum_tier: str) -> Callable:
                     "message": f"This feature requires {minimum_tier.capitalize()} tier or higher.",
                     "current_tier": user_tier,
                     "required_tier": minimum_tier,
-                    "upgrade_required": True
-                }
+                    "upgrade_required": True,
+                },
             )
 
         return current_user
@@ -88,15 +85,12 @@ def require_feature(feature_name: str) -> Callable:
     Returns:
         FastAPI dependency function
     """
-    async def dependency(
-        current_user: User,
-        db: AsyncSession = Depends(get_db)
-    ) -> User:
+
+    async def dependency(current_user: User, db: AsyncSession = Depends(get_db)) -> User:
         """Check feature access and return user if authorized."""
         tier_service = TierService(db)
         has_access = await tier_service.check_feature_access(
-            user_id=current_user.id,
-            feature=feature_name
+            user_id=current_user.id, feature=feature_name
         )
 
         if not has_access:
@@ -108,8 +102,8 @@ def require_feature(feature_name: str) -> Callable:
                     "message": f"This feature is not available on your current tier ({user_tier}).",
                     "feature": feature_name,
                     "current_tier": user_tier,
-                    "upgrade_required": True
-                }
+                    "upgrade_required": True,
+                },
             )
 
         return current_user
@@ -137,10 +131,8 @@ def check_quota(quota_type: str) -> Callable:
     Returns:
         FastAPI dependency function
     """
-    async def dependency(
-        current_user: User,
-        db: AsyncSession = Depends(get_db)
-    ) -> User:
+
+    async def dependency(current_user: User, db: AsyncSession = Depends(get_db)) -> User:
         """Check quota and return user if within limits."""
         tier_service = TierService(db)
         quota_service = QuotaService(db, tier_service)
@@ -157,8 +149,8 @@ def check_quota(quota_type: str) -> Callable:
                         "quota_type": "podcasts",
                         "current": quota_check["current_count"],
                         "max": quota_check["max_allowed"],
-                        "upgrade_required": True
-                    }
+                        "upgrade_required": True,
+                    },
                 )
 
         # Add other quota types as needed
@@ -171,9 +163,7 @@ def check_quota(quota_type: str) -> Callable:
 
 
 async def check_episode_quota(
-    user_id: int,
-    requested_duration_minutes: int,
-    db: AsyncSession
+    user_id: int, requested_duration_minutes: int, db: AsyncSession
 ) -> dict:
     """
     Helper function to check episode generation quota.
@@ -204,13 +194,12 @@ async def check_episode_quota(
                 "error": "SINGLE_EPISODE_LIMIT",
                 "message": single_episode_check["reason"],
                 "processing_count": single_episode_check["processing_count"],
-            }
+            },
         )
 
     # Check quota
     quota_check = await quota_service.can_generate_episode(
-        user_id=user_id,
-        requested_duration_minutes=requested_duration_minutes
+        user_id=user_id, requested_duration_minutes=requested_duration_minutes
     )
 
     if not quota_check["allowed"]:
@@ -223,8 +212,8 @@ async def check_episode_quota(
                 "will_use_alacarte": quota_check.get("will_use_alacarte", False),
                 "remaining_monthly_minutes": quota_check.get("remaining_monthly_minutes", 0),
                 "remaining_alacarte_minutes": quota_check.get("remaining_alacarte_minutes", 0),
-                "upgrade_required": True
-            }
+                "upgrade_required": True,
+            },
         )
 
     return quota_check

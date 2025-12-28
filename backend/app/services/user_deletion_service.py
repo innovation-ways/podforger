@@ -6,6 +6,7 @@ Implements soft delete pattern for GDPR compliance and data recovery.
 
 See: docs/design/DD-F092-User-Profile-Deletion.md
 """
+
 import re
 from datetime import UTC, datetime
 
@@ -89,8 +90,7 @@ class UserDeletionService:
 
         # 3. Check for active Stripe subscription
         subscription_query = select(Subscription).where(
-            Subscription.user_id == user_id,
-            Subscription.status == "active"
+            Subscription.user_id == user_id, Subscription.status == "active"
         )
         subscription_result = await self.session.execute(subscription_query)
         active_subscription = subscription_result.scalar_one_or_none()
@@ -110,12 +110,10 @@ class UserDeletionService:
         new_email = f"{original_email}_del{date_suffix}"
 
         # 6. Get user's podcasts (via UserPodcast junction)
-        podcast_query = select(Podcast).join(
-            UserPodcast,
-            Podcast.podcast_id == UserPodcast.podcast_id
-        ).where(
-            UserPodcast.user_id == user_id,
-            UserPodcast.role == "owner"
+        podcast_query = (
+            select(Podcast)
+            .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
+            .where(UserPodcast.user_id == user_id, UserPodcast.role == "owner")
         )
         podcast_result = await self.session.execute(podcast_query)
         user_podcasts = podcast_result.all()
@@ -125,22 +123,19 @@ class UserDeletionService:
         # 7. Cascade: Update user's podcasts to deleted
         if podcast_ids:
             await self.session.execute(
-                update(Podcast)
-                .where(Podcast.podcast_id.in_(podcast_ids))
-                .values(status="deleted")
+                update(Podcast).where(Podcast.podcast_id.in_(podcast_ids)).values(status="deleted")
             )
 
             # 8. Cascade: Update episodes in user's podcasts to deleted
             await self.session.execute(
-                update(Episode)
-                .where(Episode.podcast_id.in_(podcast_ids))
-                .values(status="deleted")
+                update(Episode).where(Episode.podcast_id.in_(podcast_ids)).values(status="deleted")
             )
 
             # 9. Remove others' subscriptions to user's podcasts
             await self.session.execute(
-                delete(UserPodcastSubscription)
-                .where(UserPodcastSubscription.podcast_id.in_(podcast_ids))
+                delete(UserPodcastSubscription).where(
+                    UserPodcastSubscription.podcast_id.in_(podcast_ids)
+                )
             )
 
         # 10. Disable user's schedules (ScheduledTask via payload)
@@ -149,22 +144,18 @@ class UserDeletionService:
             for podcast_id in podcast_ids:
                 await self.session.execute(
                     update(ScheduledTask)
-                    .where(
-                        ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id)
-                    )
+                    .where(ScheduledTask.payload_template["podcast_id"].astext == str(podcast_id))
                     .values(is_active=False)
                 )
 
         # 11. Remove user's subscriptions to other podcasts
         await self.session.execute(
-            delete(UserPodcastSubscription)
-            .where(UserPodcastSubscription.user_id == user_id)
+            delete(UserPodcastSubscription).where(UserPodcastSubscription.user_id == user_id)
         )
 
         # 12. Delete password reset tokens
         await self.session.execute(
-            delete(PasswordResetToken)
-            .where(PasswordResetToken.user_id == user_id)
+            delete(PasswordResetToken).where(PasswordResetToken.user_id == user_id)
         )
 
         # 13. Update user record
@@ -227,12 +218,10 @@ class UserDeletionService:
             email_original = match.group(1)
 
         # Count affected podcasts
-        podcast_query = select(Podcast).join(
-            UserPodcast,
-            Podcast.podcast_id == UserPodcast.podcast_id
-        ).where(
-            UserPodcast.user_id == user_id,
-            UserPodcast.role == "owner"
+        podcast_query = (
+            select(Podcast)
+            .join(UserPodcast, Podcast.podcast_id == UserPodcast.podcast_id)
+            .where(UserPodcast.user_id == user_id, UserPodcast.role == "owner")
         )
         podcast_result = await self.session.execute(podcast_query)
         user_podcasts = podcast_result.all()
@@ -241,9 +230,7 @@ class UserDeletionService:
         # Count affected episodes
         episode_count = 0
         if podcast_ids:
-            episode_query = select(Episode).where(
-                Episode.podcast_id.in_(podcast_ids)
-            )
+            episode_query = select(Episode).where(Episode.podcast_id.in_(podcast_ids))
             episode_result = await self.session.execute(episode_query)
             episodes = episode_result.all()
             episode_count = len(episodes)
@@ -254,7 +241,7 @@ class UserDeletionService:
 
         return {
             "user_id": user_id,
-            "status": user.status.value if hasattr(user.status, 'value') else str(user.status),
+            "status": user.status.value if hasattr(user.status, "value") else str(user.status),
             "email_original": email_original,
             "email_current": email_current,
             "deleted_at": user.deleted_at,

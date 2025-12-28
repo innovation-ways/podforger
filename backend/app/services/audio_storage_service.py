@@ -8,6 +8,7 @@ import json
 import re
 import subprocess
 from pathlib import Path
+from typing import cast
 
 import boto3
 import structlog
@@ -76,7 +77,7 @@ class AudioStorageService:
             raise ValueError(f"Invalid object key (absolute path not allowed): {key}")
 
         # Validate characters (alphanumeric, dash, underscore, slash, dot)
-        if not re.match(r'^[a-zA-Z0-9/_.-]+$', key):
+        if not re.match(r"^[a-zA-Z0-9/_.-]+$", key):
             raise ValueError(f"Invalid characters in object key: {key}")
 
         # Ensure key is not empty
@@ -172,7 +173,7 @@ class AudioStorageService:
                 size_bytes=len(audio_data),
             )
 
-            return audio_data
+            return cast(bytes, audio_data)
 
         except ClientError as e:
             logger.error(
@@ -282,9 +283,12 @@ class AudioStorageService:
             result = subprocess.run(
                 [
                     "ffprobe",
-                    "-v", "error",
-                    "-show_entries", "format=duration",
-                    "-of", "json",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "format=duration",
+                    "-of",
+                    "json",
                     str(temp_path),
                 ],
                 capture_output=True,
@@ -310,7 +314,7 @@ class AudioStorageService:
                 s3_uri=s3_uri,
                 error=str(e),
             )
-            raise RuntimeError(f"Failed to extract audio duration: {e}")
+            raise RuntimeError(f"Failed to extract audio duration: {e}") from e
 
         finally:
             # Cleanup temp file

@@ -63,9 +63,7 @@ class TestLLMConfigSelector:
         assert selected.provider_name == "openai"
 
     @pytest.mark.asyncio
-    async def test_select_config_skips_inactive_configs(
-        self, async_session: AsyncSession
-    ) -> None:
+    async def test_select_config_skips_inactive_configs(self, async_session: AsyncSession) -> None:
         """Test that inactive configs are skipped even if higher priority."""
         # Arrange
         inactive_high = LLMConfiguration(
@@ -97,9 +95,7 @@ class TestLLMConfigSelector:
         assert selected.is_active is True
 
     @pytest.mark.asyncio
-    async def test_select_config_fallback_to_default(
-        self, async_session: AsyncSession
-    ) -> None:
+    async def test_select_config_fallback_to_default(self, async_session: AsyncSession) -> None:
         """Test fallback to 'default' usage_context when specific context not found."""
         # Arrange - Only default config exists
         default_config = LLMConfiguration(

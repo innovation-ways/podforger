@@ -42,6 +42,7 @@ class TestEnqueue:
     @pytest.mark.asyncio
     async def test_enqueue_minimal(self, service, mock_session):
         """Test enqueue with minimal required parameters."""
+
         # Setup mock refresh to set task_id
         async def mock_refresh(task):
             task.task_id = 123

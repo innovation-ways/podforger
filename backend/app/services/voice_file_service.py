@@ -98,14 +98,15 @@ class VoiceFileService:
             )
             voice_file_uploads_total.labels(status="failure").inc()
             raise ValueError(
-                f"Voice file exceeds {self.max_file_size_mb}MB limit "
-                f"(got {file_size_mb:.2f}MB)"
+                f"Voice file exceeds {self.max_file_size_mb}MB limit (got {file_size_mb:.2f}MB)"
             )
 
         # Generate secure filename
         sanitized_name = caster_name.replace(" ", "_").lower()
         # Remove special characters (keep only ASCII alphanumeric and underscore)
-        sanitized_name = "".join(c for c in sanitized_name if (c.isalnum() and c.isascii()) or c == "_")
+        sanitized_name = "".join(
+            c for c in sanitized_name if (c.isalnum() and c.isascii()) or c == "_"
+        )
         timestamp = int(time.time())
         filename = f"{self.s3_prefix}{sanitized_name}_{timestamp}.wav"
 
@@ -139,7 +140,7 @@ class VoiceFileService:
                 filename=filename,
                 caster_name=caster_name,
             )
-            raise ValueError(f"Failed to upload voice file: {e}")
+            raise ValueError(f"Failed to upload voice file: {e}") from e
         except Exception:
             voice_file_uploads_total.labels(status="failure").inc()
             raise
@@ -161,4 +162,4 @@ class VoiceFileService:
         except ClientError as e:
             voice_file_deletes_total.labels(status="failure").inc()
             logger.error("s3_delete_failed", error=str(e), filename=filename)
-            raise ValueError(f"Failed to delete voice file: {e}")
+            raise ValueError(f"Failed to delete voice file: {e}") from e

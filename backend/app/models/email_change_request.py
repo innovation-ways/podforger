@@ -57,10 +57,7 @@ class EmailChangeRequest(Base):
 
     # User & Emails
     user_id = Column(
-        Integer,
-        ForeignKey("users.user_id", ondelete="CASCADE"),
-        nullable=False,
-        index=True
+        Integer, ForeignKey("users.user_id", ondelete="CASCADE"), nullable=False, index=True
     )
     old_email = Column(String(255), nullable=False)
     new_email = Column(String(255), nullable=False)
@@ -70,18 +67,10 @@ class EmailChangeRequest(Base):
     cancellation_token = Column(String(255), nullable=False, index=True)
 
     # Status
-    status = Column(
-        String(20),
-        nullable=False,
-        server_default='pending'
-    )
+    status = Column(String(20), nullable=False, server_default="pending")
 
     # Timestamps
-    requested_at = Column(
-        TIMESTAMP(timezone=True),
-        nullable=False,
-        server_default=func.now()
-    )
+    requested_at = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     verified_at = Column(TIMESTAMP(timezone=True), nullable=True)
     cancelled_at = Column(TIMESTAMP(timezone=True), nullable=True)
     expires_at = Column(TIMESTAMP(timezone=True), nullable=False)
@@ -93,23 +82,22 @@ class EmailChangeRequest(Base):
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            status.in_(['pending', 'verified', 'cancelled', 'expired']),
-            name='ck_email_change_requests_status'
+            status.in_(["pending", "verified", "cancelled", "expired"]),
+            name="ck_email_change_requests_status",
         ),
         CheckConstraint(
-            text("old_email <> new_email"),
-            name='ck_email_change_requests_emails_different'
+            text("old_email <> new_email"), name="ck_email_change_requests_emails_different"
         ),
         Index(
-            'ix_email_change_requests_expires',
-            'expires_at',
-            postgresql_where=text("status = 'pending'")
+            "ix_email_change_requests_expires",
+            "expires_at",
+            postgresql_where=text("status = 'pending'"),
         ),
         Index(
-            'ix_email_change_requests_active',
-            'user_id',
+            "ix_email_change_requests_active",
+            "user_id",
             unique=True,
-            postgresql_where=text("status = 'pending'")
+            postgresql_where=text("status = 'pending'"),
         ),
     )
 

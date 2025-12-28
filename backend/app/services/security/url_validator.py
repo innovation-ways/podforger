@@ -52,6 +52,7 @@ ALL_BLOCKED_RANGES = PRIVATE_RANGES + RESERVED_RANGES
 
 class SSRFValidationError(ValueError):
     """Raised when URL fails SSRF validation"""
+
     pass
 
 
@@ -94,36 +95,24 @@ def validate_url_safe(url: str, allow_private: bool = False) -> None:
         # Check blocked hosts
         if hostname in BLOCKED_HOSTS:
             logger.warning(
-                "ssrf_validation_blocked_host",
-                url=url,
-                hostname=hostname,
-                reason="blocked_host"
+                "ssrf_validation_blocked_host", url=url, hostname=hostname, reason="blocked_host"
             )
-            raise SSRFValidationError(
-                f"Access denied: {hostname} is a blocked hostname"
-            )
+            raise SSRFValidationError(f"Access denied: {hostname} is a blocked hostname")
 
         # Resolve hostname to IP address
         try:
             resolved_ip = socket.gethostbyname(hostname)
         except socket.gaierror as e:
             logger.warning(
-                "ssrf_validation_dns_resolution_failed",
-                url=url,
-                hostname=hostname,
-                error=str(e)
+                "ssrf_validation_dns_resolution_failed", url=url, hostname=hostname, error=str(e)
             )
-            raise SSRFValidationError(
-                f"Cannot resolve hostname: {hostname}"
-            )
+            raise SSRFValidationError(f"Cannot resolve hostname: {hostname}") from None
 
         # Validate IP address
         try:
             ip = ipaddress.ip_address(resolved_ip)
         except ValueError:
-            raise SSRFValidationError(
-                f"Invalid IP address resolved: {resolved_ip}"
-            )
+            raise SSRFValidationError(f"Invalid IP address resolved: {resolved_ip}") from None
 
         # Check if IP is in blocked ranges (unless explicitly allowed for testing)
         if not allow_private:
@@ -135,7 +124,7 @@ def validate_url_safe(url: str, allow_private: bool = False) -> None:
                         hostname=hostname,
                         resolved_ip=str(ip),
                         blocked_network=str(network),
-                        reason="private_or_reserved_ip"
+                        reason="private_or_reserved_ip",
                     )
                     raise SSRFValidationError(
                         f"Access denied: {hostname} resolves to private/reserved IP {resolved_ip}"
@@ -145,23 +134,13 @@ def validate_url_safe(url: str, allow_private: bool = False) -> None:
         # Ensure hostname doesn't resolve to different IPs on subsequent requests
         # (This is a basic check - production might need more sophisticated tracking)
 
-        logger.info(
-            "ssrf_validation_passed",
-            url=url,
-            hostname=hostname,
-            resolved_ip=str(ip)
-        )
+        logger.info("ssrf_validation_passed", url=url, hostname=hostname, resolved_ip=str(ip))
 
     except SSRFValidationError:
         raise
     except Exception as e:
-        logger.error(
-            "ssrf_validation_error",
-            url=url,
-            error=str(e),
-            error_type=type(e).__name__
-        )
-        raise SSRFValidationError(f"URL validation failed: {str(e)}")
+        logger.error("ssrf_validation_error", url=url, error=str(e), error_type=type(e).__name__)
+        raise SSRFValidationError(f"URL validation failed: {str(e)}") from e
 
 
 def validate_url_safe_or_none(url: str, allow_private: bool = False) -> str | None:

@@ -402,7 +402,9 @@ class TestExpiredSubscriptionHandling:
         subscription = MagicMock()
         subscription.tier = "pro"
         subscription.status = "active"
-        subscription.current_period_end = datetime.now(timezone.utc) - timedelta(days=30)  # Expired 30 days ago
+        subscription.current_period_end = datetime.now(timezone.utc) - timedelta(
+            days=30
+        )  # Expired 30 days ago
 
         now = datetime.now(timezone.utc)
 
@@ -431,7 +433,9 @@ class TestExpiredSubscriptionHandling:
         subscription = MagicMock()
         subscription.tier = "pro"
         subscription.status = "canceled"
-        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=15)  # Still within period
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(
+            days=15
+        )  # Still within period
 
         now = datetime.now(timezone.utc)
 
@@ -460,7 +464,9 @@ class TestExpiredSubscriptionHandling:
         subscription = MagicMock()
         subscription.tier = "pro"
         subscription.status = "active"
-        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(days=15)  # 15 days remaining
+        subscription.current_period_end = datetime.now(timezone.utc) + timedelta(
+            days=15
+        )  # 15 days remaining
 
         now = datetime.now(timezone.utc)
 

@@ -46,9 +46,7 @@ class TestWebhookEventProcessing:
         }
         return event
 
-    async def test_log_webhook_event(
-        self, session: AsyncSession, mock_stripe_event
-    ):
+    async def test_log_webhook_event(self, session: AsyncSession, mock_stripe_event):
         """Test logging a webhook event to database."""
         event = mock_stripe_event
 
@@ -68,9 +66,7 @@ class TestWebhookEventProcessing:
         assert webhook_event.stripe_event_id == event.id
         assert webhook_event.processed is False
 
-    async def test_mark_event_as_processed(
-        self, session: AsyncSession, mock_stripe_event
-    ):
+    async def test_mark_event_as_processed(self, session: AsyncSession, mock_stripe_event):
         """Test marking a webhook event as processed."""
         event = mock_stripe_event
 
@@ -93,9 +89,7 @@ class TestWebhookEventProcessing:
         assert webhook_event.processed is True
         assert webhook_event.processed_at is not None
 
-    async def test_record_processing_error(
-        self, session: AsyncSession, mock_stripe_event
-    ):
+    async def test_record_processing_error(self, session: AsyncSession, mock_stripe_event):
         """Test recording a processing error."""
         event = mock_stripe_event
 
@@ -116,9 +110,7 @@ class TestWebhookEventProcessing:
 class TestWebhookIdempotency:
     """Tests for webhook idempotency handling."""
 
-    async def test_duplicate_event_detection(
-        self, session: AsyncSession
-    ):
+    async def test_duplicate_event_detection(self, session: AsyncSession):
         """Test that duplicate events are detected."""
         event_id = "evt_duplicate_123"
 
@@ -135,18 +127,14 @@ class TestWebhookIdempotency:
 
         # Try to find existing event
         result = await session.execute(
-            select(StripeWebhookEvent).where(
-                StripeWebhookEvent.stripe_event_id == event_id
-            )
+            select(StripeWebhookEvent).where(StripeWebhookEvent.stripe_event_id == event_id)
         )
         existing = result.scalar_one_or_none()
 
         assert existing is not None
         assert existing.stripe_event_id == event_id
 
-    async def test_prevent_duplicate_processing(
-        self, session: AsyncSession
-    ):
+    async def test_prevent_duplicate_processing(self, session: AsyncSession):
         """Test that duplicate events are not reprocessed."""
         event_id = "evt_unique_456"
 
@@ -165,8 +153,7 @@ class TestWebhookIdempotency:
         # Check if already processed
         result = await session.execute(
             select(StripeWebhookEvent).where(
-                StripeWebhookEvent.stripe_event_id == event_id,
-                StripeWebhookEvent.processed == True
+                StripeWebhookEvent.stripe_event_id == event_id, StripeWebhookEvent.processed == True
             )
         )
         already_processed = result.scalar_one_or_none()
@@ -177,9 +164,7 @@ class TestWebhookIdempotency:
 class TestWebhookEventTypes:
     """Tests for different webhook event types."""
 
-    async def test_subscription_created_event(
-        self, session: AsyncSession
-    ):
+    async def test_subscription_created_event(self, session: AsyncSession):
         """Test handling subscription.created event."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_sub_create",
@@ -199,9 +184,7 @@ class TestWebhookEventTypes:
 
         assert event.event_type == "customer.subscription.created"
 
-    async def test_subscription_updated_event(
-        self, session: AsyncSession
-    ):
+    async def test_subscription_updated_event(self, session: AsyncSession):
         """Test handling subscription.updated event."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_sub_update",
@@ -221,9 +204,7 @@ class TestWebhookEventTypes:
 
         assert event.event_type == "customer.subscription.updated"
 
-    async def test_invoice_paid_event(
-        self, session: AsyncSession
-    ):
+    async def test_invoice_paid_event(self, session: AsyncSession):
         """Test handling invoice.paid event."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_invoice_paid",
@@ -243,9 +224,7 @@ class TestWebhookEventTypes:
 
         assert event.event_type == "invoice.paid"
 
-    async def test_invoice_payment_failed_event(
-        self, session: AsyncSession
-    ):
+    async def test_invoice_payment_failed_event(self, session: AsyncSession):
         """Test handling invoice.payment_failed event."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_invoice_failed",
@@ -269,9 +248,7 @@ class TestWebhookEventTypes:
 class TestWebhookRetryLogic:
     """Tests for webhook retry logic."""
 
-    async def test_failed_event_tracked(
-        self, session: AsyncSession
-    ):
+    async def test_failed_event_tracked(self, session: AsyncSession):
         """Test that failed events are tracked for retry."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_failed",
@@ -288,16 +265,14 @@ class TestWebhookRetryLogic:
         result = await session.execute(
             select(StripeWebhookEvent).where(
                 StripeWebhookEvent.processed == False,
-                StripeWebhookEvent.processing_error.isnot(None)
+                StripeWebhookEvent.processing_error.isnot(None),
             )
         )
         failed_events = list(result.scalars().all())
 
         assert len(failed_events) >= 1
 
-    async def test_successful_retry_clears_error(
-        self, session: AsyncSession
-    ):
+    async def test_successful_retry_clears_error(self, session: AsyncSession):
         """Test that successful retry clears the error."""
         event = StripeWebhookEvent(
             stripe_event_id="evt_retry_success",
@@ -344,40 +319,28 @@ class TestWebhookEventListing:
         await session.commit()
         return events
 
-    async def test_list_recent_events(
-        self, session: AsyncSession, multiple_events
-    ):
+    async def test_list_recent_events(self, session: AsyncSession, multiple_events):
         """Test listing recent webhook events."""
         result = await session.execute(
-            select(StripeWebhookEvent)
-            .order_by(StripeWebhookEvent.received_at.desc())
-            .limit(5)
+            select(StripeWebhookEvent).order_by(StripeWebhookEvent.received_at.desc()).limit(5)
         )
         recent = list(result.scalars().all())
 
         assert len(recent) == 5
 
-    async def test_filter_by_event_type(
-        self, session: AsyncSession, multiple_events
-    ):
+    async def test_filter_by_event_type(self, session: AsyncSession, multiple_events):
         """Test filtering events by type."""
         result = await session.execute(
-            select(StripeWebhookEvent).where(
-                StripeWebhookEvent.event_type == "invoice.paid"
-            )
+            select(StripeWebhookEvent).where(StripeWebhookEvent.event_type == "invoice.paid")
         )
         invoice_events = list(result.scalars().all())
 
         assert all(e.event_type == "invoice.paid" for e in invoice_events)
 
-    async def test_filter_unprocessed_events(
-        self, session: AsyncSession, multiple_events
-    ):
+    async def test_filter_unprocessed_events(self, session: AsyncSession, multiple_events):
         """Test filtering unprocessed events."""
         result = await session.execute(
-            select(StripeWebhookEvent).where(
-                StripeWebhookEvent.processed == False
-            )
+            select(StripeWebhookEvent).where(StripeWebhookEvent.processed == False)
         )
         unprocessed = list(result.scalars().all())
 
@@ -466,7 +429,7 @@ class TestSubscriptionCheckoutWebhook:
         mock_sub.id = subscription_id
         mock_sub.status = status
         mock_sub.current_period_start = 1704067200  # 2024-01-01
-        mock_sub.current_period_end = 1706745600    # 2024-02-01
+        mock_sub.current_period_end = 1706745600  # 2024-02-01
         mock_sub.items = MagicMock()
         mock_sub.items.data = [MagicMock(price=MagicMock(id=price_id))]
         return mock_sub
@@ -489,9 +452,7 @@ class TestSubscriptionCheckoutWebhook:
 
         # Verify user has no subscription initially
         result = await session.execute(
-            select(Subscription).where(
-                Subscription.user_id == test_user.user_id
-            )
+            select(Subscription).where(Subscription.user_id == test_user.user_id)
         )
         existing_sub = result.scalar_one_or_none()
         assert existing_sub is None
@@ -499,23 +460,19 @@ class TestSubscriptionCheckoutWebhook:
         # Process the checkout webhook
         with patch(
             "app.services.webhook_service.stripe.Subscription.retrieve",
-            return_value=mock_stripe_sub
+            return_value=mock_stripe_sub,
         ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
                     MockUsage.return_value = mock_usage
 
-                    await webhook_service._handle_subscription_checkout(
-                        session, mock_session
-                    )
+                    await webhook_service._handle_subscription_checkout(session, mock_session)
                     await session.commit()
 
         # Verify subscription was created
         result = await session.execute(
-            select(Subscription).where(
-                Subscription.user_id == test_user.user_id
-            )
+            select(Subscription).where(Subscription.user_id == test_user.user_id)
         )
         new_sub = result.scalar_one_or_none()
 
@@ -578,16 +535,14 @@ class TestSubscriptionCheckoutWebhook:
         # Process the checkout webhook
         with patch(
             "app.services.webhook_service.stripe.Subscription.retrieve",
-            return_value=mock_stripe_sub
+            return_value=mock_stripe_sub,
         ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
                     MockUsage.return_value = mock_usage
 
-                    await webhook_service._handle_subscription_checkout(
-                        session, mock_session
-                    )
+                    await webhook_service._handle_subscription_checkout(session, mock_session)
                     await session.commit()
 
         # Verify subscription was upgraded (not new record created)
@@ -598,9 +553,7 @@ class TestSubscriptionCheckoutWebhook:
 
         # Verify no duplicate subscriptions
         result = await session.execute(
-            select(Subscription).where(
-                Subscription.user_id == test_user.user_id
-            )
+            select(Subscription).where(Subscription.user_id == test_user.user_id)
         )
         all_subs = list(result.scalars().all())
         assert len(all_subs) == 1
@@ -623,16 +576,14 @@ class TestSubscriptionCheckoutWebhook:
         # Process the checkout webhook
         with patch(
             "app.services.webhook_service.stripe.Subscription.retrieve",
-            return_value=mock_stripe_sub
+            return_value=mock_stripe_sub,
         ):
             with patch("app.services.tier_service.TierService"):
                 with patch("app.services.usage_service.UsageService") as MockUsage:
                     mock_usage = AsyncMock()
                     MockUsage.return_value = mock_usage
 
-                    await webhook_service._handle_subscription_checkout(
-                        session, mock_session
-                    )
+                    await webhook_service._handle_subscription_checkout(session, mock_session)
                     await session.commit()
 
                     # Verify grant_monthly_quota was called with correct args
@@ -664,9 +615,7 @@ class TestSubscriptionCheckoutWebhook:
 
         # Verify no subscription was created
         result = await session.execute(
-            select(Subscription).where(
-                Subscription.user_id == test_user.user_id
-            )
+            select(Subscription).where(Subscription.user_id == test_user.user_id)
         )
         sub = result.scalar_one_or_none()
         assert sub is None
@@ -692,7 +641,7 @@ class TestSubscriptionCheckoutWebhook:
                     "metadata": {
                         "user_id": str(test_user.user_id),
                         "plan_id": str(pro_plan.plan_id),
-                    }
+                    },
                 }
             },
             processed=False,

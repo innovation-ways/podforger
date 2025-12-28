@@ -37,13 +37,21 @@ class UserProfileUpdate(BaseModel):
     """Schema for updating user profile."""
 
     email: EmailStr | None = Field(None, description="New email address")
-    first_name: str | None = Field(None, alias="firstName", max_length=100, description="First name")
+    first_name: str | None = Field(
+        None, alias="firstName", max_length=100, description="First name"
+    )
     last_name: str | None = Field(None, alias="lastName", max_length=100, description="Last name")
 
     # User details
-    timezone: str | None = Field(None, max_length=50, description="IANA timezone (e.g., 'America/New_York')")
-    country: str | None = Field(None, min_length=2, max_length=2, description="ISO 3166-1 alpha-2 country code")
-    preferred_language: str | None = Field(None, alias="preferredLanguage", max_length=10, description="ISO 639-1 language code")
+    timezone: str | None = Field(
+        None, max_length=50, description="IANA timezone (e.g., 'America/New_York')"
+    )
+    country: str | None = Field(
+        None, min_length=2, max_length=2, description="ISO 3166-1 alpha-2 country code"
+    )
+    preferred_language: str | None = Field(
+        None, alias="preferredLanguage", max_length=10, description="ISO 639-1 language code"
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -51,11 +59,21 @@ class UserProfileUpdate(BaseModel):
 class UserActivityStats(BaseModel):
     """Schema for user activity statistics."""
 
-    podcasts_created: int = Field(..., alias="podcastsCreated", description="Number of podcasts user owns")
-    podcasts_collaborating: int = Field(..., alias="podcastsCollaborating", description="Number of podcasts user collaborates on")
-    total_episodes: int = Field(..., alias="totalEpisodes", description="Total episodes across all podcasts")
-    total_listening_time_minutes: int = Field(..., alias="totalListeningTimeMinutes", description="Estimated total listening time")
-    last_active_date: datetime | None = Field(None, alias="lastActiveDate", description="Last activity timestamp")
+    podcasts_created: int = Field(
+        ..., alias="podcastsCreated", description="Number of podcasts user owns"
+    )
+    podcasts_collaborating: int = Field(
+        ..., alias="podcastsCollaborating", description="Number of podcasts user collaborates on"
+    )
+    total_episodes: int = Field(
+        ..., alias="totalEpisodes", description="Total episodes across all podcasts"
+    )
+    total_listening_time_minutes: int = Field(
+        ..., alias="totalListeningTimeMinutes", description="Estimated total listening time"
+    )
+    last_active_date: datetime | None = Field(
+        None, alias="lastActiveDate", description="Last activity timestamp"
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -67,11 +85,21 @@ class NotificationPreferences(BaseModel):
     Kept for backward compatibility only.
     """
 
-    email_on_episode_complete: bool = Field(True, alias="emailOnEpisodeComplete", description="Email when episode completes")
-    email_on_episode_error: bool = Field(True, alias="emailOnEpisodeError", description="Email when episode generation fails")
-    email_on_podcast_invite: bool = Field(True, alias="emailOnPodcastInvite", description="Email when invited to podcast")
-    email_weekly_digest: bool = Field(False, alias="emailWeeklyDigest", description="Weekly digest email")
-    email_marketing: bool = Field(False, alias="emailMarketing", description="Marketing and promotional emails")
+    email_on_episode_complete: bool = Field(
+        True, alias="emailOnEpisodeComplete", description="Email when episode completes"
+    )
+    email_on_episode_error: bool = Field(
+        True, alias="emailOnEpisodeError", description="Email when episode generation fails"
+    )
+    email_on_podcast_invite: bool = Field(
+        True, alias="emailOnPodcastInvite", description="Email when invited to podcast"
+    )
+    email_weekly_digest: bool = Field(
+        False, alias="emailWeeklyDigest", description="Weekly digest email"
+    )
+    email_marketing: bool = Field(
+        False, alias="emailMarketing", description="Marketing and promotional emails"
+    )
 
     model_config = ConfigDict(populate_by_name=True)
 

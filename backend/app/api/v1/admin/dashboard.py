@@ -146,10 +146,10 @@ async def get_dashboard_stats(
 
 @router.get("/activity", response_model=RecentActivityResponse)
 async def get_recent_activity(
+    admin: Annotated[User, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db)],
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
-    admin: Annotated[User, Depends(require_admin)] = None,
-    session: Annotated[AsyncSession, Depends(get_db)] = None,
 ) -> RecentActivityResponse:
     """
     Get recent audit log entries with pagination.
@@ -362,9 +362,9 @@ async def launch_classification(
 
 @router.get("/charts/episode-trends", response_model=EpisodeTrendsResponse)
 async def get_episode_trends(
+    admin: Annotated[User, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db)],
     days: Annotated[int, Query(ge=1, le=90)] = 30,
-    admin: Annotated[User, Depends(require_admin)] = None,
-    session: Annotated[AsyncSession, Depends(get_db)] = None,
 ) -> EpisodeTrendsResponse:
     """
     Get episode creation trends over time.
@@ -481,9 +481,9 @@ async def get_task_breakdown(
 
 @router.get("/charts/user-growth", response_model=UserGrowthResponse)
 async def get_user_growth(
+    admin: Annotated[User, Depends(require_admin)],
+    session: Annotated[AsyncSession, Depends(get_db)],
     days: Annotated[int, Query(ge=1, le=90)] = 30,
-    admin: Annotated[User, Depends(require_admin)] = None,
-    session: Annotated[AsyncSession, Depends(get_db)] = None,
 ) -> UserGrowthResponse:
     """
     Get user registration trends over time.

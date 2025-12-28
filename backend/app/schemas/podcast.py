@@ -101,14 +101,14 @@ class PodcastUpdate(BaseModel):
         None, description="Segment configuration (intro, news, topics, outro)", alias="segmentMix"
     )
     episode_frequency: str | None = Field(
-        None, description="Episode generation frequency (daily, weekly, manual)", alias="episodeFrequency"
+        None,
+        description="Episode generation frequency (daily, weekly, manual)",
+        alias="episodeFrequency",
     )
     publication_schedule: dict | None = Field(
         None, description="Publication schedule configuration", alias="publicationSchedule"
     )
-    host_caster_id: int | None = Field(
-        None, description="Host caster ID", alias="hostCasterId"
-    )
+    host_caster_id: int | None = Field(None, description="Host caster ID", alias="hostCasterId")
     guest_caster_ids: list[int] | None = Field(
         None, description="Guest caster IDs", alias="guestCasterIds"
     )
@@ -242,8 +242,8 @@ class PodcastResponse(BaseModel):
                         "intro": {"included": True, "targetMinutes": 2},
                         "news": {"included": True, "targetMinutes": 10},
                         "topics": {"included": True, "targetMinutes": 15},
-                        "outro": {"included": True, "targetMinutes": 1}
-                    }
+                        "outro": {"included": True, "targetMinutes": 1},
+                    },
                 },
             }
         },
@@ -255,7 +255,9 @@ class PodcastList(BaseModel):
 
     items: list[PodcastResponse] = Field(..., description="List of podcasts")
     total_count: int = Field(
-        ..., description="Total number of podcasts matching filter", serialization_alias="totalCount"
+        ...,
+        description="Total number of podcasts matching filter",
+        serialization_alias="totalCount",
     )
     page: int = Field(..., description="Current page number")
     page_size: int = Field(..., description="Items per page", serialization_alias="pageSize")

@@ -13,8 +13,8 @@ F081 Fix: Credits consumed in priority order:
 2. A-la-carte purchased minutes LAST (FIFO - oldest purchases first)
 """
 
-from datetime import datetime, timedelta
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -60,8 +60,7 @@ class UsageService:
             period_end = (period_start + timedelta(days=32)).replace(day=1)
         else:
             stmt = select(Subscription).where(
-                Subscription.user_id == user_id,
-                Subscription.status == "active"
+                Subscription.user_id == user_id, Subscription.status == "active"
             )
             result = await self.db.execute(stmt)
             subscription = result.scalar_one_or_none()
@@ -89,7 +88,7 @@ class UsageService:
         tier_config = await self.tier_service.get_user_tier_config(user_id)
         monthly_quota = tier_config.monthly_minutes_quota
         monthly_used = await self.get_monthly_usage(user_id)
-        return max(0, monthly_quota - monthly_used)
+        return cast(int, max(0, monthly_quota - monthly_used))
 
     async def _get_available_purchases_fifo(self, user_id: int) -> list[UsageRecord]:
         """
@@ -109,10 +108,7 @@ class UsageService:
                 UsageRecord.user_id == user_id,
                 UsageRecord.record_type.in_(["purchase", "manual_grant"]),
                 UsageRecord.minutes > 0,
-                or_(
-                    UsageRecord.expires_at.is_(None),
-                    UsageRecord.expires_at > datetime.utcnow()
-                )
+                or_(UsageRecord.expires_at.is_(None), UsageRecord.expires_at > datetime.utcnow()),
             )
             .order_by(UsageRecord.created_at.asc())
         )
@@ -142,21 +138,16 @@ class UsageService:
             return 0
 
         # Get total consumed from this purchase
-        consumed_stmt = select(
-            func.coalesce(func.sum(ConsumptionRecord.minutes), 0)
-        ).where(
+        consumed_stmt = select(func.coalesce(func.sum(ConsumptionRecord.minutes), 0)).where(
             ConsumptionRecord.source_usage_record_id == purchase_usage_record_id
         )
         consumed_result = await self.db.execute(consumed_stmt)
         consumed = consumed_result.scalar_one()
 
-        return max(0, purchase_amount - consumed)
+        return cast(int, max(0, purchase_amount - consumed))
 
     async def _consume_from_alacarte_fifo(
-        self,
-        user_id: int,
-        usage_record_id: int,
-        minutes_needed: int
+        self, user_id: int, usage_record_id: int, minutes_needed: int
     ) -> list[ConsumptionRecord]:
         """
         Consume minutes from oldest a-la-carte purchases (FIFO).
@@ -192,7 +183,7 @@ class UsageService:
                 usage_record_id=usage_record_id,
                 source_type="alacarte",
                 source_usage_record_id=purchase.usage_record_id,
-                minutes=consume_amount
+                minutes=consume_amount,
             )
             self.db.add(record)
             records_created.append(record)
@@ -222,31 +213,27 @@ class UsageService:
         period_start, period_end = await self._get_billing_period(user_id)
 
         # Sum from consumption_records (F081+)
-        stmt = select(
-            func.coalesce(func.sum(ConsumptionRecord.minutes), 0)
-        ).join(
-            UsageRecord, ConsumptionRecord.usage_record_id == UsageRecord.usage_record_id
-        ).where(
-            UsageRecord.user_id == user_id,
-            ConsumptionRecord.source_type == "monthly",
-            UsageRecord.created_at >= period_start,
-            UsageRecord.created_at < period_end
+        stmt = (
+            select(func.coalesce(func.sum(ConsumptionRecord.minutes), 0))
+            .join(UsageRecord, ConsumptionRecord.usage_record_id == UsageRecord.usage_record_id)
+            .where(
+                UsageRecord.user_id == user_id,
+                ConsumptionRecord.source_type == "monthly",
+                UsageRecord.created_at >= period_start,
+                UsageRecord.created_at < period_end,
+            )
         )
         result = await self.db.execute(stmt)
         from_consumption_records = result.scalar_one()
 
         # Also count legacy consumption (usage_records without consumption_records)
         # This handles pre-F081 consumption
-        legacy_stmt = select(
-            func.coalesce(func.sum(func.abs(UsageRecord.minutes)), 0)
-        ).where(
+        legacy_stmt = select(func.coalesce(func.sum(func.abs(UsageRecord.minutes)), 0)).where(
             UsageRecord.user_id == user_id,
             UsageRecord.record_type == "consumption",
             UsageRecord.created_at >= period_start,
             UsageRecord.created_at < period_end,
-            ~UsageRecord.usage_record_id.in_(
-                select(ConsumptionRecord.usage_record_id).distinct()
-            )
+            ~UsageRecord.usage_record_id.in_(select(ConsumptionRecord.usage_record_id).distinct()),
         )
         legacy_result = await self.db.execute(legacy_stmt)
         from_legacy = legacy_result.scalar_one()
@@ -272,7 +259,7 @@ class UsageService:
             would return 0 when historical over-consumption existed on depleted packages.
         """
         breakdown = await self.get_alacarte_breakdown(user_id)
-        return breakdown["total_remaining"]
+        return cast(int, breakdown["total_remaining"])
 
     async def get_alacarte_breakdown(self, user_id: int) -> dict[str, Any]:
         """
@@ -312,8 +299,7 @@ class UsageService:
         packages = []
         total_purchased = 0
         total_remaining = 0
-        from datetime import timezone
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         for purchase in purchases:
             remaining = await self._get_purchase_remaining(purchase.usage_record_id)
@@ -327,19 +313,21 @@ class UsageService:
                 # Ensure expires_at is timezone-aware for comparison
                 expires_at = purchase.expires_at
                 if expires_at.tzinfo is None:
-                    expires_at = expires_at.replace(tzinfo=timezone.utc)
+                    expires_at = expires_at.replace(tzinfo=UTC)
                 delta = expires_at - now
                 days_until = max(0, delta.days)
 
-            packages.append({
-                "usage_record_id": purchase.usage_record_id,
-                "original_minutes": purchase.minutes,
-                "remaining_minutes": remaining,
-                "expires_at": purchase.expires_at,
-                "days_until_expiry": days_until,
-                "description": purchase.description,
-                "purchased_at": purchase.created_at
-            })
+            packages.append(
+                {
+                    "usage_record_id": purchase.usage_record_id,
+                    "original_minutes": purchase.minutes,
+                    "remaining_minutes": remaining,
+                    "expires_at": purchase.expires_at,
+                    "days_until_expiry": days_until,
+                    "description": purchase.description,
+                    "purchased_at": purchase.created_at,
+                }
+            )
 
             total_purchased += purchase.minutes
             total_remaining += remaining
@@ -347,7 +335,7 @@ class UsageService:
         return {
             "total_purchased": total_purchased,
             "total_remaining": total_remaining,
-            "packages": packages
+            "packages": packages,
         }
 
     async def get_quota_balance(self, user_id: int) -> dict[str, Any]:
@@ -404,7 +392,7 @@ class UsageService:
         episode_id: int,
         minutes: float,
         description: str | None = None,
-        episode_number: int | None = None
+        episode_number: int | None = None,
     ) -> UsageRecord:
         """
         Record episode generation consumption with proper source tracking.
@@ -428,11 +416,10 @@ class UsageService:
         """
         # Check idempotency
         stmt = select(UsageRecord).where(
-            UsageRecord.episode_id == episode_id,
-            UsageRecord.record_type == "consumption"
+            UsageRecord.episode_id == episode_id, UsageRecord.record_type == "consumption"
         )
         result = await self.db.execute(stmt)
-        existing = result.scalar_one_or_none()
+        existing = cast(UsageRecord | None, result.scalar_one_or_none())
 
         if existing:
             return existing
@@ -460,7 +447,7 @@ class UsageService:
             record_type="consumption",
             minutes=-total_minutes,
             expires_at=None,
-            description=description or f"Episode generation ({minutes:.1f} minutes)"
+            description=description or f"Episode generation ({minutes:.1f} minutes)",
         )
         self.db.add(usage_record)
         await self.db.flush()  # Get usage_record_id
@@ -471,7 +458,7 @@ class UsageService:
                 usage_record_id=usage_record.usage_record_id,
                 source_type="monthly",
                 source_usage_record_id=None,
-                minutes=from_monthly
+                minutes=from_monthly,
             )
             self.db.add(monthly_record)
 
@@ -479,7 +466,7 @@ class UsageService:
             await self._consume_from_alacarte_fifo(
                 user_id=user_id,
                 usage_record_id=usage_record.usage_record_id,
-                minutes_needed=from_alacarte
+                minutes_needed=from_alacarte,
             )
 
         await self.db.commit()
@@ -488,10 +475,7 @@ class UsageService:
         return usage_record
 
     async def grant_monthly_quota(
-        self,
-        user_id: int,
-        tier_name: str,
-        description: str | None = None
+        self, user_id: int, tier_name: str, description: str | None = None
     ) -> UsageRecord:
         """
         Grant monthly quota (called from webhook handler).
@@ -522,7 +506,8 @@ class UsageService:
             record_type="monthly_quota",
             minutes=monthly_quota,
             expires_at=None,
-            description=description or f"{tier_name.capitalize()} tier monthly quota ({monthly_quota} minutes)"
+            description=description
+            or f"{tier_name.capitalize()} tier monthly quota ({monthly_quota} minutes)",
         )
         self.db.add(usage_record)
         await self.db.commit()
@@ -531,11 +516,7 @@ class UsageService:
         return usage_record
 
     async def grant_manual_minutes(
-        self,
-        user_id: int,
-        minutes: int,
-        reason: str,
-        expires_at: datetime | None = None
+        self, user_id: int, minutes: int, reason: str, expires_at: datetime | None = None
     ) -> UsageRecord:
         """
         Grant manual minutes (admin tool).
@@ -554,7 +535,7 @@ class UsageService:
             record_type="manual_grant",
             minutes=minutes,
             expires_at=expires_at,
-            description=reason
+            description=reason,
         )
         self.db.add(usage_record)
         await self.db.commit()
@@ -600,7 +581,7 @@ class UsageService:
                 UsageRecord.expires_at.isnot(None),
                 UsageRecord.expires_at > now,  # Not yet expired
                 UsageRecord.expires_at <= cutoff_date,  # Expires within days
-                UsageRecord.minutes > 0  # Only positive balances
+                UsageRecord.minutes > 0,  # Only positive balances
             )
             .order_by(UsageRecord.expires_at.asc())
         )
@@ -618,17 +599,16 @@ class UsageService:
                 continue
 
             days_until = (record.expires_at - now).days
-            expiring_soon.append({
-                "usage_record_id": record.usage_record_id,
-                "minutes": remaining,
-                "original_minutes": record.minutes,
-                "expires_at": record.expires_at,
-                "days_until_expiry": max(0, days_until),  # Don't show negative
-                "description": record.description or ""
-            })
+            expiring_soon.append(
+                {
+                    "usage_record_id": record.usage_record_id,
+                    "minutes": remaining,
+                    "original_minutes": record.minutes,
+                    "expires_at": record.expires_at,
+                    "days_until_expiry": max(0, days_until),  # Don't show negative
+                    "description": record.description or "",
+                }
+            )
             total_expiring += remaining
 
-        return {
-            "expiring_soon": expiring_soon,
-            "total_expiring_minutes": total_expiring
-        }
+        return {"expiring_soon": expiring_soon, "total_expiring_minutes": total_expiring}

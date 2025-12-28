@@ -22,7 +22,7 @@ class TTSValidator:
     MAX_EXCLAMATIONS = 10
     MAX_QUESTIONS = 15
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.logger = logger
 
     def validate_script(self, script: str) -> tuple[bool, list[str]]:
@@ -40,7 +40,9 @@ class TTSValidator:
         # Check for forbidden characters (stage directions, etc.)
         for char in self.FORBIDDEN_CHARS:
             if char in script:
-                issues.append(f"Contains forbidden character: '{char}' (stage directions not allowed)")
+                issues.append(
+                    f"Contains forbidden character: '{char}' (stage directions not allowed)"
+                )
 
         # Check for excessive parentheses
         paren_count = script.count("(")
