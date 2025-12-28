@@ -408,7 +408,6 @@ async def get_user_schedules(
 @router.post("/me/avatar", response_model=AvatarUploadResponse)
 async def upload_avatar(
     file: UploadFile = File(...),
-    request: Request | None = None,
     db: AsyncSession = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AvatarUploadResponse:

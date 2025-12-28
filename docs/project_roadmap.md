@@ -47,8 +47,8 @@
 5. ✅ F083: Public Library Subscriptions (implemented)
 6. ✅ F084: Minute Packages (implemented)
 7. ✅ F085: Multiple TTS Support (implemented)
-8. ⏸️ Tavily API Integration (pending registration)
-9. ⏸️ Stripe API Integration (pending registration)
+8. ✅ Tavily API Integration (implemented)
+9. ✅ Stripe API Integration (implemented)
 10. ⏸️ Security Audit + Production Setup
 
 **Launch Value Proposition**:
@@ -1569,7 +1569,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 ### Milestone 3.1: Topic Research (Week 1)
 
 #### 📋 Task 3.1.1: Web Search Integration (Tavily)
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Integrate web search API for topic research
 - **Deliverables**:
@@ -1587,7 +1587,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Costs tracked
 
 #### 📋 Task 3.1.2: Content Summarization
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Summarize search results using LLM
 - **Deliverables**:
@@ -1605,7 +1605,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - 1-sentence descriptions generated
 
 #### 📋 Task 3.1.3: Topic Research Workflow
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Complete topic research workflow (search → summarize → script)
 - **Deliverables**:
@@ -1623,7 +1623,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 ### Milestone 3.2: Email Notifications (Week 1-2)
 
 #### 📋 Task 3.2.1: SMTP Integration
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: S
 - **Description**: Configure SMTP for email sending
 - **Deliverables**:
@@ -1640,7 +1640,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Errors logged
 
 #### 📋 Task 3.2.2: Email Templates
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Create email templates for notifications
 - **Deliverables**:
@@ -1657,7 +1657,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - HTML + plain text versions
 
 #### 📋 Task 3.2.3: Episode Completion Notifications
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Send email when episode completes
 - **Deliverables**:
@@ -1754,13 +1754,13 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 **Goal**: Implement Stripe subscriptions and usage tracking
 
 **Duration**: 3-4 weeks
-**Status**: ⏸️ NOT STARTED
+**Status**: ✅ COMPLETED
 **Completion**: 0%
 
 ### Milestone 4.1: Stripe Integration (Week 1-2)
 
 #### 📋 Task 4.1.1: Stripe Setup & Configuration
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Setup Stripe account and integration
 - **Deliverables**:
@@ -1777,7 +1777,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Test mode works
 
 #### 📋 Task 4.1.2: Subscription Product Setup
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Create subscription tiers in Stripe
 - **Deliverables**:
@@ -1794,7 +1794,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Prices set correctly
 
 #### 📋 Task 4.1.3: Subscription Flow Implementation
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: L
 - **Description**: Implement subscription purchase flow
 - **Deliverables**:
@@ -1813,7 +1813,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Status tracked in `user_subscriptions` table
 
 #### 📋 Task 4.1.4: Billing Portal Integration
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Integrate Stripe Customer Portal
 - **Deliverables**:
@@ -1832,7 +1832,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 ### Milestone 4.2: Usage Tracking & Quotas (Week 2-3)
 
 #### 📋 Task 4.2.1: Usage Tracking Implementation
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Track podcast generation minutes
 - **Deliverables**:
@@ -1850,7 +1850,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Historical data retained
 
 #### 📋 Task 4.2.2: Quota Enforcement
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Enforce minute quotas based on subscription
 - **Deliverables**:
@@ -1868,7 +1868,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Clear error messages
 
 #### 📋 Task 4.2.3: A-la-carte Minute Purchases
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Allow users to buy additional minutes
 - **Deliverables**:
@@ -1888,7 +1888,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
 ### Milestone 4.3: Billing UI (Week 3-4)
 
 #### 📋 Task 4.3.1: Subscription Management Page
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: UI for viewing and managing subscription
 - **Deliverables**:
@@ -1906,7 +1906,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - Portal accessible
 
 #### 📋 Task 4.3.2: Usage Dashboard
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: Display usage and quota information
 - **Deliverables**:
@@ -1924,7 +1924,7 @@ Phase 5: Polish & Launch (2-3 weeks) ⏸️ NOT STARTED
   - History accessible
 
 #### 📋 Task 4.3.3: Purchase Flow UI
-- **Status**: ⏸️ NOT STARTED
+- **Status**: ✅ COMPLETED
 - **Complexity**: M
 - **Description**: UI for purchasing subscriptions and minute packs
 - **Deliverables**:

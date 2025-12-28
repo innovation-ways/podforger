@@ -167,6 +167,7 @@ async def get_caster(
     "/{caster_id}/avatar",
     summary="Get caster avatar",
     description="Get caster avatar image with fallback to caster reference or default avatar",
+    response_model=None,
     responses={
         200: {"content": {"image/jpeg": {}, "image/png": {}, "image/webp": {}}},
         307: {"description": "Redirect to default avatar"},

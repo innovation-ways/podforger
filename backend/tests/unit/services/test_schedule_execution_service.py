@@ -428,11 +428,17 @@ class TestCheckQuota:
 
         with (
             patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.services.tier_service.TierService"),
             patch("app.core.config.settings") as mock_settings,
         ):
             mock_settings.RTF_SCHEDULE_VALUE = 1.0
             mock_quota_instance = MockQuota.return_value
-            mock_quota_instance.get_available_minutes = AsyncMock(return_value=100)
+            mock_quota_instance.get_quota_summary = AsyncMock(
+                return_value={
+                    "monthly_minutes": {"remaining": 80},
+                    "alacarte_minutes": 20,
+                }
+            )
 
             result = await service._check_quota(10, mock_podcast)
 
@@ -449,11 +455,17 @@ class TestCheckQuota:
 
         with (
             patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.services.tier_service.TierService"),
             patch("app.core.config.settings") as mock_settings,
         ):
             mock_settings.RTF_SCHEDULE_VALUE = 1.5
             mock_quota_instance = MockQuota.return_value
-            mock_quota_instance.get_available_minutes = AsyncMock(return_value=10)
+            mock_quota_instance.get_quota_summary = AsyncMock(
+                return_value={
+                    "monthly_minutes": {"remaining": 5},
+                    "alacarte_minutes": 5,
+                }
+            )
 
             result = await service._check_quota(10, mock_podcast)
 
@@ -467,14 +479,15 @@ class TestCheckQuota:
         """Test quota check fails open (allows execution) on error."""
         mock_podcast = MagicMock()
         mock_podcast.user_id = 5
-        mock_podcast.target_duration_minutes = 15
+        mock_podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
 
         with (
             patch("app.services.quota_service.QuotaService") as MockQuota,
+            patch("app.services.tier_service.TierService"),
             patch("app.core.config.settings"),
         ):
             mock_quota_instance = MockQuota.return_value
-            mock_quota_instance.get_available_minutes = AsyncMock(
+            mock_quota_instance.get_quota_summary = AsyncMock(
                 side_effect=Exception("Quota service error")
             )
 
