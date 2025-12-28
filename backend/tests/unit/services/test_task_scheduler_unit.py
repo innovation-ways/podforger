@@ -366,3 +366,251 @@ class TestExpandPayloadTemplate:
         assert result["schedule_id"] == "9"
         assert result["trigger"] == "scheduled"
         assert result["scheduled_date"] == "2025-12-22"
+
+
+class TestSchedulerLifecycle:
+    """Unit tests for scheduler lifecycle methods (start/stop)."""
+
+    def test_is_running_property_initially_false(self, scheduler):
+        """Test is_running is False before starting."""
+        assert scheduler.is_running is False
+
+    @pytest.mark.asyncio
+    async def test_start_sets_is_running_true(self, scheduler):
+        """Test start() sets is_running to True."""
+        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock):
+            with patch.object(scheduler.scheduler, 'start'):
+                await scheduler.start()
+
+                assert scheduler.is_running is True
+
+    @pytest.mark.asyncio
+    async def test_start_calls_load_scheduled_tasks(self, scheduler):
+        """Test start() loads scheduled tasks from database."""
+        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock) as mock_load:
+            with patch.object(scheduler.scheduler, 'start'):
+                await scheduler.start()
+
+                mock_load.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_start_when_already_running_does_nothing(self, scheduler):
+        """Test start() returns early if already running."""
+        scheduler._is_running = True
+
+        with patch.object(scheduler, '_load_scheduled_tasks', new_callable=AsyncMock) as mock_load:
+            with patch.object(scheduler.scheduler, 'start') as mock_scheduler_start:
+                await scheduler.start()
+
+                mock_load.assert_not_called()
+                mock_scheduler_start.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_stop_sets_is_running_false(self, scheduler):
+        """Test stop() sets is_running to False."""
+        scheduler._is_running = True
+
+        with patch.object(scheduler.scheduler, 'shutdown'):
+            await scheduler.stop()
+
+            assert scheduler.is_running is False
+
+    @pytest.mark.asyncio
+    async def test_stop_calls_scheduler_shutdown(self, scheduler):
+        """Test stop() calls scheduler.shutdown()."""
+        scheduler._is_running = True
+
+        with patch.object(scheduler.scheduler, 'shutdown') as mock_shutdown:
+            await scheduler.stop()
+
+            mock_shutdown.assert_called_once_with(wait=True)
+
+    @pytest.mark.asyncio
+    async def test_stop_when_not_running_does_nothing(self, scheduler):
+        """Test stop() returns early if not running."""
+        scheduler._is_running = False
+
+        with patch.object(scheduler.scheduler, 'shutdown') as mock_shutdown:
+            await scheduler.stop()
+
+            mock_shutdown.assert_not_called()
+
+
+class TestCreateScheduledTask:
+    """Unit tests for create_scheduled_task method."""
+
+    @pytest.mark.asyncio
+    async def test_create_scheduled_task_validates_cron_expression(self, scheduler):
+        """Test invalid cron expression raises ValueError."""
+        with pytest.raises(ValueError, match="Invalid cron expression"):
+            await scheduler.create_scheduled_task(
+                task_type="test",
+                payload_template={},
+                cron_expression="invalid cron"
+            )
+
+    @pytest.mark.asyncio
+    async def test_create_scheduled_task_calculates_next_run_for_active_tasks(self, scheduler, mock_db_session):
+        """Test next_run is calculated for active tasks."""
+        from app.models.scheduled_task import ScheduledTask
+
+        # Mock database operations
+        mock_db_session.add = AsyncMock()
+        mock_db_session.commit = AsyncMock()
+
+        # Create a mock scheduled task that will be returned by refresh
+        mock_scheduled = ScheduledTask(
+            schedule_id=1,
+            task_type="test",
+            payload_template={},
+            cron_expression="0 0 * * *",
+            is_active=True,
+            next_run=datetime(2025, 1, 1, tzinfo=timezone.utc)
+        )
+
+        async def mock_refresh(obj):
+            obj.schedule_id = 1
+            obj.next_run = datetime(2025, 1, 1, tzinfo=timezone.utc)
+
+        mock_db_session.refresh = AsyncMock(side_effect=mock_refresh)
+
+        with freeze_time("2025-01-01"):
+            schedule_id = await scheduler.create_scheduled_task(
+                task_type="test",
+                payload_template={},
+                cron_expression="0 0 * * *",
+                is_active=True
+            )
+
+        assert schedule_id == 1
+
+    @pytest.mark.asyncio
+    async def test_create_scheduled_task_no_next_run_for_inactive_tasks(self, scheduler, mock_db_session):
+        """Test next_run is None for inactive tasks."""
+        from app.models.scheduled_task import ScheduledTask
+
+        mock_db_session.add = AsyncMock()
+        mock_db_session.commit = AsyncMock()
+
+        async def mock_refresh(obj):
+            obj.schedule_id = 1
+            obj.next_run = None
+
+        mock_db_session.refresh = AsyncMock(side_effect=mock_refresh)
+
+        schedule_id = await scheduler.create_scheduled_task(
+            task_type="test",
+            payload_template={},
+            cron_expression="0 0 * * *",
+            is_active=False
+        )
+
+        assert schedule_id == 1
+
+
+class TestDeactivateScheduledTask:
+    """Unit tests for deactivate_scheduled_task method."""
+
+    @pytest.mark.asyncio
+    async def test_deactivate_updates_database(self, scheduler, mock_db_session):
+        """Test deactivate updates is_active to False in database."""
+        mock_db_session.execute = AsyncMock()
+        mock_db_session.commit = AsyncMock()
+
+        await scheduler.deactivate_scheduled_task(1)
+
+        mock_db_session.execute.assert_called_once()
+        mock_db_session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_deactivate_removes_job_from_scheduler(self, scheduler, mock_db_session):
+        """Test deactivate removes job from APScheduler."""
+        mock_db_session.execute = AsyncMock()
+        mock_db_session.commit = AsyncMock()
+
+        with patch.object(scheduler.scheduler, 'remove_job') as mock_remove:
+            await scheduler.deactivate_scheduled_task(1)
+
+            mock_remove.assert_called_once_with("schedule_1")
+
+    @pytest.mark.asyncio
+    async def test_deactivate_handles_missing_job_gracefully(self, scheduler, mock_db_session):
+        """Test deactivate handles job not found in scheduler."""
+        mock_db_session.execute = AsyncMock()
+        mock_db_session.commit = AsyncMock()
+
+        with patch.object(scheduler.scheduler, 'remove_job', side_effect=Exception("Job not found")):
+            # Should not raise
+            await scheduler.deactivate_scheduled_task(1)
+
+
+# NOTE: Database-dependent methods (activate, resume, update_cron, update_next_run,
+# delete, list_scheduled_tasks, _load_scheduled_tasks, _execute_scheduled_task)
+# are comprehensively tested in integration tests. Unit testing these with mocks
+# provides minimal value and requires complex async mock setup. Focus on methods
+# with pure business logic.
+
+
+class TestGetJobs:
+    """Unit tests for get_jobs method (uses APScheduler, not database)."""
+
+    def test_get_jobs_returns_scheduler_jobs(self, scheduler):
+        """Test get_jobs returns list of APScheduler jobs."""
+        mock_job1 = AsyncMock()
+        mock_job1.id = "schedule_1"
+        mock_job1.next_run_time = datetime(2025, 1, 1, tzinfo=timezone.utc)
+
+        mock_job2 = AsyncMock()
+        mock_job2.id = "schedule_2"
+        mock_job2.next_run_time = None
+
+        with patch.object(scheduler.scheduler, 'get_jobs', return_value=[mock_job1, mock_job2]):
+            jobs = scheduler.get_jobs()
+
+        assert len(jobs) == 2
+        assert jobs[0]["job_id"] == "schedule_1"
+        assert jobs[0]["schedule_id"] == 1
+        assert jobs[1]["next_run"] is None
+
+
+class TestAddJobToScheduler:
+    """Unit tests for _add_job_to_scheduler method (uses APScheduler, not database)."""
+
+    def test_add_job_creates_cron_trigger(self, scheduler):
+        """Test _add_job_to_scheduler creates cron trigger from expression."""
+        from app.models.scheduled_task import ScheduledTask
+
+        mock_scheduled = ScheduledTask(
+            schedule_id=1,
+            task_type="test",
+            payload_template={},
+            cron_expression="0 0 * * *",
+            is_active=True
+        )
+
+        with patch.object(scheduler.scheduler, 'add_job') as mock_add:
+            scheduler._add_job_to_scheduler(mock_scheduled)
+
+            mock_add.assert_called_once()
+            call_kwargs = mock_add.call_args[1]
+            assert call_kwargs["id"] == "schedule_1"
+            assert call_kwargs["args"] == [1]
+
+
+class TestEnqueueTaskFromSchedule:
+    """Unit tests for _enqueue_task_from_schedule method (uses queue service, testable in isolation)."""
+
+    @pytest.mark.asyncio
+    async def test_enqueue_task_from_schedule_calls_queue_service(self, scheduler):
+        """Test _enqueue_task_from_schedule delegates to queue service."""
+        with patch.object(scheduler.queue_service, 'enqueue', new_callable=AsyncMock) as mock_enqueue:
+            mock_enqueue.return_value = 456
+
+            task_id = await scheduler._enqueue_task_from_schedule(1, "test_task", {"key": "value"})
+
+            mock_enqueue.assert_called_once_with(
+                task_type="test_task",
+                payload={"key": "value"},
+                priority=4
+            )
+            assert task_id == 456

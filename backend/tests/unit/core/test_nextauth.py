@@ -195,6 +195,151 @@ class TestGetSessionCookie:
 
         assert result is None
 
+    def test_get_session_cookie_primary_name(self):
+        """Should use __Secure-next-auth.session-token (production HTTPS)."""
+        from app.core.nextauth import get_session_cookie
+
+        mock_request = MagicMock()
+        mock_request.cookies = {
+            "__Secure-next-auth.session-token": "secure-token",
+            "next-auth.session-token": "dev-token",
+            "podforger-session": "legacy-token",
+        }
+
+        result = get_session_cookie(mock_request)
+
+        # Should return the secure (primary) cookie
+        assert result == "secure-token"
+
+    def test_get_session_cookie_fallback_to_dev(self):
+        """Should fall back to next-auth.session-token (development HTTP)."""
+        from app.core.nextauth import get_session_cookie
+
+        mock_request = MagicMock()
+        mock_request.cookies = {
+            "next-auth.session-token": "dev-token",
+            "podforger-session": "legacy-token",
+        }
+
+        result = get_session_cookie(mock_request)
+
+        # Should return dev cookie when secure not present
+        assert result == "dev-token"
+
+    def test_get_session_cookie_fallback_to_legacy(self):
+        """Should fall back to podforger-session (legacy cookie name)."""
+        from app.core.nextauth import get_session_cookie
+
+        mock_request = MagicMock()
+        mock_request.cookies = {
+            "podforger-session": "legacy-token",
+        }
+
+        result = get_session_cookie(mock_request)
+
+        # Should return legacy cookie when others not present
+        assert result == "legacy-token"
+
+    def test_get_session_cookie_no_cookie_returns_none(self):
+        """Should return None when no session cookie is present."""
+        from app.core.nextauth import get_session_cookie
+
+        mock_request = MagicMock()
+        mock_request.cookies = {}
+
+        result = get_session_cookie(mock_request)
+
+        # Should gracefully return None
+        assert result is None
+
+
+class TestTokenSecurity:
+    """Tests for token security features (F098 enhancement)."""
+
+    def test_decode_token_rejects_none_algorithm(self):
+        """Should prevent algorithm confusion attack (none algorithm)."""
+        import jwt
+
+        secret = "test-secret-key-at-least-32-chars-long"
+        payload = {
+            "sub": "123",
+            "email": "attacker@example.com",
+            "iat": int(datetime.now(timezone.utc).timestamp()),
+            "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
+        }
+
+        # Try to create token with "none" algorithm (algorithm confusion attack)
+        # PyJWT library prevents encoding with "none" algorithm by default
+        # So we test that even if someone manually crafts such a token, it's rejected
+        with patch("app.core.nextauth.settings") as mock_settings:
+            mock_settings.NEXTAUTH_SECRET = secret
+
+            from app.core.nextauth import decode_nextauth_token
+
+            # Token with algorithm "none" would be rejected
+            # We verify our decode function only accepts HS256
+            with pytest.raises(HTTPException) as exc_info:
+                # This will fail because JWT with "none" algorithm is malformed
+                decode_nextauth_token("eyJhbGciOiJub25lIn0.eyJzdWIiOiIxMjMifQ.")
+
+            assert exc_info.value.status_code == 401
+
+    def test_decode_token_rejects_wrong_algorithm(self):
+        """Should only accept HS256 algorithm, reject others."""
+        import jwt
+
+        secret = "test-secret-key-at-least-32-chars-long"
+        payload = {
+            "sub": "123",
+            "email": "test@example.com",
+            "iat": int(datetime.now(timezone.utc).timestamp()),
+            "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
+        }
+
+        # Create token with HS384 (different algorithm)
+        token_hs384 = jwt.encode(payload, secret, algorithm="HS384")
+
+        with patch("app.core.nextauth.settings") as mock_settings:
+            mock_settings.NEXTAUTH_SECRET = secret
+
+            from app.core.nextauth import decode_nextauth_token
+
+            # Should reject token with wrong algorithm
+            with pytest.raises(HTTPException) as exc_info:
+                decode_nextauth_token(token_hs384)
+
+            assert exc_info.value.status_code == 401
+
+    def test_decode_token_handles_unexpected_claims(self):
+        """Extra claims in token should not cause errors."""
+        import jwt
+
+        secret = "test-secret-key-at-least-32-chars-long"
+        payload = {
+            "sub": "123",
+            "email": "test@example.com",
+            "name": "Test User",
+            "iat": int(datetime.now(timezone.utc).timestamp()),
+            "exp": int((datetime.now(timezone.utc) + timedelta(hours=1)).timestamp()),
+            # Extra claims that might be added by NextAuth or other systems
+            "picture": "https://example.com/avatar.jpg",
+            "customClaim": "someValue",
+            "tier": "premium",
+        }
+        token = jwt.encode(payload, secret, algorithm="HS256")
+
+        with patch("app.core.nextauth.settings") as mock_settings:
+            mock_settings.NEXTAUTH_SECRET = secret
+
+            from app.core.nextauth import decode_nextauth_token
+            result = decode_nextauth_token(token)
+
+        # Should successfully decode and include extra claims
+        assert result["sub"] == "123"
+        assert result["email"] == "test@example.com"
+        assert result["customClaim"] == "someValue"
+        assert result["tier"] == "premium"
+
 
 class TestGenerateTestToken:
     """Tests for test token generation utility."""

@@ -6,6 +6,7 @@ Implements all 13 REST API endpoints with authentication and authorization.
 
 from io import BytesIO
 
+import structlog
 from fastapi import (
     APIRouter,
     Depends,
@@ -61,6 +62,8 @@ from app.services.cover_image_service import (
 )
 from app.services.episode_scheduling_service import EpisodeSchedulingService
 from app.services.prompt_injection_validator import PromptInjectionValidator
+
+logger = structlog.get_logger()
 
 router = APIRouter(prefix="/podcasts", tags=["podcast-wizard"])
 
@@ -429,6 +432,23 @@ async def update_podcast(
             )
 
     podcast = await get_podcast_or_404(db, podcast_id, current_user.user_id)
+
+    # Check if podcast is read-only (F048: downgraded user)
+    if podcast.read_only:
+        logger.warning(
+            "podcast_readonly_update_blocked",
+            podcast_id=podcast_id,
+            user_id=current_user.user_id
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "PODCAST_READONLY",
+                "message": "This podcast is read-only. Upgrade to Pro to unlock editing.",
+                "podcast_id": podcast_id,
+                "upgradeRequired": True
+            }
+        )
 
     # Update fields if provided
     if request.title is not None:

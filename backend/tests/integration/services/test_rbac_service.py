@@ -304,20 +304,33 @@ class TestCanManagePodcast:
         """Test non-owner cannot manage podcast."""
         session = AsyncMock(spec=AsyncSession)
 
-        # First call: check if admin (no)
+        # First call: check if admin (no) via has_role -> user lookup
         mock_user = MagicMock(spec=User)
         mock_user.id = 1
         mock_user.role = "user"
         mock_user.is_superuser = False
 
-        # Second call: check podcast ownership (no - podcast not found or different owner)
         mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = mock_user
 
+        # Second call: check podcast ownership (no - podcast not found)
         mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = None  # No podcast found for this user
 
-        session.execute.side_effect = [mock_result1, mock_result2]
+        # Third call: check user_podcasts table (no entry)
+        mock_result3 = Mock()  # scalar_one_or_none is NOT async
+        mock_result3.scalar_one_or_none.return_value = None  # No user_podcast entry
+
+        # Use list with index to properly return results in sequence for async mock
+        results = [mock_result1, mock_result2, mock_result3]
+        call_index = [0]
+
+        async def mock_execute(*args, **kwargs):
+            idx = call_index[0]
+            call_index[0] += 1
+            return results[idx] if idx < len(results) else None
+
+        session.execute = mock_execute
 
         service = RBACService(session)
 
@@ -330,7 +343,7 @@ class TestCanManagePodcast:
         """Test can_manage_podcast queries database correctly."""
         session = AsyncMock(spec=AsyncSession)
 
-        # Mock non-admin user
+        # Mock non-admin user (first call: has_role -> user lookup)
         mock_user = MagicMock(spec=User)
         mock_user.id = 1
         mock_user.role = "user"
@@ -339,17 +352,31 @@ class TestCanManagePodcast:
         mock_result1 = Mock()  # scalar_one_or_none is NOT async
         mock_result1.scalar_one_or_none.return_value = mock_user
 
+        # Second call: check podcast ownership (not owner)
         mock_result2 = Mock()  # scalar_one_or_none is NOT async
         mock_result2.scalar_one_or_none.return_value = None
 
-        session.execute.side_effect = [mock_result1, mock_result2]
+        # Third call: check user_podcasts table (no entry)
+        mock_result3 = Mock()  # scalar_one_or_none is NOT async
+        mock_result3.scalar_one_or_none.return_value = None
+
+        # Use list with index to properly return results in sequence for async mock
+        results = [mock_result1, mock_result2, mock_result3]
+        call_index = [0]
+
+        async def mock_execute(*args, **kwargs):
+            idx = call_index[0]
+            call_index[0] += 1
+            return results[idx] if idx < len(results) else None
+
+        session.execute = mock_execute
 
         service = RBACService(session)
 
         await service.can_manage_podcast(user_id=test_user.user_id, podcast_id=5)
 
-        # Should have called execute twice (admin check + ownership check)
-        assert session.execute.call_count == 2
+        # Should have called execute 3 times (admin check + ownership check + user_podcasts check)
+        assert call_index[0] == 3
 
 
 class TestAssignPodcastRole:

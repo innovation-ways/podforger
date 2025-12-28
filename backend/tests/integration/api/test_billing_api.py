@@ -814,3 +814,250 @@ class TestPortalSessionEndpoint:
         )
 
         assert response.status_code == 400
+
+
+class TestCancelSubscriptionEndpoint:
+    """Tests for POST /api/v1/billing/subscriptions/cancel endpoint (F098)."""
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_success(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Active subscription should be cancelled successfully."""
+        # Arrange
+        mock_cancel.return_value = MagicMock()
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},  # Empty body, no additional parameters
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 200
+        data = response.json()
+        assert data["cancel_at_period_end"] is True
+        assert "canceled_at" in data
+        assert "access_until" in data
+
+        # Verify Stripe was called
+        mock_cancel.assert_called_once()
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_already_cancelled(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Already cancelled subscription should return error."""
+        # Arrange - Mark subscription as already cancelled
+        user_subscription.cancel_at_period_end = True
+        user_subscription.canceled_at = datetime.now(timezone.utc)
+        await db_session.commit()
+
+        # Act - Try to cancel again
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert - Should still work (idempotent), but might return current state
+        assert response.status_code in [200, 400]  # Either OK or already cancelled
+
+    async def test_cancel_subscription_not_found(
+        self, async_client: AsyncClient, db_session, auth_headers, test_user
+    ):
+        """User without subscription should get 400 error."""
+        # Note: test_user fixture exists but no subscription created
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 400
+        data = response.json()
+        assert "detail" in data
+        assert "no active" in data["detail"].lower() or "not found" in data["detail"].lower()
+
+    async def test_cancel_subscription_unauthorized(
+        self, async_client: AsyncClient, db_session
+    ):
+        """Unauthenticated request should return 401."""
+        # Act - No auth headers
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+        )
+
+        # Assert
+        assert response.status_code == 401
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_stripe_error_handled(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Stripe API failure should be handled gracefully."""
+        import stripe
+
+        # Arrange
+        mock_cancel.side_effect = stripe.error.StripeError("API Error")
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 502  # Bad Gateway for Stripe errors
+        data = response.json()
+        assert "detail" in data
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_updates_database(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Cancellation should persist to database."""
+        # Arrange
+        mock_cancel.return_value = MagicMock()
+        original_status = user_subscription.status
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 200
+
+        # Refresh from database
+        await db_session.refresh(user_subscription)
+        assert user_subscription.cancel_at_period_end is True
+        assert user_subscription.canceled_at is not None
+        # Status should remain active until period end
+        assert user_subscription.status == "active"
+
+    async def test_cancel_subscription_free_tier(
+        self,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        test_user,
+        subscription_plans,
+    ):
+        """Free tier subscription should return error."""
+        # Arrange - Create free subscription
+        free_subscription = Subscription(
+            user_id=test_user.user_id,
+            plan_id=subscription_plans["free"].plan_id,
+            stripe_subscription_id=None,
+            stripe_customer_id="cus_free_test",
+            status="active",
+            tier="free",
+            current_period_start=datetime.now(timezone.utc),
+            current_period_end=datetime.now(timezone.utc) + timedelta(days=365),
+        )
+        db_session.add(free_subscription)
+        await db_session.commit()
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 400
+        data = response.json()
+        assert "no active pro subscription" in data["detail"].lower()
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_access_until_correct(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """access_until should be current_period_end."""
+        # Arrange
+        mock_cancel.return_value = MagicMock()
+
+        # Act
+        response = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert
+        assert response.status_code == 200
+        data = response.json()
+        assert "access_until" in data
+
+        # Verify access_until matches period_end
+        from datetime import datetime
+        access_until = datetime.fromisoformat(data["access_until"].replace("Z", "+00:00"))
+        period_end = user_subscription.current_period_end
+
+        # Should be the same (allowing for timezone/formatting differences)
+        assert abs((access_until - period_end).total_seconds()) < 2
+
+    @patch("app.services.stripe_service.StripeService.cancel_subscription")
+    async def test_cancel_subscription_idempotency(
+        self,
+        mock_cancel,
+        async_client: AsyncClient,
+        db_session,
+        auth_headers,
+        user_subscription,
+    ):
+        """Multiple cancellation requests should be idempotent."""
+        # Arrange
+        mock_cancel.return_value = MagicMock()
+
+        # Act - Cancel twice
+        response1 = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        response2 = await async_client.post(
+            "/api/v1/billing/subscriptions/cancel",
+            json={},
+            headers=auth_headers,
+        )
+
+        # Assert - Both should succeed (or second returns current state)
+        assert response1.status_code == 200
+        assert response2.status_code in [200, 400]  # Either OK or "already cancelled"

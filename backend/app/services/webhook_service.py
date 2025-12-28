@@ -52,6 +52,9 @@ class WebhookService:
             "payment_method.attached": self.handle_payment_method_attached,
             "payment_method.detached": self.handle_payment_method_detached,
             "checkout.session.completed": self.handle_checkout_session_completed,
+            "charge.refunded": self.handle_charge_refunded,
+            "charge.dispute.created": self.handle_dispute_created,
+            "charge.dispute.closed": self.handle_dispute_closed,
         }
 
         handler = handlers.get(event.type)
@@ -855,3 +858,233 @@ class WebhookService:
             f"Processed subscription checkout: session={session.id}, "
             f"user_id={user_id}, plan={plan.name}, tier={tier_name}"
         )
+
+    async def handle_charge_refunded(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle charge.refunded event (F098).
+
+        Processes full and partial refunds for subscription payments and package purchases.
+        Updates invoice status and logs the refund transaction.
+
+        Args:
+            db: Database session
+            event: Stripe Event object with charge data
+        """
+        charge = event.data.object
+
+        # Extract refund details
+        charge_id = charge.id
+        amount_refunded = getattr(charge, "amount_refunded", 0) or 0
+        currency = getattr(charge, "currency", "usd") or "usd"
+
+        # Get invoice ID from charge (Stripe links charge to invoice)
+        stripe_invoice_id = getattr(charge, "invoice", None)
+
+        # Find invoice by Stripe invoice ID
+        invoice = None
+        if stripe_invoice_id:
+            invoice = await self.billing_service.get_invoice_by_stripe_id(
+                db, stripe_invoice_id
+            )
+
+        if not invoice:
+            # Log unknown charge (might be from test mode or external charge)
+            logger.warning(
+                f"Refund for unknown charge: {charge_id}, "
+                f"amount={amount_refunded} {currency.upper()}"
+            )
+            return
+
+        # Validate currency match
+        if invoice.currency.lower() != currency.lower():
+            logger.warning(
+                f"Currency mismatch for refund: invoice={invoice.currency}, "
+                f"charge={currency}, charge_id={charge_id}"
+            )
+
+        # Handle zero amount refunds (edge case)
+        if amount_refunded == 0:
+            logger.warning(f"Zero amount refund for charge {charge_id}, skipping")
+            return
+
+        # Determine if full or partial refund
+        is_full_refund = amount_refunded >= invoice.amount_total_cents
+        refund_type = "full" if is_full_refund else "partial"
+
+        # Update invoice status
+        if is_full_refund:
+            invoice.status = "refunded"
+        else:
+            invoice.status = "partially_refunded"
+
+        # Log refund details
+        logger.info(
+            f"Processed {refund_type} refund: charge={charge_id}, "
+            f"invoice={invoice.invoice_id}, amount={amount_refunded} cents"
+        )
+
+        await db.commit()
+
+        # TODO: Send refund confirmation email
+        # TODO: Update user credits if applicable (for package refunds)
+
+    async def handle_dispute_created(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle charge.dispute.created event (F098).
+
+        Logs dispute creation and flags the associated subscription for review.
+        Critical for fraud detection and chargeback management.
+
+        Args:
+            db: Database session
+            event: Stripe Event object with dispute data
+        """
+        dispute = event.data.object
+
+        # Extract dispute details
+        dispute_id = getattr(dispute, "id", None)
+        charge_id = getattr(dispute, "charge", None)
+        amount = getattr(dispute, "amount", 0) or 0
+        reason = getattr(dispute, "reason", "unknown")
+        status = getattr(dispute, "status", "unknown")
+
+        # Get invoice from charge (need to retrieve charge object for invoice ID)
+        invoice = None
+        if charge_id:
+            try:
+                # Retrieve the charge to get the invoice ID
+                charge_obj = stripe.Charge.retrieve(charge_id)
+                stripe_invoice_id = getattr(charge_obj, "invoice", None)
+                if stripe_invoice_id:
+                    invoice = await self.billing_service.get_invoice_by_stripe_id(
+                        db, stripe_invoice_id
+                    )
+            except stripe.error.StripeError as e:
+                logger.error(f"Failed to retrieve charge {charge_id}: {e}")
+
+        # Log dispute creation (critical event)
+        logger.warning(
+            f"DISPUTE CREATED: dispute={dispute_id}, charge={charge_id}, "
+            f"amount={amount} cents, reason={reason}, status={status}"
+        )
+
+        # Flag subscription for review if found
+        if invoice and invoice.subscription_id:
+            from sqlalchemy import select
+            from app.models.billing import Subscription
+
+            stmt = select(Subscription).where(Subscription.subscription_id == invoice.subscription_id)
+            result = await db.execute(stmt)
+            subscription = result.scalar_one_or_none()
+
+            if subscription:
+                # Add dispute flag to subscription metadata or status
+                logger.warning(
+                    f"Subscription {subscription.subscription_id} flagged for dispute review"
+                )
+                # Note: We don't auto-cancel here - wait for dispute resolution
+
+        await db.commit()
+
+        # TODO: Send dispute alert email to admin
+        # TODO: Create audit log entry for dispute
+
+    async def handle_dispute_closed(
+        self,
+        db: AsyncSession,
+        event: stripe.Event,
+    ) -> None:
+        """
+        Handle charge.dispute.closed event (F098).
+
+        Processes dispute resolution:
+        - Won: Clear subscription flag, restore service
+        - Lost: Cancel subscription, update invoice status
+
+        Args:
+            db: Database session
+            event: Stripe Event object with dispute data
+        """
+        dispute = event.data.object
+
+        # Extract dispute details
+        dispute_id = getattr(dispute, "id", None)
+        charge_id = getattr(dispute, "charge", None)
+        status = getattr(dispute, "status", "unknown")
+
+        # Determine outcome (won/lost)
+        # Stripe dispute status values: 'won', 'lost', 'warning_needs_response', etc.
+        outcome_won = status == "won"
+        outcome_lost = status == "lost"
+
+        # Get invoice from charge
+        invoice = None
+        if charge_id:
+            try:
+                # Retrieve the charge to get the invoice ID
+                charge_obj = stripe.Charge.retrieve(charge_id)
+                stripe_invoice_id = getattr(charge_obj, "invoice", None)
+                if stripe_invoice_id:
+                    invoice = await self.billing_service.get_invoice_by_stripe_id(
+                        db, stripe_invoice_id
+                    )
+            except stripe.error.StripeError as e:
+                logger.error(f"Failed to retrieve charge {charge_id}: {e}")
+
+        if not invoice:
+            logger.warning(f"Dispute closed for unknown charge: {charge_id}")
+            return
+
+        # Process based on outcome
+        if outcome_won:
+            # Dispute won - restore service
+            logger.warning(
+                f"Dispute WON: dispute={dispute_id}, charge={charge_id}, "
+                f"subscription restored"
+            )
+            # Clear dispute flag if implemented
+            # Subscription remains active
+
+        elif outcome_lost:
+            # Dispute lost - handle chargeback
+            logger.warning(
+                f"Dispute LOST: dispute={dispute_id}, charge={charge_id}, "
+                f"processing chargeback"
+            )
+
+            # Update invoice status
+            invoice.status = "disputed_lost"
+
+            # Cancel associated subscription if exists
+            if invoice.subscription_id:
+                from sqlalchemy import select
+                from app.models.billing import Subscription
+
+                stmt = select(Subscription).where(Subscription.subscription_id == invoice.subscription_id)
+                result = await db.execute(stmt)
+                subscription = result.scalar_one_or_none()
+
+                if subscription:
+                    # Downgrade to free immediately (not at period end) regardless of current status
+                    await self.subscription_service.downgrade_to_free(db, subscription)
+                    logger.warning(
+                        f"Subscription {subscription.subscription_id} cancelled due to lost dispute"
+                    )
+
+        else:
+            # Other status (warning_needs_response, etc.)
+            logger.warning(
+                f"Dispute closed with status '{status}': dispute={dispute_id}"
+            )
+
+        await db.commit()
+
+        # TODO: Send dispute resolution email

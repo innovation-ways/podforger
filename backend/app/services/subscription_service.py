@@ -311,6 +311,121 @@ class SubscriptionService:
         logger.info(f"Downgraded subscription {subscription.subscription_id} to Free")
         return subscription
 
+    async def update_subscription_status(
+        self,
+        db: AsyncSession,
+        subscription: Subscription,
+        status: str,
+    ) -> Subscription:
+        """
+        Update subscription status.
+
+        Args:
+            db: Database session
+            subscription: Subscription object to update
+            status: New status value
+
+        Returns:
+            Updated Subscription object
+        """
+        # Validate status is a valid value
+        valid_statuses = [
+            "active",
+            "past_due",
+            "canceled",
+            "unpaid",
+            "incomplete",
+            "incomplete_expired",
+            "trialing",
+        ]
+        if status not in valid_statuses:
+            raise ValueError(f"Invalid status: {status}. Must be one of {valid_statuses}")
+
+        subscription.status = status
+
+        await db.flush()
+        await db.refresh(subscription)
+
+        logger.info(f"Updated subscription {subscription.subscription_id} status to {status}")
+        return subscription
+
+    async def mark_subscription_canceled(
+        self,
+        db: AsyncSession,
+        subscription: Subscription,
+        cancel_at_period_end: bool = True,
+    ) -> Subscription:
+        """
+        Mark subscription as canceled.
+
+        Args:
+            db: Database session
+            subscription: Subscription object to cancel
+            cancel_at_period_end: If True, keep active until period ends
+
+        Returns:
+            Updated Subscription object
+        """
+        subscription.canceled_at = datetime.now(timezone.utc)
+        subscription.cancel_at_period_end = cancel_at_period_end
+
+        # If cancel_at_period_end is True, keep status as active until period ends
+        # Otherwise, set status to canceled immediately
+        if not cancel_at_period_end:
+            subscription.status = "canceled"
+
+        await db.flush()
+        await db.refresh(subscription)
+
+        logger.info(
+            f"Marked subscription {subscription.subscription_id} as canceled "
+            f"(cancel_at_period_end={cancel_at_period_end})"
+        )
+        return subscription
+
+    async def reactivate_subscription(
+        self,
+        db: AsyncSession,
+        subscription: Subscription,
+    ) -> Subscription:
+        """
+        Reactivate a canceled subscription.
+
+        Only works if still within billing period.
+
+        Args:
+            db: Database session
+            subscription: Subscription object to reactivate
+
+        Returns:
+            Updated Subscription object
+
+        Raises:
+            ValueError: If subscription cannot be reactivated
+        """
+        # Check if subscription is still within billing period
+        now = datetime.now(timezone.utc)
+        # Ensure current_period_end is timezone-aware
+        period_end = subscription.current_period_end
+        if period_end.tzinfo is None:
+            period_end = period_end.replace(tzinfo=timezone.utc)
+
+        if now > period_end:
+            raise ValueError("Cannot reactivate subscription after billing period has ended")
+
+        # Clear cancellation flags
+        subscription.canceled_at = None
+        subscription.cancel_at_period_end = False
+
+        # Set status back to active
+        subscription.status = "active"
+
+        await db.flush()
+        await db.refresh(subscription)
+
+        logger.info(f"Reactivated subscription {subscription.subscription_id}")
+        return subscription
+
     async def calculate_proration(
         self,
         current_period_end: datetime,
@@ -407,6 +522,63 @@ class SubscriptionService:
 
         logger.info(f"User {user_id} has {total_minutes} available minutes")
         return total_minutes
+
+    async def get_subscription_quota(
+        self,
+        db: AsyncSession,
+        subscription: Subscription,
+    ) -> int:
+        """
+        Get subscription's monthly quota in minutes.
+
+        Args:
+            db: Database session
+            subscription: Subscription object with plan loaded
+
+        Returns:
+            Monthly minutes quota from subscription plan
+        """
+        if not subscription.plan:
+            raise ValueError("Subscription plan not loaded")
+
+        return subscription.plan.monthly_minutes
+
+    async def get_remaining_minutes(
+        self,
+        db: AsyncSession,
+        user_id: int,
+        subscription: Subscription,
+    ) -> int:
+        """
+        Calculate remaining minutes in current subscription period.
+
+        Args:
+            db: Database session
+            user_id: User ID
+            subscription: Subscription object with plan loaded
+
+        Returns:
+            Remaining minutes (quota - consumed for current period)
+        """
+        if not subscription.plan:
+            raise ValueError("Subscription plan not loaded")
+
+        quota = subscription.plan.monthly_minutes
+
+        # Sum consumption records for current period
+        stmt = select(func.sum(UsageRecord.minutes)).where(
+            UsageRecord.user_id == user_id,
+            UsageRecord.record_type == "consumption",
+            UsageRecord.created_at >= subscription.current_period_start,
+            UsageRecord.created_at <= subscription.current_period_end,
+        )
+
+        result = await db.execute(stmt)
+        consumed = abs(result.scalar() or 0)  # Consumption is negative, make positive
+
+        remaining = quota - consumed
+        logger.info(f"User {user_id} has {remaining} minutes remaining (quota: {quota}, consumed: {consumed})")
+        return remaining
 
     async def grant_monthly_quota(
         self,
@@ -506,6 +678,51 @@ class SubscriptionService:
         result = await db.execute(stmt)
         return result.scalar_one_or_none()
 
+    async def get_plan_variants(
+        self,
+        db: AsyncSession,
+        plan_group_id: int,
+    ) -> list[SubscriptionPlan]:
+        """
+        Get all plan variants in the same plan group (F082).
+
+        Returns both monthly and annual variants of a plan.
+
+        Args:
+            db: Database session
+            plan_group_id: Plan group ID
+
+        Returns:
+            List of SubscriptionPlan objects in the same group
+        """
+        stmt = select(SubscriptionPlan).where(
+            SubscriptionPlan.plan_group_id == plan_group_id,
+            SubscriptionPlan.is_active == True,  # noqa: E712
+        )
+        result = await db.execute(stmt)
+        return list(result.scalars().all())
+
+    async def get_alternate_interval_plan(
+        self,
+        db: AsyncSession,
+        current_plan: SubscriptionPlan,
+        target_interval: str,
+    ) -> SubscriptionPlan | None:
+        """
+        Get plan variant with different billing interval (F082).
+
+        Given a monthly plan, returns the annual variant and vice versa.
+
+        Args:
+            db: Database session
+            current_plan: Current subscription plan
+            target_interval: Target billing interval ('month' or 'year')
+
+        Returns:
+            Alternate SubscriptionPlan or None if not found
+        """
+        return await self.get_linked_plan(db, current_plan, target_interval)
+
     async def switch_billing_interval(
         self,
         db: AsyncSession,
@@ -538,7 +755,7 @@ class SubscriptionService:
         """
         subscription = await self.get_user_subscription(db, user_id)
         if not subscription:
-            raise ValueError("No subscription found")
+            raise ValueError("No active subscription")
 
         if subscription.tier == "free":
             raise ValueError("Free tier cannot switch billing intervals")
@@ -548,7 +765,7 @@ class SubscriptionService:
 
         current_plan = subscription.plan
         if current_plan.billing_interval == target_interval:
-            raise ValueError(f"Already on {target_interval}ly billing")
+            raise ValueError(f"already on {target_interval}ly billing")
 
         # Find linked plan
         target_plan = await self.get_linked_plan(db, current_plan, target_interval)

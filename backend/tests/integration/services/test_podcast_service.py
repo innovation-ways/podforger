@@ -8,9 +8,27 @@ Tests cover CRUD operations, ownership validation, caster assignment, and statis
 import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
 
 # Service to be implemented
 # from app.services.podcast_service import PodcastService
+
+
+async def get_or_create_content_area(session, slug: str, **kwargs):
+    """Get existing content area or create if not exists."""
+    from app.models import ContentArea
+
+    result = await session.execute(
+        select(ContentArea).where(ContentArea.slug == slug)
+    )
+    content_area = result.scalar_one_or_none()
+    if content_area:
+        return content_area
+
+    content_area = ContentArea(slug=slug, **kwargs)
+    session.add(content_area)
+    await session.flush()
+    return content_area
 
 
 class TestPodcastCreation:
@@ -91,16 +109,15 @@ class TestPodcastCreation:
 
         service = PodcastService(session)
 
-        # Create content area for caster_refs
-        content_area = ContentArea(
-            name="Technology & AI",
+        # Get or create content area for caster_refs
+        content_area = await get_or_create_content_area(
+            session,
             slug="tech-ai",
+            name="Technology & AI",
             description="Technology and AI news",
             icon_name="tech",
             is_active=True
         )
-        session.add(content_area)
-        await session.flush()
 
         # Create caster_ref entries for testing
         caster_ref1 = CasterRef(
@@ -579,16 +596,15 @@ class TestPodcastUpdate:
 
         service = PodcastService(session)
 
-        # Create content area for caster_refs
-        content_area = ContentArea(
-            name="Technology & AI",
+        # Get or create content area for caster_refs
+        content_area = await get_or_create_content_area(
+            session,
             slug="tech-ai",
+            name="Technology & AI",
             description="Technology and AI news",
             icon_name="tech",
             is_active=True
         )
-        session.add(content_area)
-        await session.flush()
 
         # Create caster_ref entries for testing
         caster_ref1 = CasterRef(

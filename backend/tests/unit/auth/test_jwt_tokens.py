@@ -99,8 +99,15 @@ class TestJWTTokenVerification:
         """Should reject token with tampered signature."""
         jwt_manager = JWTManager()
         token = jwt_manager.create_access_token(user_id=123)
-        # Tamper with token by changing last character
-        tampered_token = token[:-1] + "X"
+        # Tamper with token by replacing the signature with an invalid one
+        # JWT format: header.payload.signature
+        parts = token.split(".")
+        if len(parts) == 3:
+            # Replace signature with a completely different invalid signature
+            tampered_token = f"{parts[0]}.{parts[1]}.INVALIDSIGNATURE123456789"
+        else:
+            # Fallback: append invalid characters
+            tampered_token = token + "INVALID"
 
         with pytest.raises(Exception):  # Will be JWTError in implementation
             jwt_manager.verify_token(tampered_token)

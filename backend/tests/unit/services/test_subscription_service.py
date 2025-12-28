@@ -960,7 +960,7 @@ class TestSwitchBillingInterval:
     async def test_switch_no_subscription_raises(self, service, mock_db):
         """Verify ValueError raised when no subscription exists."""
         with patch.object(service, 'get_user_subscription', return_value=None):
-            with pytest.raises(ValueError, match="No subscription found"):
+            with pytest.raises(ValueError, match="No active subscription"):
                 await service.switch_billing_interval(mock_db, user_id=999, target_interval="year")
 
     @pytest.mark.asyncio
@@ -994,7 +994,7 @@ class TestSwitchBillingInterval:
         with patch.object(
             service, 'get_user_subscription', return_value=mock_monthly_subscription
         ):
-            with pytest.raises(ValueError, match="Already on monthly"):
+            with pytest.raises(ValueError, match="already on monthly billing"):
                 await service.switch_billing_interval(mock_db, user_id=1, target_interval="month")
 
     @pytest.mark.asyncio

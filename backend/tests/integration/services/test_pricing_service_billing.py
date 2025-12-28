@@ -32,13 +32,22 @@ from app.services.pricing_service import PricingService
 pytestmark = [
     pytest.mark.integration,
     pytest.mark.asyncio,
-    pytest.mark.skip(reason="PricingService methods not yet implemented - specification tests"),
 ]
 
 
 @pytest.fixture
 async def pricing_plans(db_session):
     """Create pricing plans for testing."""
+    from sqlalchemy import select, delete
+
+    # Clean up any existing test plans first
+    test_plan_names = ["free", "pro_monthly", "pro_annual"]
+    delete_stmt = delete(SubscriptionPlan).where(
+        SubscriptionPlan.name.in_(test_plan_names)
+    )
+    await db_session.execute(delete_stmt)
+    await db_session.commit()
+
     plans = []
 
     # Free tier

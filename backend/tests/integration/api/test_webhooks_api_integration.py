@@ -21,6 +21,22 @@ from app.models.user import User
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
 
 
+async def get_or_create_tier(session, tier_name: str, **kwargs) -> TierConfiguration:
+    """Get existing tier or create if not exists."""
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == tier_name)
+    )
+    tier = result.scalar_one_or_none()
+    if tier:
+        return tier
+
+    # Create new tier without specifying ID
+    tier = TierConfiguration(tier_name=tier_name, **kwargs)
+    session.add(tier)
+    await session.flush()
+    return tier
+
+
 class TestBrevoWebhookEndpoint:
     """Tests for Brevo webhook endpoint."""
 
@@ -396,8 +412,9 @@ class TestSubscriptionRenewalWebhook:
 
     @pytest.fixture
     async def test_tier_configuration(self, session: AsyncSession):
-        """Create a Pro tier configuration for quota grants."""
-        tier_config = TierConfiguration(
+        """Get or create a Pro tier configuration for quota grants."""
+        tier_config = await get_or_create_tier(
+            session,
             tier_name="pro",
             display_name="Pro",
             description="Pro tier with 240 minutes",
@@ -411,7 +428,6 @@ class TestSubscriptionRenewalWebhook:
             has_rss_feeds=True,
             is_active=True,
         )
-        session.add(tier_config)
         await session.commit()
         await session.refresh(tier_config)
         return tier_config

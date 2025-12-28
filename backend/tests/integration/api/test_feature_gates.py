@@ -11,6 +11,7 @@ from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
 from app.models.content_area import ContentArea
 from app.models.caster_ref import CasterRef
+from app.models.associations import UserPodcast
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -150,7 +151,6 @@ async def test_podcast_creation_quota_pro_tier(client, session, regular_user, us
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="Read-only podcast enforcement not implemented on PATCH endpoint")
 async def test_readonly_podcast_update_blocked(client, session, regular_user, user_token, free_tier_config):
     """Test that read-only podcasts cannot be updated."""
     # Create read-only podcast
@@ -161,6 +161,15 @@ async def test_readonly_podcast_update_blocked(client, session, regular_user, us
         read_only=True  # F048: marked as readonly
     )
     session.add(podcast)
+    await session.flush()
+
+    # Grant user access to the podcast
+    user_podcast = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="owner"
+    )
+    session.add(user_podcast)
     await session.commit()
 
     # Try to update readonly podcast (should fail)
@@ -183,7 +192,6 @@ async def test_readonly_podcast_update_blocked(client, session, regular_user, us
 
 
 @pytest.mark.asyncio
-@pytest.mark.skip(reason="Read-only podcast enforcement not implemented on episode generation endpoint")
 async def test_readonly_podcast_episode_generation_blocked(client, session, regular_user, user_token, free_tier_config):
     """Test that episodes cannot be generated for read-only podcasts."""
     # Create read-only podcast
@@ -195,6 +203,15 @@ async def test_readonly_podcast_episode_generation_blocked(client, session, regu
         read_only=True  # F048: marked as readonly
     )
     session.add(podcast)
+    await session.flush()
+
+    # Grant user access to the podcast
+    user_podcast = UserPodcast(
+        user_id=regular_user.id,
+        podcast_id=podcast.podcast_id,
+        role="editor"
+    )
+    session.add(user_podcast)
     await session.commit()
 
     # Try to generate episode (should fail)

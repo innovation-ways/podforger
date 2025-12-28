@@ -10,7 +10,7 @@ Tests the full consumption flow with real database operations:
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select, func
 
 from app.services.usage_service import UsageService
@@ -26,11 +26,27 @@ from app.models.episode import Episode
 from app.models.podcast import Podcast
 
 
+async def get_or_create_tier(session, tier_name: str, **kwargs) -> TierConfiguration:
+    """Get existing tier or create if not exists."""
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == tier_name)
+    )
+    tier = result.scalar_one_or_none()
+    if tier:
+        return tier
+
+    # Create new tier without specifying ID
+    tier = TierConfiguration(tier_name=tier_name, **kwargs)
+    session.add(tier)
+    await session.flush()
+    return tier
+
+
 @pytest.fixture
 async def pro_tier(session):
-    """Create Pro tier configuration."""
-    tier = TierConfiguration(
-        id=100,
+    """Get or create Pro tier configuration."""
+    tier = await get_or_create_tier(
+        session,
         tier_name="pro",
         display_name="Pro Tier",
         monthly_minutes_quota=240,
@@ -38,16 +54,15 @@ async def pro_tier(session):
         max_episode_duration_minutes=60,
         retention_days=30,
     )
-    session.add(tier)
     await session.commit()
     return tier
 
 
 @pytest.fixture
 async def free_tier(session):
-    """Create Free tier configuration."""
-    tier = TierConfiguration(
-        id=101,
+    """Get or create Free tier configuration."""
+    tier = await get_or_create_tier(
+        session,
         tier_name="free",
         display_name="Free Tier",
         monthly_minutes_quota=30,
@@ -55,7 +70,6 @@ async def free_tier(session):
         max_episode_duration_minutes=15,
         retention_days=7,
     )
-    session.add(tier)
     await session.commit()
     return tier
 
@@ -74,8 +88,8 @@ async def pro_user_with_subscription(session, test_user, pro_tier):
     await session.flush()
 
     # Create subscription
-    now = datetime.utcnow()
-    period_start = datetime(now.year, now.month, 1)
+    now = datetime.now(timezone.utc)
+    period_start = datetime(now.year, now.month, 1, tzinfo=timezone.utc)
     period_end = (period_start + timedelta(days=32)).replace(day=1)
 
     subscription = Subscription(

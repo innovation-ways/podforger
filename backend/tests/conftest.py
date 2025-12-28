@@ -246,6 +246,43 @@ def setup_database_schema(database_url, async_engine, configure_environment):
 
         asyncio.run(seed_casters())
 
+    # Seed email verification config (required by email verification tests)
+    with allure.step("Seeding email verification config"):
+        async def seed_email_verification_config():
+            """Seed email verification configuration values."""
+            from app.models.podforger_config import PodforgerConfig
+            session_maker = async_sessionmaker(
+                async_engine, class_=AsyncSession, expire_on_commit=False
+            )
+            async with session_maker() as session:
+                try:
+                    configs = [
+                        PodforgerConfig(
+                            module="email_verification",
+                            config_key="email_verification_rate_limit_per_day",
+                            config_value="5",
+                            value_type="integer",
+                            description="Maximum verification emails per user per day",
+                            is_editable=True,
+                        ),
+                        PodforgerConfig(
+                            module="email_verification",
+                            config_key="email_change_rate_limit_per_week",
+                            config_value="3",
+                            value_type="integer",
+                            description="Maximum email change requests per user per week",
+                            is_editable=True,
+                        ),
+                    ]
+                    for config in configs:
+                        session.add(config)
+                    await session.commit()
+                except Exception as e:
+                    print(f"[INFO] Email verification config may already exist: {e}")
+                    await session.rollback()
+
+        asyncio.run(seed_email_verification_config())
+
     yield
 
 

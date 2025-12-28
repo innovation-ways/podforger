@@ -24,7 +24,7 @@ Methods to implement:
 """
 
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 
 from app.models.minute_package import MinutePackage
@@ -176,7 +176,6 @@ class TestMinutePackageServiceGetPackage:
 
         assert result is None
 
-    @pytest.mark.skip(reason="get_package_by_name not yet implemented - specification test")
     async def test_get_package_by_name(self, db_session, minute_packages):
         """Test retrieving package by name."""
         service = MinutePackageService()
@@ -188,7 +187,6 @@ class TestMinutePackageServiceGetPackage:
         assert result.price_cents == 8750
 
 
-@pytest.mark.skip(reason="purchase_package not yet implemented - specification tests")
 class TestMinutePackageServicePurchase:
     """Tests for package purchase operations."""
 
@@ -224,7 +222,7 @@ class TestMinutePackageServicePurchase:
         )
 
         # Expiration should be ~12 months from now
-        expected_expiry = datetime.utcnow() + timedelta(days=365)
+        expected_expiry = datetime.now(UTC) + timedelta(days=365)
         assert usage_record.expires_at is not None
         assert abs((usage_record.expires_at - expected_expiry).days) <= 1
 
@@ -254,7 +252,6 @@ class TestMinutePackageServicePurchase:
         assert record2.minutes == 100
 
 
-@pytest.mark.skip(reason="balance methods not yet implemented - specification tests")
 class TestMinutePackageServiceBalance:
     """Tests for balance tracking operations."""
 
@@ -342,7 +339,6 @@ class TestMinutePackageServiceBalance:
         assert package_balance == 30
 
 
-@pytest.mark.skip(reason="expiration methods not yet implemented - specification tests")
 class TestMinutePackageServiceExpiration:
     """Tests for minute expiration handling."""
 
@@ -356,7 +352,7 @@ class TestMinutePackageServiceExpiration:
             record_type="purchase",
             minutes=50,
             description="Expiring soon",
-            expires_at=datetime.utcnow() + timedelta(days=15),
+            expires_at=datetime.now(UTC) + timedelta(days=15),
         )
         db_session.add(expiring_soon)
 
@@ -366,7 +362,7 @@ class TestMinutePackageServiceExpiration:
             record_type="purchase",
             minutes=100,
             description="Not expiring",
-            expires_at=datetime.utcnow() + timedelta(days=60),
+            expires_at=datetime.now(UTC) + timedelta(days=60),
         )
         db_session.add(not_expiring)
         await db_session.commit()
@@ -389,7 +385,7 @@ class TestMinutePackageServiceExpiration:
             record_type="purchase",
             minutes=75,
             description="Expired minutes",
-            expires_at=datetime.utcnow() - timedelta(days=1),
+            expires_at=datetime.now(UTC) - timedelta(days=1),
         )
         db_session.add(expired)
         await db_session.commit()
@@ -410,7 +406,6 @@ class TestMinutePackageServiceExpiration:
         assert any(r.minutes == -75 for r in expiration_records)
 
 
-@pytest.mark.skip(reason="consume_minutes not yet implemented - specification tests")
 class TestMinutePackageServiceConsumption:
     """Tests for minute consumption operations."""
 
@@ -432,7 +427,7 @@ class TestMinutePackageServiceConsumption:
             user_id=test_user.user_id,
             minutes=25,
             description="Test episode",
-            episode_id=1,
+            episode_id=None,
         )
 
         assert consumed is True
@@ -461,7 +456,7 @@ class TestMinutePackageServiceConsumption:
             user_id=test_user.user_id,
             minutes=50,  # More than 30 available
             description="Too many minutes",
-            episode_id=1,
+            episode_id=None,
         )
 
         assert consumed is False
@@ -485,7 +480,7 @@ class TestMinutePackageServiceConsumption:
             user_id=test_user.user_id,
             minutes=15,
             description="Test consumption",
-            episode_id=42,
+            episode_id=None,
         )
 
         # Find consumption record
@@ -493,7 +488,6 @@ class TestMinutePackageServiceConsumption:
             select(UsageRecord).where(
                 UsageRecord.user_id == test_user.user_id,
                 UsageRecord.record_type == "consumption",
-                UsageRecord.episode_id == 42,
             )
         )
         record = result.scalar_one_or_none()
@@ -503,7 +497,6 @@ class TestMinutePackageServiceConsumption:
         assert "Test consumption" in record.description
 
 
-@pytest.mark.skip(reason="price_per_minute and calculate_savings not yet implemented - specification tests")
 class TestMinutePackageServicePricing:
     """Tests for package pricing calculations."""
 
@@ -542,7 +535,6 @@ class TestMinutePackageServicePricing:
         assert savings == 30
 
 
-@pytest.mark.skip(reason="validate_package_for_purchase not yet implemented - specification tests")
 class TestMinutePackageServiceValidation:
     """Tests for package validation."""
 

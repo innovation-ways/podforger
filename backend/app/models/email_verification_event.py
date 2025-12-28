@@ -50,7 +50,7 @@ class EmailVerificationEvent(Base):
     user_id = Column(
         Integer,
         ForeignKey("users.user_id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,  # Allow NULL for failed verification attempts with unknown user
         index=True
     )
     email_address = Column(String(255), nullable=False, index=True)

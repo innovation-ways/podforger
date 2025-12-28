@@ -24,6 +24,23 @@ from app.models.podcast import Podcast
 from app.models.user import User
 from app.models.billing import Subscription, TierConfiguration, SubscriptionPlan
 
+
+async def get_or_create_tier(session, tier_name: str, **kwargs) -> TierConfiguration:
+    """Get existing tier or create if not exists."""
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == tier_name)
+    )
+    tier = result.scalar_one_or_none()
+    if tier:
+        return tier
+
+    # Create new tier without specifying ID
+    tier = TierConfiguration(tier_name=tier_name, **kwargs)
+    session.add(tier)
+    await session.flush()
+    return tier
+
+
 # F025 episode publishing endpoints are now implemented
 # The MissingGreenlet async context issue has been fixed by using selectinload()
 # instead of join() for eager loading the podcast relationship
@@ -143,41 +160,42 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
 
 @pytest_asyncio.fixture
 async def tier_configs(session: AsyncSession):
-    """Create tier configurations."""
-    configs = [
-        TierConfiguration(
-            tier_name="free",
-            display_name="Free Tier",
-            description="Basic features",
-            monthly_minutes_quota=30,
-            max_podcasts=1,
-            max_episode_duration_minutes=10,
-            retention_days=7,
-            can_publish_publicly=False,  # Free cannot publish
-            has_analytics=False,
-            has_youtube_integration=False,
-            has_rss_feeds=False,
-            is_active=True,
-            sort_order=1
-        ),
-        TierConfiguration(
-            tier_name="pro",
-            display_name="Pro Tier",
-            description="Advanced features",
-            monthly_minutes_quota=180,
-            max_podcasts=5,
-            max_episode_duration_minutes=60,
-            retention_days=90,
-            can_publish_publicly=True,  # Pro can publish
-            has_analytics=True,
-            has_youtube_integration=False,
-            has_rss_feeds=True,
-            is_active=True,
-            sort_order=2
-        )
-    ]
-    for config in configs:
-        session.add(config)
+    """Get or create tier configurations."""
+    # Get or create free tier
+    await get_or_create_tier(
+        session,
+        tier_name="free",
+        display_name="Free Tier",
+        description="Basic features",
+        monthly_minutes_quota=30,
+        max_podcasts=1,
+        max_episode_duration_minutes=10,
+        retention_days=7,
+        can_publish_publicly=False,  # Free cannot publish
+        has_analytics=False,
+        has_youtube_integration=False,
+        has_rss_feeds=False,
+        is_active=True,
+        sort_order=1
+    )
+
+    # Get or create pro tier
+    await get_or_create_tier(
+        session,
+        tier_name="pro",
+        display_name="Pro Tier",
+        description="Advanced features",
+        monthly_minutes_quota=180,
+        max_podcasts=5,
+        max_episode_duration_minutes=60,
+        retention_days=90,
+        can_publish_publicly=True,  # Pro can publish
+        has_analytics=True,
+        has_youtube_integration=False,
+        has_rss_feeds=True,
+        is_active=True,
+        sort_order=2
+    )
     await session.commit()
 
 

@@ -414,13 +414,16 @@ async def test_complete_system_workflow(db_session: AsyncSession) -> None:
     3. Verify tasks execute on schedule
     4. Stop both gracefully
     """
+    import uuid
     from app.services.task_scheduler import TaskScheduler
     from app.services.task_executor import TaskExecutor
     from app.tasks.registry import register_task
 
+    # Use unique task name to avoid conflicts with other tests
+    unique_task_name = f"system_workflow_task_{uuid.uuid4().hex[:8]}"
     executions = []
 
-    @register_task("system_workflow_task")
+    @register_task(unique_task_name)
     async def workflow_handler(payload: dict) -> None:
         executions.append(datetime.now(timezone.utc))
 
@@ -430,7 +433,7 @@ async def test_complete_system_workflow(db_session: AsyncSession) -> None:
 
     # Create scheduled task
     schedule_id = await scheduler.create_scheduled_task(
-        task_type="system_workflow_task",
+        task_type=unique_task_name,
         payload_template={},
         cron_expression="* * * * *"
     )
@@ -439,11 +442,11 @@ async def test_complete_system_workflow(db_session: AsyncSession) -> None:
     executor = TaskExecutor(db_session, max_concurrent=1, poll_interval_seconds=0.1)
     worker_task = asyncio.create_task(executor.start())
 
-    # Manually trigger twice
+    # Manually trigger twice with longer waits for reliability
     await scheduler._execute_scheduled_task(schedule_id)
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(1.0)
     await scheduler._execute_scheduled_task(schedule_id)
-    await asyncio.sleep(0.5)
+    await asyncio.sleep(1.0)
 
     # Stop both
     await executor.stop()

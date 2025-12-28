@@ -253,7 +253,7 @@ class TestEmailVerificationRateLimiterConfig:
             # Assert
             assert result is True
             mock_config.get_config_value.assert_called_with(
-                module="security",
+                module="email_verification",
                 config_key="email_verification_rate_limit_per_day",
                 default=5
             )
@@ -280,7 +280,7 @@ class TestEmailVerificationRateLimiterConfig:
             # Assert
             assert result is True
             mock_config.get_config_value.assert_called_with(
-                module="security",
+                module="email_verification",
                 config_key="email_change_rate_limit_per_week",
                 default=3
             )

@@ -688,3 +688,227 @@ class TestCreateRefund:
                     charge_id="ch_test",
                     amount_cents=500,
                 )
+
+
+class TestStripeErrorHandling:
+    """Test suite for Stripe error scenarios (F098)."""
+
+    @pytest.fixture
+    def service(self):
+        """Create StripeService instance."""
+        with patch('app.services.stripe_service.settings') as mock_settings:
+            mock_settings.STRIPE_SECRET_KEY = "sk_test"
+            from app.services.stripe_service import StripeService
+            return StripeService()
+
+    @pytest.mark.asyncio
+    async def test_stripe_timeout_handled(self, service):
+        """Network timeout should raise appropriate error."""
+        import stripe
+        import requests
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Simulate network timeout
+            MockCustomer.retrieve.side_effect = stripe.error.APIConnectionError(
+                "Connection timeout"
+            )
+
+            with pytest.raises(stripe.error.APIConnectionError) as exc_info:
+                await service.get_or_create_customer(
+                    email="test@example.com",
+                    name="Test",
+                    user_id=1,
+                    stripe_customer_id="cus_timeout",
+                )
+
+            assert "timeout" in str(exc_info.value).lower() or "connection" in str(exc_info.value).lower()
+
+    @pytest.mark.asyncio
+    async def test_stripe_rate_limited_429(self, service):
+        """Rate limit (429) should be handled gracefully."""
+        import stripe
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Simulate rate limit error
+            MockCustomer.create.side_effect = stripe.error.RateLimitError(
+                "Too many requests"
+            )
+
+            with pytest.raises(stripe.error.RateLimitError):
+                await service.get_or_create_customer(
+                    email="test@example.com",
+                    name="Test",
+                    user_id=1,
+                )
+
+    @pytest.mark.asyncio
+    async def test_stripe_auth_failure_401(self, service):
+        """Invalid API key should be handled."""
+        import stripe
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Simulate authentication failure
+            MockCustomer.create.side_effect = stripe.error.AuthenticationError(
+                "Invalid API key"
+            )
+
+            with pytest.raises(stripe.error.AuthenticationError) as exc_info:
+                await service.get_or_create_customer(
+                    email="test@example.com",
+                    name="Test",
+                    user_id=1,
+                )
+
+            assert "api key" in str(exc_info.value).lower() or "authentication" in str(exc_info.value).lower()
+
+    @pytest.mark.asyncio
+    async def test_stripe_server_error_500(self, service):
+        """Stripe outage should be handled."""
+        import stripe
+
+        with patch('app.services.stripe_service.Subscription') as MockSub:
+            # Simulate server error
+            MockSub.modify.side_effect = stripe.error.APIError(
+                "Internal server error"
+            )
+
+            with pytest.raises(stripe.error.APIError):
+                await service.cancel_subscription(
+                    subscription_id="sub_test",
+                    at_period_end=True,
+                )
+
+    @pytest.mark.asyncio
+    async def test_stripe_invalid_request_400(self, service):
+        """Bad request should be logged with details."""
+        import stripe
+
+        with patch('app.services.stripe_service.PaymentMethod') as MockPayment, \
+             patch('app.services.stripe_service.Customer') as MockCustomer, \
+             patch('app.services.stripe_service.Subscription') as MockSub:
+            # Mock successful payment method attach and customer modify
+            MockPayment.attach.return_value = MagicMock()
+            MockCustomer.modify.return_value = MagicMock()
+
+            # Simulate invalid request error on subscription creation
+            error = stripe.error.InvalidRequestError(
+                message="Invalid price_id",
+                param="price_id",
+            )
+            MockSub.create.side_effect = error
+
+            with pytest.raises(stripe.error.InvalidRequestError) as exc_info:
+                await service.create_subscription(
+                    customer_id="cus_test",
+                    price_id="invalid_price",
+                    payment_method_id="pm_test",
+                )
+
+            assert exc_info.value.param == "price_id"
+
+    @pytest.mark.asyncio
+    async def test_stripe_card_error_handled(self, service):
+        """Card errors should be handled with user-friendly message."""
+        import stripe
+
+        with patch('app.services.stripe_service.PaymentMethod') as MockPayment, \
+             patch('app.services.stripe_service.Customer') as MockCustomer, \
+             patch('app.services.stripe_service.Subscription') as MockSub:
+            # Mock successful payment method attach and customer modify
+            MockPayment.attach.return_value = MagicMock()
+            MockCustomer.modify.return_value = MagicMock()
+
+            # Simulate card declined error on subscription creation
+            error = stripe.error.CardError(
+                message="Your card was declined",
+                param="card",
+                code="card_declined",
+            )
+            MockSub.create.side_effect = error
+
+            with pytest.raises(stripe.error.CardError) as exc_info:
+                await service.create_subscription(
+                    customer_id="cus_test",
+                    price_id="price_test",
+                    payment_method_id="pm_test",
+                )
+
+            assert exc_info.value.code == "card_declined"
+
+    @pytest.mark.asyncio
+    async def test_stripe_idempotency_error(self, service):
+        """Idempotency key conflicts should be handled."""
+        import stripe
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Simulate idempotency error
+            MockCustomer.create.side_effect = stripe.error.IdempotencyError(
+                "Idempotency key already used"
+            )
+
+            with pytest.raises(stripe.error.IdempotencyError):
+                await service.get_or_create_customer(
+                    email="test@example.com",
+                    name="Test",
+                    user_id=1,
+                )
+
+    @pytest.mark.asyncio
+    async def test_stripe_permission_error(self, service):
+        """Permission errors should be raised for restricted resources."""
+        import stripe
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Simulate permission error
+            MockCustomer.retrieve.side_effect = stripe.error.PermissionError(
+                "Access forbidden"
+            )
+
+            with pytest.raises(stripe.error.PermissionError):
+                await service.get_or_create_customer(
+                    email="test@example.com",
+                    name="Test",
+                    user_id=1,
+                    stripe_customer_id="cus_restricted",
+                )
+
+    @pytest.mark.asyncio
+    async def test_stripe_generic_error(self, service):
+        """Generic Stripe errors should propagate."""
+        import stripe
+
+        with patch('app.services.stripe_service.Subscription') as MockSub:
+            # Simulate generic Stripe error
+            MockSub.modify.side_effect = stripe.error.StripeError(
+                "Unknown error occurred"
+            )
+
+            with pytest.raises(stripe.error.StripeError):
+                await service.reactivate_subscription(
+                    subscription_id="sub_test"
+                )
+
+    @pytest.mark.asyncio
+    async def test_stripe_error_preserves_details(self, service):
+        """Error details should be preserved for debugging."""
+        import stripe
+
+        with patch('app.services.stripe_service.Customer') as MockCustomer:
+            # Create error with specific details
+            error = stripe.error.InvalidRequestError(
+                message="Missing required parameter: email",
+                param="email",
+            )
+            error.http_status = 400
+            MockCustomer.create.side_effect = error
+
+            with pytest.raises(stripe.error.InvalidRequestError) as exc_info:
+                await service.get_or_create_customer(
+                    email=None,  # Missing email
+                    name="Test",
+                    user_id=1,
+                )
+
+            # Verify error details are preserved
+            assert exc_info.value.param == "email"
+            assert exc_info.value.http_status == 400

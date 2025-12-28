@@ -248,7 +248,7 @@ class Invoice(Base):
     # Check constraints
     __table_args__ = (
         CheckConstraint("invoice_type IN ('subscription', 'a_la_carte', 'refund')", name="valid_invoice_type"),
-        CheckConstraint("status IN ('draft', 'open', 'paid', 'void', 'uncollectible')", name="valid_invoice_status"),
+        CheckConstraint("status IN ('draft', 'open', 'paid', 'void', 'uncollectible', 'refunded', 'partially_refunded', 'disputed_lost')", name="valid_invoice_status"),
         CheckConstraint("amount_total_cents >= 0", name="amount_non_negative"),
         CheckConstraint("currency ~ '^[A-Z]{3}$'", name="valid_currency_format"),
         Index("idx_invoices_user", "user_id"),
@@ -307,7 +307,7 @@ class UsageRecord(Base):
             name="valid_record_type"
         ),
         CheckConstraint(
-            "(record_type = 'consumption' AND minutes < 0) OR (record_type != 'consumption' AND minutes > 0)",
+            "(record_type IN ('consumption', 'expired') AND minutes < 0) OR (record_type NOT IN ('consumption', 'expired') AND minutes > 0)",
             name="consumption_negative"
         ),
         # Composite index for quota queries (F049)

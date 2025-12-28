@@ -342,6 +342,322 @@ class PricingService:
         }
         return cta_map.get(tier_name, "Get Started")
 
+    async def apply_discount(
+        self,
+        original_cents: int,
+        discount_type: str,
+        discount_value: int | float,
+    ) -> int:
+        """
+        Apply discount to original price.
+
+        Args:
+            original_cents: Original price in cents
+            discount_type: "percentage" or "fixed"
+            discount_value: Discount amount (percent or cents)
+
+        Returns:
+            Discounted price in cents (minimum 0)
+        """
+        if discount_type == "percentage":
+            # Convert percentage to decimal (20 -> 0.20)
+            discount_decimal = float(discount_value) / 100
+            discounted = int(original_cents * (1 - discount_decimal))
+        elif discount_type == "fixed":
+            discounted = original_cents - int(discount_value)
+        else:
+            discounted = original_cents
+
+        # Ensure result is not negative
+        return max(0, discounted)
+
+    async def get_annual_discount(
+        self,
+        monthly_plan: SubscriptionPlan,
+        annual_plan: SubscriptionPlan,
+    ) -> dict[str, int | float]:
+        """
+        Calculate annual billing discount compared to monthly.
+
+        Args:
+            monthly_plan: Monthly subscription plan
+            annual_plan: Annual subscription plan
+
+        Returns:
+            Dict with savings_cents (int) and savings_percent (float)
+        """
+        yearly_if_monthly = monthly_plan.price_cents * 12
+        savings_cents = yearly_if_monthly - annual_plan.price_cents
+
+        if yearly_if_monthly > 0:
+            savings_percent = (savings_cents / yearly_if_monthly) * 100
+        else:
+            savings_percent = 0.0
+
+        return {
+            "savings_cents": savings_cents,
+            "savings_percent": savings_percent,
+        }
+
+    async def calculate_proration(
+        self,
+        price_cents: int,
+        days_in_period: int,
+        days_remaining: int,
+    ) -> int:
+        """
+        Calculate prorated price based on remaining days.
+
+        Args:
+            price_cents: Full period price in cents
+            days_in_period: Total days in billing period
+            days_remaining: Days remaining in period
+
+        Returns:
+            Prorated price in cents
+        """
+        if days_in_period <= 0:
+            return 0
+
+        proration_ratio = days_remaining / days_in_period
+        return int(price_cents * proration_ratio)
+
+    async def calculate_upgrade_proration(
+        self,
+        current_plan: SubscriptionPlan,
+        new_plan: SubscriptionPlan,
+        days_remaining: int,
+        days_in_period: int,
+    ) -> dict[str, int]:
+        """
+        Calculate proration for plan upgrade.
+
+        Args:
+            current_plan: Current subscription plan
+            new_plan: Target subscription plan
+            days_remaining: Days remaining in current period
+            days_in_period: Total days in billing period
+
+        Returns:
+            Dict with credit_cents, charge_cents, and net_cents
+        """
+        # Credit for unused portion of current plan
+        credit_cents = await self.calculate_proration(
+            current_plan.price_cents,
+            days_in_period,
+            days_remaining,
+        )
+
+        # Charge for new plan (prorated)
+        charge_cents = await self.calculate_proration(
+            new_plan.price_cents,
+            days_in_period,
+            days_remaining,
+        )
+
+        net_cents = charge_cents - credit_cents
+
+        return {
+            "credit_cents": credit_cents,
+            "charge_cents": charge_cents,
+            "net_cents": net_cents,
+        }
+
+    async def compare_plans(
+        self,
+        current_plan: SubscriptionPlan,
+        target_plan: SubscriptionPlan,
+    ) -> dict:
+        """
+        Compare two subscription plans.
+
+        Args:
+            current_plan: Current subscription plan
+            target_plan: Target subscription plan
+
+        Returns:
+            Dict with comparison details
+        """
+        price_difference_cents = target_plan.price_cents - current_plan.price_cents
+        minutes_difference = (
+            target_plan.monthly_minutes - current_plan.monthly_minutes
+        )
+
+        is_upgrade = price_difference_cents > 0
+        interval_change = (
+            current_plan.billing_interval != target_plan.billing_interval
+        )
+
+        result = {
+            "is_upgrade": is_upgrade,
+            "price_difference_cents": price_difference_cents,
+            "minutes_difference": minutes_difference,
+            "interval_change": interval_change,
+            "current_interval": current_plan.billing_interval,
+            "target_interval": target_plan.billing_interval,
+        }
+
+        # Calculate annual savings if comparing monthly to annual
+        if (
+            current_plan.billing_interval == "month"
+            and target_plan.billing_interval == "year"
+        ):
+            yearly_if_monthly = current_plan.price_cents * 12
+            savings = yearly_if_monthly - target_plan.price_cents
+            result["annual_savings_cents"] = savings
+
+        return result
+
+    async def validate_price(
+        self,
+        price_cents: int,
+        allow_zero: bool = True
+    ) -> bool:
+        """
+        Validate that a price value is acceptable.
+
+        Args:
+            price_cents: Price in cents to validate
+            allow_zero: Whether zero is considered valid (default True for free tier)
+
+        Returns:
+            True if price is valid, False otherwise
+        """
+        if allow_zero:
+            return price_cents >= 0
+        else:
+            return price_cents > 0
+
+    async def validate_discount(
+        self,
+        discount_type: str,
+        discount_value: int | float
+    ) -> bool:
+        """
+        Validate discount value is within acceptable bounds.
+
+        Args:
+            discount_type: Type of discount ("percentage" or "fixed")
+            discount_value: Discount value to validate
+
+        Returns:
+            True if discount is valid, False otherwise
+        """
+        if discount_type == "percentage":
+            return 0 <= discount_value <= 100
+        elif discount_type == "fixed":
+            return discount_value >= 0
+        else:
+            return False
+
+    async def format_price(self, price_cents: int) -> str:
+        """
+        Format price in cents as a dollar string.
+
+        Args:
+            price_cents: Price in cents
+
+        Returns:
+            Formatted price string (e.g., "$29.99" or "Free")
+        """
+        if price_cents == 0:
+            return "Free"
+
+        dollars = price_cents / 100
+        return f"${dollars:.2f}"
+
+    async def format_savings(
+        self,
+        savings_cents: int,
+        original_cents: int
+    ) -> str:
+        """
+        Format savings as a percentage string.
+
+        Args:
+            savings_cents: Amount saved in cents
+            original_cents: Original price in cents
+
+        Returns:
+            Formatted savings string (e.g., "Save 17%")
+        """
+        if original_cents == 0:
+            return "Save 0%"
+
+        percentage = int((savings_cents / original_cents) * 100)
+        return f"Save {percentage}%"
+
+    async def get_tier_pricing(self, db: AsyncSession) -> list[dict]:
+        """
+        Get all subscription plans as list of dicts with pricing information.
+
+        Args:
+            db: Database session
+
+        Returns:
+            List of dicts with plan info including name, billing_interval, price_display
+        """
+        # Query all active subscription plans
+        plan_query = (
+            select(SubscriptionPlan)
+            .where(SubscriptionPlan.is_active == True)  # noqa: E712
+        )
+        plan_result = await db.execute(plan_query)
+        plans = list(plan_result.scalars().all())
+
+        # Convert plans to dict format
+        pricing_list = []
+        for plan in plans:
+            price_display = await self.format_price(plan.price_cents)
+            pricing_list.append({
+                "name": plan.name,
+                "display_name": plan.display_name,
+                "price_cents": plan.price_cents,
+                "monthly_minutes": plan.monthly_minutes,
+                "billing_interval": plan.billing_interval,
+                "price_display": price_display,
+            })
+
+        return pricing_list
+
+    async def calculate_price_per_minute(self, plan: SubscriptionPlan) -> float:
+        """
+        Calculate price per minute for a subscription plan.
+
+        Args:
+            plan: Subscription plan
+
+        Returns:
+            Price per minute as float (0 for free tier)
+        """
+        if plan.price_cents == 0 or plan.monthly_minutes == 0:
+            return 0.0
+        return plan.price_cents / plan.monthly_minutes
+
+    async def calculate_annual_equivalent(self, monthly_plan: SubscriptionPlan) -> int:
+        """
+        Calculate annual equivalent price for a monthly plan.
+
+        Args:
+            monthly_plan: Monthly subscription plan
+
+        Returns:
+            Annual price in cents (monthly * 12)
+        """
+        return monthly_plan.price_cents * 12
+
+    async def calculate_monthly_equivalent(self, annual_plan: SubscriptionPlan) -> int:
+        """
+        Calculate monthly equivalent price for an annual plan.
+
+        Args:
+            annual_plan: Annual subscription plan
+
+        Returns:
+            Monthly price in cents (annual // 12)
+        """
+        return annual_plan.price_cents // 12
+
 
 # Singleton instance for use across the application
 pricing_service = PricingService()

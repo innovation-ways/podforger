@@ -11,7 +11,7 @@ Target: 90%+ coverage for consumption tracking integration paths.
 """
 
 import pytest
-from datetime import datetime
+from datetime import datetime, timezone
 from sqlalchemy import select, func
 
 from app.models.episode import Episode
@@ -22,6 +22,22 @@ from app.services.usage_service import UsageService
 from app.services.tier_service import TierService
 
 
+async def get_or_create_tier(session, tier_name: str, **kwargs) -> TierConfiguration:
+    """Get existing tier or create if not exists."""
+    result = await session.execute(
+        select(TierConfiguration).where(TierConfiguration.tier_name == tier_name)
+    )
+    tier = result.scalar_one_or_none()
+    if tier:
+        return tier
+
+    # Create new tier without specifying ID
+    tier = TierConfiguration(tier_name=tier_name, **kwargs)
+    session.add(tier)
+    await session.flush()
+    return tier
+
+
 @pytest.mark.asyncio
 @pytest.mark.integration
 class TestConsumptionTrackingIntegration:
@@ -29,8 +45,9 @@ class TestConsumptionTrackingIntegration:
 
     async def test_track_consumption_creates_usage_record(self, session, regular_user):
         """Test that track_consumption creates a proper usage record in the database."""
-        # Arrange - Create tier configuration
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier configuration
+        await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=30,
@@ -38,7 +55,6 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
 
         # Create podcast
         podcast = Podcast(
@@ -101,8 +117,9 @@ class TestConsumptionTrackingIntegration:
 
     async def test_track_consumption_idempotent(self, session, regular_user):
         """Test that tracking consumption for same episode is idempotent."""
-        # Arrange
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier configuration
+        await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=30,
@@ -110,7 +127,6 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -172,8 +188,9 @@ class TestConsumptionTrackingIntegration:
 
     async def test_consumption_updates_quota_balance(self, session, regular_user):
         """Test that consumption tracking updates quota balance correctly."""
-        # Arrange - Create tier with 30 minute quota
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier with 30 minute quota
+        await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=30,
@@ -181,7 +198,6 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -235,8 +251,9 @@ class TestConsumptionTrackingIntegration:
 
     async def test_multiple_episodes_consumption_accumulates(self, session, regular_user):
         """Test that consumption from multiple episodes accumulates correctly."""
-        # Arrange
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier configuration
+        tier = await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=60,
@@ -244,7 +261,8 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=30,
             retention_days=30,
         )
-        session.add(free_tier)
+        # Use the actual quota from the tier (may differ if tier already exists)
+        tier_quota = tier.monthly_minutes_quota
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -266,7 +284,7 @@ class TestConsumptionTrackingIntegration:
         tier_service = TierService(session)
         usage_service = UsageService(session, tier_service)
 
-        # Act - Create and track 3 episodes
+        # Act - Create and track 3 episodes (5, 6, 7 minutes = 18 total, fits in any tier)
         total_minutes = 0
         for i in range(3):
             episode = Episode(
@@ -274,12 +292,12 @@ class TestConsumptionTrackingIntegration:
                 episode_number=i + 1,
                 title=f"Episode {i + 1}",
                 status="completed",
-                audio_duration_seconds=600 + (i * 60),  # 10, 11, 12 minutes
+                audio_duration_seconds=300 + (i * 60),  # 5, 6, 7 minutes
             )
             session.add(episode)
             await session.commit()
 
-            minutes = (600 + (i * 60)) / 60.0
+            minutes = (300 + (i * 60)) / 60.0
             total_minutes += minutes
 
             await usage_service.track_consumption(
@@ -292,15 +310,16 @@ class TestConsumptionTrackingIntegration:
 
         # Assert - All consumption accumulated
         balance = await usage_service.get_quota_balance(regular_user.id)
-        assert balance["monthly_used"] == total_minutes  # 10 + 11 + 12 = 33
-        assert balance["monthly_remaining"] == 60 - total_minutes  # 60 - 33 = 27
+        assert balance["monthly_used"] == total_minutes  # 5 + 6 + 7 = 18
+        assert balance["monthly_remaining"] == tier_quota - total_minutes
 
     async def test_consumption_record_has_correct_timestamp(self, session, regular_user):
         """Test that consumption record has correct created_at timestamp."""
-        from datetime import timezone, timedelta
+        from datetime import timedelta
 
-        # Arrange
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier configuration
+        await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=30,
@@ -308,7 +327,6 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -368,8 +386,9 @@ class TestConsumptionTrackingIntegration:
 
     async def test_consumption_does_not_expire(self, session, regular_user):
         """Test that consumption records have no expiration (expires_at is None)."""
-        # Arrange
-        free_tier = TierConfiguration(
+        # Arrange - Get or create tier configuration
+        await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=30,
@@ -377,7 +396,6 @@ class TestConsumptionTrackingIntegration:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -432,8 +450,9 @@ class TestQuotaExceededScenarios:
         The UsageService enforces quota limits in track_consumption. Episodes
         that exceed available credits will raise ValueError.
         """
-        # Arrange - Small quota (10 minutes)
-        free_tier = TierConfiguration(
+        # Arrange - Get the tier and use actual quota to ensure we exceed it
+        tier = await get_or_create_tier(
+            session,
             tier_name="free",
             display_name="Free Tier",
             monthly_minutes_quota=10,
@@ -441,7 +460,7 @@ class TestQuotaExceededScenarios:
             max_episode_duration_minutes=15,
             retention_days=7,
         )
-        session.add(free_tier)
+        tier_quota = tier.monthly_minutes_quota
 
         podcast = Podcast(
             user_id=regular_user.id,
@@ -459,13 +478,14 @@ class TestQuotaExceededScenarios:
         )
         session.add(user_podcast)
 
-        # Create episode that exceeds quota (15 minutes > 10 minute quota)
+        # Create episode that definitely exceeds quota (quota + 10 minutes)
+        episode_duration_minutes = tier_quota + 10
         episode = Episode(
             podcast_id=podcast.podcast_id,
             episode_number=1,
             title="Large Episode",
             status="completed",
-            audio_duration_seconds=900,  # 15 minutes
+            audio_duration_seconds=int(episode_duration_minutes * 60),
         )
         session.add(episode)
         await session.commit()
@@ -478,7 +498,7 @@ class TestQuotaExceededScenarios:
             await usage_service.track_consumption(
                 user_id=regular_user.id,
                 episode_id=episode.episode_id,
-                minutes=15.0,
+                minutes=float(episode_duration_minutes),
                 description="Episode 1",
                 episode_number=1
             )
