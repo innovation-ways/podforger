@@ -4,7 +4,7 @@ Integration tests for Episode Publishing Rate Limiter.
 Tests rate limiting for episode publishing based on user tier.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -146,7 +146,7 @@ class TestEpisodePublishRateLimitReset:
         rate_limiter = EpisodePublishingRateLimiter(session)
 
         # Simulate yesterday's publishes
-        yesterday = datetime.utcnow() - timedelta(days=1)
+        yesterday = datetime.now(UTC) - timedelta(days=1)
 
         # Create episodes with yesterday's date (simulated)
         for i in range(3):

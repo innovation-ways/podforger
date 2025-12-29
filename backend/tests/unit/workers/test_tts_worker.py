@@ -16,7 +16,7 @@ Following TDD best practices:
 
 import asyncio
 import signal
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
 
 import pytest
@@ -507,7 +507,7 @@ class TestTTSWorkerPollForJob:
                         mock_job.job_id = 1
                         mock_job.segment_id = 100
                         mock_job.priority = 1
-                        mock_job.submitted_at = datetime.utcnow()
+                        mock_job.submitted_at = datetime.now(UTC)
 
                         mock_result = MagicMock()
                         mock_result.scalar_one_or_none.return_value = mock_job

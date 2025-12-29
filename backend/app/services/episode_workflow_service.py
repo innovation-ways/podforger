@@ -4,7 +4,7 @@ Episode Workflow Service
 Orchestrates complete episode generation workflow from topic discovery to script generation.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 
 import structlog
@@ -87,7 +87,7 @@ class EpisodeWorkflowService:
 
             # Update status to audio generation phase
             episode.status = "generating_audio"
-            episode.script_generated_at = datetime.utcnow()
+            episode.script_generated_at = datetime.now(UTC)
             await self.db.commit()
 
             logger.info("Complete episode generation finished", episode_id=episode_id)
@@ -528,7 +528,7 @@ class EpisodeWorkflowService:
 
             # Update status to audio generation phase
             episode.status = "generating_audio"
-            episode.script_generated_at = datetime.utcnow()
+            episode.script_generated_at = datetime.now(UTC)
             await self.db.commit()
 
             logger.info(
@@ -614,7 +614,7 @@ class EpisodeWorkflowService:
         await self._generate_all_scripts(episode, list(topics), articles)
 
         episode.status = "generating_audio"
-        episode.script_generated_at = datetime.utcnow()
+        episode.script_generated_at = datetime.now(UTC)
         await self.db.commit()
 
         logger.info("Episode scripts regenerated", episode_id=episode_id)

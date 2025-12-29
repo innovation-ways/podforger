@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class GrantProRequest(BaseModel):
@@ -21,8 +21,7 @@ class GrantProResponse(BaseModel):
     granted_until: datetime
     reason: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ExtendSubscriptionRequest(BaseModel):
@@ -38,8 +37,7 @@ class ExtendSubscriptionResponse(BaseModel):
     new_period_end: datetime
     extended_months: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 __all__ = [

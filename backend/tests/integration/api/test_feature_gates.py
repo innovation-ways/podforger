@@ -5,7 +5,7 @@ Tests quota enforcement and feature access control on real endpoints.
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
@@ -102,8 +102,8 @@ async def test_podcast_creation_quota_pro_tier(
         stripe_customer_id="cus_test_unlimited",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
 

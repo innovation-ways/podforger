@@ -13,7 +13,7 @@ pytestmark = pytest.mark.skip(
     reason="Requires /output directory - EpisodeService creates filesystem paths during init"
 )
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import AsyncGenerator
 
@@ -114,8 +114,8 @@ async def test_filter_episodes_by_date_range(
 ) -> None:
     """Should filter episodes by date range."""
     # Create episodes with different dates
-    old_date = datetime.utcnow() - timedelta(days=30)
-    recent_date = datetime.utcnow() - timedelta(days=5)
+    old_date = datetime.now(UTC) - timedelta(days=30)
+    recent_date = datetime.now(UTC) - timedelta(days=5)
 
     old_episode = Episode(
         podcast_id=test_podcast.podcast_id,
@@ -136,7 +136,7 @@ async def test_filter_episodes_by_date_range(
     await session.commit()
 
     # Filter last 7 days
-    start_date = datetime.utcnow() - timedelta(days=7)
+    start_date = datetime.now(UTC) - timedelta(days=7)
     result = await episode_service.list_episodes(
         podcast_id=test_podcast.podcast_id, created_after=start_date
     )

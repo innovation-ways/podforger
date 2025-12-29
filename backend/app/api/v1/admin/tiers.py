@@ -6,7 +6,7 @@ Admin-only endpoints:
 - POST /api/v1/admin/users/{user_id}/extend-subscription - Extend subscription
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 # UUID import removed - using integer IDs now
 from fastapi import APIRouter, Depends, HTTPException
@@ -89,7 +89,7 @@ async def grant_pro_access(
     result = await db.execute(stmt)
     existing_subscription = result.scalar_one_or_none()
 
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     granted_until = now + timedelta(days=request.duration_months * 30)
 
     if existing_subscription:

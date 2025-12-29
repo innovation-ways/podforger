@@ -6,7 +6,7 @@ Jobs are created by worker with status='pending', processed by TTS service,
 and polled by worker until status='completed' or 'failed'.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import (
@@ -200,7 +200,7 @@ class TTSJob(Base):
     def mark_as_processing(self) -> None:
         """Transition job to processing status."""
         self.status = "processing"
-        self.started_at = datetime.utcnow()
+        self.started_at = datetime.now(UTC)
 
     def mark_as_completed(
         self,
@@ -210,7 +210,7 @@ class TTSJob(Base):
     ) -> None:
         """Mark job as completed with audio metadata."""
         self.status = "completed"
-        self.completed_at = datetime.utcnow()
+        self.completed_at = datetime.now(UTC)
         self.audio_file_path = audio_file_path
         self.audio_duration_seconds = audio_duration_seconds
         self.audio_file_size_bytes = audio_file_size_bytes
@@ -238,7 +238,7 @@ class TTSJob(Base):
         self.status = "failed"
         self.error_message = error_message
         self.error_details = error_details or {}
-        self.completed_at = datetime.utcnow()
+        self.completed_at = datetime.now(UTC)
 
         # Calculate processing time if started
         if self.started_at:

@@ -6,7 +6,7 @@ detail retrieval, generation, status polling, retry, and deletion.
 """
 
 import base64
-from datetime import datetime
+from datetime import UTC, datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
@@ -1159,10 +1159,10 @@ async def get_all_episodes(
     podcast_id: int | None = Query(None, description="Filter by podcast ID"),
     status: str | None = Query(None, description="Filter by episode status"),
     date_from: str | None = Query(
-        None, regex=r"^\d{4}-\d{2}-\d{2}$", description="Filter from date (YYYY-MM-DD)"
+        None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="Filter from date (YYYY-MM-DD)"
     ),
     date_to: str | None = Query(
-        None, regex=r"^\d{4}-\d{2}-\d{2}$", description="Filter to date (YYYY-MM-DD)"
+        None, pattern=r"^\d{4}-\d{2}-\d{2}$", description="Filter to date (YYYY-MM-DD)"
     ),
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
@@ -1450,7 +1450,7 @@ async def publish_episode(
 
     # Step 6: Update episode
     episode.is_public = True
-    episode.published_at = datetime.utcnow()
+    episode.published_at = datetime.now(UTC)
     await db.commit()
     await db.refresh(episode)
 

@@ -6,7 +6,7 @@ Tests invoice management, payment methods, minute purchases, and refund calculat
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 class TestBillingServiceInit:
@@ -46,7 +46,7 @@ class TestCreateInvoiceRecord:
     async def test_create_invoice_record_success(self, service, mock_db):
         """Verify invoice record is created successfully."""
         # Arrange
-        period_start = datetime.utcnow()
+        period_start = datetime.now(UTC)
         period_end = period_start + timedelta(days=30)
 
         # Act
@@ -69,7 +69,7 @@ class TestCreateInvoiceRecord:
                 status="paid",
                 period_start=period_start,
                 period_end=period_end,
-                paid_at=datetime.utcnow(),
+                paid_at=datetime.now(UTC),
             )
 
         # Assert
@@ -373,7 +373,7 @@ class TestPurchaseMinutes:
                 mock_invoice = MagicMock()
                 mock_create_invoice.return_value = mock_invoice
 
-                before = datetime.utcnow()
+                before = datetime.now(UTC)
                 await service.purchase_minutes(
                     db=mock_db,
                     user_id=1,
@@ -381,7 +381,7 @@ class TestPurchaseMinutes:
                     amount_cents=1000,
                     stripe_invoice_id="in_test",
                 )
-                after = datetime.utcnow()
+                after = datetime.now(UTC)
 
         call_kwargs = MockUsageRecord.call_args.kwargs
         expires_at = call_kwargs["expires_at"]
@@ -410,8 +410,8 @@ class TestCalculateRefundAmount:
     def mock_subscription(self):
         """Create mock subscription with plan."""
         subscription = MagicMock()
-        subscription.current_period_start = datetime.utcnow() - timedelta(days=15)
-        subscription.current_period_end = datetime.utcnow() + timedelta(days=15)
+        subscription.current_period_start = datetime.now(UTC) - timedelta(days=15)
+        subscription.current_period_end = datetime.now(UTC) + timedelta(days=15)
 
         plan = MagicMock()
         plan.monthly_minutes = 100

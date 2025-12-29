@@ -10,7 +10,7 @@ Tests the full consumption flow with real database operations:
 """
 
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from sqlalchemy import select, func
 
 from app.services.usage_service import UsageService
@@ -178,7 +178,7 @@ async def test_f081_monthly_used_before_alacarte(session, pro_user_with_subscrip
         user_id=user.id,
         record_type="purchase",
         minutes=100,
-        expires_at=datetime.utcnow() + timedelta(days=365),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
     )
     session.add(purchase)
 
@@ -225,7 +225,7 @@ async def test_f081_split_consumption_when_monthly_exhausted(
         user_id=user.id,
         record_type="purchase",
         minutes=100,
-        expires_at=datetime.utcnow() + timedelta(days=365),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
     )
     session.add(purchase)
 
@@ -304,8 +304,8 @@ async def test_f081_fifo_consumption_from_multiple_purchases(
         user_id=user.id,
         record_type="purchase",
         minutes=50,
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow() - timedelta(days=30),  # Older
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC) - timedelta(days=30),  # Older
     )
     session.add(old_purchase)
     await session.flush()
@@ -315,8 +315,8 @@ async def test_f081_fifo_consumption_from_multiple_purchases(
         user_id=user.id,
         record_type="purchase",
         minutes=100,
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),  # Newer
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),  # Newer
     )
     session.add(new_purchase)
 
@@ -394,7 +394,7 @@ async def test_f081_get_alacarte_balance_deducts_consumption(session, test_user,
         user_id=test_user.id,
         record_type="purchase",
         minutes=100,
-        expires_at=datetime.utcnow() + timedelta(days=365),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
     )
     session.add(purchase)
 
@@ -499,7 +499,7 @@ async def test_f081_consumption_idempotency(
 async def test_f081_legacy_consumption_counted_in_monthly(session, test_user, free_tier):
     """Legacy consumption (without consumption_records) should be counted."""
     # Create legacy consumption (pre-F081)
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     legacy_consumption = UsageRecord(
         user_id=test_user.id,
         record_type="consumption",

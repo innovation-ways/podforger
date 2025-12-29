@@ -19,7 +19,7 @@ from sqlalchemy import select
 from app.models.user import User
 from app.models.podcast import Podcast
 from app.models.associations import UserPodcast
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from tests.utils.factories import TestDataFactory
 
 
@@ -224,7 +224,7 @@ class TestAdminUsersGetEndpoint:
     ):
         """Test retrieving single user by ID."""
         # Create test user with last login
-        last_login = datetime.utcnow() - timedelta(hours=2)
+        last_login = datetime.now(UTC) - timedelta(hours=2)
         user = User(
             email="gettest@example.com",
             hashed_password="hashed_password_here",

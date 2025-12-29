@@ -9,7 +9,7 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.models.podcast import Podcast
 from app.models.episode import Episode
@@ -178,7 +178,7 @@ class TestUserDeletionAPI:
         result = await session.execute(select(User).where(User.id == user_id))
         deleted_user = result.scalar_one_or_none()
         assert deleted_user is not None
-        today = datetime.utcnow().strftime("%y%m%d")
+        today = datetime.now(UTC).strftime("%y%m%d")
         assert f"_del{today}" in deleted_user.email
 
     @pytest.mark.asyncio
@@ -208,7 +208,7 @@ class TestUserDeletionAPI:
         await session.flush()
 
         # Create active subscription
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         subscription = Subscription(
             user_id=user.user_id,
             plan_id=plan.plan_id,

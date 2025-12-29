@@ -8,7 +8,7 @@ Handles:
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import TypedDict
 
 import structlog
@@ -177,7 +177,7 @@ class ExpirationService:
         stmt = select(UsageRecord).where(
             and_(
                 UsageRecord.record_type.in_(["purchase", "manual_grant"]),
-                UsageRecord.expires_at < datetime.utcnow(),
+                UsageRecord.expires_at < datetime.now(UTC),
                 UsageRecord.minutes > 0,  # Only records with positive balance
             )
         )
@@ -191,7 +191,7 @@ class ExpirationService:
         Returns:
             List of tuples: (user_id, minutes, expires_at)
         """
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         seven_days_from_now = now + timedelta(days=7)
 
         stmt = select(UsageRecord.user_id, UsageRecord.minutes, UsageRecord.expires_at).where(

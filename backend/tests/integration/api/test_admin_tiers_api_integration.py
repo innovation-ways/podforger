@@ -4,7 +4,7 @@ Integration tests for Admin Tier Management API endpoints.
 Tests admin-level tier management with RBAC protection.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -158,7 +158,7 @@ class TestGrantProAccess:
 
         # Verify granted_until is approximately 30 days from now
         granted_until = datetime.fromisoformat(data["granted_until"].replace("Z", "+00:00"))
-        expected = datetime.utcnow().replace(tzinfo=granted_until.tzinfo) + timedelta(days=30)
+        expected = datetime.now(UTC).replace(tzinfo=granted_until.tzinfo) + timedelta(days=30)
 
         # Allow 1 minute variance for test execution time
         assert abs((granted_until - expected).total_seconds()) < 60
@@ -187,7 +187,7 @@ class TestGrantProAccess:
 
         # Verify granted_until is approximately 360 days from now
         granted_until = datetime.fromisoformat(data["granted_until"].replace("Z", "+00:00"))
-        expected = datetime.utcnow().replace(tzinfo=granted_until.tzinfo) + timedelta(days=360)
+        expected = datetime.now(UTC).replace(tzinfo=granted_until.tzinfo) + timedelta(days=360)
 
         # Allow 1 minute variance
         assert abs((granted_until - expected).total_seconds()) < 60
@@ -226,8 +226,8 @@ class TestGrantProWithExistingSubscription:
             stripe_customer_id="cus_test_existing_sub",
             tier="free",
             status="active",
-            current_period_start=datetime.utcnow(),
-            current_period_end=datetime.utcnow() + timedelta(days=30),
+            current_period_start=datetime.now(UTC),
+            current_period_end=datetime.now(UTC) + timedelta(days=30),
         )
         session.add(subscription)
         await session.commit()
@@ -319,7 +319,7 @@ class TestExtendSubscription:
             await session.refresh(pro_plan)
 
         # Create active subscription
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         subscription = Subscription(
             user_id=user.id,
             plan_id=pro_plan.plan_id,
@@ -489,9 +489,9 @@ class TestExtendWithCanceledSubscription:
             stripe_customer_id="cus_test_canceled_sub",
             tier="pro",
             status="canceled",  # Not active
-            current_period_start=datetime.utcnow() - timedelta(days=30),
-            current_period_end=datetime.utcnow(),
-            canceled_at=datetime.utcnow(),
+            current_period_start=datetime.now(UTC) - timedelta(days=30),
+            current_period_end=datetime.now(UTC),
+            canceled_at=datetime.now(UTC),
         )
         session.add(subscription)
         await session.commit()

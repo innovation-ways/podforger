@@ -280,7 +280,7 @@ class EpisodeViewService:
             .where(
                 and_(
                     UserEpisodeView.user_id == user_id,
-                    not UserEpisodeView.completed,
+                    UserEpisodeView.completed == False,  # noqa: E712 - SQLAlchemy requires == for boolean comparison
                     UserEpisodeView.playback_position_seconds.isnot(None),
                     UserEpisodeView.playback_position_seconds > 0,
                 )

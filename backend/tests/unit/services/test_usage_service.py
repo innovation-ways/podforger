@@ -7,7 +7,7 @@ Fast execution (~1-5ms per test) for TDD workflow.
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.services.usage_service import UsageService
 from app.services.tier_service import TierService
@@ -439,7 +439,7 @@ async def test_grant_manual_minutes(mock_db_session, mock_tier_service):
 async def test_grant_manual_minutes_with_expiration(mock_db_session, mock_tier_service):
     """Manual grant with expiration should be supported."""
     # Arrange
-    expires_at = datetime.utcnow() + timedelta(days=365)
+    expires_at = datetime.now(UTC) + timedelta(days=365)
 
     # Act
     usage_service = UsageService(mock_db_session, mock_tier_service)
@@ -472,9 +472,9 @@ async def test_get_expiring_minutes_none_expiring(mock_db_session, mock_tier_ser
 @pytest.mark.asyncio
 async def test_get_expiring_minutes_with_expiring_records(mock_db_session, mock_tier_service):
     """Test when minutes are expiring soon."""
-    # Arrange: Mock expiring records with fixed times
-    now = datetime(2025, 11, 19, 12, 0, 0)
-    expires_in_5_days = datetime(2025, 11, 24, 12, 0, 0)
+    # Arrange: Mock expiring records with fixed times (timezone-aware)
+    now = datetime(2025, 11, 19, 12, 0, 0, tzinfo=UTC)
+    expires_in_5_days = datetime(2025, 11, 24, 12, 0, 0, tzinfo=UTC)
 
     mock_record = MagicMock(spec=UsageRecord)
     mock_record.usage_record_id = 123
@@ -486,11 +486,9 @@ async def test_get_expiring_minutes_with_expiring_records(mock_db_session, mock_
     mock_result.scalars.return_value.all.return_value = [mock_record]
     mock_db_session.execute.return_value = mock_result
 
-    # Act - patch datetime.utcnow to return fixed time
+    # Act - patch datetime.now to return fixed time
     with patch("app.services.usage_service.datetime") as mock_datetime:
-        mock_datetime.utcnow.return_value = now
-        # timedelta needs to work too
-        mock_datetime.side_effect = lambda *args, **kwargs: datetime(*args, **kwargs)
+        mock_datetime.now.return_value = now
         usage_service = UsageService(mock_db_session, mock_tier_service)
 
         # Mock _get_purchase_remaining to return full balance (no consumption)

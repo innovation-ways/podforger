@@ -5,7 +5,7 @@ Tests tier determination, feature access checking, and tier configuration retrie
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.services.tier_service import TierService
 from app.models.billing import Subscription, TierConfiguration, SubscriptionPlan
@@ -28,8 +28,8 @@ async def test_get_user_tier_active_subscription(session, test_user):
         stripe_customer_id="cus_test",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()
@@ -58,8 +58,8 @@ async def test_get_user_tier_expired_subscription(session, test_user):
         stripe_customer_id="cus_test",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow() - timedelta(days=60),
-        current_period_end=datetime.utcnow() - timedelta(days=30),  # Expired
+        current_period_start=datetime.now(UTC) - timedelta(days=60),
+        current_period_end=datetime.now(UTC) - timedelta(days=30),  # Expired
     )
     session.add(subscription)
     await session.commit()
@@ -97,8 +97,8 @@ async def test_check_feature_access_pro_user(session, test_user, pro_tier_config
         stripe_customer_id="cus_test",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()

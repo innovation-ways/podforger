@@ -7,7 +7,7 @@ Fast execution (~1-5ms per test) for TDD workflow.
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.services.downgrade_service import DowngradeService
 from app.services.tier_service import TierService
@@ -66,7 +66,7 @@ async def test_execute_downgrade_marks_excess_readonly(
 ):
     """Test downgrade marks oldest 2 podcasts as read-only."""
     # Arrange: 5 podcasts, Free tier limit is 3
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(1, "Podcast 0", now - timedelta(days=5)),  # Oldest
         create_mock_podcast(2, "Podcast 1", now - timedelta(days=4)),
@@ -104,7 +104,7 @@ async def test_execute_downgrade_unpublishes_public_podcasts(
 ):
     """Test downgrade unpublishes excess public podcasts."""
     # Arrange: 5 podcasts, first 2 are public
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(1, "Public Podcast 0", now - timedelta(days=5), is_public=True),
         create_mock_podcast(2, "Public Podcast 1", now - timedelta(days=4), is_public=True),
@@ -135,7 +135,7 @@ async def test_execute_downgrade_no_action_within_limit(
 ):
     """Test downgrade does nothing when user has <= 3 podcasts."""
     # Arrange: 2 podcasts (within Free tier limit)
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(1, "Podcast 1", now - timedelta(days=2)),
         create_mock_podcast(2, "Podcast 2", now - timedelta(days=1)),
@@ -190,7 +190,7 @@ async def test_execute_downgrade_sends_notification(
 ):
     """Test downgrade sends notification to user."""
     # Arrange: 5 podcasts
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(i + 1, f"Podcast {i}", now - timedelta(days=5 - i), is_public=(i < 2))
         for i in range(5)
@@ -234,7 +234,7 @@ async def test_get_affected_podcasts_preview(
 ):
     """Test downgrade preview shows which podcasts will be affected."""
     # Arrange: 5 podcasts, first 2 are public
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(i + 1, f"Podcast {i}", now - timedelta(days=5 - i), is_public=(i < 2))
         for i in range(5)
@@ -266,7 +266,7 @@ async def test_get_affected_podcasts_preview_within_limit(
 ):
     """Test preview shows empty list when within limit."""
     # Arrange: 2 podcasts (within limit)
-    now = datetime.utcnow()
+    now = datetime.now(UTC)
     podcasts = [
         create_mock_podcast(1, "Podcast 1", now - timedelta(days=2)),
         create_mock_podcast(2, "Podcast 2", now - timedelta(days=1)),

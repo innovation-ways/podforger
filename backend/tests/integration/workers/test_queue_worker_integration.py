@@ -6,7 +6,7 @@ using the real database and task infrastructure.
 """
 
 import asyncio
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -75,7 +75,7 @@ class TestQueueWorkerJobProcessing:
         """Test marking a task as running."""
         # Update task status to running
         task_in_queue.status = "running"
-        task_in_queue.started_at = datetime.utcnow()
+        task_in_queue.started_at = datetime.now(UTC)
         await session.commit()
         await session.refresh(task_in_queue)
 
@@ -86,7 +86,7 @@ class TestQueueWorkerJobProcessing:
         """Test completing a task successfully."""
         # Mark task as completed
         task_in_queue.status = "completed"
-        task_in_queue.completed_at = datetime.utcnow()
+        task_in_queue.completed_at = datetime.now(UTC)
         task_in_queue.result = {"success": True, "message": "Task completed"}
         await session.commit()
         await session.refresh(task_in_queue)
@@ -204,7 +204,7 @@ class TestQueueWorkerConcurrency:
         # Simulate locking first task
         first_task = concurrent_tasks[0]
         first_task.status = "running"
-        first_task.started_at = datetime.utcnow()
+        first_task.started_at = datetime.now(UTC)
         await session.commit()
 
         # Fetch pending tasks - running task should not be included
@@ -232,7 +232,7 @@ class TestQueueWorkerShutdown:
             priority=5,
             max_retries=3,
             retry_count=0,
-            started_at=datetime.utcnow(),
+            started_at=datetime.now(UTC),
         )
         session.add(task)
         await session.commit()
@@ -262,13 +262,13 @@ class TestQueueWorkerShutdown:
             priority=5,
             max_retries=3,
             retry_count=0,
-            started_at=datetime.utcnow() - timedelta(hours=1),
+            started_at=datetime.now(UTC) - timedelta(hours=1),
         )
         session.add(stale_task)
         await session.commit()
 
         # Find stale tasks (running for more than 30 minutes)
-        stale_threshold = datetime.utcnow() - timedelta(minutes=30)
+        stale_threshold = datetime.now(UTC) - timedelta(minutes=30)
         result = await session.execute(
             select(TaskQueue).where(
                 TaskQueue.status == "running", TaskQueue.started_at < stale_threshold

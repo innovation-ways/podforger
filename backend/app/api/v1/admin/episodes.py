@@ -9,7 +9,7 @@ All operations are logged to audit_logs table.
 """
 
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -262,7 +262,7 @@ async def list_episodes(
     page: int = Query(1, ge=1, description="Page number (1-indexed)"),
     limit: int = Query(25, ge=1, le=100, description="Items per page"),
     sort_field: str = Query("episode_number", description="Field to sort by"),
-    sort_order: str = Query("DESC", regex="^(ASC|DESC)$", description="Sort order"),
+    sort_order: str = Query("DESC", pattern="^(ASC|DESC)$", description="Sort order"),
     admin: User = Depends(require_admin),
     session: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -532,7 +532,7 @@ async def update_episode(
             changes["status"] = {"old": episode.status, "new": request.status}
             episode.status = request.status
 
-        episode.updated_at = datetime.utcnow()
+        episode.updated_at = datetime.now(UTC)
 
         # Audit log
         audit_log = AuditLog(
@@ -638,7 +638,7 @@ async def transition_state(
 
         # Perform transition
         episode.status = request.new_state
-        episode.updated_at = datetime.utcnow()
+        episode.updated_at = datetime.now(UTC)
 
         # Clear error message if transitioning away from failed
         if old_state == "failed" and request.new_state != "failed":
@@ -759,7 +759,7 @@ async def retry_episode(
         # Reset to pending
         episode.status = "pending"
         # episode.error_message = None  # Field doesn't exist on Episode model
-        episode.updated_at = datetime.utcnow()
+        episode.updated_at = datetime.now(UTC)
 
         # Audit log
         audit_log = AuditLog(
@@ -1046,7 +1046,7 @@ async def bulk_state_update(
         update_stmt = (
             update(Episode)
             .where(Episode.episode_id.in_(episode_ids))
-            .values(status=request.new_state, updated_at=datetime.utcnow())
+            .values(status=request.new_state, updated_at=datetime.now(UTC))
         )
         result = await session.execute(update_stmt)
         updated_count = result.rowcount

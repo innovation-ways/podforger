@@ -8,7 +8,7 @@ Handles:
 - Monthly usage tracking
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select
@@ -300,7 +300,7 @@ class QuotaService:
 
         # Billing period
         if tier_name == "free":
-            now = datetime.utcnow()
+            now = datetime.now(UTC)
             period_start = datetime(now.year, now.month, 1)
             period_end = (period_start + timedelta(days=32)).replace(day=1)
         else:
@@ -309,8 +309,8 @@ class QuotaService:
             )
             result = await self.db.execute(stmt)
             subscription = result.scalar_one_or_none()
-            period_start = subscription.current_period_start if subscription else datetime.utcnow()
-            period_end = subscription.current_period_end if subscription else datetime.utcnow()
+            period_start = subscription.current_period_start if subscription else datetime.now(UTC)
+            period_end = subscription.current_period_end if subscription else datetime.now(UTC)
 
         return {
             "tier": tier_name,

@@ -13,7 +13,7 @@ Tests follow TDD principles with comprehensive security testing.
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from app.models.llm_extended import LLMUsageLog
 from app.models.episode import Episode
 from app.models.rss import RSSSource, RSSFetchJob
@@ -91,7 +91,7 @@ class TestLLMCostsEndpoint:
     async def test_llm_costs_default_range(self, client_admin: AsyncClient, session: AsyncSession):
         """Should return LLM costs for default 30-day range."""
         # Create test LLM usage logs
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         for i in range(3):
             log = LLMUsageLog(
                 provider="ollama",
@@ -118,8 +118,8 @@ class TestLLMCostsEndpoint:
 
     async def test_llm_costs_custom_date_range(self, client_admin: AsyncClient):
         """Should return LLM costs for custom date range."""
-        start_date = (datetime.utcnow() - timedelta(days=7)).date().isoformat()
-        end_date = datetime.utcnow().date().isoformat()
+        start_date = (datetime.now(UTC) - timedelta(days=7)).date().isoformat()
+        end_date = datetime.now(UTC).date().isoformat()
 
         response = await client_admin.get(
             "/api/v1/admin/analytics/llm-costs",
@@ -180,7 +180,7 @@ class TestEpisodeStatsEndpoint:
                 episode_number=i + 1,
                 title=f"Episode {i + 1}",
                 status=status,
-                created_date=datetime.utcnow() - timedelta(days=i),
+                created_date=datetime.now(UTC) - timedelta(days=i),
             )
             session.add(episode)
         await session.commit()

@@ -4,7 +4,7 @@ Integration tests for Webhook Service.
 Tests webhook processing, signature validation, and delivery using real database.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -82,7 +82,7 @@ class TestWebhookEventProcessing:
 
         # Mark as processed
         webhook_event.processed = True
-        webhook_event.processed_at = datetime.utcnow()
+        webhook_event.processed_at = datetime.now(UTC)
         await session.commit()
         await session.refresh(webhook_event)
 
@@ -145,7 +145,7 @@ class TestWebhookIdempotency:
             api_version="2023-10-16",
             payload={},
             processed=True,
-            processed_at=datetime.utcnow(),
+            processed_at=datetime.now(UTC),
         )
         session.add(first_event)
         await session.commit()
@@ -287,7 +287,7 @@ class TestWebhookRetryLogic:
 
         # Simulate successful retry
         event.processed = True
-        event.processed_at = datetime.utcnow()
+        event.processed_at = datetime.now(UTC)
         event.processing_error = None
         await session.commit()
         await session.refresh(event)
@@ -310,8 +310,8 @@ class TestWebhookEventListing:
                 api_version="2023-10-16",
                 payload={"index": i},
                 processed=i < 5,
-                processed_at=datetime.utcnow() if i < 5 else None,
-                received_at=datetime.utcnow() - timedelta(hours=i),
+                processed_at=datetime.now(UTC) if i < 5 else None,
+                received_at=datetime.now(UTC) - timedelta(hours=i),
             )
             session.add(event)
             events.append(event)
@@ -488,7 +488,7 @@ class TestSubscriptionCheckoutWebhook:
         """Test that subscription checkout upgrades existing free subscription."""
         from app.models.billing import Subscription, SubscriptionPlan
         from app.services.webhook_service import WebhookService
-        from datetime import datetime, timezone
+        from datetime import UTC, datetime, timezone
 
         webhook_service = WebhookService()
 

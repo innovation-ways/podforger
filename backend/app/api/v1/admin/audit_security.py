@@ -13,7 +13,7 @@ import csv
 import io
 import json
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -572,7 +572,7 @@ async def export_audit_logs(
             iter([csv_content]),
             media_type="text/csv",
             headers={
-                "Content-Disposition": f"attachment; filename=audit_logs_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.csv"
+                "Content-Disposition": f"attachment; filename=audit_logs_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.csv"
             },
         )
     else:
@@ -597,7 +597,7 @@ async def export_audit_logs(
             iter([json_content]),
             media_type="application/json",
             headers={
-                "Content-Disposition": f"attachment; filename=audit_logs_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}.json"
+                "Content-Disposition": f"attachment; filename=audit_logs_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}.json"
             },
         )
 
@@ -839,7 +839,7 @@ async def resolve_security_incident(
     # Update incident
     incident.status = "resolved"
     incident.resolved_by = admin.user_id
-    incident.resolved_date = datetime.utcnow()
+    incident.resolved_date = datetime.now(UTC)
     if request.notes:
         # Sanitize notes to prevent XSS
         validator = PromptInjectionValidator()

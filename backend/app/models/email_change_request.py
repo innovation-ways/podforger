@@ -46,7 +46,7 @@ class EmailChangeRequest(Base):
         ...     new_email="new@example.com",
         ...     verification_token=str(uuid.uuid4()),
         ...     cancellation_token=str(uuid.uuid4()),
-        ...     expires_at=datetime.utcnow() + timedelta(hours=24)
+        ...     expires_at=datetime.now(UTC) + timedelta(hours=24)
         ... )
     """
 

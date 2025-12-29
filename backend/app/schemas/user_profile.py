@@ -75,7 +75,7 @@ class UserActivityStats(BaseModel):
         None, alias="lastActiveDate", description="Last activity timestamp"
     )
 
-    model_config = ConfigDict(populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True, serialize_by_alias=True)
 
 
 class NotificationPreferences(BaseModel):

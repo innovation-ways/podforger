@@ -6,7 +6,7 @@ Target: 80%+ coverage.
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services.notification_service import NotificationService
@@ -283,7 +283,7 @@ class TestNotificationServiceExpirationWarning:
         mock_user.first_name = "John"
         mock_session.get.return_value = mock_user
 
-        expiration_date = datetime.utcnow() + timedelta(days=7)
+        expiration_date = datetime.now(UTC) + timedelta(days=7)
 
         # Act
         await service.send_expiration_warning(
@@ -298,7 +298,7 @@ class TestNotificationServiceExpirationWarning:
         """Test expiration warning when user not found."""
         mock_session.get.return_value = None
 
-        expiration_date = datetime.utcnow() + timedelta(days=7)
+        expiration_date = datetime.now(UTC) + timedelta(days=7)
 
         # Act - should not raise
         await service.send_expiration_warning(

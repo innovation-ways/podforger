@@ -63,7 +63,7 @@ class ClassificationJobService:
             job_type=job_type,
             status="running",
             total_articles=len(article_ids),
-            started_at=datetime.utcnow(),
+            started_at=datetime.now(UTC),
         )
         self.session.add(job)
         await self.session.commit()
@@ -131,7 +131,7 @@ class ClassificationJobService:
         # It's available via: total_articles - articles_classified_relevant - articles_failed
         job.articles_failed = articles_failed
         job.total_cost_eur = total_cost
-        job.completed_at = datetime.utcnow()
+        job.completed_at = datetime.now(UTC)
 
         # Store computed irrelevant count as attribute for test compatibility
         job.articles_classified_irrelevant = articles_irrelevant

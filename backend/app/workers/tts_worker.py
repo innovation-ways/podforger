@@ -13,7 +13,7 @@ import asyncio
 import os
 import signal
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy import select, update
@@ -142,7 +142,7 @@ class TTSWorker:
                 )
                 worker = result.scalar_one_or_none()
 
-                now = datetime.utcnow()
+                now = datetime.now(UTC)
 
                 if worker:
                     # Update existing worker
@@ -206,11 +206,11 @@ class TTSWorker:
                         update(TTSWorkerModel)
                         .where(TTSWorkerModel.worker_id == self.worker_id)
                         .values(
-                            last_heartbeat=datetime.utcnow(),
+                            last_heartbeat=datetime.now(UTC),
                             current_job_id=self.current_job_id,
                             gpu_memory_used_mb=gpu_metrics.get("used_mb"),
                             gpu_memory_total_mb=gpu_metrics.get("total_mb"),
-                            updated_at=datetime.utcnow(),
+                            updated_at=datetime.now(UTC),
                         )
                     )
                     await session.execute(stmt)
@@ -505,7 +505,7 @@ class TTSWorker:
                 .where(TTSWorkerModel.worker_id == self.worker_id)
                 .values(
                     jobs_completed=TTSWorkerModel.jobs_completed + 1,
-                    updated_at=datetime.utcnow(),
+                    updated_at=datetime.now(UTC),
                 )
             )
         else:
@@ -514,7 +514,7 @@ class TTSWorker:
                 .where(TTSWorkerModel.worker_id == self.worker_id)
                 .values(
                     jobs_failed=TTSWorkerModel.jobs_failed + 1,
-                    updated_at=datetime.utcnow(),
+                    updated_at=datetime.now(UTC),
                 )
             )
 
@@ -618,7 +618,7 @@ class TTSWorker:
                     .values(
                         status="shutdown",
                         current_job_id=None,
-                        updated_at=datetime.utcnow(),
+                        updated_at=datetime.now(UTC),
                     )
                 )
                 await session.execute(stmt)

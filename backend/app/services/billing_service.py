@@ -5,7 +5,7 @@ Handles invoice management, a la carte minute purchases, and refund calculations
 """
 
 import logging
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 from sqlalchemy import func, select
@@ -184,7 +184,7 @@ class BillingService:
             Tuple of (UsageRecord, Invoice)
         """
         # Create usage record with 12-month expiration
-        expires_at = datetime.utcnow() + timedelta(days=365)
+        expires_at = datetime.now(UTC) + timedelta(days=365)
         usage_record = UsageRecord(
             user_id=user_id,
             record_type="purchase",
@@ -206,7 +206,7 @@ class BillingService:
             amount_subtotal_cents=amount_cents,
             amount_tax_cents=0,
             status="paid",
-            paid_at=datetime.utcnow(),
+            paid_at=datetime.now(UTC),
         )
 
         logger.info(f"User {user_id} purchased {minutes} minutes for ${amount_cents / 100:.2f}")

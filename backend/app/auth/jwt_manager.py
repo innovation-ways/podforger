@@ -3,7 +3,7 @@
 Handles access and refresh token creation with expiration.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 from jose import JWTError, jwt
@@ -71,7 +71,7 @@ class JWTManager:
         Returns:
             Encoded JWT token
         """
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         expire = now + expires_delta
 
         payload = {"sub": str(user_id), "exp": expire, "iat": now}

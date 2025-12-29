@@ -13,7 +13,7 @@ Coverage Target: ≥80%
 
 import pytest
 import pytest_asyncio
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -419,7 +419,7 @@ class TestUserLifecycleEvents:
         assert user.last_login is not None
         assert isinstance(user.last_login, datetime)
         # Should be recent (within last minute)
-        time_diff = datetime.utcnow() - user.last_login.replace(tzinfo=None)
+        time_diff = datetime.now(UTC) - user.last_login.replace(tzinfo=None)
         assert time_diff.total_seconds() < 60
 
     @pytest.mark.asyncio

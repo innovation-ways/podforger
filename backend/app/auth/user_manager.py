@@ -1,6 +1,6 @@
 """FastAPI-Users User Manager implementation."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import structlog
@@ -87,7 +87,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             response: HTTP response (if available)
         """
         # Update last_login timestamp
-        await self.user_db.update(user, {"last_login": datetime.utcnow()})
+        await self.user_db.update(user, {"last_login": datetime.now(UTC)})
 
         logger.info("user_login_success", user_id=user.user_id, email=user.email)
 

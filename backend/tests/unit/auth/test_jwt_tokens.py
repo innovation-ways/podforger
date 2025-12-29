@@ -4,7 +4,7 @@ TDD: Write tests FIRST - these will fail until implementation.
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from app.auth.jwt_manager import JWTManager
 
 
@@ -39,8 +39,8 @@ class TestJWTTokenGeneration:
 
         assert "exp" in payload
         exp_timestamp = payload["exp"]
-        exp_datetime = datetime.fromtimestamp(exp_timestamp)
-        now = datetime.utcnow()
+        exp_datetime = datetime.fromtimestamp(exp_timestamp, tz=UTC)
+        now = datetime.now(UTC)
         assert exp_datetime > now
         # Should expire in ~1 hour (60 minutes)
         time_diff = (exp_datetime - now).total_seconds()
@@ -54,8 +54,8 @@ class TestJWTTokenGeneration:
         payload = jwt_manager.verify_token(token)
 
         exp_timestamp = payload["exp"]
-        exp_datetime = datetime.fromtimestamp(exp_timestamp)
-        now = datetime.utcnow()
+        exp_datetime = datetime.fromtimestamp(exp_timestamp, tz=UTC)
+        now = datetime.now(UTC)
         time_diff = (exp_datetime - now).total_seconds()
         # Should be approximately 30 days
         expected_seconds = 30 * 24 * 60 * 60

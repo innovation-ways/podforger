@@ -7,7 +7,7 @@ Target: 80%+ coverage.
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.services.expiration_service import ExpirationService
 from app.models.billing import UsageRecord
@@ -62,8 +62,8 @@ class TestProcessExpirations:
         mock_record.user_id = 5
         mock_record.record_type = "purchase"
         mock_record.minutes = 30
-        mock_record.expires_at = datetime.utcnow() - timedelta(days=1)
-        mock_record.created_at = datetime.utcnow() - timedelta(days=30)
+        mock_record.expires_at = datetime.now(UTC) - timedelta(days=1)
+        mock_record.created_at = datetime.now(UTC) - timedelta(days=30)
 
         service._get_expired_records = AsyncMock(return_value=[mock_record])
 
@@ -85,24 +85,24 @@ class TestProcessExpirations:
         mock_record1.user_id = 5
         mock_record1.record_type = "purchase"
         mock_record1.minutes = 30
-        mock_record1.expires_at = datetime.utcnow() - timedelta(days=1)
-        mock_record1.created_at = datetime.utcnow() - timedelta(days=30)
+        mock_record1.expires_at = datetime.now(UTC) - timedelta(days=1)
+        mock_record1.created_at = datetime.now(UTC) - timedelta(days=30)
 
         mock_record2 = MagicMock(spec=UsageRecord)
         mock_record2.usage_record_id = 2
         mock_record2.user_id = 5  # Same user
         mock_record2.record_type = "manual_grant"
         mock_record2.minutes = 20
-        mock_record2.expires_at = datetime.utcnow() - timedelta(days=2)
-        mock_record2.created_at = datetime.utcnow() - timedelta(days=31)
+        mock_record2.expires_at = datetime.now(UTC) - timedelta(days=2)
+        mock_record2.created_at = datetime.now(UTC) - timedelta(days=31)
 
         mock_record3 = MagicMock(spec=UsageRecord)
         mock_record3.usage_record_id = 3
         mock_record3.user_id = 10  # Different user
         mock_record3.record_type = "purchase"
         mock_record3.minutes = 50
-        mock_record3.expires_at = datetime.utcnow() - timedelta(days=1)
-        mock_record3.created_at = datetime.utcnow() - timedelta(days=30)
+        mock_record3.expires_at = datetime.now(UTC) - timedelta(days=1)
+        mock_record3.created_at = datetime.now(UTC) - timedelta(days=30)
 
         service._get_expired_records = AsyncMock(
             return_value=[mock_record1, mock_record2, mock_record3]
@@ -124,8 +124,8 @@ class TestProcessExpirations:
         mock_record.user_id = 5
         mock_record.record_type = "purchase"
         mock_record.minutes = 30
-        mock_record.expires_at = datetime.utcnow() - timedelta(days=1)
-        mock_record.created_at = datetime.utcnow() - timedelta(days=30)
+        mock_record.expires_at = datetime.now(UTC) - timedelta(days=1)
+        mock_record.created_at = datetime.now(UTC) - timedelta(days=30)
 
         service._get_expired_records = AsyncMock(return_value=[mock_record])
 
@@ -165,8 +165,8 @@ class TestSendExpirationWarnings:
     @pytest.mark.asyncio
     async def test_send_warning_to_single_user(self, service):
         """Test sending warning to a single user."""
-        now = datetime.utcnow()
-        expiring = datetime.utcnow() + timedelta(days=5)
+        now = datetime.now(UTC)
+        expiring = datetime.now(UTC) + timedelta(days=5)
 
         service._get_expiring_records = AsyncMock(
             return_value=[(5, 30, expiring)]  # (user_id, minutes, expires_at)
@@ -184,7 +184,7 @@ class TestSendExpirationWarnings:
     @pytest.mark.asyncio
     async def test_group_warnings_by_user(self, service):
         """Test warnings are grouped by user with total minutes."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         expires1 = now + timedelta(days=5)
         expires2 = now + timedelta(days=6)
 
@@ -208,7 +208,7 @@ class TestSendExpirationWarnings:
     @pytest.mark.asyncio
     async def test_send_warnings_to_multiple_users(self, service):
         """Test warnings sent to multiple users."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         expires = now + timedelta(days=5)
 
         service._get_expiring_records = AsyncMock(
@@ -229,7 +229,7 @@ class TestSendExpirationWarnings:
     @pytest.mark.asyncio
     async def test_handle_notification_error_gracefully(self, service):
         """Test notification errors are handled and don't stop processing."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         expires = now + timedelta(days=5)
 
         service._get_expiring_records = AsyncMock(
@@ -260,7 +260,7 @@ class TestSendExpirationWarnings:
     @pytest.mark.asyncio
     async def test_uses_earliest_expiration_date(self, service):
         """Test uses earliest expiration date when user has multiple records."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         earlier = now + timedelta(days=3)
         later = now + timedelta(days=6)
 
@@ -335,7 +335,7 @@ class TestGetExpiringRecords:
     @pytest.mark.asyncio
     async def test_get_expiring_records_returns_tuples(self, service, mock_session):
         """Test _get_expiring_records returns list of tuples."""
-        expires = datetime.utcnow() + timedelta(days=5)
+        expires = datetime.now(UTC) + timedelta(days=5)
         mock_result = MagicMock()
         mock_result.all.return_value = [(5, 30, expires)]
         mock_session.execute.return_value = mock_result
@@ -379,7 +379,7 @@ class TestExpirationRecordDescription:
         mock_record.user_id = 5
         mock_record.record_type = "manual_grant"
         mock_record.minutes = 30
-        mock_record.expires_at = datetime.utcnow() - timedelta(days=1)
+        mock_record.expires_at = datetime.now(UTC) - timedelta(days=1)
         mock_record.created_at = datetime(2024, 1, 15)
 
         service._get_expired_records = AsyncMock(return_value=[mock_record])

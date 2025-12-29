@@ -5,7 +5,7 @@ Target: 80%+ coverage of user_manager.py
 """
 
 import pytest
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, MagicMock, patch, PropertyMock
 from fastapi_users.password import PasswordHelper
 
@@ -159,8 +159,8 @@ class TestOnAfterLogin:
         manager = UserManager(mock_user_db)
 
         with patch("app.auth.user_manager.datetime") as mock_datetime:
-            mock_now = datetime(2024, 1, 15, 12, 0, 0)
-            mock_datetime.utcnow.return_value = mock_now
+            mock_now = datetime(2024, 1, 15, 12, 0, 0, tzinfo=UTC)
+            mock_datetime.now.return_value = mock_now
 
             await manager.on_after_login(mock_user)
 

@@ -55,7 +55,7 @@ class UsageService:
         tier_name = await self.tier_service.get_user_tier(user_id)
 
         if tier_name == "free":
-            now = datetime.utcnow()
+            now = datetime.now(UTC)
             period_start = datetime(now.year, now.month, 1)
             period_end = (period_start + timedelta(days=32)).replace(day=1)
         else:
@@ -66,7 +66,7 @@ class UsageService:
             subscription = result.scalar_one_or_none()
 
             if not subscription:
-                now = datetime.utcnow()
+                now = datetime.now(UTC)
                 period_start = datetime(now.year, now.month, 1)
                 period_end = (period_start + timedelta(days=32)).replace(day=1)
             else:
@@ -108,7 +108,7 @@ class UsageService:
                 UsageRecord.user_id == user_id,
                 UsageRecord.record_type.in_(["purchase", "manual_grant"]),
                 UsageRecord.minutes > 0,
-                or_(UsageRecord.expires_at.is_(None), UsageRecord.expires_at > datetime.utcnow()),
+                or_(UsageRecord.expires_at.is_(None), UsageRecord.expires_at > datetime.now(UTC)),
             )
             .order_by(UsageRecord.created_at.asc())
         )
@@ -569,7 +569,7 @@ class UsageService:
             - Query time: ~10ms (indexed on user_id, expires_at)
         """
         # Calculate cutoff date (now + days)
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         cutoff_date = now + timedelta(days=days)
 
         # Get expiring records

@@ -6,7 +6,7 @@ Tests subscription management, plan queries, usage tracking, and quota calculati
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 class TestGetUserSubscription:
@@ -340,7 +340,7 @@ class TestCreateSubscription:
         mock_plan.name = "pro"
         mock_plan.plan_id = 1
 
-        period_start = datetime.utcnow()
+        period_start = datetime.now(UTC)
         period_end = period_start + timedelta(days=30)
 
         with patch.object(service, "get_plan_by_id", return_value=mock_plan):
@@ -379,8 +379,8 @@ class TestCreateSubscription:
                     stripe_subscription_id="sub_test",
                     stripe_customer_id="cus_test",
                     status="active",
-                    current_period_start=datetime.utcnow(),
-                    current_period_end=datetime.utcnow() + timedelta(days=30),
+                    current_period_start=datetime.now(UTC),
+                    current_period_end=datetime.now(UTC) + timedelta(days=30),
                 )
 
 
@@ -406,7 +406,7 @@ class TestUpdateSubscriptionFromStripe:
     async def test_update_subscription_from_stripe_success(self, service, mock_db):
         """Verify subscription is updated from Stripe data."""
         mock_subscription = MagicMock()
-        period_start = datetime.utcnow()
+        period_start = datetime.now(UTC)
         period_end = period_start + timedelta(days=30)
 
         result = await service.update_subscription_from_stripe(
@@ -434,8 +434,8 @@ class TestUpdateSubscriptionFromStripe:
             db=mock_db,
             subscription=mock_subscription,
             status="active",
-            current_period_start=datetime.utcnow(),
-            current_period_end=datetime.utcnow() + timedelta(days=30),
+            current_period_start=datetime.now(UTC),
+            current_period_end=datetime.now(UTC) + timedelta(days=30),
             cancel_at_period_end=True,
         )
 
@@ -509,7 +509,7 @@ class TestCalculateProration:
     @pytest.mark.asyncio
     async def test_calculate_proration_half_period(self, service):
         """Verify proration for half period remaining."""
-        current_period_end = datetime.utcnow() + timedelta(days=15)
+        current_period_end = datetime.now(UTC) + timedelta(days=15)
 
         result = await service.calculate_proration(
             current_period_end=current_period_end,
@@ -522,7 +522,7 @@ class TestCalculateProration:
     @pytest.mark.asyncio
     async def test_calculate_proration_full_period(self, service):
         """Verify proration for full period remaining."""
-        current_period_end = datetime.utcnow() + timedelta(days=30)
+        current_period_end = datetime.now(UTC) + timedelta(days=30)
 
         result = await service.calculate_proration(
             current_period_end=current_period_end,
@@ -535,7 +535,7 @@ class TestCalculateProration:
     @pytest.mark.asyncio
     async def test_calculate_proration_almost_expired(self, service):
         """Verify proration for period almost expired."""
-        current_period_end = datetime.utcnow() + timedelta(days=1)
+        current_period_end = datetime.now(UTC) + timedelta(days=1)
 
         result = await service.calculate_proration(
             current_period_end=current_period_end,
@@ -808,7 +808,7 @@ class TestSwitchBillingInterval:
         subscription.plan.billing_interval = "month"
         subscription.plan.price_cents = 999
         subscription.plan.plan_group_id = "pro_group"
-        subscription.current_period_end = datetime.utcnow() + timedelta(days=15)
+        subscription.current_period_end = datetime.now(UTC) + timedelta(days=15)
         return subscription
 
     @pytest.fixture
@@ -824,7 +824,7 @@ class TestSwitchBillingInterval:
         subscription.plan.billing_interval = "year"
         subscription.plan.price_cents = 9990
         subscription.plan.plan_group_id = "pro_group"
-        subscription.current_period_end = datetime.utcnow() + timedelta(days=200)
+        subscription.current_period_end = datetime.now(UTC) + timedelta(days=200)
         return subscription
 
     @pytest.fixture

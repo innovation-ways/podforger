@@ -7,7 +7,7 @@ Handles:
 - Tier configuration retrieval
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import Any, cast
 
 from sqlalchemy import select
@@ -52,7 +52,7 @@ class TierService:
             .where(
                 Subscription.user_id == user_id,
                 Subscription.status == "active",
-                Subscription.current_period_end > datetime.utcnow(),
+                Subscription.current_period_end > datetime.now(UTC),
             )
             .limit(1)
         )

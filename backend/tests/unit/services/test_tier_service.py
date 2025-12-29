@@ -7,7 +7,7 @@ Fast execution (~1-5ms per test) for TDD workflow.
 
 import pytest
 from unittest.mock import AsyncMock, MagicMock
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.services.tier_service import TierService
 from app.models.billing import Subscription, TierConfiguration
@@ -66,7 +66,7 @@ async def test_get_user_tier_active_subscription(mock_db_session):
     mock_subscription = MagicMock(spec=Subscription)
     mock_subscription.tier = "pro"
     mock_subscription.status = "active"
-    mock_subscription.current_period_end = datetime.utcnow() + timedelta(days=30)
+    mock_subscription.current_period_end = datetime.now(UTC) + timedelta(days=30)
 
     mock_result = MagicMock()
     mock_result.scalar_one_or_none.return_value = mock_subscription

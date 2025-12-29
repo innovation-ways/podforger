@@ -8,7 +8,7 @@ Handles:
 """
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 import structlog
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -192,6 +192,6 @@ class NotificationService:
         #         "first_name": user.first_name,
         #         "expiring_minutes": expiring_minutes,
         #         "expiration_date": expiration_date.strftime("%B %d, %Y"),
-        #         "days_remaining": (expiration_date - datetime.utcnow()).days
+        #         "days_remaining": (expiration_date - datetime.now(UTC)).days
         #     }
         # )

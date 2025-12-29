@@ -169,7 +169,7 @@ class AudioStreamingService:
                     error=str(e),
                 )
                 raise HTTPException(
-                    status_code=status.HTTP_416_REQUESTED_RANGE_NOT_SATISFIABLE,
+                    status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
                     detail=f"Invalid range: {str(e)}",
                     headers={"Content-Range": f"bytes */{file_size}"},
                 ) from e

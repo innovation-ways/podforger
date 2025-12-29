@@ -5,7 +5,7 @@ Tests TTS job processing, audio generation flow, error handling,
 and retry logic using the real database with mocked VibeVoice API.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -131,7 +131,7 @@ class TestTTSJobProcessing:
     async def test_mark_job_processing(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test marking a job as processing."""
         pending_tts_job.status = "processing"
-        pending_tts_job.started_at = datetime.utcnow()
+        pending_tts_job.started_at = datetime.now(UTC)
         await session.commit()
         await session.refresh(pending_tts_job)
 
@@ -141,7 +141,7 @@ class TestTTSJobProcessing:
     async def test_job_completion_success(self, session: AsyncSession, pending_tts_job: TTSJob):
         """Test successful job completion."""
         pending_tts_job.status = "completed"
-        pending_tts_job.completed_at = datetime.utcnow()
+        pending_tts_job.completed_at = datetime.now(UTC)
         pending_tts_job.audio_file_path = "/output/audio/episode_1_segment_0.wav"
         pending_tts_job.audio_duration_seconds = 15.5
         await session.commit()
@@ -322,7 +322,7 @@ class TestTTSJobCleanup:
                 num_speakers=1,
                 language_code="en",
                 status="completed",
-                completed_at=datetime.utcnow() - timedelta(days=30),
+                completed_at=datetime.now(UTC) - timedelta(days=30),
             )
             session.add(job)
             jobs.append(job)
@@ -337,7 +337,7 @@ class TestTTSJobCleanup:
         self, session: AsyncSession, old_completed_jobs: list[TTSJob]
     ):
         """Test finding old completed jobs for cleanup."""
-        cutoff_date = datetime.utcnow() - timedelta(days=7)
+        cutoff_date = datetime.now(UTC) - timedelta(days=7)
 
         result = await session.execute(
             select(TTSJob).where(TTSJob.status == "completed", TTSJob.completed_at < cutoff_date)
@@ -358,13 +358,13 @@ class TestTTSJobCleanup:
             num_speakers=1,
             language_code="en",
             status="processing",
-            started_at=datetime.utcnow() - timedelta(hours=2),
+            started_at=datetime.now(UTC) - timedelta(hours=2),
         )
         session.add(stale_job)
         await session.commit()
 
         # Find stale processing jobs (older than 1 hour)
-        stale_threshold = datetime.utcnow() - timedelta(hours=1)
+        stale_threshold = datetime.now(UTC) - timedelta(hours=1)
         result = await session.execute(
             select(TTSJob).where(TTSJob.status == "processing", TTSJob.started_at < stale_threshold)
         )

@@ -17,7 +17,7 @@ import pytest_asyncio
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.models.episode import Episode
 from app.models.podcast import Podcast
@@ -74,7 +74,7 @@ async def pro_user(session: AsyncSession) -> User:
         stripe_customer_id="cus_test_pro_f025",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
+        current_period_start=datetime.now(UTC),
         current_period_end=datetime(2099, 12, 31),  # Far future
         stripe_subscription_id="sub_test_pro_f025",
     )
@@ -415,7 +415,7 @@ class TestPublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.utcnow()
+        episode.published_at = datetime.now(UTC)
         await session.commit()
 
         # Act
@@ -473,7 +473,7 @@ class TestUnpublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.utcnow()
+        episode.published_at = datetime.now(UTC)
         await session.commit()
 
         # Act
@@ -519,7 +519,7 @@ class TestUnpublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.utcnow()
+        episode.published_at = datetime.now(UTC)
         await session.commit()
 
         # Act
@@ -640,7 +640,7 @@ class TestGetEpisodeAccessControl:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.utcnow()
+        episode.published_at = datetime.now(UTC)
         await session.commit()
 
         # Act
@@ -703,7 +703,7 @@ class TestStreamEpisodeAudioAccessControl:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.utcnow()
+        episode.published_at = datetime.now(UTC)
         episode.audio_file_path = "/test/audio.mp3"
         await session.commit()
 

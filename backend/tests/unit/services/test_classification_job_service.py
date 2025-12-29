@@ -8,7 +8,7 @@ TDD Approach: These tests verify the service behavior in isolation using mocks.
 """
 
 import pytest
-from datetime import datetime
+from datetime import UTC, datetime
 from unittest.mock import AsyncMock, Mock, patch, MagicMock
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -552,13 +552,13 @@ class TestCreateAndRunJob:
         service.classification_service = mock_classification_service
 
         # Act
-        before_time = datetime.utcnow()
+        before_time = datetime.now(UTC)
         job = await service.create_and_run_job(
             podcast_id=11,
             article_ids=[21],
             llm_config_id=11,
         )
-        after_time = datetime.utcnow()
+        after_time = datetime.now(UTC)
 
         # Assert
         assert job.started_at is not None

@@ -5,7 +5,7 @@ Tests tier comparison, user tier info, and downgrade preview endpoints.
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.models.billing import Subscription, SubscriptionPlan
 from app.models.podcast import Podcast
@@ -71,8 +71,8 @@ async def test_get_my_tier_pro_user(client, session, regular_user, user_token, p
         stripe_customer_id="cus_test_pro",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
     await session.commit()
@@ -110,8 +110,8 @@ async def test_get_downgrade_preview(
         stripe_customer_id="cus_test_downgrade",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
 
@@ -122,7 +122,7 @@ async def test_get_downgrade_preview(
             user_id=regular_user.id,
             title=f"Podcast {i}",
             is_public=(i < 2),  # First 2 are public
-            created_date=datetime.utcnow() - timedelta(days=5 - i),  # Oldest first
+            created_date=datetime.now(UTC) - timedelta(days=5 - i),  # Oldest first
         )
         session.add(podcast)
 

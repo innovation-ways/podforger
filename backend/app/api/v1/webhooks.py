@@ -5,7 +5,7 @@ This module handles incoming webhooks from external services like Brevo and Stri
 """
 
 import logging
-from datetime import datetime
+from datetime import UTC, datetime
 
 import stripe
 import structlog
@@ -166,7 +166,7 @@ async def stripe_webhook(
         await webhook_service.handle_event(db=db, event=event)
 
         webhook_event.processed = True
-        webhook_event.processed_at = datetime.utcnow()
+        webhook_event.processed_at = datetime.now(UTC)
 
         logger.info(f"Successfully processed webhook event: {event.type} ({event.id})")
 

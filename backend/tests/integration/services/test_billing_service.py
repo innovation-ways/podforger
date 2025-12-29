@@ -6,7 +6,7 @@ using real database operations.
 """
 
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 from app.models.billing import Invoice, PaymentMethod, Subscription, SubscriptionPlan, UsageRecord
 from app.models.user import User
@@ -208,7 +208,7 @@ class TestBillingServiceMinutePurchases:
         assert usage_record.expires_at is not None
 
         # Verify expiration is approximately 1 year
-        expected_expiry = datetime.utcnow() + timedelta(days=365)
+        expected_expiry = datetime.now(UTC) + timedelta(days=365)
         assert abs((usage_record.expires_at - expected_expiry).days) <= 1
 
         # Verify invoice
@@ -452,7 +452,7 @@ class TestBillingServiceRefundCalculation:
         await db_session.flush()
 
         # Create subscription
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         subscription = Subscription(
             user_id=test_user.user_id,
             plan_id=plan.plan_id,
@@ -496,7 +496,7 @@ class TestBillingServiceRefundCalculation:
         db_session.add(plan)
         await db_session.flush()
 
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         subscription = Subscription(
             user_id=test_user.user_id,
             plan_id=plan.plan_id,
@@ -548,7 +548,7 @@ class TestBillingServiceRefundCalculation:
         db_session.add(plan)
         await db_session.flush()
 
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         subscription = Subscription(
             user_id=test_user.user_id,
             plan_id=plan.plan_id,
@@ -597,8 +597,8 @@ class TestBillingServiceRefundCalculation:
             stripe_customer_id="cus_test_no_plan",
             status="active",
             tier="pro",
-            current_period_start=datetime.utcnow() - timedelta(days=15),
-            current_period_end=datetime.utcnow() + timedelta(days=15),
+            current_period_start=datetime.now(UTC) - timedelta(days=15),
+            current_period_end=datetime.now(UTC) + timedelta(days=15),
         )
         # Don't add to session, just test the validation
         subscription.plan = None

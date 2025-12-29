@@ -6,7 +6,7 @@ archiving, duplication, and scheduled task management.
 """
 
 import pytest
-from datetime import datetime
+from datetime import UTC, datetime
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -49,7 +49,7 @@ async def test_podcasts(session: AsyncSession, regular_user: User, factory):
             title=f"Test Podcast {i}",
             description=f"Test description {i}",
             is_active=i < 3,  # First 3 active
-            archived_at=None if i < 4 else datetime.utcnow(),  # Last one archived
+            archived_at=None if i < 4 else datetime.now(UTC),  # Last one archived
         )
         podcasts.append(podcast)
 

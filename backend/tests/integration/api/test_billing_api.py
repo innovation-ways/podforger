@@ -5,7 +5,7 @@ Tests all billing-related endpoints with authentication and database operations.
 """
 
 import pytest
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from unittest.mock import patch, MagicMock
 from httpx import AsyncClient
 import stripe
@@ -281,7 +281,7 @@ class TestReactivateSubscriptionEndpoint:
         """Test reactivating a canceled subscription."""
         # First mark as canceled
         user_subscription.cancel_at_period_end = True
-        user_subscription.canceled_at = datetime.utcnow()
+        user_subscription.canceled_at = datetime.now(UTC)
         await db_session.commit()
 
         mock_reactivate.return_value = MagicMock(
@@ -1015,7 +1015,7 @@ class TestCancelSubscriptionEndpoint:
         assert "access_until" in data
 
         # Verify access_until matches period_end
-        from datetime import datetime
+        from datetime import UTC, datetime
 
         access_until = datetime.fromisoformat(data["access_until"].replace("Z", "+00:00"))
         period_end = user_subscription.current_period_end

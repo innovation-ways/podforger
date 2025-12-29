@@ -9,7 +9,7 @@ Created for DD-F005 Phase 1 - Admin Dashboard implementation.
 
 import asyncio
 import time
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 import structlog
@@ -86,7 +86,7 @@ async def get_dashboard_stats(
     )
 
     # Recent activity in last 24h
-    twenty_four_hours_ago = datetime.utcnow() - timedelta(days=1)
+    twenty_four_hours_ago = datetime.now(UTC) - timedelta(days=1)
     recent_activity_query = select(func.count(AuditLog.log_id)).where(
         AuditLog.created_date >= twenty_four_hours_ago
     )
@@ -380,8 +380,8 @@ async def get_episode_trends(
     start_time = time.time()
     logger.info("episode_trends_requested", admin_id=admin.user_id, days=days)
 
-    start_date = datetime.utcnow().date() - timedelta(days=days - 1)
-    end_date = datetime.utcnow().date()
+    start_date = datetime.now(UTC).date() - timedelta(days=days - 1)
+    end_date = datetime.now(UTC).date()
 
     # Query episode counts by date and status
     query = (
@@ -499,8 +499,8 @@ async def get_user_growth(
     start_time = time.time()
     logger.info("user_growth_requested", admin_id=admin.user_id, days=days)
 
-    start_date = datetime.utcnow().date() - timedelta(days=days - 1)
-    end_date = datetime.utcnow().date()
+    start_date = datetime.now(UTC).date() - timedelta(days=days - 1)
+    end_date = datetime.now(UTC).date()
 
     # Query new user registrations by date
     query = (

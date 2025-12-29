@@ -167,7 +167,7 @@ class TestScheduledTaskExecution:
             cron_expression="0 * * * *",
             description="Due schedule",
             is_active=True,
-            next_run=datetime.utcnow() - timedelta(minutes=5),  # Due 5 minutes ago
+            next_run=datetime.now(UTC) - timedelta(minutes=5),  # Due 5 minutes ago
             run_count=0,
         )
         session.add(task)
@@ -184,7 +184,7 @@ class TestScheduledTaskExecution:
             cron_expression="0 * * * *",
             description="Future schedule",
             is_active=True,
-            next_run=datetime.utcnow() + timedelta(hours=1),
+            next_run=datetime.now(UTC) + timedelta(hours=1),
             run_count=0,
         )
         session.add(task)
@@ -196,7 +196,7 @@ class TestScheduledTaskExecution:
         self, session: AsyncSession, due_schedule: ScheduledTask, future_schedule: ScheduledTask
     ):
         """Test finding schedules that are due for execution."""
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
 
         result = await session.execute(
             select(ScheduledTask).where(
@@ -215,7 +215,7 @@ class TestScheduledTaskExecution:
 
         # Simulate execution
         due_schedule.run_count += 1
-        due_schedule.last_run = datetime.utcnow()
+        due_schedule.last_run = datetime.now(UTC)
         await session.commit()
         await session.refresh(due_schedule)
 
@@ -332,9 +332,9 @@ class TestScheduleTaskQueueIntegration:
             cron_expression="0 9 * * *",
             description="Schedule with history",
             is_active=True,
-            next_run=datetime.utcnow() + timedelta(hours=1),
+            next_run=datetime.now(UTC) + timedelta(hours=1),
             run_count=5,
-            last_run=datetime.utcnow() - timedelta(hours=1),
+            last_run=datetime.now(UTC) - timedelta(hours=1),
         )
         session.add(task)
         await session.commit()

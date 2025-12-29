@@ -5,7 +5,7 @@ Tests data cleanup background jobs including old episode cleanup,
 temporary file cleanup, and expired token cleanup.
 """
 
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 import pytest_asyncio
@@ -37,7 +37,7 @@ class TestOldEpisodeCleanup:
                 title=f"Episode {days_old} days old",
             )
             # Manually set created_date to simulate age
-            episode.created_date = datetime.utcnow() - timedelta(days=days_old)
+            episode.created_date = datetime.now(UTC) - timedelta(days=days_old)
             episodes.append(episode)
 
         await session.commit()
@@ -48,7 +48,7 @@ class TestOldEpisodeCleanup:
 
     async def test_find_old_episodes(self, session: AsyncSession, old_episodes):
         """Test finding episodes older than threshold."""
-        cutoff_date = datetime.utcnow() - timedelta(days=60)
+        cutoff_date = datetime.now(UTC) - timedelta(days=60)
 
         result = await session.execute(select(Episode).where(Episode.created_date < cutoff_date))
         old = list(result.scalars().all())
@@ -106,7 +106,7 @@ class TestTemporaryFileCleanup:
                 voice_files=["voice_1"],
                 status="completed",
                 priority=5,
-                completed_at=datetime.utcnow() - timedelta(days=days_old),
+                completed_at=datetime.now(UTC) - timedelta(days=days_old),
             )
             session.add(job)
             jobs.append(job)
@@ -119,7 +119,7 @@ class TestTemporaryFileCleanup:
 
     async def test_find_old_completed_tts_jobs(self, session: AsyncSession, old_tts_jobs):
         """Test finding old completed TTS jobs for cleanup."""
-        cutoff_date = datetime.utcnow() - timedelta(days=14)
+        cutoff_date = datetime.now(UTC) - timedelta(days=14)
 
         result = await session.execute(
             select(TTSJob).where(TTSJob.status == "completed", TTSJob.completed_at < cutoff_date)
@@ -139,7 +139,7 @@ class TestTemporaryFileCleanup:
                 payload={"days_old": days_old},
                 status="completed",
                 priority=5,
-                completed_at=datetime.utcnow() - timedelta(days=days_old),
+                completed_at=datetime.now(UTC) - timedelta(days=days_old),
             )
             session.add(task)
             tasks.append(task)
@@ -152,7 +152,7 @@ class TestTemporaryFileCleanup:
 
     async def test_find_old_completed_tasks(self, session: AsyncSession, old_task_queue_items):
         """Test finding old completed tasks for cleanup."""
-        cutoff_date = datetime.utcnow() - timedelta(days=7)
+        cutoff_date = datetime.now(UTC) - timedelta(days=7)
 
         result = await session.execute(
             select(TaskQueue).where(
@@ -267,7 +267,7 @@ class TestCleanupReporting:
                 voice_files=["voice_1"],
                 status="completed",
                 priority=5,
-                completed_at=datetime.utcnow() - timedelta(days=30),
+                completed_at=datetime.now(UTC) - timedelta(days=30),
             )
             session.add(job)
 
@@ -282,7 +282,7 @@ class TestCleanupReporting:
         episode_counts = dict(result.all())
 
         # Count old TTS jobs
-        cutoff = datetime.utcnow() - timedelta(days=14)
+        cutoff = datetime.now(UTC) - timedelta(days=14)
         result = await session.execute(
             select(func.count(TTSJob.job_id)).where(
                 TTSJob.status == "completed", TTSJob.completed_at < cutoff
@@ -294,7 +294,7 @@ class TestCleanupReporting:
         report = {
             "episodes": episode_counts,
             "old_tts_jobs": old_tts_count,
-            "generated_at": datetime.utcnow().isoformat(),
+            "generated_at": datetime.now(UTC).isoformat(),
         }
 
         assert "completed" in report["episodes"] or "failed" in report["episodes"]
@@ -320,7 +320,7 @@ class TestCleanupSafetyChecks:
             voice_files=["voice_1"],
             status="completed",
             priority=5,
-            completed_at=datetime.utcnow() - timedelta(hours=1),
+            completed_at=datetime.now(UTC) - timedelta(hours=1),
         )
         session.add(job)
         await session.commit()
@@ -331,7 +331,7 @@ class TestCleanupSafetyChecks:
     async def test_recent_data_preserved(self, session: AsyncSession, recent_data):
         """Test that recent data is preserved during cleanup."""
         episode, job = recent_data
-        cutoff = datetime.utcnow() - timedelta(days=7)
+        cutoff = datetime.now(UTC) - timedelta(days=7)
 
         # Try to find this job in "old" jobs
         result = await session.execute(
@@ -350,13 +350,13 @@ class TestCleanupSafetyChecks:
             payload={},
             status="running",
             priority=5,
-            started_at=datetime.utcnow() - timedelta(hours=2),
+            started_at=datetime.now(UTC) - timedelta(hours=2),
         )
         session.add(task)
         await session.commit()
 
         # Find old completed tasks (should not include running)
-        cutoff = datetime.utcnow() - timedelta(hours=1)
+        cutoff = datetime.now(UTC) - timedelta(hours=1)
         result = await session.execute(
             select(TaskQueue).where(
                 TaskQueue.status == "completed", TaskQueue.completed_at < cutoff

@@ -8,7 +8,7 @@ Coverage target: 80%+ with all edge cases and error conditions tested.
 """
 
 import pytest
-from datetime import datetime
+from datetime import UTC, datetime
 from io import BytesIO
 from unittest.mock import AsyncMock, MagicMock, patch
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -345,8 +345,8 @@ class TestUserProfileUpdate:
         # Act
         service = UserProfileService(mock_session)
         with patch("app.services.user_profile_service.datetime") as mock_datetime:
-            mock_now = datetime(2024, 2, 15, 10, 30, 0)
-            mock_datetime.utcnow.return_value = mock_now
+            mock_now = datetime(2024, 2, 15, 10, 30, 0, tzinfo=UTC)
+            mock_datetime.now.return_value = mock_now
 
             updated = await service.update_user_profile(
                 user_id=1,
@@ -710,8 +710,8 @@ class TestUserPreferences:
         # Act
         service = UserProfileService(mock_session)
         with patch("app.services.user_profile_service.datetime") as mock_datetime:
-            mock_now = datetime(2024, 2, 15, 10, 30, 0)
-            mock_datetime.utcnow.return_value = mock_now
+            mock_now = datetime(2024, 2, 15, 10, 30, 0, tzinfo=UTC)
+            mock_datetime.now.return_value = mock_now
 
             updated = await service.update_user_preferences(
                 user_id=1,
@@ -945,8 +945,8 @@ class TestAvatarUpload:
         # Act
         service = UserProfileService(mock_session)
         with patch("app.services.user_profile_service.datetime") as mock_datetime:
-            mock_now = datetime(2024, 2, 15, 10, 30, 0)
-            mock_datetime.utcnow.return_value = mock_now
+            mock_now = datetime(2024, 2, 15, 10, 30, 0, tzinfo=UTC)
+            mock_datetime.now.return_value = mock_now
 
             result = await service.upload_avatar(
                 user_id=1,
@@ -1078,8 +1078,8 @@ class TestAvatarDeletion:
         # Act
         service = UserProfileService(mock_session)
         with patch("app.services.user_profile_service.datetime") as mock_datetime:
-            mock_now = datetime(2024, 2, 15, 10, 30, 0)
-            mock_datetime.utcnow.return_value = mock_now
+            mock_now = datetime(2024, 2, 15, 10, 30, 0, tzinfo=UTC)
+            mock_datetime.now.return_value = mock_now
 
             result = await service.delete_avatar(user_id=2)
 

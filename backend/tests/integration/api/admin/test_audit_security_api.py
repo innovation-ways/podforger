@@ -16,7 +16,7 @@ Tests follow TDD principles with comprehensive security testing.
 import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from app.models.audit import AuditLog, SecurityIncident
 from app.models.user import User
 
@@ -122,7 +122,7 @@ class TestSecurityValidation:
             severity="medium",
             description="Multiple failed login attempts detected",
             status="unresolved",
-            detected_date=datetime.utcnow(),
+            detected_date=datetime.now(UTC),
         )
         session.add(incident)
         await session.commit()
@@ -306,7 +306,7 @@ class TestSecurityIncidentsListEndpoint:
                 severity=severity,
                 description=f"Failed login attempt - {severity} severity",
                 status="unresolved",
-                detected_date=datetime.utcnow(),
+                detected_date=datetime.now(UTC),
             )
             session.add(incident)
         await session.commit()
@@ -330,7 +330,7 @@ class TestSecurityIncidentsListEndpoint:
                 severity=severity,
                 description=f"Unauthorized access attempt - {severity}",
                 status="unresolved",
-                detected_date=datetime.utcnow(),
+                detected_date=datetime.now(UTC),
             )
             session.add(incident)
         await session.commit()
@@ -358,7 +358,7 @@ class TestSecurityIncidentResolveEndpoint:
             severity="medium",
             description="Multiple failed login attempts",
             status="unresolved",
-            detected_date=datetime.utcnow(),
+            detected_date=datetime.now(UTC),
         )
         session.add(incident)
         await session.commit()
@@ -391,8 +391,8 @@ class TestSecurityIncidentResolveEndpoint:
             severity="low",
             description="Previously resolved failed login attempt",
             status="resolved",
-            detected_date=datetime.utcnow(),
-            resolved_date=datetime.utcnow(),
+            detected_date=datetime.now(UTC),
+            resolved_date=datetime.now(UTC),
         )
         session.add(incident)
         await session.commit()

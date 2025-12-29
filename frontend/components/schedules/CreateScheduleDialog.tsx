@@ -35,8 +35,14 @@ import defaultPodcastLogo from '@/assets/default_podcast_logo.png';
 import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 interface CreateScheduleDialogProps {
+  /** Optional custom trigger element (not used when controlled) */
   trigger?: React.ReactNode;
+  /** Callback when schedule is successfully created */
   onSuccess?: () => void;
+  /** Controlled mode: dialog open state */
+  open?: boolean;
+  /** Controlled mode: callback when open state changes */
+  onOpenChange?: (open: boolean) => void;
 }
 
 /**
@@ -116,8 +122,17 @@ function PodcastListItem({
  * 1. Select a podcast
  * 2. Configure schedule settings
  */
-export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialogProps) {
-  const [open, setOpen] = useState(false);
+export function CreateScheduleDialog({
+  trigger,
+  onSuccess,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+}: CreateScheduleDialogProps) {
+  // Support both controlled and uncontrolled modes
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const setOpen = isControlled ? controlledOnOpenChange! : setUncontrolledOpen;
   const [step, setStep] = useState<'select-podcast' | 'configure'>('select-podcast');
   const [selectedPodcast, setSelectedPodcast] = useState<Podcast | null>(null);
   const [isCreating, setIsCreating] = useState(false);
@@ -190,14 +205,17 @@ export function CreateScheduleDialog({ trigger, onSuccess }: CreateScheduleDialo
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger || (
-          <Button className="gap-2 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all duration-200 hover:shadow-xl hover:shadow-primary/30">
-            <Plus className="w-4 h-4" />
-            <span>Create Schedule</span>
-          </Button>
-        )}
-      </DialogTrigger>
+      {/* Only render trigger in uncontrolled mode */}
+      {!isControlled && (
+        <DialogTrigger asChild>
+          {trigger || (
+            <Button className="gap-2 bg-primary hover:bg-primary/90 shadow-lg shadow-primary/25 transition-all duration-200 hover:shadow-xl hover:shadow-primary/30">
+              <Plus className="w-4 h-4" />
+              <span>Create Schedule</span>
+            </Button>
+          )}
+        </DialogTrigger>
+      )}
 
       <DialogContent className="sm:max-w-lg overflow-hidden w-full">
         {/* Step 1: Select Podcast */}

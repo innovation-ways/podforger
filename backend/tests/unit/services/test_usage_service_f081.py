@@ -1,7 +1,7 @@
 """Unit tests for UsageService F081 consumption priority fix."""
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from app.services.usage_service import UsageService
@@ -291,7 +291,7 @@ class TestUsageServiceF081:
                         "expires_at": None,
                         "days_until_expiry": None,
                         "description": "Package purchase: 30 Minutes",
-                        "purchased_at": datetime.utcnow(),
+                        "purchased_at": datetime.now(UTC),
                     }
                 ],
             }
@@ -335,7 +335,7 @@ class TestUsageServiceF081Helpers:
 
         period_start, period_end = await usage_service._get_billing_period(user_id=1)
 
-        now = datetime.utcnow()
+        now = datetime.now(UTC)
         expected_start = datetime(now.year, now.month, 1)
         expected_end = (expected_start + timedelta(days=32)).replace(day=1)
 

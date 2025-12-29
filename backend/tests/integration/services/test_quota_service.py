@@ -5,7 +5,7 @@ Tests podcast creation quota, episode generation quota, and a la carte minute ha
 """
 
 import pytest
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 
 from app.services.quota_service import QuotaService
@@ -71,8 +71,8 @@ async def test_can_create_podcast_unlimited(session, test_user, pro_tier_config)
         stripe_customer_id="cus_test",
         tier="pro",
         status="active",
-        current_period_start=datetime.utcnow(),
-        current_period_end=datetime.utcnow() + timedelta(days=30),
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
     )
     session.add(subscription)
 
@@ -276,8 +276,8 @@ async def test_alacarte_balance_includes_manual_grants(session, test_user, free_
         record_type="purchase",
         minutes=60,
         description="Purchased 60 minutes",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),
     )
 
     # Create manual grant record (30 minutes)
@@ -286,8 +286,8 @@ async def test_alacarte_balance_includes_manual_grants(session, test_user, free_
         record_type="manual_grant",
         minutes=30,
         description="Admin granted 30 minutes",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),
     )
 
     session.add_all([purchase, manual_grant])
@@ -313,8 +313,8 @@ async def test_alacarte_balance_excludes_expired(session, test_user, free_tier_c
         record_type="purchase",
         minutes=60,
         description="Valid purchase",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),
     )
 
     # Create expired purchase (30 minutes) - should be excluded
@@ -323,8 +323,8 @@ async def test_alacarte_balance_excludes_expired(session, test_user, free_tier_c
         record_type="purchase",
         minutes=30,
         description="Expired purchase",
-        expires_at=datetime.utcnow() - timedelta(days=1),  # Expired yesterday
-        created_at=datetime.utcnow() - timedelta(days=100),
+        expires_at=datetime.now(UTC) - timedelta(days=1),  # Expired yesterday
+        created_at=datetime.now(UTC) - timedelta(days=100),
     )
 
     session.add_all([valid_purchase, expired_purchase])
@@ -367,8 +367,8 @@ async def test_f091_alacarte_balance_with_historical_overconsumption(
         record_type="purchase",
         minutes=5,
         description="Package 10 - historical over-consumption",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow() - timedelta(days=30),  # Older
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC) - timedelta(days=30),  # Older
     )
     session.add(old_package)
     await session.flush()  # Get usage_record_id
@@ -379,7 +379,7 @@ async def test_f091_alacarte_balance_with_historical_overconsumption(
         record_type="consumption",
         minutes=-82,
         description="Historical over-consumption bug",
-        created_at=datetime.utcnow() - timedelta(days=20),
+        created_at=datetime.now(UTC) - timedelta(days=20),
     )
     session.add(consumption)
     await session.flush()
@@ -398,8 +398,8 @@ async def test_f091_alacarte_balance_with_historical_overconsumption(
         record_type="purchase",
         minutes=30,
         description="Package 32 - new purchase",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),  # Newer
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),  # Newer
     )
     session.add(new_package)
     await session.commit()
@@ -440,7 +440,7 @@ async def test_f091_episode_generation_uses_alacarte_when_monthly_exhausted(
         record_type="consumption",
         minutes=-24,
         description="Previous episode consumption",
-        created_at=datetime.utcnow() - timedelta(days=1),
+        created_at=datetime.now(UTC) - timedelta(days=1),
     )
     session.add(consumption_record)
     await session.flush()
@@ -459,8 +459,8 @@ async def test_f091_episode_generation_uses_alacarte_when_monthly_exhausted(
         record_type="purchase",
         minutes=30,
         description="30-minute package",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),
     )
     session.add(alacarte_package)
     await session.commit()
@@ -510,7 +510,7 @@ async def test_f091_episode_generation_alacarte_only_no_monthly(
         record_type="consumption",
         minutes=-30,
         description="Monthly fully consumed",
-        created_at=datetime.utcnow() - timedelta(days=1),
+        created_at=datetime.now(UTC) - timedelta(days=1),
     )
     session.add(consumption_record)
     await session.flush()
@@ -529,8 +529,8 @@ async def test_f091_episode_generation_alacarte_only_no_monthly(
         record_type="purchase",
         minutes=35,
         description="35-minute package",
-        expires_at=datetime.utcnow() + timedelta(days=365),
-        created_at=datetime.utcnow(),
+        expires_at=datetime.now(UTC) + timedelta(days=365),
+        created_at=datetime.now(UTC),
     )
     session.add(alacarte_package)
     await session.commit()

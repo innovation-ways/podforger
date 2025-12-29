@@ -1,6 +1,6 @@
 """User management API routes."""
 
-from datetime import datetime
+from datetime import UTC, datetime
 from io import BytesIO
 from typing import Any
 
@@ -451,7 +451,7 @@ async def upload_avatar(
         # Update user avatar in database
         user.avatar_data = avatar_bytes
         user.avatar_mime_type = "image/jpeg"
-        user.avatar_updated_date = datetime.utcnow()
+        user.avatar_updated_date = datetime.now(UTC)
 
         await db.commit()
         await db.refresh(user)

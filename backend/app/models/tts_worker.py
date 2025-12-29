@@ -5,7 +5,7 @@ Tracks active TTS workers, their health status, and performance metrics.
 Enables distributed worker management and stuck worker detection.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from typing import cast
 
 from sqlalchemy import (
@@ -133,7 +133,7 @@ class TTSWorker(Base):
         if self.status in ("error", "shutdown"):
             return False
 
-        heartbeat_threshold = datetime.utcnow() - timedelta(minutes=2)
+        heartbeat_threshold = datetime.now(UTC) - timedelta(minutes=2)
         return cast(bool, self.last_heartbeat >= heartbeat_threshold)
 
     @property

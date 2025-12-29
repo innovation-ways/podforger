@@ -5,7 +5,7 @@ Service layer for user profile management operations.
 Enhanced with user details, preferences, and avatar support.
 """
 
-from datetime import datetime
+from datetime import UTC, datetime
 from io import BytesIO
 
 from PIL import Image
@@ -104,7 +104,7 @@ class UserProfileService:
         if preferred_language is not None:
             user.preferred_language = preferred_language
 
-        user.updated_date = datetime.utcnow()
+        user.updated_date = datetime.now(UTC)
 
         await self.session.commit()
         await self.session.refresh(user)
@@ -299,7 +299,7 @@ class UserProfileService:
         if email_marketing is not None:
             prefs.email_marketing = email_marketing
 
-        prefs.updated_date = datetime.utcnow()
+        prefs.updated_date = datetime.now(UTC)
 
         await self.session.commit()
         await self.session.refresh(prefs)
@@ -383,7 +383,7 @@ class UserProfileService:
 
         user.avatar_data = processed_data
         user.avatar_mime_type = "image/jpeg"  # Always JPEG after processing
-        user.avatar_updated_date = datetime.utcnow()
+        user.avatar_updated_date = datetime.now(UTC)
 
         await self.session.commit()
 
@@ -430,7 +430,7 @@ class UserProfileService:
 
         user.avatar_data = None
         user.avatar_mime_type = None
-        user.avatar_updated_date = datetime.utcnow()  # Record deletion time
+        user.avatar_updated_date = datetime.now(UTC)  # Record deletion time
 
         await self.session.commit()
 
