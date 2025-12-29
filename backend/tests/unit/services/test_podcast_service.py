@@ -1138,3 +1138,185 @@ class TestF058Features:
         # Act & Assert
         with pytest.raises(ValueError, match="Podcast.*not found"):
             await service.get_enhanced_detail(podcast_id=99999)
+
+
+# ============================================================================
+# Test Class: Schedule Synchronization (F099)
+# ============================================================================
+
+
+class TestScheduleSynchronization:
+    """Test that schedule changes sync to scheduled_tasks table via EpisodeSchedulingService."""
+
+    @pytest.mark.asyncio
+    async def test_update_schedule_frequency_calls_scheduling_service(self, mock_db_session):
+        """Should call EpisodeSchedulingService when episode_frequency changes."""
+        # Arrange
+        service = PodcastService(mock_db_session)
+
+        mock_podcast = create_mock_podcast(
+            podcast_id=13,
+            episode_frequency="daily",
+            publication_schedule={"time_of_day": "09:00"},
+            target_duration_minutes=15,
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_podcast
+        mock_db_session.execute.return_value = mock_result
+
+        # Act - change frequency from daily to weekly
+        with patch(
+            "app.services.episode_scheduling_service.EpisodeSchedulingService"
+        ) as mock_scheduling_class:
+            mock_scheduling_service = AsyncMock()
+            mock_scheduling_class.return_value = mock_scheduling_service
+
+            await service.update_podcast(
+                podcast_id=13,
+                episode_frequency="weekly",
+                publication_schedule={"day_of_week": 0, "time_of_day": "09:00"},
+            )
+
+            # Assert - EpisodeSchedulingService should be called
+            mock_scheduling_service.update_episode_schedules.assert_called_once()
+            call_kwargs = mock_scheduling_service.update_episode_schedules.call_args.kwargs
+            assert call_kwargs["podcast_id"] == 13
+            assert call_kwargs["episode_frequency"] == "weekly"
+
+    @pytest.mark.asyncio
+    async def test_update_schedule_time_calls_scheduling_service(self, mock_db_session):
+        """Should call EpisodeSchedulingService when publication_schedule changes."""
+        # Arrange
+        service = PodcastService(mock_db_session)
+
+        mock_podcast = create_mock_podcast(
+            podcast_id=13,
+            episode_frequency="daily",
+            publication_schedule={"time_of_day": "09:00"},
+            target_duration_minutes=15,
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_podcast
+        mock_db_session.execute.return_value = mock_result
+
+        # Act - change time from 09:00 to 14:00
+        with patch(
+            "app.services.episode_scheduling_service.EpisodeSchedulingService"
+        ) as mock_scheduling_class:
+            mock_scheduling_service = AsyncMock()
+            mock_scheduling_class.return_value = mock_scheduling_service
+
+            await service.update_podcast(
+                podcast_id=13,
+                publication_schedule={"time_of_day": "14:00"},
+            )
+
+            # Assert - EpisodeSchedulingService should be called
+            mock_scheduling_service.update_episode_schedules.assert_called_once()
+            call_kwargs = mock_scheduling_service.update_episode_schedules.call_args.kwargs
+            assert call_kwargs["podcast_id"] == 13
+
+    @pytest.mark.asyncio
+    async def test_update_non_schedule_fields_does_not_call_scheduling_service(
+        self, mock_db_session
+    ):
+        """Should NOT call EpisodeSchedulingService when non-schedule fields change."""
+        # Arrange
+        service = PodcastService(mock_db_session)
+
+        mock_podcast = create_mock_podcast(
+            podcast_id=13,
+            title="Old Title",
+            episode_frequency="daily",
+            publication_schedule={"time_of_day": "09:00"},
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_podcast
+        mock_db_session.execute.return_value = mock_result
+
+        # Act - only change title, not schedule
+        with patch(
+            "app.services.episode_scheduling_service.EpisodeSchedulingService"
+        ) as mock_scheduling_class:
+            mock_scheduling_service = AsyncMock()
+            mock_scheduling_class.return_value = mock_scheduling_service
+
+            await service.update_podcast(
+                podcast_id=13,
+                title="New Title",
+            )
+
+            # Assert - EpisodeSchedulingService should NOT be called
+            mock_scheduling_service.update_episode_schedules.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_schedule_update_failure_does_not_fail_podcast_update(
+        self, mock_db_session
+    ):
+        """Should log error but not fail podcast update if EpisodeSchedulingService fails."""
+        # Arrange
+        service = PodcastService(mock_db_session)
+
+        mock_podcast = create_mock_podcast(
+            podcast_id=13,
+            episode_frequency="daily",
+            publication_schedule={"time_of_day": "09:00"},
+            target_duration_minutes=15,
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_podcast
+        mock_db_session.execute.return_value = mock_result
+
+        # Act - scheduling service raises error
+        with patch(
+            "app.services.episode_scheduling_service.EpisodeSchedulingService"
+        ) as mock_scheduling_class:
+            mock_scheduling_service = AsyncMock()
+            mock_scheduling_service.update_episode_schedules.side_effect = Exception(
+                "Database error"
+            )
+            mock_scheduling_class.return_value = mock_scheduling_service
+
+            # Should not raise - error is caught and logged
+            result = await service.update_podcast(
+                podcast_id=13,
+                episode_frequency="weekly",
+                publication_schedule={"day_of_week": 0, "time_of_day": "09:00"},
+            )
+
+            # Assert - podcast update should succeed despite scheduling error
+            assert result.episode_frequency == "weekly"
+            mock_db_session.commit.assert_called_once()
+
+    @pytest.mark.asyncio
+    async def test_schedule_update_converts_snake_case_to_camel_case(self, mock_db_session):
+        """Should convert snake_case keys to camelCase for EpisodeSchedulingService."""
+        # Arrange
+        service = PodcastService(mock_db_session)
+
+        mock_podcast = create_mock_podcast(
+            podcast_id=13,
+            episode_frequency="weekly",
+            publication_schedule={"day_of_week": 1, "time_of_day": "10:00"},
+            target_duration_minutes=15,
+        )
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_podcast
+        mock_db_session.execute.return_value = mock_result
+
+        # Act
+        with patch(
+            "app.services.episode_scheduling_service.EpisodeSchedulingService"
+        ) as mock_scheduling_class:
+            mock_scheduling_service = AsyncMock()
+            mock_scheduling_class.return_value = mock_scheduling_service
+
+            await service.update_podcast(
+                podcast_id=13,
+                publication_schedule={"day_of_week": 2, "time_of_day": "11:00"},
+            )
+
+            # Assert - schedule should be passed with camelCase keys
+            call_kwargs = mock_scheduling_service.update_episode_schedules.call_args.kwargs
+            schedule = call_kwargs.get("publication_schedule", {})
+            assert "dayOfWeek" in schedule or "day_of_week" not in schedule

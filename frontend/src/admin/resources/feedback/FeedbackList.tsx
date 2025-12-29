@@ -19,6 +19,7 @@ import {
   TopToolbar,
   FilterButton,
   ExportButton,
+  NumberField,
 } from 'react-admin';
 import { Chip, Box } from '@mui/material';
 
@@ -199,15 +200,15 @@ export const FeedbackList: React.FC = () => {
     >
       <ScrollableTableWrapper>
         <Datagrid rowClick="show">
-          <TextField source="feedback_id" label="ID" sortable />
+          <NumberField source="feedbackId" label="ID" sortable />
           <EmailField source="email" sortable />
           <FunctionField
             label="Type"
             sortable
-            sortBy="feedback_type"
-            render={(record: { feedback_type: string }) => (
+            sortBy="feedbackType"
+            render={(record: { feedbackType?: string }) => (
               <Chip
-                label={typeLabels[record.feedback_type] || record.feedback_type}
+                label={typeLabels[record?.feedbackType || ''] || record?.feedbackType || 'Unknown'}
                 size="small"
                 variant="outlined"
               />
@@ -217,26 +218,29 @@ export const FeedbackList: React.FC = () => {
           <FunctionField
             source="message"
             label="Message"
-            render={(record: { message: string }) => (
-              <span title={record.message}>
-                {record.message.length > 50 ? `${record.message.substring(0, 50)}...` : record.message}
-              </span>
-            )}
+            render={(record: { message?: string }) => {
+              const msg = record?.message || '';
+              return (
+                <span title={msg}>
+                  {msg.length > 50 ? `${msg.substring(0, 50)}...` : msg}
+                </span>
+              );
+            }}
           />
           <FunctionField
             label="Status"
             sortable
             sortBy="status"
-            render={(record: { status: FeedbackStatus }) => (
+            render={(record: { status?: FeedbackStatus }) => (
               <Chip
-                label={statusLabels[record.status] || record.status}
-                color={statusColors[record.status] || 'default'}
+                label={statusLabels[record?.status as FeedbackStatus] || record?.status || 'Unknown'}
+                color={statusColors[record?.status as FeedbackStatus] || 'default'}
                 size="small"
               />
             )}
           />
           <DateField
-            source="created_date"
+            source="createdDate"
             label="Created"
             showTime
             sortable

@@ -1,11 +1,12 @@
 /**
  * System Status Cards Component
  *
- * Displays 4 refined stat cards showing key system metrics:
+ * Displays 5 refined stat cards showing key system metrics:
  * - Active Podcasts
  * - Total Users
  * - Task Queue Status
  * - Episode Status
+ * - Feedback (F100)
  *
  * Modern design with subtle gradients and clean typography.
  * Cards are clickable and navigate to their respective pages.
@@ -13,7 +14,7 @@
 
 import React from 'react';
 import { Box, Typography, CircularProgress, alpha, useTheme, ButtonBase } from '@mui/material';
-import { Podcasts, People, Queue, VideoLibrary, TrendingUp, TrendingDown } from '@mui/icons-material';
+import { Podcasts, People, Queue, VideoLibrary, TrendingUp, TrendingDown, Feedback } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
 import { DashboardStats } from './types';
 import { tokens } from '../../theme';
@@ -211,12 +212,12 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
           gridTemplateColumns: {
             xs: '1fr',
             sm: 'repeat(2, 1fr)',
-            lg: 'repeat(4, 1fr)',
+            lg: 'repeat(5, 1fr)',
           },
           gap: 3,
         }}
       >
-        {[1, 2, 3, 4].map((i) => (
+        {[1, 2, 3, 4, 5].map((i) => (
           <Box
             key={i}
             sx={{
@@ -288,6 +289,14 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
       trendValue: stats.episodeStats.failed > 0 ? `${stats.episodeStats.failed} errors` : 'Healthy',
       linkTo: '/episodes',
     },
+    {
+      title: 'Feedback',
+      value: stats.feedbackStats?.actionableCount ?? 0,
+      subtitle: `${stats.feedbackStats?.new ?? 0} new • ${stats.feedbackStats?.inReview ?? 0} in review`,
+      icon: <Feedback sx={{ fontSize: 24 }} />,
+      accentColor: tokens.violet[500],
+      linkTo: '/feedback?filter={"status":"new"}',
+    },
   ];
 
   return (
@@ -297,7 +306,7 @@ const SystemStatusCards: React.FC<SystemStatusCardsProps> = ({ stats, loading })
         gridTemplateColumns: {
           xs: '1fr',
           sm: 'repeat(2, 1fr)',
-          lg: 'repeat(4, 1fr)',
+          lg: 'repeat(5, 1fr)',
         },
         gap: 3,
       }}

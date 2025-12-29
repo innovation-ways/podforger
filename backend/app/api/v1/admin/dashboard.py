@@ -26,6 +26,7 @@ from app.core.metrics import (
 )
 from app.models.audit import AuditLog
 from app.models.episode import Episode
+from app.models.feedback_submission import FeedbackSubmission
 from app.models.podcast import Podcast
 from app.models.task_queue import TaskQueue
 from app.models.user import User
@@ -35,6 +36,7 @@ from app.schemas.admin.dashboard import (
     EpisodeStats,
     EpisodeTrendData,
     EpisodeTrendsResponse,
+    FeedbackStats,
     QuickActionResponse,
     RecentActivityResponse,
     TaskBreakdownData,
@@ -91,6 +93,12 @@ async def get_dashboard_stats(
         AuditLog.created_date >= twenty_four_hours_ago
     )
 
+    # Feedback stats query (F100)
+    feedback_stats_query = select(
+        FeedbackSubmission.status,
+        func.count(FeedbackSubmission.feedback_id).label("count"),
+    ).group_by(FeedbackSubmission.status)
+
     # Execute all queries in parallel for performance
     results = await asyncio.gather(
         session.scalar(active_podcasts_query),
@@ -99,6 +107,7 @@ async def get_dashboard_stats(
         session.execute(task_queue_query),
         session.execute(episode_query),
         session.scalar(recent_activity_query),
+        session.execute(feedback_stats_query),  # F100
     )
 
     # Process task queue stats
@@ -122,6 +131,17 @@ async def get_dashboard_stats(
         failed=episode_stats_raw.get("failed", 0),
     )
 
+    # Process feedback stats (F100)
+    feedback_stats_raw = {row.status: row.count for row in results[6]}
+    new_count = feedback_stats_raw.get("new", 0)
+    in_review_count = feedback_stats_raw.get("in_review", 0)
+    feedback_stats = FeedbackStats(
+        new=new_count,
+        in_review=in_review_count,
+        total=sum(feedback_stats_raw.values()),
+        actionable_count=new_count + in_review_count,
+    )
+
     logger.info(
         "dashboard_stats_success",
         admin_id=admin.user_id,
@@ -141,6 +161,7 @@ async def get_dashboard_stats(
         task_queue_stats=task_stats,
         episode_stats=episode_stats,
         recent_activity_count=results[5] or 0,
+        feedback_stats=feedback_stats,  # F100
     )
 
 

@@ -62,6 +62,14 @@ const tokens = {
     600: '#0284c7',
     700: '#0369a1',
   },
+  // Violet for feedback/support (F100)
+  violet: {
+    300: '#c4b5fd',
+    400: '#a78bfa',
+    500: '#8b5cf6',
+    600: '#7c3aed',
+    700: '#6d28d9',
+  },
 };
 
 // Typography configuration

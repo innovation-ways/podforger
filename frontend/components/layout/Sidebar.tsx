@@ -16,6 +16,7 @@ import {
   TrendingUp,
   LogOut,
   MessageSquare,
+  Bell,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -23,7 +24,9 @@ import { useAuth, useLogout } from '@/lib/hooks/useAuth';
 import { useAvatarInfo, useUserProfile } from '@/lib/hooks/useUserProfile';
 import { useMonthlyStats } from '@/lib/hooks/useMonthlyStats';
 import { useUnreadCount } from '@/lib/hooks/useSubscriptions';
+import { useUnreadNotificationCount } from '@/lib/hooks/useNotifications';
 import { FeedbackButton } from '@/components/feedback';
+import { NotificationBell } from '@/components/notifications';
 
 interface SidebarProps {
   className?: string;
@@ -80,6 +83,8 @@ export function Sidebar({ className }: SidebarProps) {
   const { data: monthlyStats, isLoading: statsLoading } = useMonthlyStats();
   const { data: unreadData } = useUnreadCount();
   const unreadCount = unreadData?.unreadCount ?? 0;
+  const { data: notificationData } = useUnreadNotificationCount(true);
+  const notificationCount = notificationData?.unread_count ?? 0;
   const logout = useLogout();
   const [avatarBlobUrl, setAvatarBlobUrl] = useState<string | null>(null);
 
@@ -166,9 +171,9 @@ export function Sidebar({ className }: SidebarProps) {
         className
       )}
     >
-      {/* Logo Header - Uses PodForger logo image */}
+      {/* Logo Header with Notification Bell */}
       <div className={cn(
-        "h-16 flex items-center border-b border-sidebar-border px-4",
+        "h-16 flex items-center justify-between border-b border-sidebar-border px-4",
         collapsed && "justify-center"
       )}>
         <Link href="/dashboard" className="flex items-center gap-3 group">
@@ -187,6 +192,40 @@ export function Sidebar({ className }: SidebarProps) {
             </span>
           )}
         </Link>
+
+        {/* Prominent Notification Bell in Header */}
+        {!collapsed && (
+          <div
+            data-testid="sidebar-notification-bell"
+            className="relative"
+          >
+            <NotificationBell
+              className={cn(
+                "h-10 w-10 rounded-xl",
+                "bg-sidebar-accent/50 hover:bg-sidebar-accent",
+                "transition-all duration-200",
+                notificationCount > 0 && "ring-2 ring-primary/30 ring-offset-2 ring-offset-sidebar"
+              )}
+            />
+          </div>
+        )}
+
+        {/* Collapsed Notification Bell */}
+        {collapsed && (
+          <div
+            data-testid="sidebar-notification-bell-collapsed"
+            className="absolute top-4 right-2"
+          >
+            <NotificationBell
+              className={cn(
+                "h-8 w-8 rounded-lg",
+                "bg-sidebar-accent/50 hover:bg-sidebar-accent",
+                "transition-all duration-200",
+                notificationCount > 0 && "ring-2 ring-primary/30"
+              )}
+            />
+          </div>
+        )}
       </div>
 
       {/* Main Navigation */}
@@ -197,9 +236,14 @@ export function Sidebar({ className }: SidebarProps) {
             {MAIN_NAV_ITEMS.map((item) => (
               <NavItem
                 key={item.href}
-                item={item}
+                item={{
+                  ...item,
+                  // Add notification badge to Notifications nav item
+                  hasNotification: item.href === '/dashboard/notifications' && notificationCount > 0,
+                }}
                 pathname={pathname}
                 collapsed={collapsed}
+                notificationCount={item.href === '/dashboard/notifications' ? notificationCount : undefined}
               />
             ))}
           </ul>
@@ -382,9 +426,10 @@ interface NavItemProps {
   item: NavItem;
   pathname: string;
   collapsed: boolean;
+  notificationCount?: number;
 }
 
-function NavItem({ item, pathname, collapsed }: NavItemProps) {
+function NavItem({ item, pathname, collapsed, notificationCount }: NavItemProps) {
   // For exact matches (like /dashboard), only highlight when pathname exactly matches
   // For other routes, also match child paths (e.g., /dashboard/podcasts/123 matches /dashboard/podcasts)
   const isExactMatchOnly = item.href === '/' || item.href === '#' || item.href === '/dashboard';
@@ -393,6 +438,7 @@ function NavItem({ item, pathname, collapsed }: NavItemProps) {
     : pathname === item.href || pathname.startsWith(item.href + '/');
 
   const Icon = item.icon;
+  const showBadge = notificationCount && notificationCount > 0;
 
   return (
     <li>
@@ -406,7 +452,9 @@ function NavItem({ item, pathname, collapsed }: NavItemProps) {
             ? 'bg-sidebar-accent text-sidebar-primary'
             : 'text-muted-foreground hover:text-foreground hover:bg-sidebar-accent/50',
           item.disabled && 'opacity-50 cursor-not-allowed',
-          collapsed && 'justify-center px-2'
+          collapsed && 'justify-center px-2',
+          // Highlight notification item when has unread
+          showBadge && !isActive && 'bg-primary/5 border border-primary/20'
         )}
         aria-current={isActive ? 'page' : undefined}
         title={collapsed ? item.label : undefined}
@@ -425,21 +473,39 @@ function NavItem({ item, pathname, collapsed }: NavItemProps) {
         <div className="relative">
           <Icon className={cn(
             "w-5 h-5 shrink-0 transition-transform duration-200",
-            !collapsed && "group-hover:scale-110"
+            !collapsed && "group-hover:scale-110",
+            showBadge && "text-primary"
           )} />
-          {/* Red notification dot (8px as per spec) */}
-          {item.hasNotification && (
+          {/* Red notification dot (8px as per spec) - for Library unread */}
+          {item.hasNotification && !showBadge && (
             <span
               className="absolute -top-1 -right-1 h-2 w-2 rounded-full bg-red-500"
               aria-label="New episodes available"
             />
           )}
+          {/* Pulsing dot for collapsed notifications */}
+          {collapsed && showBadge && (
+            <span className="absolute -top-1 -right-1 flex h-3 w-3">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+              <span className="relative inline-flex rounded-full h-3 w-3 bg-primary text-[8px] text-white font-bold items-center justify-center">
+                {notificationCount > 9 ? '9+' : notificationCount}
+              </span>
+            </span>
+          )}
         </div>
 
         {!collapsed && (
-          <span className="text-sm font-medium">
-            {item.label}
-          </span>
+          <>
+            <span className="text-sm font-medium flex-1">
+              {item.label}
+            </span>
+            {/* Badge for expanded notifications */}
+            {showBadge && (
+              <span className="inline-flex items-center justify-center px-2 py-0.5 text-xs font-bold rounded-full bg-primary text-white min-w-[20px]">
+                {notificationCount > 99 ? '99+' : notificationCount}
+              </span>
+            )}
+          </>
         )}
       </Link>
     </li>

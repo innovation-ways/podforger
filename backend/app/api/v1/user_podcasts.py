@@ -386,7 +386,7 @@ async def get_user_schedules(
 
         # Fetch all schedules for user's podcasts with podcast info
         # Note: cover_image is binary, we select podcast_id to generate URL dynamically
-        # Exclude deleted podcasts
+        # Exclude deleted/archived podcasts and inactive podcasts
         schedules_result = await session.execute(
             select(ScheduledTask, Podcast.title, Podcast.podcast_id, Podcast.cover_image)
             .join(
@@ -400,7 +400,8 @@ async def get_user_schedules(
                 ScheduledTask.payload_template["podcast_id"]
                 .astext.cast(type_=Podcast.podcast_id.type)
                 .in_(podcast_ids),
-                Podcast.status != "deleted",
+                Podcast.status.notin_(["deleted", "archived"]),
+                Podcast.is_active == True,  # noqa: E712 - Only show schedules for active podcasts
             )
             .order_by(ScheduledTask.created_date.desc())
         )

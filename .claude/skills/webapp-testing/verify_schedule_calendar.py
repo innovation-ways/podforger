@@ -143,10 +143,10 @@ def main():
         else:
             print("  ⚠ Could not find Month button")
 
-        # Try clicking Day view
-        day_btn = page.get_by_role('button', name='Day')
+        # Try clicking Day view (use exact match to avoid Today button)
+        day_btn = page.get_by_role('button', name='Day', exact=True).or_(page.locator('button[aria-label="day"]'))
         if day_btn.count() > 0:
-            day_btn.click()
+            day_btn.first.click()
             page.wait_for_timeout(1000)
             page.screenshot(path='/tmp/05_day_view.png', full_page=True)
             print("  ✓ Switched to Day view")

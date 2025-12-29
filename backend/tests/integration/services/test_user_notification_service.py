@@ -117,7 +117,7 @@ class TestScheduleNotifications:
         assert result["notification_type"] == UserNotification.TYPE_QUOTA_INSUFFICIENT
         assert "30 minutes" in result["message"]
         assert "10 minutes" in result["message"]
-        assert result["action_url"] == "/dashboard/usage"
+        assert result["action_url"] == "/dashboard/settings/usage"
 
     async def test_create_episode_failed_notification(
         self, session, test_user, test_podcast, test_episode

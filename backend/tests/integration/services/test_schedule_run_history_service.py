@@ -450,3 +450,109 @@ class TestCleanupOldRecords:
 
         assert isinstance(count, int)
         assert count >= 0
+
+
+class TestNonPodcastScheduleRuns:
+    """Tests for schedule runs without podcast_id (system tasks).
+
+    Regression tests for the bug where system tasks like rss_fetch_all
+    caused foreign key violations because podcast_id=0 was used instead of NULL.
+    """
+
+    @pytest.fixture
+    async def system_scheduled_task(self, session):
+        """Create a system scheduled task without podcast_id."""
+        from app.models.scheduled_task import ScheduledTask
+
+        task = ScheduledTask(
+            task_type="rss_fetch_all",
+            payload_template={},  # No podcast_id - system task
+            cron_expression="0 */6 * * *",
+            is_active=True,
+        )
+        session.add(task)
+        await session.commit()
+        await session.refresh(task)
+        return task
+
+    async def test_start_run_with_null_podcast_id(self, session, system_scheduled_task):
+        """Test starting a run record with podcast_id=None.
+
+        This is a regression test for the bug where system tasks
+        (like rss_fetch_all) failed with foreign key violation because
+        podcast_id=0 was used instead of NULL.
+
+        Acceptance Criteria:
+        - start_run accepts podcast_id=None
+        - Run record created successfully with NULL podcast_id
+        - No foreign key violation
+        """
+        service = ScheduleRunHistoryService(session)
+
+        run = await service.start_run(
+            schedule_id=system_scheduled_task.schedule_id,
+            podcast_id=None,  # System task - no podcast
+        )
+
+        assert run.run_id is not None
+        assert run.schedule_id == system_scheduled_task.schedule_id
+        assert run.podcast_id is None  # Must be NULL, not 0
+        assert run.run_status == "running"
+        assert run.started_at is not None
+
+    async def test_complete_run_with_null_podcast_id(self, session, system_scheduled_task):
+        """Test completing a run with null podcast_id."""
+        service = ScheduleRunHistoryService(session)
+
+        run = await service.start_run(
+            schedule_id=system_scheduled_task.schedule_id,
+            podcast_id=None,
+        )
+
+        result = await service.complete_run(
+            run=run,
+            status=ScheduleRunHistory.STATUS_SUCCESS,
+        )
+
+        assert result["run_status"] == "success"
+        assert result["podcast_id"] is None
+        assert result["duration_ms"] is not None
+
+    async def test_log_run_with_null_podcast_id(self, session, system_scheduled_task):
+        """Test logging a complete run with podcast_id=None."""
+        service = ScheduleRunHistoryService(session)
+
+        result = await service.log_run(
+            schedule_id=system_scheduled_task.schedule_id,
+            podcast_id=None,  # System task
+            run_status=ScheduleRunHistory.STATUS_SUCCESS,
+            started_at=datetime.now(timezone.utc),
+            duration_ms=5000,
+        )
+
+        assert result["run_id"] is not None
+        assert result["podcast_id"] is None
+        assert result["run_status"] == "success"
+
+    async def test_get_history_by_schedule_includes_null_podcast_runs(
+        self, session, system_scheduled_task
+    ):
+        """Test that runs with null podcast_id are included in schedule history."""
+        service = ScheduleRunHistoryService(session)
+
+        # Create runs for system task
+        for i in range(3):
+            await service.log_run(
+                schedule_id=system_scheduled_task.schedule_id,
+                podcast_id=None,
+                run_status=ScheduleRunHistory.STATUS_SUCCESS,
+                started_at=datetime.now(timezone.utc),
+            )
+
+        result = await service.get_history_by_schedule(
+            schedule_id=system_scheduled_task.schedule_id
+        )
+
+        assert len(result) == 3
+        for run in result:
+            assert run["podcast_id"] is None

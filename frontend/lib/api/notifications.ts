@@ -88,7 +88,7 @@ export const notificationsApi = {
   markAsRead: async (notificationId: number): Promise<NotificationMarkReadResponse> => {
     return apiClient<NotificationMarkReadResponse>(
       NOTIFICATION_ENDPOINTS.MARK_READ(notificationId),
-      { method: 'POST' }
+      { method: 'PATCH' }
     );
   },
 

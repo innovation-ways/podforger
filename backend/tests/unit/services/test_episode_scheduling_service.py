@@ -306,8 +306,8 @@ class TestWeekdayConversion:
             return EpisodeSchedulingService(mock_session)
 
     @pytest.mark.asyncio
-    async def test_monday_converts_to_cron_1(self, service):
-        """Test ISO Monday (1) converts to cron 1."""
+    async def test_monday_converts_to_cron_0(self, service):
+        """Test ISO Monday (1) converts to APScheduler cron 0."""
         with patch(
             "app.services.episode_scheduling_service.get_config_value",
             new_callable=AsyncMock,
@@ -325,12 +325,12 @@ class TestWeekdayConversion:
             )
 
             call_kwargs = service.task_scheduler.create_scheduled_task.call_args.kwargs
-            # Monday (ISO 1) % 7 = 1 (cron Monday)
-            assert call_kwargs["cron_expression"] == "0 9 * * 1"
+            # Monday (ISO 1) - 1 = 0 (APScheduler cron: 0=Monday)
+            assert call_kwargs["cron_expression"] == "0 9 * * 0"
 
     @pytest.mark.asyncio
-    async def test_sunday_converts_to_cron_0(self, service):
-        """Test ISO Sunday (7) converts to cron 0."""
+    async def test_sunday_converts_to_cron_6(self, service):
+        """Test ISO Sunday (7) converts to APScheduler cron 6."""
         with patch(
             "app.services.episode_scheduling_service.get_config_value",
             new_callable=AsyncMock,
@@ -348,12 +348,12 @@ class TestWeekdayConversion:
             )
 
             call_kwargs = service.task_scheduler.create_scheduled_task.call_args.kwargs
-            # Sunday (ISO 7) % 7 = 0 (cron Sunday)
-            assert call_kwargs["cron_expression"] == "0 9 * * 0"
+            # Sunday (ISO 7) - 1 = 6 (APScheduler cron: 6=Sunday)
+            assert call_kwargs["cron_expression"] == "0 9 * * 6"
 
     @pytest.mark.asyncio
-    async def test_saturday_converts_to_cron_6(self, service):
-        """Test ISO Saturday (6) converts to cron 6."""
+    async def test_saturday_converts_to_cron_5(self, service):
+        """Test ISO Saturday (6) converts to APScheduler cron 5."""
         with patch(
             "app.services.episode_scheduling_service.get_config_value",
             new_callable=AsyncMock,
@@ -371,8 +371,8 @@ class TestWeekdayConversion:
             )
 
             call_kwargs = service.task_scheduler.create_scheduled_task.call_args.kwargs
-            # Saturday (ISO 6) % 7 = 6 (cron Saturday)
-            assert call_kwargs["cron_expression"] == "0 9 * * 6"
+            # Saturday (ISO 6) - 1 = 5 (APScheduler cron: 5=Saturday)
+            assert call_kwargs["cron_expression"] == "0 9 * * 5"
 
 
 class TestUpdateEpisodeSchedules:

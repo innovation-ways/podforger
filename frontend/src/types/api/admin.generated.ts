@@ -1083,6 +1083,8 @@ export interface components {
             /** @description Count of active users (isActive=true) */
             activeUsers: number;
             episodeStats: components["schemas"]["EpisodeStats"];
+            /** @description Feedback submission statistics (F100) */
+            feedbackStats: components["schemas"]["FeedbackStats"];
             /** @description Number of audit log entries in last 24h */
             recentActivityCount: number;
             taskQueueStats: components["schemas"]["TaskQueueStats"];
@@ -1152,6 +1154,16 @@ export interface components {
             generating: number;
             /** @description Number of pending episodes */
             pending: number;
+        };
+        FeedbackStats: {
+            /** @description Count of feedback with status='new' */
+            new: number;
+            /** @description Count of feedback with status='in_review' */
+            inReview: number;
+            /** @description Total feedback submissions count */
+            total: number;
+            /** @description Sum of new + inReview (for dashboard display) */
+            actionableCount: number;
         };
         EpisodeStatusCount: {
             /** @description Number of episodes with this status */

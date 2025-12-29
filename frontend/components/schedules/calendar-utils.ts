@@ -216,3 +216,115 @@ export function navigateDate(
 
   return newDate;
 }
+
+/**
+ * Day names for CRON parsing
+ */
+const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const DAY_NAMES_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+/**
+ * Format a CRON expression into human-readable text.
+ *
+ * CRON format: minute hour dayOfMonth month dayOfWeek
+ * Examples:
+ *   "0 9 * * *" → "Daily at 09:00"
+ *   "45 8 * * 1" → "Weekly on Monday at 08:45"
+ *   "0 9 * * 1-5" → "Weekdays at 09:00"
+ *   "0 9 * * 0,6" → "Weekends at 09:00"
+ *   "0 9 1 * *" → "Monthly on the 1st at 09:00"
+ */
+export function formatCronExpression(cron: string): string {
+  if (!cron || cron.trim() === '') {
+    return 'Not scheduled';
+  }
+
+  const parts = cron.trim().split(/\s+/);
+  if (parts.length < 5) {
+    return cron; // Return raw if invalid format
+  }
+
+  const [minute, hour, dayOfMonth, month, dayOfWeek] = parts;
+
+  // Format time
+  const hourNum = parseInt(hour, 10);
+  const minuteNum = parseInt(minute, 10);
+  const timeStr = `${hourNum.toString().padStart(2, '0')}:${minuteNum.toString().padStart(2, '0')}`;
+
+  // Determine frequency pattern
+  const isDayOfMonthWildcard = dayOfMonth === '*';
+  const isMonthWildcard = month === '*';
+  const isDayOfWeekWildcard = dayOfWeek === '*';
+
+  // Daily schedule: * * * * * or specific time with all wildcards
+  if (isDayOfMonthWildcard && isMonthWildcard && isDayOfWeekWildcard) {
+    return `Daily at ${timeStr}`;
+  }
+
+  // Specific day(s) of week
+  if (isDayOfMonthWildcard && isMonthWildcard && !isDayOfWeekWildcard) {
+    const dayPattern = parseDayOfWeek(dayOfWeek);
+    if (dayPattern) {
+      return `${dayPattern} at ${timeStr}`;
+    }
+  }
+
+  // Specific day of month (monthly)
+  if (!isDayOfMonthWildcard && isMonthWildcard && isDayOfWeekWildcard) {
+    const dayNum = parseInt(dayOfMonth, 10);
+    const ordinal = getOrdinalSuffix(dayNum);
+    return `Monthly on the ${dayNum}${ordinal} at ${timeStr}`;
+  }
+
+  // Fallback: return a simplified version
+  return `Scheduled at ${timeStr}`;
+}
+
+/**
+ * Parse day of week field and return human-readable string.
+ */
+function parseDayOfWeek(dayOfWeek: string): string | null {
+  // Single day: 0-6
+  if (/^[0-6]$/.test(dayOfWeek)) {
+    const dayNum = parseInt(dayOfWeek, 10);
+    return `Weekly on ${DAY_NAMES[dayNum]}`;
+  }
+
+  // Range: 1-5 (Monday to Friday)
+  if (dayOfWeek === '1-5') {
+    return 'Weekdays';
+  }
+
+  // Weekend: 0,6 or 6,0
+  if (dayOfWeek === '0,6' || dayOfWeek === '6,0') {
+    return 'Weekends';
+  }
+
+  // Multiple specific days: 1,3,5
+  if (/^[0-6](,[0-6])+$/.test(dayOfWeek)) {
+    const days = dayOfWeek.split(',').map(d => DAY_NAMES_SHORT[parseInt(d, 10)]);
+    if (days.length === 2) {
+      return `${days[0]} and ${days[1]}`;
+    }
+    return days.slice(0, -1).join(', ') + ' and ' + days[days.length - 1];
+  }
+
+  // Generic range: X-Y
+  const rangeMatch = dayOfWeek.match(/^([0-6])-([0-6])$/);
+  if (rangeMatch) {
+    const start = parseInt(rangeMatch[1], 10);
+    const end = parseInt(rangeMatch[2], 10);
+    return `${DAY_NAMES_SHORT[start]} to ${DAY_NAMES_SHORT[end]}`;
+  }
+
+  return null;
+}
+
+/**
+ * Get ordinal suffix for a number (1st, 2nd, 3rd, etc.)
+ */
+function getOrdinalSuffix(n: number): string {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return s[(v - 20) % 10] || s[v] || s[0];
+}

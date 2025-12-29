@@ -68,12 +68,10 @@ class ScheduleExecutionService:
         podcast = await self._get_podcast(podcast_id) if podcast_id else None
 
         # Start run history record
-        # Note: podcast_id should always be present for schedule runs that involve podcasts.
-        # For non-podcast tasks, use 0 as a placeholder (DB constraint allows this).
-        resolved_podcast_id = cast(int, podcast_id) if podcast_id else 0
+        # Note: podcast_id may be None for non-podcast tasks (e.g., rss_fetch_all)
         run = await self.history_service.start_run(
             schedule_id=schedule.schedule_id,
-            podcast_id=resolved_podcast_id,
+            podcast_id=podcast_id,
         )
 
         try:
@@ -149,7 +147,7 @@ class ScheduleExecutionService:
                 ),
                 related_entity_type=UserNotification.ENTITY_PODCAST,
                 related_entity_id=podcast.podcast_id,
-                action_url="/dashboard/usage",
+                action_url="/dashboard/settings/usage",
             )
 
         logger.warning(
@@ -291,7 +289,7 @@ class ScheduleExecutionService:
             return {"has_quota": True, "required": 0, "available": 0, "error": str(e)}
 
     async def notify_episode_completed(
-        self, user_id: int, episode_id: int, podcast_title: str, episode_title: str
+        self, user_id: int, podcast_id: int, episode_id: int, podcast_title: str, episode_title: str
     ) -> None:
         """
         Send notification when scheduled episode completes.
@@ -305,13 +303,13 @@ class ScheduleExecutionService:
             message=f'"{episode_title}" is now available.',
             related_entity_type=UserNotification.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}",
+            action_url=f"/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
         logger.info("episode_completed_notification_sent", user_id=user_id, episode_id=episode_id)
 
     async def notify_episode_failed(
-        self, user_id: int, episode_id: int, podcast_title: str, error_message: str
+        self, user_id: int, podcast_id: int, episode_id: int, podcast_title: str, error_message: str
     ) -> None:
         """
         Send notification when scheduled episode fails.
@@ -325,7 +323,7 @@ class ScheduleExecutionService:
             message=f"Episode generation failed: {error_message[:100]}...",
             related_entity_type=UserNotification.ENTITY_EPISODE,
             related_entity_id=episode_id,
-            action_url=f"/episodes/{episode_id}",
+            action_url=f"/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
         logger.info("episode_failed_notification_sent", user_id=user_id, episode_id=episode_id)

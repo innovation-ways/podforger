@@ -2291,9 +2291,23 @@ Authorization: Bearer <admin_access_token>
   },
   "queue": {
     "pending_tasks": 15
+  },
+  "feedbackStats": {
+    "new": 5,
+    "inReview": 3,
+    "total": 42,
+    "actionableCount": 8
   }
 }
 ```
+
+**FeedbackStats Fields** (added in F100):
+| Field | Type | Description |
+|-------|------|-------------|
+| `new` | integer | Count of feedback with status "new" |
+| `inReview` | integer | Count of feedback with status "in_review" |
+| `total` | integer | Total count of all feedback submissions |
+| `actionableCount` | integer | Sum of "new" + "inReview" (displayed on dashboard card) |
 
 ---
 

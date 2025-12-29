@@ -13,6 +13,7 @@ import { components } from '@/src/types/api/admin.generated';
 export type DashboardStats = components['schemas']['DashboardStatsResponse'];
 export type TaskQueueStats = components['schemas']['TaskQueueStats'];
 export type EpisodeStats = components['schemas']['EpisodeStats'];
+export type FeedbackStats = components['schemas']['FeedbackStats'];
 export type ActivityEntry = components['schemas']['ActivityEntry'];
 export type EpisodeTrendData = components['schemas']['EpisodeTrendData'];
 export type TaskBreakdownData = components['schemas']['TaskBreakdownData'];

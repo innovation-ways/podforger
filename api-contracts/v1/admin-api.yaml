@@ -2214,6 +2214,27 @@ components:
           type: integer
           description: Number of failed episodes
 
+    FeedbackStats:
+      type: object
+      required:
+        - new
+        - inReview
+        - total
+        - actionableCount
+      properties:
+        new:
+          type: integer
+          description: Count of feedback with status='new'
+        inReview:
+          type: integer
+          description: Count of feedback with status='in_review'
+        total:
+          type: integer
+          description: Total feedback submissions count
+        actionableCount:
+          type: integer
+          description: Sum of new + inReview (for dashboard display)
+
     DashboardStatsResponse:
       type: object
       required:
@@ -2223,6 +2244,7 @@ components:
         - taskQueueStats
         - episodeStats
         - recentActivityCount
+        - feedbackStats
       properties:
         activePodcasts:
           type: integer
@@ -2240,6 +2262,8 @@ components:
         recentActivityCount:
           type: integer
           description: Number of audit log entries in last 24h
+        feedbackStats:
+          $ref: '#/components/schemas/FeedbackStats'
 
     ActivityEntry:
       type: object

@@ -3,15 +3,73 @@
  *
  * Refined sidebar navigation with grouped menu items,
  * custom branding, and smooth transitions.
+ *
+ * F100: Added Support section with Feedback menu item and badge
  */
 
 'use client';
 
+import { useState, useEffect } from 'react';
 import { Layout, LayoutProps, Menu, useResourceDefinitions, useSidebarState } from 'react-admin';
 import { CustomAppBar } from './CustomAppBar';
-import { Box, Typography, Divider, alpha, useTheme } from '@mui/material';
+import { Box, Typography, Divider, alpha, useTheme, Badge } from '@mui/material';
 import DashboardIcon from '@mui/icons-material/SpaceDashboard';
 import { tokens } from '../theme';
+
+/**
+ * Custom hook to fetch feedback badge count
+ * Polls dashboard stats every 60 seconds for new feedback count
+ */
+const useFeedbackBadge = () => {
+  const [count, setCount] = useState<number>(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchFeedbackCount = async () => {
+      try {
+        // Get auth token from session
+        const sessionRes = await fetch('/api/auth/session');
+        const session = await sessionRes.json();
+
+        if (!session?.accessToken) {
+          return;
+        }
+
+        // Fetch dashboard stats
+        const response = await fetch('/api/v1/admin/dashboard/stats', {
+          credentials: 'include',
+          headers: {
+            Authorization: `Bearer ${session.accessToken}`,
+            'Content-Type': 'application/json',
+          },
+        });
+
+        if (response.ok && isMounted) {
+          const data = await response.json();
+          // Use 'new' count for badge (only new feedback needs attention)
+          setCount(data.feedbackStats?.new ?? 0);
+        }
+      } catch (error) {
+        console.error('Failed to fetch feedback count:', error);
+      }
+    };
+
+    // Initial fetch after a short delay to avoid blocking initial render
+    const initialTimer = setTimeout(fetchFeedbackCount, 100);
+
+    // Poll every 60 seconds
+    const interval = setInterval(fetchFeedbackCount, 60000);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(initialTimer);
+      clearInterval(interval);
+    };
+  }, []);
+
+  return count;
+};
 
 /**
  * Custom sidebar with grouped navigation and branding
@@ -21,12 +79,14 @@ const CustomMenu = () => {
   const [sidebarOpen] = useSidebarState();
   const muiTheme = useTheme();
   const isDark = muiTheme.palette.mode === 'dark';
+  const feedbackCount = useFeedbackBadge();
 
   // Group resources by category
   const contentResources = ['podcasts', 'episodes', 'rss-sources', 'casters'];
   const systemResources = ['llm-configs', 'task-queue', 'scheduled-tasks', 'launch-processes'];
   const userResources = ['users'];
   const securityResources = ['audit-logs', 'security-incidents'];
+  const supportResources = ['feedback'];
 
   const MenuSection = ({ title, children }: { title: string; children: React.ReactNode }) => (
     <Box sx={{ mb: 1 }}>
@@ -162,6 +222,40 @@ const CustomMenu = () => {
         {securityResources.map((name) =>
           resources[name] ? (
             <Menu.ResourceItem key={name} name={name} />
+          ) : null
+        )}
+      </MenuSection>
+
+      {/* Support (F100) */}
+      <MenuSection title="Support">
+        {supportResources.map((name) =>
+          resources[name] ? (
+            <Box key={name} sx={{ position: 'relative' }}>
+              <Menu.ResourceItem
+                name={name}
+                primaryText={
+                  // Use span instead of Box to avoid hydration error (div inside p)
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <span>Feedback</span>
+                    {feedbackCount > 0 && (
+                      <Badge
+                        badgeContent={feedbackCount}
+                        color="error"
+                        max={99}
+                        sx={{
+                          '& .MuiBadge-badge': {
+                            fontSize: '0.65rem',
+                            minWidth: 18,
+                            height: 18,
+                            padding: '0 4px',
+                          },
+                        }}
+                      />
+                    )}
+                  </span>
+                }
+              />
+            </Box>
           ) : null
         )}
       </MenuSection>

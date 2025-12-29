@@ -104,9 +104,10 @@ class TaskScheduler:
         Raises:
             ValueError: If cron expression is invalid
         """
-        # Validate cron expression
+        # Validate cron expression and use user's timezone for scheduling
+        tz = user_timezone or "UTC"
         try:
-            trigger = CronTrigger.from_crontab(cron_expression, timezone="UTC")
+            trigger = CronTrigger.from_crontab(cron_expression, timezone=tz)
         except Exception as e:
             raise ValueError(f"Invalid cron expression: {str(e)}") from None
 
@@ -187,8 +188,9 @@ class TaskScheduler:
         # Update database
         scheduled.is_active = True
 
-        # Recalculate next_run
-        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+        # Recalculate next_run using user's timezone
+        tz = scheduled.user_timezone or "UTC"
+        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
         scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
 
         await self.session.commit()
@@ -222,8 +224,9 @@ class TaskScheduler:
         # Use the model's resume method to properly reset all state
         scheduled.resume()
 
-        # Recalculate next_run
-        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+        # Recalculate next_run using user's timezone
+        tz = scheduled.user_timezone or "UTC"
+        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
         scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
 
         await self.session.commit()
@@ -249,17 +252,18 @@ class TaskScheduler:
         Raises:
             ValueError: If cron expression is invalid
         """
-        # Validate cron expression
-        try:
-            trigger = CronTrigger.from_crontab(cron_expression, timezone="UTC")
-        except Exception as e:
-            raise ValueError(f"Invalid cron expression: {str(e)}") from None
-
-        # Fetch scheduled task
+        # Fetch scheduled task first to get user's timezone
         result = await self.session.execute(
             select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
         )
         scheduled = result.scalar_one()
+
+        # Validate cron expression using user's timezone
+        tz = scheduled.user_timezone or "UTC"
+        try:
+            trigger = CronTrigger.from_crontab(cron_expression, timezone=tz)
+        except Exception as e:
+            raise ValueError(f"Invalid cron expression: {str(e)}") from None
 
         # Update database
         scheduled.cron_expression = cron_expression
@@ -296,8 +300,9 @@ class TaskScheduler:
         if scheduled is None:
             raise ValueError(f"Scheduled task {schedule_id} does not exist")
 
-        # Calculate next run time
-        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+        # Calculate next run time using user's timezone
+        tz = scheduled.user_timezone or "UTC"
+        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
         scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
         await self.session.commit()
 
@@ -398,8 +403,9 @@ class TaskScheduler:
         """
         job_id = f"schedule_{scheduled.schedule_id}"
 
-        # Create cron trigger
-        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+        # Create cron trigger using user's timezone
+        tz = scheduled.user_timezone or "UTC"
+        trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
 
         # Add job
         self.scheduler.add_job(
@@ -443,8 +449,9 @@ class TaskScheduler:
             scheduled.run_count += 1
             scheduled.last_task_id = task_id
 
-            # Update next_run
-            trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+            # Update next_run using user's timezone
+            tz = scheduled.user_timezone or "UTC"
+            trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
             scheduled.next_run = trigger.get_next_fire_time(None, datetime.now(UTC))
 
             await self.session.commit()
@@ -591,8 +598,9 @@ class TaskScheduler:
                     scheduled.last_task_id = task_id
                     processed_count += 1
 
-                # Update next_run for all processed schedules
-                trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone="UTC")
+                # Update next_run for all processed schedules using user's timezone
+                tz = scheduled.user_timezone or "UTC"
+                trigger = CronTrigger.from_crontab(scheduled.cron_expression, timezone=tz)
                 scheduled.next_run = trigger.get_next_fire_time(current_time, current_time)
 
                 await self.session.commit()

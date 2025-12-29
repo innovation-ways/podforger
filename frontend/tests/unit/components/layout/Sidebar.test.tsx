@@ -127,6 +127,22 @@ vi.mock('@/components/feedback', () => ({
     React.createElement('button', { 'data-testid': 'feedback-button' }, children),
 }));
 
+// Mock NotificationBell component
+const mockUnreadNotificationCount = {
+  unread_count: 0,
+};
+
+vi.mock('@/components/notifications', () => ({
+  NotificationBell: ({ className }: { className?: string }) =>
+    React.createElement('button', {
+      'data-testid': 'notification-bell',
+      'aria-label': mockUnreadNotificationCount.unread_count > 0
+        ? `${mockUnreadNotificationCount.unread_count} unread notifications`
+        : 'Notifications',
+      className,
+    }, 'Notification Bell'),
+}));
+
 // ============================================================================
 // Test Cases
 // ============================================================================
@@ -300,6 +316,33 @@ describe('Sidebar', () => {
 
       // Avatar image should not be present (we're showing UserIcon instead)
       expect(screen.queryByTestId('sidebar-avatar')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('notification bell', () => {
+    it('should render the notification bell in the sidebar', () => {
+      render(<Sidebar />);
+
+      const notificationBell = screen.getByTestId('notification-bell');
+      expect(notificationBell).toBeInTheDocument();
+    });
+
+    it('should render notification bell with data-testid for sidebar-notification-bell container', () => {
+      render(<Sidebar />);
+
+      const notificationContainer = screen.getByTestId('sidebar-notification-bell');
+      expect(notificationContainer).toBeInTheDocument();
+    });
+
+    it('should render notification bell before user profile section', () => {
+      render(<Sidebar />);
+
+      const notificationBell = screen.getByTestId('notification-bell');
+      const userProfileLink = screen.getByRole('link', { name: /User/i });
+
+      // Notification bell should exist alongside user profile
+      expect(notificationBell).toBeInTheDocument();
+      expect(userProfileLink).toBeInTheDocument();
     });
   });
 });

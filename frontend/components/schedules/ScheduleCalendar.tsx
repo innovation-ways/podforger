@@ -63,10 +63,13 @@ export function ScheduleCalendar({
     statusFilter,
   });
 
-  // Calculate running today count
+  // Calculate running today count - count unique schedules that have events today
   const runningToday = useMemo(() => {
     const today = new Date();
-    return events.filter((event) => isSameDay(event.date, today)).length;
+    const todayEvents = events.filter((event) => isSameDay(event.date, today));
+    // Count unique schedules, not total events (in case a schedule runs multiple times per day)
+    const uniqueScheduleIds = new Set(todayEvents.map((event) => event.scheduleId));
+    return uniqueScheduleIds.size;
   }, [events]);
 
   // Navigation handler

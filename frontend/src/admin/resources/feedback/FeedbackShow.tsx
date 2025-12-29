@@ -15,6 +15,7 @@ import {
   Labeled,
   EditButton,
   TopToolbar,
+  NumberField,
 } from 'react-admin';
 import { Chip, Box, Typography, Divider } from '@mui/material';
 
@@ -70,13 +71,13 @@ export const FeedbackShow = () => (
 
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2, mb: 2 }}>
         <Labeled label="ID">
-          <TextField source="feedback_id" />
+          <NumberField source="feedbackId" />
         </Labeled>
         <Labeled label="Type">
           <FunctionField
-            render={(record: { feedback_type: string }) => (
+            render={(record: { feedbackType?: string }) => (
               <Chip
-                label={typeLabels[record.feedback_type] || record.feedback_type}
+                label={typeLabels[record?.feedbackType || ''] || record?.feedbackType || 'Unknown'}
                 size="small"
                 variant="outlined"
               />
@@ -85,10 +86,10 @@ export const FeedbackShow = () => (
         </Labeled>
         <Labeled label="Status">
           <FunctionField
-            render={(record: { status: FeedbackStatus }) => (
+            render={(record: { status?: FeedbackStatus }) => (
               <Chip
-                label={statusLabels[record.status] || record.status}
-                color={statusColors[record.status] || 'default'}
+                label={statusLabels[record?.status as FeedbackStatus] || record?.status || 'Unknown'}
+                color={statusColors[record?.status as FeedbackStatus] || 'default'}
                 size="small"
               />
             )}
@@ -117,7 +118,7 @@ export const FeedbackShow = () => (
       </Labeled>
 
       <Labeled label="Product Interest" fullWidth>
-        <TextField source="product_interest" emptyText="(None)" />
+        <TextField source="productInterest" emptyText="(None)" />
       </Labeled>
 
       <Divider sx={{ my: 2 }} />
@@ -130,7 +131,7 @@ export const FeedbackShow = () => (
       </Box>
 
       <Labeled label="Notes" fullWidth>
-        <RichTextField source="admin_notes" emptyText="(No notes)" />
+        <RichTextField source="adminNotes" emptyText="(No notes)" />
       </Labeled>
 
       <Divider sx={{ my: 2 }} />
@@ -144,28 +145,28 @@ export const FeedbackShow = () => (
 
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
         <Labeled label="User ID">
-          <TextField source="user_id" emptyText="Anonymous" />
+          <TextField source="userId" emptyText="Anonymous" />
         </Labeled>
         <Labeled label="Source Page">
-          <TextField source="source_page" emptyText="(Unknown)" />
+          <TextField source="sourcePage" emptyText="(Unknown)" />
         </Labeled>
         <Labeled label="IP Address">
-          <TextField source="ip_address" />
+          <TextField source="ipAddress" />
         </Labeled>
         <Labeled label="User Agent">
           <FunctionField
-            render={(record: { user_agent: string | null }) => (
+            render={(record: { userAgent?: string | null }) => (
               <span style={{ wordBreak: 'break-all', fontSize: '0.85em' }}>
-                {record.user_agent || '(Unknown)'}
+                {record?.userAgent || '(Unknown)'}
               </span>
             )}
           />
         </Labeled>
         <Labeled label="Created">
-          <DateField source="created_date" showTime />
+          <DateField source="createdDate" showTime />
         </Labeled>
         <Labeled label="Updated">
-          <DateField source="updated_date" showTime />
+          <DateField source="updatedDate" showTime />
         </Labeled>
       </Box>
     </SimpleShowLayout>

@@ -2,7 +2,8 @@
  * ScheduleSidePanel Component for F099: Schedule Calendar View
  *
  * Slide-out panel showing schedule details with actions for
- * toggling status, generating episodes, and navigating to settings.
+ * toggling status, generating episodes, and navigating to podcast page.
+ * Updated: CRON format now uses human-readable formatting.
  */
 'use client';
 
@@ -23,7 +24,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { getCoverImageUrl } from '@/lib/utils/cover-image';
-import { formatRelativeTime } from './calendar-utils';
+import { formatRelativeTime, formatCronExpression } from './calendar-utils';
 import { GenerateConfirmDialog } from './GenerateConfirmDialog';
 import type { CalendarEvent } from './useCalendarEvents';
 
@@ -209,7 +210,7 @@ export function ScheduleSidePanel({
             <DetailRow
               icon={<Clock className="w-4 h-4" />}
               label="Schedule"
-              value={schedule.cronExpression || 'Not set'}
+              value={formatCronExpression(schedule.cronExpression)}
             />
             <DetailRow
               icon={<Calendar className="w-4 h-4" />}
@@ -290,7 +291,7 @@ export function ScheduleSidePanel({
           </button>
 
           <Link
-            href={`/dashboard/library/podcasts/${schedule.podcastId}/settings`}
+            href={`/podcasts/${schedule.podcastId}`}
             className="
               w-full flex items-center justify-center gap-2 px-6 py-3
               bg-secondary border border-border

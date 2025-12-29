@@ -16,6 +16,7 @@ import {
   TopToolbar,
   ShowButton,
   ListButton,
+  NumberField,
 } from 'react-admin';
 import { Box, Typography, Divider } from '@mui/material';
 
@@ -46,16 +47,16 @@ export const FeedbackEdit = () => (
 
         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 2 }}>
           <Labeled label="ID">
-            <TextField source="feedback_id" />
+            <NumberField source="feedbackId" />
           </Labeled>
           <Labeled label="Type">
-            <TextField source="feedback_type" />
+            <TextField source="feedbackType" emptyText="Unknown" />
           </Labeled>
           <Labeled label="Email">
             <EmailField source="email" />
           </Labeled>
           <Labeled label="Created">
-            <DateField source="created_date" showTime />
+            <DateField source="createdDate" showTime />
           </Labeled>
         </Box>
 
@@ -92,7 +93,7 @@ export const FeedbackEdit = () => (
         />
 
         <TextInput
-          source="admin_notes"
+          source="adminNotes"
           label="Admin Notes"
           multiline
           rows={4}

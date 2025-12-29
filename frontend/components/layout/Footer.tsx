@@ -1,7 +1,7 @@
 'use client';
 
 import Link from "next/link";
-import { Github, Mail, Twitter, Linkedin, ArrowUpRight } from "lucide-react";
+import { Github, Mail, Twitter, Linkedin } from "lucide-react";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { NewsletterSubscription } from "./NewsletterSubscription";
@@ -15,12 +15,9 @@ const FOOTER_LINKS = {
     { label: 'Features', href: '/#features' },
     { label: 'Pricing', href: '/#pricing' },
     { label: 'Library', href: '/library' },
-    { label: 'API', href: '/api-docs', external: true },
   ],
   company: [
     { label: 'About', href: '/about' },
-    { label: 'Blog', href: '/blog' },
-    { label: 'Careers', href: '/careers' },
     { label: 'Contact', href: '/contact' },
   ],
   legal: [
@@ -111,11 +108,9 @@ export function Footer({ className }: FooterProps) {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-muted-foreground hover:text-foreground transition-colors text-sm inline-flex items-center gap-1"
-                    {...(link.external && { target: '_blank', rel: 'noopener noreferrer' })}
+                    className="text-muted-foreground hover:text-foreground transition-colors text-sm"
                   >
                     {link.label}
-                    {link.external && <ArrowUpRight className="w-3 h-3" />}
                   </Link>
                 </li>
               ))}

@@ -665,3 +665,126 @@ async def test_execute_task_directly_expands_schedule_id(session: AsyncSession) 
     # Key assertion: {schedule_id} was expanded
     assert task.task_payload["schedule_id"] == str(schedule_id)
     assert task.task_payload["source_id"] == 123
+
+
+@pytest.mark.integration
+@pytest.mark.requires_db
+@pytest.mark.asyncio
+async def test_execute_schedule_without_podcast_id_system_task(session: AsyncSession) -> None:
+    """
+    Test executing a system schedule without podcast_id in payload.
+
+    This is a regression test for the bug where system tasks like rss_fetch_all
+    caused foreign key violations because podcast_id=0 was used instead of NULL.
+
+    Acceptance Criteria:
+    - System tasks (without podcast_id) execute successfully
+    - Run history created with NULL podcast_id (not 0)
+    - Task enqueued successfully
+    - No foreign key constraint violations
+    """
+    from app.services.schedule_execution_service import ScheduleExecutionService
+    from app.services.task_scheduler import TaskScheduler
+
+    # Create scheduled task WITHOUT podcast_id (like rss_fetch_all)
+    scheduler = TaskScheduler(session)
+    schedule_id = await scheduler.create_scheduled_task(
+        task_type="rss_fetch_all",
+        payload_template={},  # Empty payload - no podcast_id
+        cron_expression="0 */6 * * *",
+        description="Fetch all RSS feeds",
+    )
+
+    # Get the schedule
+    result = await session.execute(
+        select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
+    )
+    schedule = result.scalar_one()
+
+    # Execute schedule with empty payload
+    execution_service = ScheduleExecutionService(session)
+    current_time = datetime.now(UTC)
+    payload = {}  # No podcast_id
+
+    result = await execution_service.execute_schedule(
+        schedule=schedule, payload=payload, current_time=current_time
+    )
+
+    # Verify success
+    assert result["status"] == "success"
+    assert "task_id" in result
+    assert "run_id" in result
+
+    # Verify run history created with NULL podcast_id (not 0)
+    history_result = await session.execute(
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
+    )
+    run_history = history_result.scalar_one()
+    assert run_history.run_status == ScheduleRunHistory.STATUS_SUCCESS
+    assert run_history.podcast_id is None  # Must be NULL, not 0
+
+    # Verify task enqueued
+    task_result = await session.execute(
+        select(TaskQueue).where(TaskQueue.task_type == "rss_fetch_all")
+    )
+    task = task_result.scalar_one()
+    assert task is not None
+
+
+@pytest.mark.integration
+@pytest.mark.requires_db
+@pytest.mark.asyncio
+async def test_process_due_schedules_with_system_task(session: AsyncSession) -> None:
+    """
+    Test process_due_schedules handles system tasks without podcast_id.
+
+    This tests the full flow through TaskScheduler.process_due_schedules
+    with a system task that has no podcast_id in its payload.
+
+    Acceptance Criteria:
+    - System tasks are processed successfully
+    - Run history created with NULL podcast_id
+    - No database errors or foreign key violations
+    """
+    from app.services.task_scheduler import TaskScheduler
+
+    # Create system scheduled task
+    scheduler = TaskScheduler(session)
+    schedule_id = await scheduler.create_scheduled_task(
+        task_type="cleanup_old_articles",
+        payload_template={"retention_days": 30},  # No podcast_id
+        cron_expression="0 3 * * *",
+        description="Cleanup old articles",
+    )
+
+    # Set next_run to past to make it due
+    result = await session.execute(
+        select(ScheduledTask).where(ScheduledTask.schedule_id == schedule_id)
+    )
+    schedule = result.scalar_one()
+    schedule.next_run = datetime.now(UTC) - timedelta(minutes=5)
+    await session.commit()
+
+    # Process due schedules
+    current_time = datetime.now(UTC)
+    count = await scheduler.process_due_schedules(
+        current_time=current_time, use_execution_service=True
+    )
+
+    # Verify processed
+    assert count == 1
+
+    # Verify run history created with NULL podcast_id
+    history_result = await session.execute(
+        select(ScheduleRunHistory).where(ScheduleRunHistory.schedule_id == schedule_id)
+    )
+    run_history = history_result.scalar_one()
+    assert run_history is not None
+    assert run_history.podcast_id is None  # Critical: must be NULL, not 0
+
+    # Verify task enqueued
+    task_result = await session.execute(
+        select(TaskQueue).where(TaskQueue.task_type == "cleanup_old_articles")
+    )
+    task = task_result.scalar_one()
+    assert task.payload["retention_days"] == 30

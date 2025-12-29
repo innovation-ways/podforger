@@ -69,10 +69,13 @@ class EpisodeViewService:
             return existing_view
 
         # Create new view record
+        now = datetime.now(UTC)
         view = UserEpisodeView(
             user_id=user_id,
             episode_id=episode_id,
             podcast_id=episode.podcast_id,
+            first_viewed_at=now,
+            last_viewed_at=now,
         )
         self.db.add(view)
         await self.db.commit()

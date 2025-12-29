@@ -625,7 +625,13 @@ class PodcastService:
             )
 
         # F058: Validate publication schedule based on frequency
+        # Track if schedule changed for EpisodeSchedulingService update
+        schedule_changed = False
+        normalized_schedule = None
+
         if episode_frequency is not None:
+            if podcast.episode_frequency != episode_frequency:
+                schedule_changed = True
             podcast.episode_frequency = episode_frequency
 
         if publication_schedule is not None:
@@ -670,6 +676,9 @@ class PodcastService:
                         schedule=normalized_schedule,
                     )
 
+            # Check if schedule actually changed
+            if podcast.publication_schedule != normalized_schedule:
+                schedule_changed = True
             podcast.publication_schedule = normalized_schedule
 
         # F058: Validate content areas (max 5)
@@ -704,6 +713,49 @@ class PodcastService:
             )
 
         await self.session.commit()
+
+        # Update episode schedules if frequency or schedule changed
+        if schedule_changed:
+            from app.services.episode_scheduling_service import EpisodeSchedulingService
+
+            scheduling_service = EpisodeSchedulingService(self.session)
+
+            # Build publication_schedule dict for EpisodeSchedulingService
+            # The service expects camelCase format: timeOfDay, dayOfWeek, etc.
+            schedule_for_service = None
+            if podcast.publication_schedule:
+                schedule_for_service = {}
+                sched = podcast.publication_schedule
+                if "time_of_day" in sched:
+                    schedule_for_service["timeOfDay"] = sched["time_of_day"]
+                if "day_of_week" in sched:
+                    schedule_for_service["dayOfWeek"] = sched["day_of_week"]
+                if "day_of_month" in sched:
+                    schedule_for_service["dayOfMonth"] = sched["day_of_month"]
+                if "days" in sched:
+                    schedule_for_service["days"] = sched["days"]
+
+            try:
+                await scheduling_service.update_episode_schedules(
+                    podcast_id=podcast_id,
+                    episode_frequency=podcast.episode_frequency,
+                    publication_schedule=schedule_for_service,
+                    target_duration_minutes=podcast.target_duration_minutes,
+                    user_timezone="UTC",  # TODO: Use user's timezone when available
+                )
+                logger.info(
+                    "podcast_schedule_updated",
+                    podcast_id=podcast_id,
+                    frequency=podcast.episode_frequency,
+                    schedule=schedule_for_service,
+                )
+            except Exception as e:
+                # Log error but don't fail the podcast update
+                logger.error(
+                    "podcast_schedule_update_failed",
+                    podcast_id=podcast_id,
+                    error=str(e),
+                )
 
         # Re-fetch the podcast to ensure all attributes reflect database values
         # This is important to get database-transformed values (e.g., INTEGER truncation)

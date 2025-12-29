@@ -223,7 +223,7 @@ class UserNotificationService:
             message=message,
             related_entity_type="podcast",
             related_entity_id=podcast_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/settings",
+            action_url=f"/podcasts/{podcast_id}/settings",
         )
 
     async def create_quota_insufficient_notification(
@@ -261,7 +261,7 @@ class UserNotificationService:
             message=message,
             related_entity_type="podcast",
             related_entity_id=podcast_id,
-            action_url="/dashboard/usage",
+            action_url="/dashboard/settings/usage",
         )
 
     async def create_episode_failed_notification(
@@ -290,7 +290,7 @@ class UserNotificationService:
             message=message,
             related_entity_type="episode",
             related_entity_id=episode_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}",
+            action_url=f"/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
     async def create_episode_completed_notification(
@@ -319,7 +319,7 @@ class UserNotificationService:
             message=message,
             related_entity_type="episode",
             related_entity_id=episode_id,
-            action_url=f"/dashboard/podcasts/{podcast_id}/episodes/{episode_id}",
+            action_url=f"/podcasts/{podcast_id}/episodes/{episode_id}",
         )
 
     # =========================================================================

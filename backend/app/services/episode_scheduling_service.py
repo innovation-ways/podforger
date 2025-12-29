@@ -441,7 +441,7 @@ class EpisodeSchedulingService:
             task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
-            description=f"Daily episode generation for podcast {podcast_id}",
+            description="Daily episode generation",
             is_active=True,
             user_timezone=user_timezone,
         )
@@ -460,18 +460,22 @@ class EpisodeSchedulingService:
         """
         Create weekly episode generation schedule.
 
-        Converts ISO 8601 weekday (1-7) to cron weekday (0-6).
+        Converts ISO 8601 weekday (1-7) to APScheduler cron weekday (0-6).
         DD-F060: Uses scheduled_episode_creation task with timezone.
 
-        ISO 8601: 1=Monday, 2=Tuesday, ..., 7=Sunday
-        Cron:     0=Sunday, 1=Monday, ..., 6=Saturday
+        IMPORTANT: APScheduler uses ISO weekday format, NOT standard Unix cron!
+        - APScheduler cron: 0=Monday, 1=Tuesday, ..., 6=Sunday (ISO)
+        - Standard Unix cron: 0=Sunday, 1=Monday, ..., 6=Saturday
 
-        Conversion formula: cron_day = day_of_week % 7
-        - Monday (1): 1 % 7 = 1
-        - Tuesday (2): 2 % 7 = 2
+        ISO 8601: 1=Monday, 2=Tuesday, ..., 7=Sunday
+        APScheduler cron: 0=Monday, 1=Tuesday, ..., 6=Sunday
+
+        Conversion formula: cron_day = day_of_week - 1
+        - Monday (1): 1 - 1 = 0 ✓
+        - Tuesday (2): 2 - 1 = 1 ✓
         - ...
-        - Saturday (6): 6 % 7 = 6
-        - Sunday (7): 7 % 7 = 0 ✓
+        - Saturday (6): 6 - 1 = 5 ✓
+        - Sunday (7): 7 - 1 = 6 ✓
 
         Cron: {minute} {hour} * * {day_of_week}
 
@@ -486,8 +490,8 @@ class EpisodeSchedulingService:
         Returns:
             Created schedule_id
         """
-        # Convert ISO 8601 (1-7) to cron (0-6)
-        cron_day = day_of_week % 7
+        # Convert ISO 8601 (1-7) to APScheduler cron (0-6, ISO format)
+        cron_day = day_of_week - 1
 
         cron_expression = f"{minute} {hour} * * {cron_day}"
         payload = {
@@ -506,7 +510,7 @@ class EpisodeSchedulingService:
             task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
-            description=f"Weekly episode generation for podcast {podcast_id} ({day_name})",
+            description=f"Weekly episode generation ({day_name})",
             is_active=True,
             user_timezone=user_timezone,
         )
@@ -555,7 +559,7 @@ class EpisodeSchedulingService:
             task_type=SCHEDULED_TASK_TYPE,
             payload_template=payload,
             cron_expression=cron_expression,
-            description=f"Monthly episode generation for podcast {podcast_id} (day {day_of_month})",
+            description=f"Monthly episode generation (day {day_of_month})",
             is_active=True,
             user_timezone=user_timezone,
         )

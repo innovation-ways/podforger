@@ -522,6 +522,7 @@ class TestNotifications:
 
         await service.notify_episode_completed(
             user_id=5,
+            podcast_id=10,
             episode_id=100,
             podcast_title="Test Podcast",
             episode_title="Episode 1",
@@ -540,6 +541,7 @@ class TestNotifications:
 
         await service.notify_episode_failed(
             user_id=5,
+            podcast_id=10,
             episode_id=100,
             podcast_title="Test Podcast",
             error_message="Generation failed",

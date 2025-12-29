@@ -108,8 +108,8 @@ class TestEpisodeSchedulingService:
 
     @pytest.mark.asyncio
     async def test_create_weekly_schedule_monday(self, service):
-        """Should create weekly schedule with ISO 8601 to cron conversion (Monday)"""
-        # Arrange: ISO 8601 Monday = 1, cron Monday = 1
+        """Should create weekly schedule with ISO 8601 to APScheduler cron conversion (Monday)"""
+        # Arrange: ISO 8601 Monday = 1, APScheduler cron Monday = 0
         publication_schedule = {"dayOfWeek": 1, "timeOfDay": "09:00"}
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
@@ -122,13 +122,13 @@ class TestEpisodeSchedulingService:
 
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            # ISO 1 % 7 = 1 (Monday in cron)
-            assert call_args.kwargs["cron_expression"] == "30 8 * * 1"
+            # ISO 1 - 1 = 0 (APScheduler: 0=Monday)
+            assert call_args.kwargs["cron_expression"] == "30 8 * * 0"
 
     @pytest.mark.asyncio
     async def test_create_weekly_schedule_sunday(self, service):
-        """Should convert ISO 8601 Sunday (7) to cron Sunday (0)"""
-        # Arrange: ISO 8601 Sunday = 7, cron Sunday = 0
+        """Should convert ISO 8601 Sunday (7) to APScheduler cron Sunday (6)"""
+        # Arrange: ISO 8601 Sunday = 7, APScheduler cron Sunday = 6
         publication_schedule = {"dayOfWeek": 7, "timeOfDay": "10:00"}
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
@@ -141,8 +141,8 @@ class TestEpisodeSchedulingService:
 
             # Assert
             call_args = service.task_scheduler.create_scheduled_task.call_args
-            # ISO 7 % 7 = 0 (Sunday in cron)
-            assert call_args.kwargs["cron_expression"] == "30 9 * * 0"
+            # ISO 7 - 1 = 6 (APScheduler: 6=Sunday)
+            assert call_args.kwargs["cron_expression"] == "30 9 * * 6"
 
     @pytest.mark.asyncio
     async def test_weekly_schedule_missing_day_of_week(self, service):
@@ -159,7 +159,7 @@ class TestEpisodeSchedulingService:
     @pytest.mark.asyncio
     async def test_create_weekly_custom_schedule(self, service):
         """Should create multiple schedules for weekly_custom (one per day)"""
-        # Arrange: Monday, Wednesday, Friday
+        # Arrange: Monday, Wednesday, Friday (ISO: 1, 3, 5)
         publication_schedule = {"days": [1, 3, 5], "timeOfDay": "09:00"}
 
         # RTF 2.0: 15min (default) * 2.0 = 30min offset
@@ -180,10 +180,10 @@ class TestEpisodeSchedulingService:
             assert service.task_scheduler.create_scheduled_task.call_count == 3
 
             calls = service.task_scheduler.create_scheduled_task.call_args_list
-            # Days: 1%7=1, 3%7=3, 5%7=5
-            assert calls[0].kwargs["cron_expression"] == "30 8 * * 1"  # Monday
-            assert calls[1].kwargs["cron_expression"] == "30 8 * * 3"  # Wednesday
-            assert calls[2].kwargs["cron_expression"] == "30 8 * * 5"  # Friday
+            # APScheduler: Days 1-1=0, 3-1=2, 5-1=4
+            assert calls[0].kwargs["cron_expression"] == "30 8 * * 0"  # Monday (APScheduler: 0)
+            assert calls[1].kwargs["cron_expression"] == "30 8 * * 2"  # Wednesday (APScheduler: 2)
+            assert calls[2].kwargs["cron_expression"] == "30 8 * * 4"  # Friday (APScheduler: 4)
 
     @pytest.mark.asyncio
     async def test_weekly_custom_missing_days(self, service):

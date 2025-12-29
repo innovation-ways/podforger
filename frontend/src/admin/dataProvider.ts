@@ -3,6 +3,7 @@
  *
  * F071: NextAuth Authentication with Bearer Token
  * Gets access token from NextAuth session and sends as Bearer token to backend.
+ * F100: Added feedback submissions response format support
  */
 
 import { DataProvider, fetchUtils } from 'react-admin';
@@ -83,6 +84,7 @@ const idFieldMap: Record<string, string> = {
   'task-queue': 'taskId',
   'scheduled-tasks': 'scheduleId',
   'content-areas': 'contentAreaId',
+  'feedback': 'feedbackId',
 };
 
 // Helper function to add 'id' field based on resource type
@@ -165,6 +167,9 @@ const limitSortFieldResources = [
   'users',
 ];
 
+// Resources that use offset-based pagination instead of page-based
+const offsetPaginationResources = ['feedback'];
+
 export const dataProvider: DataProvider = {
   // GET /api/v1/admin/rss-sources?page=1&page_size=20
   getList: (resource, params) => {
@@ -178,18 +183,29 @@ export const dataProvider: DataProvider = {
 
     // Build query based on resource-specific parameter names
     const usesLimitSortField = limitSortFieldResources.includes(resource);
+    const usesOffsetPagination = offsetPaginationResources.includes(resource);
+
+    // Calculate offset from page for offset-based resources
+    const offset = (page - 1) * perPage;
+
     const query: Record<string, any> = {
-      page: page,
-      ...(usesLimitSortField
+      ...(usesOffsetPagination
+        ? { offset, limit: perPage }
+        : { page: page }
+      ),
+      ...(usesLimitSortField && !usesOffsetPagination
         ? { limit: perPage, sort_field: convertSortField(resource, field), sort_order: order.toUpperCase() }
-        : { page_size: perPage, sort_by: convertSortField(resource, field), sort_order: order.toLowerCase() }
+        : !usesOffsetPagination
+          ? { page_size: perPage, sort_by: convertSortField(resource, field), sort_order: order.toLowerCase() }
+          : {}
       ),
       ...filters,
     };
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
     return httpClientWithErrorHandling(url).then(({ json }) => ({
-      data: (json.data || json.items || json.activities || json).map((item: any) => addIdField(resource, item)),
+      // Handle different response formats: data, items, activities, submissions, or the array itself
+      data: (json.data || json.items || json.activities || json.submissions || json).map((item: any) => addIdField(resource, item)),
       total: json.total || json.length,
     }));
   },
@@ -246,7 +262,8 @@ export const dataProvider: DataProvider = {
     const url = `${apiUrl}/admin/${resource}?${queryString.stringify(query)}`;
 
     return httpClientWithErrorHandling(url).then(({ json }) => ({
-      data: (json.data || json.items || json.activities || json).map((item: any) => addIdField(resource, item)),
+      // Handle different response formats: data, items, activities, submissions, or the array itself
+      data: (json.data || json.items || json.activities || json.submissions || json).map((item: any) => addIdField(resource, item)),
       total: json.total || json.length,
     }));
   },

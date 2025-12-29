@@ -39,6 +39,19 @@ class EpisodeStats(BaseModel):
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
 
+class FeedbackStats(BaseModel):
+    """Feedback submission statistics for dashboard (F100)."""
+
+    new: int = Field(..., description="Count of feedback with status='new'")
+    in_review: int = Field(..., description="Count of feedback with status='in_review'")
+    total: int = Field(..., description="Total feedback submissions count")
+    actionable_count: int = Field(
+        ..., description="Sum of new + in_review (for dashboard display)"
+    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
+
+
 class DashboardStatsResponse(BaseModel):
     """Dashboard statistics overview response."""
 
@@ -48,6 +61,7 @@ class DashboardStatsResponse(BaseModel):
     task_queue_stats: TaskQueueStats = Field(..., description="Task queue breakdown")
     episode_stats: EpisodeStats = Field(..., description="Episode breakdown")
     recent_activity_count: int = Field(..., description="Number of audit log entries in last 24h")
+    feedback_stats: FeedbackStats = Field(..., description="Feedback submission statistics (F100)")
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 

@@ -25,7 +25,6 @@ const NOTIFICATION_TYPES: { value: NotificationType | 'all'; label: string }[] =
   { value: 'schedule_paused', label: 'Schedule Paused' },
   { value: 'quota_insufficient', label: 'Quota Issues' },
   { value: 'episode_completed', label: 'Episode Completed' },
-  { value: 'episode_failed', label: 'Episode Failed' },
 ];
 
 const PAGE_SIZE = 20;

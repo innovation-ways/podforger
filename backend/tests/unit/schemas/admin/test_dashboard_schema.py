@@ -1,20 +1,19 @@
 """Unit tests for Admin Dashboard schemas."""
 
-import pytest
 from datetime import datetime
-from pydantic import ValidationError
 
 from app.schemas.admin.dashboard import (
-    TaskQueueStats,
-    EpisodeStats,
-    DashboardStatsResponse,
     ActivityEntry,
-    RecentActivityResponse,
-    QuickActionResponse,
+    DashboardStatsResponse,
+    EpisodeStats,
     EpisodeTrendData,
     EpisodeTrendsResponse,
+    FeedbackStats,
+    QuickActionResponse,
+    RecentActivityResponse,
     TaskBreakdownData,
     TaskBreakdownResponse,
+    TaskQueueStats,
     UserGrowthData,
     UserGrowthResponse,
 )
@@ -68,6 +67,7 @@ class TestDashboardStatsResponse:
         """Test valid dashboard stats response."""
         task_stats = TaskQueueStats(pending=10, running=5, completed=100, failed=2)
         episode_stats = EpisodeStats(pending=5, generating=3, completed=50, failed=2)
+        feedback_stats = FeedbackStats(new=3, in_review=2, total=45, actionable_count=5)
         response = DashboardStatsResponse(
             active_podcasts=25,
             total_users=150,
@@ -75,15 +75,18 @@ class TestDashboardStatsResponse:
             task_queue_stats=task_stats,
             episode_stats=episode_stats,
             recent_activity_count=45,
+            feedback_stats=feedback_stats,
         )
         assert response.active_podcasts == 25
         assert response.total_users == 150
         assert response.recent_activity_count == 45
+        assert response.feedback_stats.new == 3
 
     def test_serialization_camelcase(self):
         """Test serialization uses camelCase."""
         task_stats = TaskQueueStats(pending=0, running=0, completed=0, failed=0)
         episode_stats = EpisodeStats(pending=0, generating=0, completed=0, failed=0)
+        feedback_stats = FeedbackStats(new=0, in_review=0, total=0, actionable_count=0)
         response = DashboardStatsResponse(
             active_podcasts=0,
             total_users=0,
@@ -91,11 +94,13 @@ class TestDashboardStatsResponse:
             task_queue_stats=task_stats,
             episode_stats=episode_stats,
             recent_activity_count=0,
+            feedback_stats=feedback_stats,
         )
         data = response.model_dump(by_alias=True)
         assert "activePodcasts" in data
         assert "totalUsers" in data
         assert "taskQueueStats" in data
+        assert "feedbackStats" in data
 
 
 class TestActivityEntry:

@@ -191,13 +191,15 @@ class ScheduleRunHistoryService:
     # Create Methods
     # =========================================================================
 
-    async def start_run(self, schedule_id: int, podcast_id: int) -> ScheduleRunHistory:
+    async def start_run(
+        self, schedule_id: int, podcast_id: int | None = None
+    ) -> ScheduleRunHistory:
         """
         Start a new run record.
 
         Args:
             schedule_id: Schedule ID
-            podcast_id: Podcast ID
+            podcast_id: Podcast ID (None for non-podcast tasks like rss_fetch_all)
 
         Returns:
             Created ScheduleRunHistory instance (not yet completed)
@@ -263,7 +265,7 @@ class ScheduleRunHistoryService:
     async def log_run(
         self,
         schedule_id: int,
-        podcast_id: int,
+        podcast_id: int | None,
         run_status: str,
         started_at: datetime,
         duration_ms: int | None = None,
@@ -276,7 +278,7 @@ class ScheduleRunHistoryService:
 
         Args:
             schedule_id: Schedule ID
-            podcast_id: Podcast ID
+            podcast_id: Podcast ID (None for non-podcast tasks)
             run_status: Run status (success, failed, skipped_quota, skipped_paused)
             started_at: When the run started
             duration_ms: Run duration in milliseconds

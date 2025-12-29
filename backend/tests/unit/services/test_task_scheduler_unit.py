@@ -582,3 +582,212 @@ class TestEnqueueTaskFromSchedule:
                 task_type="test_task", payload={"key": "value"}, priority=4
             )
             assert task_id == 456
+
+
+class TestNextRunTimezoneCalculation:
+    """
+    Unit tests for timezone-aware next_run calculation (F099 fix).
+
+    These tests verify that CronTrigger correctly uses user_timezone
+    when calculating next_run times.
+
+    IMPORTANT: APScheduler uses ISO weekday format for day-of-week:
+      - DOW 0 = Monday (ISO)
+      - DOW 1 = Tuesday
+      - DOW 2 = Wednesday
+      - DOW 3 = Thursday
+      - DOW 4 = Friday
+      - DOW 5 = Saturday
+      - DOW 6 = Sunday (ISO)
+
+    This is DIFFERENT from standard Unix cron format:
+      - DOW 0 = Sunday (Unix cron)
+      - DOW 1 = Monday
+      - ...
+      - DOW 6 = Saturday (Unix cron)
+
+    The cron expression generation code must use APScheduler's format!
+    """
+
+    @pytest.mark.asyncio
+    async def test_create_weekly_schedule_next_run_is_correct_day(
+        self, scheduler, mock_db_session
+    ):
+        """
+        Test weekly Monday schedule calculates next_run as next Monday.
+
+        Scenario:
+        - Today: Monday Dec 29, 2025 at 14:00 UTC (past 09:00)
+        - Schedule: Every Monday at 09:00 UTC
+        - APScheduler cron: "0 9 * * 0" (DOW 0 = Monday in APScheduler/ISO)
+        - Expected next_run: Monday Jan 5, 2026 at 09:00 UTC
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # APScheduler cron: DOW 0 = Monday (ISO weekday format)
+        cron_expression = "0 9 * * 0"  # Monday at 09:00
+        user_timezone = "UTC"
+
+        # Fixed "now": Monday Dec 29, 2025 at 14:00 UTC (past 09:00)
+        now = datetime(2025, 12, 29, 14, 0, 0, tzinfo=timezone.utc)
+
+        # Create trigger with user's timezone
+        trigger = CronTrigger.from_crontab(cron_expression, timezone=user_timezone)
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Verify next_run is a Monday (weekday 0 in Python)
+        assert next_run.weekday() == 0, f"Expected Monday (0), got {next_run.weekday()}"
+
+        # Verify it's January 5, 2026 (next Monday after Dec 29)
+        assert next_run.year == 2026
+        assert next_run.month == 1
+        assert next_run.day == 5
+        assert next_run.hour == 9
+        assert next_run.minute == 0
+
+    @pytest.mark.asyncio
+    async def test_weekly_schedule_same_day_before_time(self, scheduler, mock_db_session):
+        """
+        Test weekly schedule returns same day if current time is before scheduled time.
+
+        Scenario:
+        - Today: Monday Dec 29, 2025 at 07:00 UTC (before 09:00)
+        - Schedule: Every Monday at 09:00 UTC
+        - APScheduler cron: "0 9 * * 0" (DOW 0 = Monday)
+        - Expected: Monday Dec 29, 2025 at 09:00 UTC (same day, later time)
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # Fixed "now": Monday Dec 29, 2025 at 07:00 UTC (before 09:00)
+        now = datetime(2025, 12, 29, 7, 0, 0, tzinfo=timezone.utc)
+
+        cron_expression = "0 9 * * 0"  # Monday at 09:00 (DOW 0 = Monday in APScheduler)
+        trigger = CronTrigger.from_crontab(cron_expression, timezone="UTC")
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Should be same day (Dec 29) since we're before 09:00
+        assert next_run.weekday() == 0  # Monday
+        assert next_run.year == 2025
+        assert next_run.month == 12
+        assert next_run.day == 29
+        assert next_run.hour == 9
+
+    @pytest.mark.asyncio
+    async def test_weekly_sunday_schedule_next_run(self, scheduler, mock_db_session):
+        """
+        Test weekly Sunday schedule calculates correct next Sunday.
+
+        Scenario:
+        - Today: Monday Dec 29, 2025 at 14:00 UTC
+        - Schedule: Every Sunday at 08:49 UTC
+        - APScheduler cron: "49 8 * * 6" (DOW 6 = Sunday in APScheduler/ISO)
+        - Expected: Sunday Jan 4, 2026 at 08:49 UTC
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # Fixed "now": Monday Dec 29, 2025 at 14:00 UTC
+        now = datetime(2025, 12, 29, 14, 0, 0, tzinfo=timezone.utc)
+
+        cron_expression = "49 8 * * 6"  # Sunday at 08:49 (DOW 6 = Sunday in APScheduler)
+        trigger = CronTrigger.from_crontab(cron_expression, timezone="UTC")
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Verify next_run is a Sunday (weekday 6 in Python)
+        assert next_run.weekday() == 6, f"Expected Sunday (6), got {next_run.weekday()}"
+
+        # Verify it's January 4, 2026 (next Sunday)
+        assert next_run.year == 2026
+        assert next_run.month == 1
+        assert next_run.day == 4
+        assert next_run.hour == 8
+        assert next_run.minute == 49
+
+    @pytest.mark.asyncio
+    async def test_daily_schedule_next_run_is_tomorrow(self, scheduler, mock_db_session):
+        """
+        Test daily schedule after scheduled time returns next day.
+
+        Scenario:
+        - Today: Monday Dec 29, 2025 at 14:00 UTC
+        - Schedule: Daily at 09:00 UTC
+        - Expected: Tuesday Dec 30, 2025 at 09:00 UTC
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # Fixed "now": Monday Dec 29, 2025 at 14:00 UTC (past 09:00)
+        now = datetime(2025, 12, 29, 14, 0, 0, tzinfo=timezone.utc)
+
+        cron_expression = "0 9 * * *"  # Daily at 09:00
+        trigger = CronTrigger.from_crontab(cron_expression, timezone="UTC")
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Should be tomorrow since we're past 09:00
+        assert next_run.year == 2025
+        assert next_run.month == 12
+        assert next_run.day == 30
+        assert next_run.hour == 9
+        assert next_run.minute == 0
+
+    @pytest.mark.asyncio
+    async def test_timezone_none_defaults_to_utc(self, scheduler, mock_db_session):
+        """
+        Test that None timezone defaults to UTC behavior.
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # Fixed "now": Monday Dec 29, 2025 at 14:00 UTC (past 09:00)
+        now = datetime(2025, 12, 29, 14, 0, 0, tzinfo=timezone.utc)
+
+        # DOW 0 = Monday in APScheduler (ISO format)
+        cron_expression = "0 9 * * 0"  # Monday at 09:00
+        user_timezone = None
+
+        # Use "UTC" when timezone is None (the fix pattern)
+        tz = user_timezone or "UTC"
+        trigger = CronTrigger.from_crontab(cron_expression, timezone=tz)
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Should correctly calculate next Monday
+        assert next_run.weekday() == 0  # Monday
+        assert next_run.year == 2026
+        assert next_run.month == 1
+        assert next_run.day == 5
+
+    @pytest.mark.asyncio
+    async def test_non_utc_timezone_calculates_correctly(self, scheduler, mock_db_session):
+        """
+        Test that non-UTC timezone (e.g., America/New_York) calculates correctly.
+
+        Scenario:
+        - Today: Monday Dec 29, 2025 at 14:00 UTC = 09:00 EST
+        - Schedule: Every Monday at 10:00 EST (user's local time)
+        - APScheduler cron: "0 10 * * 0" (DOW 0 = Monday in APScheduler)
+        - Expected: Monday Dec 29, 2025 at 10:00 EST = 15:00 UTC
+        """
+        from apscheduler.triggers.cron import CronTrigger
+        from datetime import datetime, timezone
+
+        # Fixed "now": Monday Dec 29, 2025 at 14:00 UTC = 09:00 EST
+        now = datetime(2025, 12, 29, 14, 0, 0, tzinfo=timezone.utc)
+
+        # DOW 0 = Monday in APScheduler (ISO format)
+        cron_expression = "0 10 * * 0"  # Monday at 10:00 local
+        user_timezone = "America/New_York"
+
+        trigger = CronTrigger.from_crontab(cron_expression, timezone=user_timezone)
+        next_run = trigger.get_next_fire_time(None, now)
+
+        # Next run should be today (Dec 29) since 10:00 EST hasn't passed
+        # (current time is 09:00 EST = 14:00 UTC)
+        assert next_run.weekday() == 0  # Monday
+        assert next_run.day == 29
+
+        # APScheduler returns time in local timezone (10:00 EST)
+        # Convert to UTC to verify: 10:00 EST = 15:00 UTC (EST is UTC-5 in winter)
+        next_run_utc = next_run.astimezone(timezone.utc)
+        assert next_run_utc.hour == 15, f"Expected 15:00 UTC, got {next_run_utc.hour}:00 UTC"
