@@ -41,6 +41,9 @@ function isPublicPath(pathname: string): boolean {
     '/privacy',
     '/terms',
     '/cookies',
+    // Company pages - publicly accessible
+    '/about',
+    '/contact',
   ];
 
   if (publicPaths.includes(pathname)) {
