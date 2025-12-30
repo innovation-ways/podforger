@@ -173,5 +173,16 @@ class EpisodeArticle(Base):
     # Constraints
     __table_args__ = (UniqueConstraint("episode_id", "article_id", name="uq_episode_article"),)
 
+    # F103: Relationship to article for easy access
+    article = relationship("RSSArticle", foreign_keys=[article_id], lazy="joined")
+
+    # F103: Add podcast_id for accessing classifications (via episode)
+    @property
+    def podcast_id(self) -> int | None:
+        """Get podcast_id from related episode for classification lookups."""
+        if hasattr(self, "_podcast_id"):
+            return cast(int, self._podcast_id)
+        return None
+
     def __repr__(self) -> str:
         return f"<EpisodeArticle(episode_id={self.episode_id}, article_id={self.article_id})>"

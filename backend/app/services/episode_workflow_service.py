@@ -10,13 +10,14 @@ from typing import cast
 import structlog
 from sqlalchemy import and_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import joinedload
 
 from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
 from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.podcast import Podcast
 from app.models.rss import RSSArticle
-from app.models.topic import EpisodeTopic, Topic
+from app.models.topic import EpisodeArticle, EpisodeTopic, Topic
 from app.services.article_selection_service import ArticleSelectionService
 from app.services.caster_matching_service import CasterMatchingService
 from app.services.episode_state_machine import EpisodeStatus
@@ -137,6 +138,76 @@ class EpisodeWorkflowService:
             article = await self.db.get(RSSArticle, classification.article_id)
             if article:
                 articles_with_classifications.append((article, classification))
+
+        return articles_with_classifications
+
+    async def _get_linked_articles_for_episode(
+        self, episode_id: int
+    ) -> list[tuple[RSSArticle, RSSArticleClassification]]:
+        """
+        Get articles already linked to episode via episode_articles table.
+
+        F103 BUG FIX: Previously script generation re-selected articles using
+        _select_articles_for_episode(), causing a mismatch between linked articles
+        and script content. This method retrieves ONLY articles that were linked
+        during the episode_generation task's select_and_associate_articles() call.
+
+        Args:
+            episode_id: Episode ID
+
+        Returns:
+            List of (article, classification) tuples for linked articles
+        """
+        # Query episode_articles with joins to get articles
+        query = (
+            select(EpisodeArticle)
+            .where(EpisodeArticle.episode_id == episode_id)
+            .options(
+                joinedload(EpisodeArticle.article).joinedload(RSSArticle.source)
+            )
+        )
+        result = await self.db.execute(query)
+        episode_articles = result.scalars().unique().all()
+
+        articles_with_classifications = []
+
+        for ea in episode_articles:
+            article = ea.article
+            if not article:
+                logger.warning(
+                    "episode_article_missing_article",
+                    episode_article_id=ea.episode_article_id,
+                    episode_id=episode_id,
+                )
+                continue
+
+            # Get episode to determine podcast_id
+            episode = await self.db.get(Episode, episode_id)
+            if not episode:
+                continue
+
+            # Get classification for this article/podcast
+            classification_query = select(RSSArticleClassification).where(
+                RSSArticleClassification.article_id == article.article_id,
+                RSSArticleClassification.podcast_id == episode.podcast_id,
+            )
+            classification_result = await self.db.execute(classification_query)
+            classification = classification_result.scalar_one_or_none()
+
+            if classification:
+                articles_with_classifications.append((article, classification))
+            else:
+                logger.warning(
+                    "classification_not_found_for_linked_article",
+                    article_id=article.article_id,
+                    episode_id=episode_id,
+                )
+
+        logger.info(
+            "linked_articles_retrieved",
+            episode_id=episode_id,
+            articles_count=len(articles_with_classifications),
+        )
 
         return articles_with_classifications
 
@@ -517,8 +588,10 @@ class EpisodeWorkflowService:
                     episode_id=episode_id,
                 )
 
-            # Get articles
-            articles = await self._select_articles_for_episode(episode)
+            # F103 BUG FIX: Get articles already linked via episode_articles table
+            # Previously this called _select_articles_for_episode() which RE-SELECTED
+            # articles, causing script to discuss different articles than what was linked.
+            articles = await self._get_linked_articles_for_episode(episode_id)
 
             # Generate scripts
             episode.status = "writing_script"
@@ -605,7 +678,8 @@ class EpisodeWorkflowService:
             )
             topics = result.scalars().all()
 
-            articles = await self._select_articles_for_episode(episode)
+            # F103: Use linked articles when not regenerating topics
+            articles = await self._get_linked_articles_for_episode(episode_id)
 
         # Generate new scripts
         episode.status = "writing_script"

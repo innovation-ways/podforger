@@ -22,6 +22,7 @@ from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
 from app.services.llm_config_selector import LLMConfigSelector
 from app.services.prompt_template_service import PromptTemplateService
+from app.services.topic_research_service import TopicResearchService
 
 logger = structlog.get_logger(__name__)
 
@@ -35,6 +36,8 @@ class ScriptGenerationService:
         self._segment_order = 0
         # DD-18: Initialize PromptTemplateService for database-driven prompts
         self.prompt_service = PromptTemplateService(db_session)
+        # F103: Initialize TopicResearchService for Tavily integration
+        self.topic_research_service = TopicResearchService(db_session)
 
         # Initialize Langfuse for LLM observability
         self.langfuse: Langfuse | None = None
@@ -355,8 +358,12 @@ class ScriptGenerationService:
         """Build prompt for news segment from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
+        # F103: Use article summaries if available, fallback to truncated content
         articles_text = "\n\n".join(
-            [f"- {article.title}: {article.content[:300]}" for article, _ in articles[:5]]
+            [
+                f"- {article.title}: {classification.article_summary or article.content[:500]}"
+                for article, classification in articles[:5]
+            ]
         )
 
         target_words = target_duration * 150  # 150 words per minute
@@ -382,8 +389,12 @@ class ScriptGenerationService:
         """Build prompt for topic deep-dive from database template (DD-18)."""
         caster_info = self._format_casters_for_prompt(casters)
 
+        # F103: Use article summaries if available, fallback to truncated content
         articles_text = "\n\n".join(
-            [f"- {article.title}: {article.content[:500]}" for article, _ in articles[:3]]
+            [
+                f"- {article.title}: {classification.article_summary or article.content[:500]}"
+                for article, classification in articles[:3]
+            ]
         )
 
         target_words = target_duration * 150
@@ -392,6 +403,33 @@ class ScriptGenerationService:
         podcast_llm_instructions = "N/A"
         if hasattr(topic, "podcast") and topic.podcast:
             podcast_llm_instructions = topic.podcast.description_llm or "N/A"
+
+        # F103: Get Tavily research for topic to enrich script content
+        research_text = ""
+        try:
+            research_results = await self.topic_research_service.get_research_for_script(
+                topic.topic_id
+            )
+            if research_results:
+                research_items = []
+                for r in research_results[:3]:  # Top 3 research results
+                    research_items.append(
+                        f"- Source: {r.get('title', 'Unknown')} ({r.get('url', 'N/A')})\n"
+                        f"  Summary: {r.get('summary', '')}"
+                    )
+                research_text = "\n\n".join(research_items)
+                logger.debug(
+                    "topic_research_included",
+                    topic_id=topic.topic_id,
+                    research_count=len(research_results),
+                )
+        except Exception as e:
+            logger.warning(
+                "topic_research_lookup_failed",
+                topic_id=topic.topic_id,
+                error=str(e),
+            )
+            # Continue without research - not critical
 
         return await self.prompt_service.get_prompt(
             template_name="script_topic",
@@ -402,6 +440,7 @@ class ScriptGenerationService:
                 "articles_text": articles_text,
                 "target_words": target_words,
                 "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                "research_text": research_text,  # F103: Tavily web research
             },
         )
 

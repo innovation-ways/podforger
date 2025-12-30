@@ -562,6 +562,25 @@ async def generate_episode_content_task(payload: dict) -> dict[str, Any] | None:
 
                     logger.info("episode_articles_selected", article_count=result["selected_count"])
 
+                # Stage 3.5 (F103): Summarize articles for script generation
+                async with track_stage(stage_name="summarize_articles"):
+                    from app.services.article_summarization_service import (
+                        ArticleSummarizationService,
+                    )
+
+                    summarization_service = ArticleSummarizationService(session)
+                    summary_result = await summarization_service.summarize_articles_for_episode(
+                        episode_id=episode_id,
+                        podcast=podcast,
+                    )
+
+                    logger.info(
+                        "episode_articles_summarized",
+                        episode_id=episode_id,
+                        summary_count=summary_result.get("summary_count", 0),
+                        skipped_count=summary_result.get("skipped_count", 0),
+                    )
+
                 # Stage 4: Transition to generating_topics
                 async with track_stage(stage_name="transition_generating_topics"):
                     episode = await service.transition_state(

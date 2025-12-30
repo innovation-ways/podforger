@@ -63,6 +63,12 @@ export interface E2EFixtures {
 
   /** Wait for API response */
   waitForApi: (urlPattern: string | RegExp) => Promise<void>;
+
+  /** Pre-authenticated page (creates user, logs in, returns { page, email, password }) */
+  authenticatedPage: { page: Page; email: string; password: string };
+
+  /** Login and navigate to dashboard helper */
+  loginAndNavigateToDashboard: () => Promise<void>;
 }
 
 /**
@@ -131,6 +137,66 @@ export const test = base.extend<E2EFixtures>({
       );
     };
     await use(waitFn);
+  },
+
+  // Pre-authenticated page fixture - creates a test user and logs in
+  authenticatedPage: async ({ page, db }, use) => {
+    // Setup mocks first
+    await setupAllExternalMocks(page, {});
+
+    // Create a test user (use password from commonPasswords in database.ts)
+    const email = factories.uniqueEmail();
+    const password = 'password123';
+
+    await db.createVerifiedUser(email, password, {
+      firstName: 'Test',
+      lastName: 'User',
+      tier: 'free',
+    });
+
+    // Login
+    await page.goto('/auth/signin');
+    await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
+    await page.locator('#email').fill(email);
+    await page.locator('#password').fill(password);
+
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole('button', { name: /sign in/i }).click(),
+    ]);
+
+    // Provide the authenticated page with credentials
+    await use({ page, email, password });
+  },
+
+  // Login and navigate to dashboard helper
+  loginAndNavigateToDashboard: async ({ page, db }, use) => {
+    const loginAndNav = async () => {
+      // Setup mocks
+      await setupAllExternalMocks(page, {});
+
+      // Create a test user (use password from commonPasswords in database.ts)
+      const email = factories.uniqueEmail();
+      const password = 'password123';
+
+      await db.createVerifiedUser(email, password, {
+        firstName: 'Test',
+        lastName: 'User',
+        tier: 'free',
+      });
+
+      // Login
+      await page.goto('/auth/signin');
+      await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
+      await page.locator('#email').fill(email);
+      await page.locator('#password').fill(password);
+
+      await Promise.all([
+        page.waitForURL(/dashboard/, { timeout: 15000 }),
+        page.getByRole('button', { name: /sign in/i }).click(),
+      ]);
+    };
+    await use(loginAndNav);
   },
 });
 
@@ -224,7 +290,8 @@ export async function createTestUser(
   } = {}
 ): Promise<{ email: string; password: string; userId: string }> {
   const email = factories.uniqueEmail();
-  const password = 'TestPassword123!';
+  // Use password from commonPasswords in database.ts
+  const password = 'password123';
 
   const user = await db.createVerifiedUser(email, password, {
     firstName: options.firstName || 'Test',

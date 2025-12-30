@@ -114,6 +114,13 @@ class RSSArticleClassification(Base):
     # Extracted Data
     extracted_topics = Column(PG_ARRAY(String), nullable=True)
 
+    # F103: Article Summary for script generation
+    article_summary = Column(
+        Text,
+        nullable=True,
+        comment="F103: LLM-generated summary tailored to podcast context",
+    )
+
     # Timestamps
     classified_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 

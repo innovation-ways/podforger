@@ -676,10 +676,12 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | output_tokens        | INTEGER                  | YES      | NULL              | Number of output tokens used     |
 | cost_usd             | NUMERIC(10,4)            | YES      | NULL              | Classification cost              |
 | classified_date      | TIMESTAMP WITH TIME ZONE | NO       | now()             | Classification timestamp         |
+| article_summary      | TEXT                     | YES      | NULL              | F103: LLM-generated summary tailored to podcast context |
 
 **Indexes**:
 - PRIMARY KEY: `pk_rss_article_classifications` on (classification_id)
 - UNIQUE: `uq_article_podcast_classification` on (article_id, podcast_id)
+- PARTIAL: `idx_rss_article_classifications_has_summary` on (podcast_id, article_id) WHERE article_summary IS NOT NULL
 
 **Foreign Keys**:
 - article_id → rss_articles(article_id) ON DELETE CASCADE
