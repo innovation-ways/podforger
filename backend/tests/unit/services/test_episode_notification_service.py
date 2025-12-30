@@ -585,3 +585,162 @@ class TestEpisodeNotificationService:
                     assert result["email_sent"] is False
                     assert result["email_skipped_reason"] == "no_preferences"
                     mock_brevo_service.send_episode_completed_email.assert_not_called()
+
+    # Test 9: User lookup uses correct column (User.id not User.user_id property)
+    # This test was added to catch the bug where User.user_id (a property)
+    # was incorrectly used in SQLAlchemy WHERE clause instead of User.id (the column)
+    @pytest.mark.asyncio
+    async def test_get_user_with_preferences_uses_correct_column(
+        self, mock_db, mock_notification_service, mock_brevo_service, mock_tier_service, mock_user
+    ):
+        """
+        Test that _get_user_with_preferences uses User.id column, not User.user_id property.
+
+        Bug Context: User model defines `id = Column("user_id", ...)` as the column,
+        and `user_id` as a Python property. SQLAlchemy cannot use properties in WHERE
+        clauses, so the query must use User.id to filter correctly.
+        """
+        with patch(
+            "app.services.episode_notification_service.UserNotificationService",
+            return_value=mock_notification_service,
+        ):
+            with patch(
+                "app.services.episode_notification_service.BrevoEmailService",
+                return_value=mock_brevo_service,
+            ):
+                with patch(
+                    "app.services.episode_notification_service.TierService",
+                    return_value=mock_tier_service,
+                ):
+                    from app.services.episode_notification_service import EpisodeNotificationService
+
+                    # Mock the database execute to track what query is used
+                    executed_queries = []
+
+                    async def capture_execute(stmt):
+                        # Capture the SQL statement for inspection
+                        executed_queries.append(str(stmt))
+                        mock_result = MagicMock()
+                        mock_result.scalar_one_or_none = MagicMock(return_value=mock_user)
+                        mock_result.unique = MagicMock(return_value=mock_result)
+                        return mock_result
+
+                    mock_db.execute = AsyncMock(side_effect=capture_execute)
+
+                    service = EpisodeNotificationService(mock_db)
+
+                    # Call the method that was buggy
+                    user = await service._get_user_with_preferences(user_id=92)
+
+                    # Verify we got a result (user was found)
+                    assert user is not None
+
+                    # Verify at least one query was executed
+                    assert len(executed_queries) > 0
+
+                    # Find the user query (it should reference 'users' table)
+                    user_query = None
+                    for query in executed_queries:
+                        if "users" in query.lower():
+                            user_query = query
+                            break
+
+                    assert user_query is not None, "No user query was found"
+
+                    # The query should contain "users.user_id" (the column name in WHERE)
+                    # NOT "User.user_id" as a property reference which would fail
+                    assert "user_id" in user_query.lower(), (
+                        "Query should filter by user_id column"
+                    )
+
+    # Test 10: User not found returns None and skips email
+    @pytest.mark.asyncio
+    async def test_user_not_found_skips_email(
+        self, mock_db, mock_notification_service, mock_brevo_service, mock_tier_service, mock_user
+    ):
+        """
+        Test that when user is not found by _get_user_with_preferences,
+        the email is skipped with reason 'user_not_found'.
+
+        This was the bug manifestation: User.user_id property didn't work in
+        SQLAlchemy WHERE clause, causing user lookup to fail.
+        """
+        with patch(
+            "app.services.episode_notification_service.UserNotificationService",
+            return_value=mock_notification_service,
+        ):
+            with patch(
+                "app.services.episode_notification_service.BrevoEmailService",
+                return_value=mock_brevo_service,
+            ):
+                with patch(
+                    "app.services.episode_notification_service.TierService",
+                    return_value=mock_tier_service,
+                ):
+                    # Setup - all checks pass but user lookup fails
+                    mock_user.preferences.email_on_episode_complete = True
+                    mock_tier_service.get_user_tier.return_value = "pro"
+
+                    mock_config = MagicMock(typed_value=5)
+                    mock_count_result = MagicMock()
+                    mock_count_result.scalar.return_value = 0
+
+                    call_count = [0]
+
+                    async def mock_execute_side_effect(stmt):
+                        call_count[0] += 1
+                        query_str = str(stmt)
+
+                        # The user query uses joinedload which includes "user_preferences"
+                        # So we need to check for User model specifically
+                        # Check if this is the full user query (has joinedload)
+                        if "joinedload" in repr(stmt) or (
+                            "users" in query_str.lower()
+                            and "SELECT" in query_str.upper()
+                            and "FROM" in query_str.upper()
+                        ):
+                            # User lookup returns None (simulating the bug)
+                            mock_result = MagicMock()
+                            mock_result.scalar_one_or_none = MagicMock(return_value=None)
+                            mock_result.unique = MagicMock(return_value=mock_result)
+                            return mock_result
+                        elif "user_preference" in query_str.lower():
+                            prefs_result = MagicMock()
+                            prefs_result.scalar_one_or_none = MagicMock(
+                                return_value=mock_user.preferences
+                            )
+                            return prefs_result
+                        elif (
+                            "PodforgerConfig" in query_str
+                            or "podforger_config" in query_str.lower()
+                        ):
+                            config_result = MagicMock()
+                            config_result.scalar_one_or_none = MagicMock(return_value=mock_config)
+                            return config_result
+                        elif "count" in query_str.lower():
+                            return mock_count_result
+                        else:
+                            # Default
+                            mock_result = MagicMock()
+                            mock_result.scalar_one_or_none = MagicMock(return_value=None)
+                            mock_result.unique = MagicMock(return_value=mock_result)
+                            return mock_result
+
+                    mock_db.execute = AsyncMock(side_effect=mock_execute_side_effect)
+
+                    from app.services.episode_notification_service import EpisodeNotificationService
+
+                    service = EpisodeNotificationService(mock_db)
+                    result = await service.notify_episode_completed(
+                        user_id=1,
+                        podcast_id=1,
+                        podcast_title="Test Podcast",
+                        episode_id=100,
+                        episode_title="Episode 1",
+                    )
+
+                    # Assert - notification created but email skipped due to user not found
+                    assert result["notification_created"] is True
+                    assert result["email_sent"] is False
+                    assert result["email_skipped_reason"] == "user_not_found"
+                    mock_brevo_service.send_episode_completed_email.assert_not_called()

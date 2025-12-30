@@ -1,0 +1,144 @@
+# PodForger E2E Test Environment - Isolated Docker Compose
+#
+# This configuration creates a completely isolated test stack for E2E tests.
+# It runs on different ports than development to allow parallel operation.
+#
+# Network Architecture:
+# - Dedicated 'podforger-e2e-network' (isolated from dev)
+# - Frontend on :3033 (dev uses :3000)
+# - Backend on :8088 (dev uses :8000)
+# - Database managed by Testcontainers (NOT in this compose file)
+#
+# CRITICAL: This stack NEVER connects to dev/prod databases.
+# The DATABASE_URL is provided by Testcontainers via E2E_DATABASE_URL.
+#
+# Usage:
+#   E2E_DATABASE_URL="..." docker-compose -f docker-compose.e2e.yml -p podforger-e2e up -d
+#   docker-compose -f docker-compose.e2e.yml -p podforger-e2e down -v
+
+services:
+  # ===========================================
+  # E2E Backend Service
+  # ===========================================
+  e2e-backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-e2e-backend
+    ports:
+      - "8088:8000"  # Different port from dev (8000)
+    environment:
+      # CRITICAL: Database URL from Testcontainers ONLY
+      # This is validated in entrypoint-e2e.sh to prevent dev/prod connection
+      DATABASE_URL: ${E2E_DATABASE_URL:?E2E_DATABASE_URL must be set - run via global-setup.ts}
+
+      # Application Configuration
+      APP_NAME: "PodForger E2E Test API"
+      DEBUG: "false"
+      ENVIRONMENT: "e2e-test"
+
+      # Security - E2E specific secrets (not production values)
+      SECRET_KEY: e2e-test-secret-key-not-for-production-use
+      NEXTAUTH_SECRET: e2e-nextauth-secret-not-for-production-use
+
+      # Frontend URL for CORS and redirects
+      FRONTEND_URL: http://localhost:3033
+      CORS_ORIGINS: "http://localhost:3033,http://127.0.0.1:3033"
+
+      # External API keys (mock values - real APIs mocked at Playwright level)
+      # These allow the backend to start without real API keys
+      STRIPE_SECRET_KEY: sk_test_e2e_mock_key_not_real
+      STRIPE_PUBLISHABLE_KEY: pk_test_e2e_mock_key_not_real
+      STRIPE_WEBHOOK_SECRET: whsec_e2e_mock_secret_not_real
+      STRIPE_PRO_PRICE_ID: price_e2e_mock_pro
+      STRIPE_INTEGRATION_ENABLED: "false"
+
+      TAVILY_API_KEY: tvly_e2e_mock_key_not_real
+      BREVO_API_KEY: brevo_e2e_mock_key_not_real
+      BREVO_FROM_EMAIL: e2e-test@podforger.local
+      BREVO_FROM_NAME: PodForger E2E
+
+      # TTS disabled - mocked at Playwright level
+      TTS_SERVICE_URL: http://mock-tts-not-running:9999
+      TTS_JOB_TIMEOUT: "30"
+
+      # Ollama - point to non-existent host (will be mocked or disabled)
+      OLLAMA_URL: http://mock-ollama-not-running:11434
+
+      # Storage - local storage only for E2E
+      LOCAL_STORAGE_PATH: "/output"
+      LOCAL_STORAGE_BASE_URL: "http://localhost:8088/audio"
+
+      # Email alerts disabled
+      ENABLE_EMAIL_ALERTS: "false"
+    volumes:
+      - e2e_output:/output
+    entrypoint: ["/bin/bash", "/app/entrypoint-e2e.sh"]
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+    networks:
+      - e2e-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  # ===========================================
+  # E2E Frontend Service
+  # ===========================================
+  e2e-frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Build-time API URL for Next.js static generation
+        NEXT_PUBLIC_API_URL: http://localhost:8088
+    container_name: podforger-e2e-frontend
+    ports:
+      - "3033:3000"  # Different port from dev (3000)
+    environment:
+      NODE_ENV: production
+      # Runtime API URL - use container name for SSR, localhost for client
+      NEXT_PUBLIC_API_URL: http://localhost:8088
+      # NextAuth configuration
+      NEXTAUTH_URL: http://localhost:3033
+      NEXTAUTH_SECRET: e2e-nextauth-secret-not-for-production-use
+      # Stripe public key (mock)
+      NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: pk_test_e2e_mock_key_not_real
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - e2e-network
+    depends_on:
+      e2e-backend:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+# ===========================================
+# Volumes
+# ===========================================
+volumes:
+  e2e_output:
+    driver: local
+
+# ===========================================
+# Networks
+# ===========================================
+networks:
+  e2e-network:
+    name: podforger-e2e-network
+    driver: bridge

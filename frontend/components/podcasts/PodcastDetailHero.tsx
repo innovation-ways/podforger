@@ -27,7 +27,14 @@ import {
   Info,
   ChevronDown,
   ChevronUp,
+  Lock,
 } from 'lucide-react';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import { getCoverImageUrl } from '@/lib/utils/cover-image';
 
 // Default podcast cover image
@@ -205,6 +212,42 @@ export function PodcastDetailHero({
               >
                 {podcast.status === 'active' ? 'Active' : 'Archived'}
               </Badge>
+
+              {/* Public/Private Visibility Indicator */}
+              <TooltipProvider delayDuration={300}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Badge
+                      data-testid="visibility-badge"
+                      variant="outline"
+                      className={`
+                        px-3 py-1 text-sm font-medium cursor-default
+                        ${podcast.isPublic
+                          ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                          : 'bg-muted/50 text-muted-foreground border-border'
+                        }
+                      `}
+                    >
+                      {podcast.isPublic ? (
+                        <>
+                          <Globe className="w-3.5 h-3.5 mr-1.5" />
+                          Public
+                        </>
+                      ) : (
+                        <>
+                          <Lock className="w-3.5 h-3.5 mr-1.5" />
+                          Private
+                        </>
+                      )}
+                    </Badge>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" className="text-xs max-w-xs">
+                    {podcast.isPublic
+                      ? 'This podcast and its episodes are visible in the public library'
+                      : 'This podcast is only visible to you'}
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
 
               {/* Language */}
               <div className="flex items-center gap-1.5 text-muted-foreground">

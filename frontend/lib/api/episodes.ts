@@ -15,6 +15,7 @@ import type {
   RecentEpisodesResponse,
   EpisodeFilteredListResponse,
   EpisodePublishResponse,
+  PublishEpisodeOptions,
   AdjacentEpisodesResponse,
   EpisodeCastersResponse,
 } from '@/lib/types/episode';
@@ -170,11 +171,22 @@ export async function getEpisodeAudioDownloadUrl(episodeId: number): Promise<{
 /**
  * F025: Publish an episode publicly
  * Requires Pro tier subscription
+ * F101: Optionally make podcast public when publishing
  */
-export async function publishEpisode(episodeId: number): Promise<EpisodePublishResponse> {
-  return apiClient<EpisodePublishResponse>(`/episodes/${episodeId}/publish`, {
+export async function publishEpisode(
+  episodeId: number,
+  options?: PublishEpisodeOptions
+): Promise<EpisodePublishResponse> {
+  const requestOptions: RequestInit = {
     method: 'POST',
-  });
+  };
+
+  // Only send body if makePodcastPublic is true
+  if (options?.makePodcastPublic) {
+    requestOptions.body = JSON.stringify({ makePodcastPublic: true });
+  }
+
+  return apiClient<EpisodePublishResponse>(`/episodes/${episodeId}/publish`, requestOptions);
 }
 
 /**

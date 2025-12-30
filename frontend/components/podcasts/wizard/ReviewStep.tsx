@@ -85,6 +85,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       const podcastData: PodcastCreateRequest = {
         title: data.title,
         description: data.description,
+        descriptionLlm: data.descriptionLlm || undefined, // F095: Include AI generation instructions
         language: data.language,
         coverImageData, // Use coverImageData (base64) instead of coverImageUrl
         targetDurationMinutes: data.targetDurationMinutes,
@@ -151,6 +152,14 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
             <span className="text-sm text-muted-foreground">Description:</span>
             <p className="text-sm" data-testid="review-description">{data.description}</p>
           </div>
+          {data.descriptionLlm && (
+            <div>
+              <span className="text-sm text-muted-foreground">AI Generation Instructions:</span>
+              <p className="text-sm text-muted-foreground italic" data-testid="review-description-llm">
+                {data.descriptionLlm}
+              </p>
+            </div>
+          )}
           <div>
             <span className="text-sm text-muted-foreground">Language:</span>
             <p className="text-sm" data-testid="review-language">{languageLabel}</p>

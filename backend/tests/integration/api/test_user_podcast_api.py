@@ -80,35 +80,41 @@ class TestUserPodcastListing:
 
 
 class TestPodcastPrivacyAPI:
-    """Test podcast privacy management via HTTP API."""
+    """Test podcast privacy management via HTTP API.
+
+    NOTE: F101 deprecated the privacy endpoint. These tests now verify
+    the deprecated endpoint returns 410 Gone.
+    """
 
     @pytest.mark.asyncio
     async def test_set_podcast_public(
         self, client_user: AsyncClient, session: AsyncSession, test_podcast_with_owner
     ):
-        """Test making podcast public via API."""
+        """Test that privacy endpoint returns 410 (deprecated per F101)."""
 
         podcast = test_podcast_with_owner
         response = await client_user.patch(
             f"/api/v1/users/me/podcasts/{podcast.podcast_id}/privacy", json={"is_public": True}
         )
 
-        assert response.status_code == 200
+        # F101: This endpoint is deprecated, should return 410
+        assert response.status_code == 410
         data = response.json()
-        assert data["is_public"] is True
+        assert "deprecated" in data.get("detail", {}).get("error", "").lower()
 
     @pytest.mark.asyncio
     async def test_set_privacy_non_owner_forbidden(
         self, client_user: AsyncClient, session: AsyncSession
     ):
-        """Test that non-owners get 403 when changing privacy."""
+        """Test that privacy endpoint returns 410 (deprecated per F101) even for non-existent podcast."""
 
-        # User tries to change privacy of non-existent/other user's podcast
+        # F101: This endpoint is deprecated, should return 410 regardless of ownership
         response = await client_user.patch(
             "/api/v1/users/me/podcasts/99/privacy", json={"is_public": True}
         )
 
-        assert response.status_code == 403
+        # F101: Deprecated endpoint returns 410 before checking ownership
+        assert response.status_code == 410
 
 
 class TestCollaboratorManagementAPI:

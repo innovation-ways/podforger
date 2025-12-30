@@ -4,12 +4,23 @@
  * Tests for episode configuration step in podcast creation wizard:
  * - Toggle button visibility when disabled
  * - Segment card styling
+ * - Content segment validation (News/Topics - at least one must be enabled)
  */
 
 import React from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { vi, describe, test, expect, beforeEach } from 'vitest';
 import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';
+import { toast } from 'sonner';
+
+// Mock sonner toast
+vi.mock('sonner', () => ({
+  toast: {
+    info: vi.fn(),
+    error: vi.fn(),
+    success: vi.fn(),
+  },
+}));
 
 const mockFormData = {
   targetDurationMinutes: 15,
@@ -99,7 +110,7 @@ describe('EpisodeConfigStep', () => {
       expect(newsCard).not.toHaveClass('opacity-60');
     });
 
-    test('Topics segment should be required and toggle disabled', () => {
+    test('Topics segment toggle should be enabled (not disabled)', () => {
       render(
         <EpisodeConfigStep
           data={mockFormData}
@@ -109,7 +120,22 @@ describe('EpisodeConfigStep', () => {
       );
 
       const topicsToggle = screen.getByTestId('segment-toggle-topics');
-      expect(topicsToggle).toBeDisabled();
+      // Topics toggle should be enabled (we removed the required: true)
+      expect(topicsToggle).not.toBeDisabled();
+    });
+
+    test('News and Topics segments should show Content badge', () => {
+      render(
+        <EpisodeConfigStep
+          data={mockFormData}
+          onChange={mockOnChange}
+          errors={{}}
+        />
+      );
+
+      // Both News and Topics are content segments and should show "Content" badge
+      const contentBadges = screen.getAllByText('Content');
+      expect(contentBadges).toHaveLength(2);
     });
 
     test('disabled cards should still be visible (no opacity reduction)', () => {
@@ -166,22 +192,135 @@ describe('EpisodeConfigStep', () => {
       }));
     });
 
-    test('should not allow toggling required Topics segment', () => {
+    test('should allow toggling Topics segment when News is enabled', () => {
+      // Both News and Topics are enabled
+      const dataWithBothEnabled = {
+        ...mockFormData,
+        segmentMix: {
+          ...mockFormData.segmentMix,
+          includeNews: true,
+          includeTopics: true,
+        },
+      };
+
       render(
         <EpisodeConfigStep
-          data={mockFormData}
+          data={dataWithBothEnabled}
           onChange={mockOnChange}
           errors={{}}
         />
       );
 
-      // Topics toggle should be disabled
+      // Topics toggle should be clickable
       const topicsToggle = screen.getByTestId('segment-toggle-topics');
       fireEvent.click(topicsToggle);
 
-      // onChange should not be called for Topics toggle
+      // onChange should be called to disable Topics
+      expect(mockOnChange).toHaveBeenCalledWith('segmentMix', expect.objectContaining({
+        includeTopics: false,
+      }));
+    });
+
+    test('should show toast and prevent toggle when trying to disable the last content segment (Topics)', () => {
+      // Only Topics is enabled (News is disabled)
+      const dataWithOnlyTopics = {
+        ...mockFormData,
+        segmentMix: {
+          ...mockFormData.segmentMix,
+          includeNews: false,
+          includeTopics: true,
+        },
+      };
+
+      render(
+        <EpisodeConfigStep
+          data={dataWithOnlyTopics}
+          onChange={mockOnChange}
+          errors={{}}
+        />
+      );
+
+      // Try to toggle Topics off
+      const topicsToggle = screen.getByTestId('segment-toggle-topics');
+      fireEvent.click(topicsToggle);
+
+      // onChange should NOT be called since Topics is the only content segment
       expect(mockOnChange).not.toHaveBeenCalledWith('segmentMix', expect.objectContaining({
         includeTopics: false,
+      }));
+
+      // Toast should be shown
+      expect(toast.info).toHaveBeenCalledWith(
+        'At least one content segment required',
+        expect.objectContaining({
+          description: 'Your podcast must have either News or Topics enabled to generate content.',
+        })
+      );
+    });
+
+    test('should show toast and prevent toggle when trying to disable the last content segment (News)', () => {
+      // Only News is enabled (Topics is disabled)
+      const dataWithOnlyNews = {
+        ...mockFormData,
+        segmentMix: {
+          ...mockFormData.segmentMix,
+          includeNews: true,
+          includeTopics: false,
+        },
+      };
+
+      render(
+        <EpisodeConfigStep
+          data={dataWithOnlyNews}
+          onChange={mockOnChange}
+          errors={{}}
+        />
+      );
+
+      // Try to toggle News off
+      const newsToggle = screen.getByTestId('segment-toggle-news');
+      fireEvent.click(newsToggle);
+
+      // onChange should NOT be called since News is the only content segment
+      expect(mockOnChange).not.toHaveBeenCalledWith('segmentMix', expect.objectContaining({
+        includeNews: false,
+      }));
+
+      // Toast should be shown
+      expect(toast.info).toHaveBeenCalledWith(
+        'At least one content segment required',
+        expect.objectContaining({
+          description: 'Your podcast must have either News or Topics enabled to generate content.',
+        })
+      );
+    });
+
+    test('should allow toggling News segment when Topics is enabled', () => {
+      // Both News and Topics are enabled
+      const dataWithBothEnabled = {
+        ...mockFormData,
+        segmentMix: {
+          ...mockFormData.segmentMix,
+          includeNews: true,
+          includeTopics: true,
+        },
+      };
+
+      render(
+        <EpisodeConfigStep
+          data={dataWithBothEnabled}
+          onChange={mockOnChange}
+          errors={{}}
+        />
+      );
+
+      // News toggle should be clickable
+      const newsToggle = screen.getByTestId('segment-toggle-news');
+      fireEvent.click(newsToggle);
+
+      // onChange should be called to disable News
+      expect(mockOnChange).toHaveBeenCalledWith('segmentMix', expect.objectContaining({
+        includeNews: false,
       }));
     });
   });

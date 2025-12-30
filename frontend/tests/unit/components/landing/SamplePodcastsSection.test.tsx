@@ -1,9 +1,10 @@
 /**
  * SamplePodcastsSection Unit Tests (F091)
+ * Tests for landing page podcast section with audio playback and info modal
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { SamplePodcastsSection } from '@/components/landing/SamplePodcastsSection';
 import { useLandingPagePodcasts } from '@/lib/hooks/usePublicPodcasts';
@@ -15,66 +16,105 @@ jest.mock('@/lib/hooks/usePublicPodcasts', () => ({
 }));
 
 // Mock sonner toast
+const mockToast = {
+  info: jest.fn(),
+  success: jest.fn(),
+  error: jest.fn(),
+};
 jest.mock('sonner', () => ({
-  toast: {
-    info: jest.fn(),
-  },
+  toast: mockToast,
 }));
 
 // Mock Next.js Image component
 jest.mock('next/image', () => ({
   __esModule: true,
   default: (props: React.ComponentProps<'img'>) => {
-    const { src, alt, fill, ...rest } = props as { src: string; alt: string; fill?: boolean; [key: string]: unknown };
+    const { src, alt, fill, unoptimized, sizes, ...rest } = props as {
+      src: string;
+      alt: string;
+      fill?: boolean;
+      unoptimized?: boolean;
+      sizes?: string;
+      [key: string]: unknown;
+    };
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={alt} {...rest} data-fill={fill} />;
+    return <img src={src} alt={alt} {...rest} data-fill={fill} data-unoptimized={unoptimized} data-sizes={sizes} />;
   },
 }));
+
+// Mock HTMLAudioElement
+class MockAudio {
+  src = '';
+  oncanplay: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  onended: (() => void) | null = null;
+
+  load = jest.fn(() => {
+    // Simulate successful load
+    setTimeout(() => {
+      if (this.oncanplay) this.oncanplay();
+    }, 0);
+  });
+
+  play = jest.fn(() => Promise.resolve());
+  pause = jest.fn();
+}
+
+// Replace global Audio constructor
+const originalAudio = global.Audio;
+beforeAll(() => {
+  // @ts-expect-error - Replacing Audio constructor for testing
+  global.Audio = MockAudio;
+});
+
+afterAll(() => {
+  global.Audio = originalAudio;
+});
 
 const mockUseLandingPagePodcasts = useLandingPagePodcasts as jest.Mock;
 
 const mockPodcasts = {
   podcasts: [
     {
-      podcast_id: 1,
+      podcastId: 1,
       title: 'Tech Daily',
-      description: 'Daily tech news and updates',
-      cover_image_url: '/images/podcast1.jpg',
-      subscriber_count: 1500,
-      total_play_count: 25000,
-      latest_episode: {
-        episode_id: 101,
+      description: 'Daily tech news and updates with the latest breakthroughs in AI and software engineering.',
+      coverImageUrl: '/api/v1/podcasts/1/cover',
+      subscriberCount: 1500,
+      totalPlayCount: 25000,
+      latestEpisode: {
+        episodeId: 101,
         title: 'AI Trends 2025',
         description: 'Exploring AI trends',
-        duration_seconds: 1200,
-        audio_url: '/audio/episode101.mp3',
-        published_at: '2025-12-18T08:00:00Z',
+        durationSeconds: 1200,
+        audioUrl: '/api/v1/episodes/101/audio',
+        publishedAt: '2025-12-18T08:00:00Z',
       },
     },
     {
-      podcast_id: 2,
+      podcastId: 2,
       title: 'Science Weekly',
       description: 'Weekly science discoveries',
-      cover_image_url: '/images/podcast2.jpg',
-      subscriber_count: 2000,
-      total_play_count: 35000,
-      latest_episode: {
-        episode_id: 201,
+      coverImageUrl: '/api/v1/podcasts/2/cover',
+      subscriberCount: 2000,
+      totalPlayCount: 35000,
+      latestEpisode: {
+        episodeId: 201,
         title: 'Space Exploration',
         description: 'New space missions',
-        duration_seconds: 1800,
-        audio_url: '/audio/episode201.mp3',
-        published_at: '2025-12-17T08:00:00Z',
+        durationSeconds: 1800,
+        audioUrl: '/api/v1/episodes/201/audio',
+        publishedAt: '2025-12-17T08:00:00Z',
       },
     },
     {
-      podcast_id: 3,
+      podcastId: 3,
       title: 'Business Insights',
       description: 'Business trends and analysis',
-      cover_image_url: null,
-      subscriber_count: 1000,
-      total_play_count: 15000,
-      latest_episode: null,
+      coverImageUrl: null,
+      subscriberCount: 1000,
+      totalPlayCount: 15000,
+      latestEpisode: null,
     },
   ],
   total: 3,
@@ -169,28 +209,35 @@ describe('SamplePodcastsSection', () => {
       expect(screen.getByText('Business Insights')).toBeInTheDocument();
     });
 
-    it('displays podcast descriptions', () => {
+    it('renders podcast cards with fixed height', () => {
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
-      expect(screen.getByText('Daily tech news and updates')).toBeInTheDocument();
-      expect(screen.getByText('Weekly science discoveries')).toBeInTheDocument();
+      const cards = screen.getAllByTestId('podcast-card');
+      expect(cards).toHaveLength(3);
+      // All cards should have the same fixed height class
+      cards.forEach((card) => {
+        expect(card).toHaveClass('h-[340px]');
+      });
     });
 
     it('displays latest episode titles when available', () => {
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
-      expect(screen.getByText('AI Trends 2025')).toBeInTheDocument();
-      expect(screen.getByText('Space Exploration')).toBeInTheDocument();
+      expect(screen.getByText(/AI Trends 2025/)).toBeInTheDocument();
+      expect(screen.getByText(/Space Exploration/)).toBeInTheDocument();
+    });
+
+    it('displays placeholder for podcasts without episodes', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      expect(screen.getByText('No episodes yet')).toBeInTheDocument();
     });
 
     it('displays subscriber counts', () => {
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
-      // Subscriber counts are displayed
       expect(screen.getByText('1500')).toBeInTheDocument();
       expect(screen.getByText('2000')).toBeInTheDocument();
     });
 
     it('displays carousel navigation buttons', () => {
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
-      // At least one navigation button should be visible
       const nextButton = screen.queryByTestId('carousel-next');
       expect(nextButton).toBeInTheDocument();
     });
@@ -198,6 +245,152 @@ describe('SamplePodcastsSection', () => {
     it('displays Create Your Own Podcast link', () => {
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
       expect(screen.getByRole('link', { name: 'Create Your Own Podcast' })).toBeInTheDocument();
+    });
+  });
+
+  describe('Audio Playback', () => {
+    beforeEach(() => {
+      mockUseLandingPagePodcasts.mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('renders play buttons for podcasts with audio', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const playButtons = screen.getAllByTestId('play-button');
+      expect(playButtons.length).toBeGreaterThan(0);
+    });
+
+    it('shows toast when playing podcast with audio', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const playButtons = screen.getAllByTestId('play-button');
+      await user.click(playButtons[0]);
+
+      await waitFor(() => {
+        expect(mockToast.success).toHaveBeenCalledWith('Playing "Tech Daily"');
+      });
+    });
+
+    it('shows info toast for podcasts without audio', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      // Business Insights has no latest episode
+      const playButtons = screen.getAllByTestId('play-button');
+      await user.click(playButtons[2]); // Third podcast has no audio
+
+      expect(mockToast.info).toHaveBeenCalledWith('No audio available for "Business Insights"');
+    });
+  });
+
+  describe('Show More Modal', () => {
+    beforeEach(() => {
+      mockUseLandingPagePodcasts.mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('renders show more buttons with "..." text', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      expect(showMoreButtons.length).toBeGreaterThan(0);
+      showMoreButtons.forEach((button) => {
+        expect(button).toHaveTextContent('...');
+      });
+    });
+
+    it('opens info modal when clicking show more', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('podcast-info-modal')).toBeInTheDocument();
+      });
+    });
+
+    it('displays full podcast description in modal', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        // Full description should be visible in modal
+        expect(
+          screen.getByText(
+            'Daily tech news and updates with the latest breakthroughs in AI and software engineering.'
+          )
+        ).toBeInTheDocument();
+      });
+    });
+
+    it('displays latest episode info in modal', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        expect(screen.getByText('Latest Episode')).toBeInTheDocument();
+        expect(screen.getByText('AI Trends 2025')).toBeInTheDocument();
+      });
+    });
+
+    it('displays hosts section in modal', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        expect(screen.getByText('Hosts')).toBeInTheDocument();
+        expect(screen.getByText('AI-generated hosts create engaging dialogue')).toBeInTheDocument();
+      });
+    });
+
+    it('displays play button in modal for podcasts with audio', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('modal-play-button')).toBeInTheDocument();
+        expect(screen.getByText('Play Episode')).toBeInTheDocument();
+      });
+    });
+
+    it('closes modal when clicking outside', async () => {
+      const user = userEvent.setup();
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      await user.click(showMoreButtons[0]);
+
+      await waitFor(() => {
+        expect(screen.getByTestId('podcast-info-modal')).toBeInTheDocument();
+      });
+
+      // Click the close button
+      const closeButton = screen.getByRole('button', { name: /close/i });
+      await user.click(closeButton);
+
+      await waitFor(() => {
+        expect(screen.queryByTestId('podcast-info-modal')).not.toBeInTheDocument();
+      });
     });
   });
 
@@ -215,8 +408,38 @@ describe('SamplePodcastsSection', () => {
     });
   });
 
+  describe('Accessibility', () => {
+    beforeEach(() => {
+      mockUseLandingPagePodcasts.mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('play buttons have proper aria-labels', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const playButtons = screen.getAllByTestId('play-button');
+      expect(playButtons[0]).toHaveAttribute('aria-label', 'Play Tech Daily');
+    });
+
+    it('show more buttons have proper aria-labels', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const showMoreButtons = screen.getAllByTestId('show-more-button');
+      expect(showMoreButtons[0]).toHaveAttribute('aria-label', 'Show more about Tech Daily');
+    });
+
+    it('carousel navigation buttons have proper aria-labels', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const nextButton = screen.queryByTestId('carousel-next');
+      if (nextButton) {
+        expect(nextButton).toHaveAttribute('aria-label', 'Next podcast');
+      }
+    });
+  });
+
   describe('Test IDs', () => {
-    it('has the correct test id', () => {
+    it('has the correct test ids', () => {
       mockUseLandingPagePodcasts.mockReturnValue({
         data: mockPodcasts,
         isLoading: false,
@@ -225,6 +448,10 @@ describe('SamplePodcastsSection', () => {
 
       render(<SamplePodcastsSection />, { wrapper: createWrapper() });
       expect(screen.getByTestId('sample-podcasts-section')).toBeInTheDocument();
+      expect(screen.getByTestId('podcast-carousel')).toBeInTheDocument();
+      expect(screen.getAllByTestId('podcast-card')).toHaveLength(3);
+      expect(screen.getAllByTestId('play-button')).toHaveLength(3);
+      expect(screen.getAllByTestId('show-more-button')).toHaveLength(3);
     });
   });
 });

@@ -723,7 +723,10 @@ class PublicPodcastService:
             - cover_image_url, subscriber_count, total_play_count
             - latest_episode (if exists): episode_id, title, description,
               duration_seconds, audio_url, published_at
+            - casters: list of host and guest casters with avatars
         """
+        from app.models.caster import Caster
+
         # Query podcasts eligible for landing page
         query = (
             select(Podcast)
@@ -758,8 +761,8 @@ class PublicPodcastService:
             episode = episode_result.scalar_one_or_none()
 
             if episode:
-                # Build audio URL
-                audio_url = f"/api/episodes/{episode.episode_id}/audio"
+                # Build audio URL (F091: Fixed path to include /v1/)
+                audio_url = f"/api/v1/episodes/{episode.episode_id}/audio"
                 latest_episode = {
                     "episode_id": episode.episode_id,
                     "title": episode.title,
@@ -772,7 +775,44 @@ class PublicPodcastService:
             # Build cover image URL if image exists
             cover_image_url = None
             if podcast.cover_image:
-                cover_image_url = f"/api/podcasts/{podcast.podcast_id}/cover"
+                cover_image_url = f"/api/v1/podcasts/{podcast.podcast_id}/cover"
+
+            # Fetch casters (hosts and guests)
+            casters_data = []
+            all_caster_ids = []
+
+            # Add host casters
+            if podcast.eligible_host_casters:
+                all_caster_ids.extend(podcast.eligible_host_casters)
+
+            # Add guest casters
+            if podcast.eligible_guest_casters:
+                all_caster_ids.extend(podcast.eligible_guest_casters)
+
+            if all_caster_ids:
+                casters_query = select(Caster).where(Caster.caster_id.in_(all_caster_ids))
+                casters_result = await self.session.execute(casters_query)
+                casters = casters_result.scalars().all()
+
+                for caster in casters:
+                    # Determine role based on which list the caster belongs to
+                    role = "host" if (
+                        podcast.eligible_host_casters
+                        and caster.caster_id in podcast.eligible_host_casters
+                    ) else "guest"
+
+                    # Build avatar URL
+                    avatar_url = None
+                    if caster.avatar:
+                        avatar_url = f"/api/v1/casters/{caster.caster_id}/avatar"
+
+                    casters_data.append({
+                        "caster_id": caster.caster_id,
+                        "caster_name": caster.caster_name,
+                        "role": role,
+                        "avatar_url": avatar_url,
+                        "personality_traits": caster.personality_traits,
+                    })
 
             landing_page_podcasts.append(
                 {
@@ -783,6 +823,7 @@ class PublicPodcastService:
                     "subscriber_count": podcast.subscriber_count or 0,
                     "total_play_count": podcast.total_play_count or 0,
                     "latest_episode": latest_episode,
+                    "casters": casters_data,
                 }
             )
 

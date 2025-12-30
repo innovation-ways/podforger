@@ -1,6 +1,6 @@
 /**
  * E2E tests for Podcast Wizard - Step 1: Basic Info
- * Tests title, description, language, and cover image upload
+ * Tests title, description, AI generation instructions (F095), language, and cover image upload
  */
 
 import { test, expect } from '@playwright/test';
@@ -229,10 +229,94 @@ test.describe.skip('Podcast Wizard - Step 1: Basic Info', () => {
     await expect(page.getByText('16 / 500')).toBeVisible();
   });
 
+  // F095: AI Generation Instructions (descriptionLlm) field tests
+  test('should display AI Generation Instructions field - F095', async ({ page }) => {
+    // Should render the AI Generation Instructions field
+    await expect(page.getByTestId('description-llm-input')).toBeVisible();
+
+    // Should show label
+    await expect(page.getByText('AI Generation Instructions')).toBeVisible();
+
+    // Should show hint text about privacy
+    await expect(page.getByText(/private instructions for ai episode generation/i)).toBeVisible();
+    await expect(page.getByText(/only visible to you/i)).toBeVisible();
+    await expect(page.getByText(/never be shown to subscribers/i)).toBeVisible();
+  });
+
+  test('should allow typing in AI Generation Instructions field - F095', async ({ page }) => {
+    const llmInput = page.getByTestId('description-llm-input');
+
+    // Type instructions
+    await llmInput.fill('Focus on tech news with a conversational tone');
+
+    // Should show the text
+    await expect(llmInput).toHaveValue('Focus on tech news with a conversational tone');
+  });
+
+  test('should display character counter for AI Generation Instructions - F095', async ({ page }) => {
+    const llmInput = page.getByTestId('description-llm-input');
+
+    // Initially shows 0 / 5000
+    await expect(page.getByTestId('description-llm-counter')).toHaveText('0 / 5000');
+
+    // After typing, counter should update
+    await llmInput.fill('Test AI instructions');
+    await expect(page.getByTestId('description-llm-counter')).toHaveText('20 / 5000');
+  });
+
+  test('AI Generation Instructions should be optional - F095', async ({ page }) => {
+    // Fill only required fields (no AI instructions)
+    await page.getByLabel('Title').fill('My Tech Podcast');
+    await page.getByLabel('Description').fill('A podcast about technology and innovation');
+    // Language defaults to 'en'
+
+    // Should be able to proceed to next step without AI instructions
+    await page.getByTestId('wizard-next-button').click();
+
+    // Should navigate to step 2
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+  });
+
+  test('AI Generation Instructions should accept up to 5000 characters - F095', async ({ page }) => {
+    const llmInput = page.getByTestId('description-llm-input');
+
+    // Type a long text (100 chars)
+    const longText = 'A'.repeat(100);
+    await llmInput.fill(longText);
+
+    // Counter should show correct count
+    await expect(page.getByTestId('description-llm-counter')).toHaveText('100 / 5000');
+  });
+
+  test('AI Generation Instructions should have maxLength of 5000 - F095', async ({ page }) => {
+    const llmInput = page.getByTestId('description-llm-input');
+
+    // Check maxLength attribute
+    await expect(llmInput).toHaveAttribute('maxLength', '5000');
+  });
+
+  test('AI Generation Instructions should be positioned after Description - F095', async ({ page }) => {
+    const container = page.getByTestId('wizard-step-1');
+    const fields = container.locator('> div');
+
+    // Get text content of each field section
+    const fieldTexts = await fields.allTextContents();
+
+    // Find indices
+    const descriptionIndex = fieldTexts.findIndex(text => text.includes('Description') && !text.includes('AI'));
+    const aiInstructionsIndex = fieldTexts.findIndex(text => text.includes('AI Generation Instructions'));
+    const languageIndex = fieldTexts.findIndex(text => text.includes('Language'));
+
+    // AI Instructions should be after Description and before Language
+    expect(aiInstructionsIndex).toBeGreaterThan(descriptionIndex);
+    expect(aiInstructionsIndex).toBeLessThan(languageIndex);
+  });
+
   test('should persist form data when navigating back from Step 2', async ({ page }) => {
     // Fill Step 1 data
     await page.getByLabel('Title').fill('My Persistent Podcast');
     await page.getByLabel('Description').fill('This data should persist when navigating back');
+    await page.getByTestId('description-llm-input').fill('Custom AI instructions to persist');
     await page.getByLabel('Language').selectOption('es');
 
     // Navigate to Step 2
@@ -246,6 +330,27 @@ test.describe.skip('Podcast Wizard - Step 1: Basic Info', () => {
     // Data should be preserved
     await expect(page.getByLabel('Title')).toHaveValue('My Persistent Podcast');
     await expect(page.getByLabel('Description')).toHaveValue('This data should persist when navigating back');
+    await expect(page.getByTestId('description-llm-input')).toHaveValue('Custom AI instructions to persist');
     await expect(page.getByLabel('Language')).toHaveValue('es');
+  });
+
+  test('should persist AI Generation Instructions in form state - F095', async ({ page }) => {
+    // Fill AI Generation Instructions
+    await page.getByTestId('description-llm-input').fill('My specific AI generation preferences');
+
+    // Fill required fields
+    await page.getByLabel('Title').fill('Test Podcast');
+    await page.getByLabel('Description').fill('A test podcast description');
+
+    // Navigate to Step 2
+    await page.getByTestId('wizard-next-button').click();
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+
+    // Navigate back to Step 1
+    await page.getByTestId('wizard-back-button').click();
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+
+    // AI instructions should still be there
+    await expect(page.getByTestId('description-llm-input')).toHaveValue('My specific AI generation preferences');
   });
 });

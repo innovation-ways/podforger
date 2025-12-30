@@ -7,25 +7,26 @@
  * - Enhanced identification info (bio, personality, expertise)
  * - Loading states
  * - Empty states
+ * - Popover functionality for caster details
  */
 
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
-// Mock the useCaster hook
+// Mock the useCasters hook (note: component uses useCasters, not useCaster)
 vi.mock('@/lib/hooks/useCasters', () => ({
-  useCaster: vi.fn(),
+  useCasters: vi.fn(),
 }));
 
-import { useCaster } from '@/lib/hooks/useCasters';
+import { useCasters } from '@/lib/hooks/useCasters';
 import { CastersDisplay } from '@/components/podcasts/CastersDisplay';
 
-const mockedUseCaster = vi.mocked(useCaster);
+const mockedUseCasters = vi.mocked(useCasters);
 
 // Helper to wrap component with QueryClient
-const createWrapper = () => {
+function createWrapper() {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -33,10 +34,12 @@ const createWrapper = () => {
       },
     },
   });
-  return ({ children }: { children: React.ReactNode }) => (
-    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-  );
-};
+  function QueryWrapper({ children }: { children: React.ReactNode }) {
+    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+  }
+  QueryWrapper.displayName = 'QueryWrapper';
+  return QueryWrapper;
+}
 
 describe('CastersDisplay', () => {
   const basePodcast = {
@@ -104,23 +107,19 @@ describe('CastersDisplay', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Setup default mock behavior
-    mockedUseCaster.mockImplementation((casterId: number) => {
-      const casters: Record<number, typeof mockHostCaster> = {
-        1: mockHostCaster,
-        2: mockGuestCaster1,
-        3: mockGuestCaster2,
-      };
-      return {
-        data: casters[casterId],
-        isLoading: false,
-        error: null,
-        isError: false,
-        isFetching: false,
-        isSuccess: true,
-        refetch: vi.fn(),
-      } as ReturnType<typeof useCaster>;
-    });
+    // Setup default mock behavior - returns all casters in items array
+    mockedUseCasters.mockReturnValue({
+      data: {
+        items: [mockHostCaster, mockGuestCaster1, mockGuestCaster2],
+        total: 3,
+      },
+      isLoading: false,
+      error: null,
+      isError: false,
+      isFetching: false,
+      isSuccess: true,
+      refetch: vi.fn(),
+    } as ReturnType<typeof useCasters>);
   });
 
   describe('Component Structure', () => {
@@ -274,7 +273,7 @@ describe('CastersDisplay', () => {
 
   describe('Loading State', () => {
     it('should show loading skeleton while fetching caster data', () => {
-      mockedUseCaster.mockReturnValue({
+      mockedUseCasters.mockReturnValue({
         data: undefined,
         isLoading: true,
         error: null,
@@ -282,7 +281,7 @@ describe('CastersDisplay', () => {
         isFetching: true,
         isSuccess: false,
         refetch: vi.fn(),
-      } as ReturnType<typeof useCaster>);
+      } as ReturnType<typeof useCasters>);
 
       render(<CastersDisplay podcast={basePodcast} />, {
         wrapper: createWrapper(),
@@ -291,6 +290,67 @@ describe('CastersDisplay', () => {
       // Check for loading skeleton (animate-pulse class)
       const skeletons = document.querySelectorAll('.animate-pulse');
       expect(skeletons.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Caster Not Found Fallback', () => {
+    it('should show fallback card when caster is not in the casters list', () => {
+      // Return empty items - casters won't be found
+      mockedUseCasters.mockReturnValue({
+        data: {
+          items: [],
+          total: 0,
+        },
+        isLoading: false,
+        error: null,
+        isError: false,
+        isFetching: false,
+        isSuccess: true,
+        refetch: vi.fn(),
+      } as ReturnType<typeof useCasters>);
+
+      render(<CastersDisplay podcast={basePodcast} />, {
+        wrapper: createWrapper(),
+      });
+
+      // Should show fallback with caster ID
+      expect(screen.getByText('Caster #1')).toBeInTheDocument();
+      expect(screen.getAllByText('Caster details not available').length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Popover Functionality', () => {
+    it('should render caster cards as clickable buttons', async () => {
+      render(<CastersDisplay podcast={basePodcast} />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        const hostButton = screen.getByTestId('host-caster');
+        expect(hostButton.tagName.toLowerCase()).toBe('button');
+      });
+    });
+
+    it('should show popover content when caster card is clicked', async () => {
+      render(<CastersDisplay podcast={basePodcast} />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        expect(screen.getByTestId('host-caster')).toBeInTheDocument();
+      });
+
+      // Click on host caster card
+      const hostCard = screen.getByTestId('host-caster');
+      fireEvent.click(hostCard);
+
+      // Popover should open with detailed info
+      await waitFor(() => {
+        // The popover shows a larger avatar and detailed info
+        // Check for personality section header
+        expect(screen.getByText('Personality')).toBeInTheDocument();
+        expect(screen.getByText('Expertise')).toBeInTheDocument();
+      });
     });
   });
 

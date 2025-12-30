@@ -85,9 +85,28 @@ async def get_user_podcast(
 
 @router.patch(
     "/{podcast_id}/privacy",
-    response_model=dict,
-    summary="Set podcast privacy",
-    description="Make podcast public or private (owner only)",
+    status_code=410,
+    summary="[DEPRECATED] Set podcast privacy",
+    description="""
+    DEPRECATED: This endpoint is no longer available.
+
+    F101: Podcast visibility is now managed automatically based on episode visibility.
+    Use POST /api/v1/episodes/{id}/publish or /unpublish instead.
+    """,
+    responses={
+        410: {
+            "description": "Endpoint deprecated",
+            "content": {
+                "application/json": {
+                    "example": {
+                        "error": "This endpoint is deprecated",
+                        "message": "Podcast visibility is now managed automatically based on episode visibility. Use POST /episodes/{id}/publish or /unpublish instead.",
+                        "code": "ENDPOINT_DEPRECATED",
+                    }
+                }
+            },
+        }
+    },
 )
 async def set_podcast_privacy(
     podcast_id: int,
@@ -95,20 +114,24 @@ async def set_podcast_privacy(
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ) -> dict:
-    """Set podcast privacy settings."""
-    service = UserPodcastService(session)
+    """
+    DEPRECATED: Set podcast privacy settings.
 
-    try:
-        result = await service.set_podcast_privacy(
-            user_id=current_user.user_id,
-            podcast_id=podcast_id,
-            is_public=privacy.is_public,
-        )
-        return result
-    except ValueError as e:
-        if "owner permission" in str(e):
-            raise HTTPException(status_code=403, detail=str(e)) from e
-        raise HTTPException(status_code=400, detail=str(e)) from e
+    F101: This endpoint has been deprecated. Podcast visibility is now
+    automatically managed based on episode visibility.
+
+    Use the following endpoints instead:
+    - POST /api/v1/episodes/{id}/publish - Publish an episode (with makePodcastPublic option)
+    - POST /api/v1/episodes/{id}/unpublish - Unpublish an episode (auto-manages podcast visibility)
+    """
+    raise HTTPException(
+        status_code=410,
+        detail={
+            "error": "This endpoint is deprecated",
+            "message": "Podcast visibility is now managed automatically based on episode visibility. Use POST /episodes/{id}/publish or /unpublish instead.",
+            "code": "ENDPOINT_DEPRECATED",
+        },
+    )
 
 
 @router.get(

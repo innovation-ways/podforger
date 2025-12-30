@@ -359,6 +359,33 @@ class PublicEpisodeDetailResponse(BaseModel):
 # =============================================================================
 
 
+class LandingPageCaster(BaseModel):
+    """Caster info for landing page podcast display."""
+
+    caster_id: int = Field(..., description="Caster ID", serialization_alias="casterId")
+    caster_name: str = Field(..., description="Caster name", serialization_alias="casterName")
+    role: str = Field(..., description="Role (host or guest)")
+    avatar_url: str | None = Field(
+        None, description="Avatar image URL", serialization_alias="avatarUrl"
+    )
+    personality_traits: str | None = Field(
+        None, description="Personality traits", serialization_alias="personalityTraits"
+    )
+
+    model_config = ConfigDict(
+        from_attributes=True,
+        json_schema_extra={
+            "example": {
+                "casterId": 1,
+                "casterName": "Alex",
+                "role": "host",
+                "avatarUrl": "/api/v1/casters/1/avatar",
+                "personalityTraits": "Energetic and curious",
+            }
+        },
+    )
+
+
 class LandingPageEpisode(BaseModel):
     """Episode info for landing page podcast display."""
 
@@ -391,7 +418,7 @@ class LandingPageEpisode(BaseModel):
 
 
 class LandingPagePodcast(BaseModel):
-    """Podcast info for landing page display with latest episode."""
+    """Podcast info for landing page display with latest episode and casters."""
 
     podcast_id: int = Field(..., description="Podcast ID", serialization_alias="podcastId")
     title: str = Field(..., description="Podcast title")
@@ -407,6 +434,9 @@ class LandingPagePodcast(BaseModel):
     )
     latest_episode: LandingPageEpisode | None = Field(
         None, description="Most recent completed episode", serialization_alias="latestEpisode"
+    )
+    casters: list[LandingPageCaster] = Field(
+        default_factory=list, description="Podcast host and guest casters"
     )
 
     model_config = ConfigDict(
@@ -427,6 +457,22 @@ class LandingPagePodcast(BaseModel):
                     "audioUrl": "/api/episodes/456/audio",
                     "publishedAt": "2025-12-18T08:00:00Z",
                 },
+                "casters": [
+                    {
+                        "casterId": 1,
+                        "casterName": "Alex",
+                        "role": "host",
+                        "avatarUrl": "/api/v1/casters/1/avatar",
+                        "personalityTraits": "Energetic and curious",
+                    },
+                    {
+                        "casterId": 2,
+                        "casterName": "Jordan",
+                        "role": "guest",
+                        "avatarUrl": "/api/v1/casters/2/avatar",
+                        "personalityTraits": "Analytical and insightful",
+                    },
+                ],
             }
         },
     )

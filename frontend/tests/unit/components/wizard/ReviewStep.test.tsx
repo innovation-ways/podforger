@@ -46,6 +46,7 @@ vi.mock('@/lib/api/wizard-api', () => ({
 const mockFormData = {
   title: 'Test Podcast',
   description: 'A test podcast description',
+  descriptionLlm: '', // F095: AI Generation Instructions
   language: 'en',
   coverImageUrl: undefined,
   coverImageFile: undefined,
@@ -122,6 +123,46 @@ describe('ReviewStep', () => {
       expect(screen.getByText('Basic Information')).toBeInTheDocument();
       expect(screen.getByTestId('review-title')).toHaveTextContent('Test Podcast');
       expect(screen.getByTestId('review-description')).toHaveTextContent('A test podcast description');
+    });
+
+    test('should display AI Generation Instructions when provided - F095', () => {
+      const dataWithLlmInstructions = {
+        ...mockFormData,
+        descriptionLlm: 'Focus on tech news with a conversational tone',
+      };
+
+      render(
+        <ReviewStep data={dataWithLlmInstructions} onEditStep={mockOnEditStep} />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.getByText('AI Generation Instructions:')).toBeInTheDocument();
+      expect(screen.getByTestId('review-description-llm')).toHaveTextContent('Focus on tech news with a conversational tone');
+    });
+
+    test('should NOT display AI Generation Instructions when empty - F095', () => {
+      render(
+        <ReviewStep data={mockFormData} onEditStep={mockOnEditStep} />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.queryByText('AI Generation Instructions:')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('review-description-llm')).not.toBeInTheDocument();
+    });
+
+    test('should NOT display AI Generation Instructions when undefined - F095', () => {
+      const dataWithUndefinedLlm = {
+        ...mockFormData,
+        descriptionLlm: undefined,
+      };
+
+      render(
+        <ReviewStep data={dataWithUndefinedLlm as any} onEditStep={mockOnEditStep} />,
+        { wrapper: createWrapper() }
+      );
+
+      expect(screen.queryByText('AI Generation Instructions:')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('review-description-llm')).not.toBeInTheDocument();
     });
 
     test('should display Episode Configuration section', () => {

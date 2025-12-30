@@ -312,6 +312,7 @@ class BrevoEmailService:
         first_name: str,
         podcast_title: str,
         episode_title: str,
+        podcast_id: int,
         episode_id: int,
         db: AsyncSession,
     ) -> bool:
@@ -324,6 +325,7 @@ class BrevoEmailService:
             first_name: User's first name for personalization
             podcast_title: Name of the podcast
             episode_title: Title of the completed episode
+            podcast_id: ID of the podcast for generating URL
             episode_id: ID for generating episode URL
             db: Database session for event tracking
 
@@ -335,6 +337,7 @@ class BrevoEmailService:
             first_name=first_name,
             podcast_title=podcast_title,
             episode_title=episode_title,
+            podcast_id=podcast_id,
             episode_id=episode_id,
         )
 
@@ -1081,6 +1084,7 @@ class BrevoEmailService:
         first_name: str,
         podcast_title: str,
         episode_title: str,
+        podcast_id: int,
         episode_id: int,
     ) -> str:
         """
@@ -1090,6 +1094,7 @@ class BrevoEmailService:
             first_name: User's first name
             podcast_title: Title of the podcast
             episode_title: Title of the completed episode
+            podcast_id: Podcast ID for generating URL
             episode_id: Episode ID for generating URL
 
         Returns:
@@ -1100,7 +1105,7 @@ class BrevoEmailService:
         safe_podcast_title = html.escape(podcast_title)
         safe_episode_title = html.escape(episode_title)
 
-        episode_url = f"{self.frontend_url}/episodes/{episode_id}"
+        episode_url = f"{self.frontend_url}/podcasts/{podcast_id}/episodes/{episode_id}"
 
         return f"""
 <!DOCTYPE html>

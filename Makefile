@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check
 
 # Colors for output
 BLUE := \033[0;34m
@@ -57,6 +57,14 @@ help: ## Show this help message
 	@echo "$(YELLOW)🧹 Cleanup:$(NC)"
 	@echo "  $(GREEN)make clean$(NC)                Clean test artifacts"
 	@echo "  $(GREEN)make clean-all$(NC)            Clean everything including venv"
+	@echo ""
+	@echo "$(YELLOW)🌐 E2E Tests (Playwright + Testcontainers):$(NC)"
+	@echo "  $(GREEN)make e2e$(NC)                  Run all E2E tests (headless)"
+	@echo "  $(GREEN)make e2e-headed$(NC)           Run E2E tests with browser visible"
+	@echo "  $(GREEN)make e2e-debug$(NC)            Run E2E tests in debug mode"
+	@echo "  $(GREEN)make e2e-ui$(NC)               Open Playwright UI"
+	@echo "  $(GREEN)make e2e-check$(NC)            Verify E2E dependencies"
+	@echo "  $(GREEN)make e2e-clean$(NC)            Clean E2E test artifacts"
 	@echo ""
 	@echo "$(YELLOW)🔍 Utilities:$(NC)"
 	@echo "  $(GREEN)make test-file FILE=path$(NC)  Run single test file"
@@ -254,3 +262,81 @@ clean-all: clean ## Clean everything including virtual environment
 	@echo "$(YELLOW)Cleaning virtual environment...$(NC)"
 	@rm -rf $(VENV)
 	@echo "$(GREEN)✓ Everything cleaned$(NC)"
+
+# =============================================================================
+# E2E TESTS (Playwright + Testcontainers)
+# =============================================================================
+
+# E2E test artifacts
+E2E_RESULTS = frontend/test-results
+E2E_REPORT = frontend/playwright-report
+E2E_TEMP = .e2e-temp
+
+e2e-check: ## Verify E2E test dependencies
+	@echo "$(BLUE)Checking E2E test dependencies...$(NC)"
+	@command -v docker >/dev/null 2>&1 || { echo "$(RED)✗ Docker not found$(NC)"; exit 1; }
+	@docker info >/dev/null 2>&1 || { echo "$(RED)✗ Docker not running$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ Docker$(NC)"
+	@command -v docker-compose >/dev/null 2>&1 || { echo "$(RED)✗ docker-compose not found$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ docker-compose$(NC)"
+	@test -f docker-compose.e2e.yml || { echo "$(RED)✗ docker-compose.e2e.yml not found$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ docker-compose.e2e.yml$(NC)"
+	@cd frontend && test -f node_modules/.bin/playwright || { echo "$(RED)✗ Playwright not installed. Run: cd frontend && npm install$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ Playwright$(NC)"
+	@test -f frontend/tests/e2e/global-setup.ts || { echo "$(RED)✗ global-setup.ts not found$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ global-setup.ts$(NC)"
+	@test -f frontend/tests/e2e/global-teardown.ts || { echo "$(RED)✗ global-teardown.ts not found$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ global-teardown.ts$(NC)"
+	@echo ""
+	@echo "$(GREEN)All E2E dependencies OK!$(NC)"
+	@echo ""
+	@echo "$(YELLOW)⚠️  Note: E2E tests will:$(NC)"
+	@echo "   - Start a PostgreSQL container (Testcontainers)"
+	@echo "   - Run Alembic migrations on isolated database"
+	@echo "   - Start E2E Docker stack (frontend:3033, backend:8088)"
+	@echo "   - Execute Playwright tests"
+	@echo "   - Clean up all containers on completion"
+
+e2e: ## Run all E2E tests (headless, isolated environment)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║         PodForger E2E Tests - Isolated Environment         ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(YELLOW)⚠️  This will start an isolated E2E stack:$(NC)"
+	@echo "   Frontend: http://localhost:3033"
+	@echo "   Backend:  http://localhost:8088"
+	@echo "   Database: Testcontainers PostgreSQL (random port)"
+	@echo ""
+	cd frontend && npx playwright test --project=chromium
+	@echo ""
+	@echo "$(GREEN)✓ E2E tests complete!$(NC)"
+	@echo "$(YELLOW)View report: make e2e-report$(NC)"
+
+e2e-headed: ## Run E2E tests with browser visible
+	@echo "$(BLUE)Running E2E tests with visible browser...$(NC)"
+	cd frontend && npx playwright test --project=chromium --headed
+
+e2e-debug: ## Run E2E tests in debug mode (step through tests)
+	@echo "$(BLUE)Running E2E tests in debug mode...$(NC)"
+	cd frontend && npx playwright test --project=chromium --debug
+
+e2e-ui: ## Open Playwright Test UI (interactive mode)
+	@echo "$(BLUE)Opening Playwright UI...$(NC)"
+	@echo "$(YELLOW)Note: The E2E stack will start when you run tests$(NC)"
+	cd frontend && npx playwright test --ui
+
+e2e-report: ## Open E2E test report
+	@echo "$(BLUE)Opening E2E test report...$(NC)"
+	cd frontend && npx playwright show-report
+
+e2e-clean: ## Clean E2E test artifacts and containers
+	@echo "$(YELLOW)Cleaning E2E test artifacts...$(NC)"
+	@# Stop any running E2E containers
+	@docker-compose -f docker-compose.e2e.yml -p podforger-e2e down -v --remove-orphans 2>/dev/null || true
+	@# Remove any orphaned E2E postgres containers
+	@docker ps -a --filter "name=podforger-e2e" --format "{{.ID}}" | xargs -r docker rm -f 2>/dev/null || true
+	@# Clean E2E network
+	@docker network rm podforger-e2e-network 2>/dev/null || true
+	@# Clean test result directories
+	@rm -rf $(E2E_RESULTS) $(E2E_REPORT) $(E2E_TEMP)
+	@echo "$(GREEN)✓ E2E artifacts cleaned$(NC)"

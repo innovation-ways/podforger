@@ -35,6 +35,13 @@ const nextConfig: NextConfig = {
         port: '8000',
         pathname: '/api/v1/podcasts/**',
       },
+      {
+        // Landing page cover images use /api/podcasts/:id/cover path
+        protocol: 'http',
+        hostname: 'localhost',
+        port: '8000',
+        pathname: '/api/podcasts/**',
+      },
     ],
     dangerouslyAllowSVG: true,
     contentDispositionType: 'attachment',

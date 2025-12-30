@@ -117,25 +117,35 @@ export interface PublicEpisodeDetailResponse {
 // F091: Landing Page Podcasts Types
 // =============================================================================
 
-// Latest episode info for landing page
-export interface LandingPageEpisode {
-  episode_id: number;
-  title: string;
-  description: string | null;
-  duration_seconds: number | null;
-  audio_url: string | null;
-  published_at: string | null;
+// Caster info for landing page (camelCase to match backend Pydantic output)
+export interface LandingPageCaster {
+  casterId: number;
+  casterName: string;
+  role: 'host' | 'guest';
+  avatarUrl: string | null;
+  personalityTraits: string | null;
 }
 
-// Podcast for landing page display
-export interface LandingPagePodcast {
-  podcast_id: number;
+// Latest episode info for landing page (camelCase to match backend Pydantic output)
+export interface LandingPageEpisode {
+  episodeId: number;
   title: string;
   description: string | null;
-  cover_image_url: string | null;
-  subscriber_count: number;
-  total_play_count: number;
-  latest_episode: LandingPageEpisode | null;
+  durationSeconds: number | null;
+  audioUrl: string | null;
+  publishedAt: string | null;
+}
+
+// Podcast for landing page display (camelCase to match backend Pydantic output)
+export interface LandingPagePodcast {
+  podcastId: number;
+  title: string;
+  description: string | null;
+  coverImageUrl: string | null;
+  subscriberCount: number;
+  totalPlayCount: number;
+  latestEpisode: LandingPageEpisode | null;
+  casters: LandingPageCaster[];
 }
 
 // Landing page podcasts response

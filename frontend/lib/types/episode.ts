@@ -48,11 +48,24 @@ export type RecentEpisodesResponse = components['schemas']['RecentEpisodesRespon
 export type EpisodeFilteredListResponse = components['schemas']['EpisodeFilteredListResponse'];
 
 // F025: Public/Private Episode Publishing Types
+// F101: Extended with podcast visibility fields
 export interface EpisodePublishResponse {
   episodeId: number;
   isPublic: boolean;
   publishedAt: string | null;
   message: string;
+  /** F101: True if podcast is private and needs to be made public first */
+  requiresPodcastPublic: boolean;
+  /** F101: True if podcast visibility changed as a result of this action */
+  podcastVisibilityChanged: boolean;
+  /** F101: Current visibility state of the podcast after the operation */
+  podcastIsPublic: boolean;
+}
+
+/** F101: Options for publishing an episode */
+export interface PublishEpisodeOptions {
+  /** Set to true to make the podcast public when publishing the episode */
+  makePodcastPublic?: boolean;
 }
 
 // Admin API Types

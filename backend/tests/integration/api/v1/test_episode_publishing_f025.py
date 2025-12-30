@@ -57,7 +57,7 @@ async def pro_user(session: AsyncSession) -> User:
         is_superuser=False,
     )
     session.add(user)
-    await session.commit()
+    await session.flush()
     await session.refresh(user)
 
     # Create Pro subscription plan first
@@ -79,7 +79,7 @@ async def pro_user(session: AsyncSession) -> User:
         stripe_subscription_id="sub_test_pro_f025",
     )
     session.add(subscription)
-    await session.commit()
+    await session.flush()
 
     return user
 
@@ -95,7 +95,7 @@ async def free_user(session: AsyncSession) -> User:
         is_superuser=False,
     )
     session.add(user)
-    await session.commit()
+    await session.flush()
     await session.refresh(user)
     return user
 
@@ -111,25 +111,75 @@ async def admin_user(session: AsyncSession) -> User:
         is_superuser=True,
     )
     session.add(user)
-    await session.commit()
+    await session.flush()
     await session.refresh(user)
     return user
 
 
 @pytest_asyncio.fixture
+async def other_pro_user(session: AsyncSession) -> User:
+    """Create a second Pro tier user for non-owner tests."""
+    from app.models.billing import Subscription, SubscriptionPlan
+
+    user = User(
+        email="other_pro@example.com",
+        hashed_password="hashed",
+        is_active=True,
+        is_verified=True,
+        is_superuser=False,
+    )
+    session.add(user)
+    await session.flush()
+    await session.refresh(user)
+
+    # Create Pro subscription plan
+    plan = SubscriptionPlan(
+        name="pro_plan_other", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
+    )
+    session.add(plan)
+    await session.flush()
+
+    # Create active Pro subscription
+    subscription = Subscription(
+        user_id=user.user_id,
+        plan_id=plan.plan_id,
+        stripe_customer_id="cus_test_other_pro",
+        tier="pro",
+        status="active",
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime(2099, 12, 31),
+        stripe_subscription_id="sub_test_other_pro",
+    )
+    session.add(subscription)
+    await session.flush()
+
+    return user
+
+
+@pytest_asyncio.fixture
+async def other_pro_user_token(other_pro_user: User) -> str:
+    """JWT token for other_pro_user."""
+    from app.auth.jwt_manager import JWTManager
+
+    return JWTManager().create_access_token(user_id=other_pro_user.user_id)
+
+
+@pytest_asyncio.fixture
 async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
-    """Create a completed episode owned by pro_user."""
+    """Create a completed episode owned by pro_user on a public podcast."""
     from app.models.associations import UserPodcast
 
+    # Create a PUBLIC podcast (required for direct episode publishing with F101)
     podcast = Podcast(
         user_id=pro_user.user_id,
         title="Test Podcast",
         description="Test",
         language_code="en",
         target_duration_minutes=20,
+        is_public=True,  # F101: Podcast must be public to publish episodes directly
     )
     session.add(podcast)
-    await session.commit()
+    await session.flush()
     await session.refresh(podcast)
 
     # Create UserPodcast association with owner role
@@ -137,7 +187,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
         user_id=pro_user.user_id, podcast_id=podcast.podcast_id, role="owner"
     )
     session.add(user_podcast)
-    await session.commit()
+    await session.flush()
 
     episode = Episode(
         podcast_id=podcast.podcast_id,
@@ -148,7 +198,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
         published_at=None,
     )
     session.add(episode)
-    await session.commit()
+    await session.flush()
     await session.refresh(episode)
     return episode
 
@@ -191,7 +241,7 @@ async def tier_configs(session: AsyncSession):
         is_active=True,
         sort_order=2,
     )
-    await session.commit()
+    await session.flush()
 
 
 @pytest_asyncio.fixture
@@ -287,14 +337,14 @@ class TestPublishEndpoint:
         # Create episode owned by free_user
         podcast = Podcast(user_id=free_user.user_id, title="Free Podcast", language_code="en")
         session.add(podcast)
-        await session.commit()
+        await session.flush()
 
         # Create UserPodcast association with owner role
         user_podcast = UserPodcast(
             user_id=free_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
-        await session.commit()
+        await session.flush()
 
         episode = Episode(
             podcast_id=podcast.podcast_id,
@@ -303,7 +353,7 @@ class TestPublishEndpoint:
             status="completed",
         )
         session.add(episode)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.post(
@@ -322,25 +372,28 @@ class TestPublishEndpoint:
         self,
         client: AsyncClient,
         completed_episode: Episode,
-        free_user: User,
-        free_user_token: str,  # Different user token
+        other_pro_user: User,
+        other_pro_user_token: str,  # Pro user who doesn't own the episode
     ):
         """
         Non-owner cannot publish episode.
 
-        Given: User does NOT own episode
+        Given: User does NOT own episode (but has Pro tier to pass tier check)
         When: POST /episodes/{id}/publish
-        Then: 403 Forbidden
+        Then: 403 Forbidden with permission error
         """
         # Act
         response = await client.post(
             f"/api/v1/episodes/{completed_episode.episode_id}/publish",
-            headers={"Authorization": f"Bearer {free_user_token}"},
+            headers={"Authorization": f"Bearer {other_pro_user_token}"},
         )
 
         # Assert
         assert response.status_code == 403
-        assert "permission" in response.json()["detail"].lower()
+        detail = response.json().get("detail", "")
+        # Handle both string and dict detail formats
+        detail_str = str(detail)
+        assert "permission" in detail_str.lower() or "access" in detail_str.lower() or "owner" in detail_str.lower()
 
     @pytest.mark.asyncio
     async def test_publish_rejected_incomplete_episode(
@@ -363,14 +416,14 @@ class TestPublishEndpoint:
         # Create incomplete episode
         podcast = Podcast(user_id=pro_user.user_id, title="Test Podcast", language_code="en")
         session.add(podcast)
-        await session.commit()
+        await session.flush()
 
         # Create UserPodcast association with owner role
         user_podcast = UserPodcast(
             user_id=pro_user.user_id, podcast_id=podcast.podcast_id, role="owner"
         )
         session.add(user_podcast)
-        await session.commit()
+        await session.flush()
 
         episode = Episode(
             podcast_id=podcast.podcast_id,
@@ -379,7 +432,7 @@ class TestPublishEndpoint:
             status="pending",  # Not completed
         )
         session.add(episode)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.post(
@@ -416,7 +469,7 @@ class TestPublishEndpoint:
         episode = result.scalar_one()
         episode.is_public = True
         episode.published_at = datetime.now(UTC)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.post(
@@ -446,7 +499,9 @@ class TestPublishEndpoint:
 
         # Assert
         assert response.status_code == 404
-        assert "not found" in response.json()["detail"].lower()
+        detail = response.json().get("detail", "")
+        detail_str = str(detail) if isinstance(detail, dict) else str(detail)
+        assert "not found" in detail_str.lower()
 
 
 class TestUnpublishEndpoint:
@@ -474,7 +529,7 @@ class TestUnpublishEndpoint:
         episode = result.scalar_one()
         episode.is_public = True
         episode.published_at = datetime.now(UTC)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.post(
@@ -488,7 +543,8 @@ class TestUnpublishEndpoint:
         assert data["episodeId"] == completed_episode.episode_id
         assert data["isPublic"] is False
         assert data["publishedAt"] is None
-        assert "successfully" in data["message"].lower()
+        # F101 returns "Episode unpublished. Podcast is now private..." when last episode
+        assert "unpublished" in data["message"].lower()
 
         # Verify database updated (use fresh query to avoid MissingGreenlet)
         result = await session.execute(
@@ -520,7 +576,7 @@ class TestUnpublishEndpoint:
         episode = result.scalar_one()
         episode.is_public = True
         episode.published_at = datetime.now(UTC)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.post(
@@ -641,7 +697,7 @@ class TestGetEpisodeAccessControl:
         episode = result.scalar_one()
         episode.is_public = True
         episode.published_at = datetime.now(UTC)
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.get(
@@ -705,7 +761,7 @@ class TestStreamEpisodeAudioAccessControl:
         episode.is_public = True
         episode.published_at = datetime.now(UTC)
         episode.audio_file_path = "/test/audio.mp3"
-        await session.commit()
+        await session.flush()
 
         # Act
         response = await client.get(

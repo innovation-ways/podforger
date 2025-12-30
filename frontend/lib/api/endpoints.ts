@@ -44,8 +44,10 @@ export const CONTENT_AREA_ENDPOINTS = {
 } as const;
 
 export const CASTER_ENDPOINTS = {
-  LIST: '/casters',
-  DETAIL: (id: number) => `/casters/${id}`,
+  LIST: '/podcasts/casters/references',
+  DETAIL: (id: number) => `/podcasts/casters/references/${id}`,
+  AVATAR: (id: number) => `/podcasts/casters/references/${id}/avatar`,
+  VOICE_SAMPLE: (id: number) => `/podcasts/casters/references/${id}/voice-sample`,
 } as const;
 
 export const EPISODE_ENDPOINTS = {

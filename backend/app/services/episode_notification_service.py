@@ -130,6 +130,7 @@ class EpisodeNotificationService:
             first_name=user.first_name or "Podcaster",
             podcast_title=podcast_title,
             episode_title=episode_title,
+            podcast_id=podcast_id,
             episode_id=episode_id,
             db=self.db,
         )
@@ -139,7 +140,9 @@ class EpisodeNotificationService:
 
     async def _get_user_with_preferences(self, user_id: int) -> User | None:
         """Get user with preferences eagerly loaded using joinedload"""
-        stmt = select(User).options(joinedload(User.preferences)).where(User.user_id == user_id)
+        # Note: User.id is the SQLAlchemy column (mapped to database 'user_id')
+        # User.user_id is a Python property that cannot be used in SQLAlchemy queries
+        stmt = select(User).options(joinedload(User.preferences)).where(User.id == user_id)
         result = await self.db.execute(stmt)
         return cast(User | None, result.unique().scalar_one_or_none())
 

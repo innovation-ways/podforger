@@ -8,7 +8,7 @@
 
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useCallback } from 'react';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -19,6 +19,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Mic2, Newspaper, MessageSquare, Radio, Clock } from 'lucide-react';
 import { FREQUENCY_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
+import { toast } from 'sonner';
 
 // Segment configuration with descriptions
 interface SegmentConfig {
@@ -31,7 +32,8 @@ interface SegmentConfig {
   step: number;
   defaultDuration: number;
   legacyKey: 'includeIntro' | 'includeNews' | 'includeTopics' | 'includeOutro';
-  required?: boolean;
+  /** Content segments (News/Topics) - at least one must be enabled */
+  isContentSegment?: boolean;
 }
 
 const SEGMENT_CONFIGS: SegmentConfig[] = [
@@ -56,6 +58,7 @@ const SEGMENT_CONFIGS: SegmentConfig[] = [
     step: 1,
     defaultDuration: 8,
     legacyKey: 'includeNews',
+    isContentSegment: true,
   },
   {
     key: 'topics',
@@ -67,7 +70,7 @@ const SEGMENT_CONFIGS: SegmentConfig[] = [
     step: 1,
     defaultDuration: 12,
     legacyKey: 'includeTopics',
-    required: true,
+    isContentSegment: true,
   },
   {
     key: 'outro',
@@ -158,8 +161,28 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
     }, 0);
   }, [data.segmentMix]);
 
+  // Check how many content segments are currently enabled
+  const getEnabledContentSegmentCount = useCallback(() => {
+    return SEGMENT_CONFIGS.filter(
+      (cfg) => cfg.isContentSegment && getSegmentEnabled(cfg)
+    ).length;
+  }, [data.segmentMix]);
+
   // Handle segment toggle
   const handleSegmentToggle = (config: SegmentConfig, enabled: boolean) => {
+    // If trying to disable a content segment, check if it's the last one
+    if (config.isContentSegment && !enabled) {
+      const enabledContentSegments = getEnabledContentSegmentCount();
+      if (enabledContentSegments <= 1) {
+        // This is the last content segment - show toast and prevent toggle
+        toast.info('At least one content segment required', {
+          description: 'Your podcast must have either News or Topics enabled to generate content.',
+          duration: 4000,
+        });
+        return; // Don't toggle
+      }
+    }
+
     const currentSegments = data.segmentMix.segments || {
       introSegment: { enabled: data.segmentMix.includeIntro, targetDuration: SEGMENT_CONFIGS[0].defaultDuration },
       newsSegment: { enabled: data.segmentMix.includeNews, targetDuration: SEGMENT_CONFIGS[1].defaultDuration },
@@ -323,8 +346,8 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
                       <div className="flex items-center justify-between mb-2">
                         <div className="flex items-center gap-2">
                           <span className="font-semibold">{config.title}</span>
-                          {config.required && (
-                            <Badge variant="outline" className="text-xs">Required</Badge>
+                          {config.isContentSegment && (
+                            <Badge variant="outline" className="text-xs text-muted-foreground">Content</Badge>
                           )}
                         </div>
                         <div className="flex items-center gap-3">
@@ -336,7 +359,6 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
                           <Switch
                             checked={enabled}
                             onCheckedChange={(checked) => handleSegmentToggle(config, checked)}
-                            disabled={config.required}
                             data-testid={`segment-toggle-${config.key}`}
                           />
                         </div>

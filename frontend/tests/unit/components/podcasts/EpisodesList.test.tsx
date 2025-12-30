@@ -16,10 +16,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { EpisodesList } from '@/components/podcasts/EpisodesList';
 import type { EpisodeListItem } from '@/lib/types/episode';
 
-// Mock useRouter
+// Mock useRouter with accessible mock function
+const mockPush = vi.fn();
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
-    push: vi.fn(),
+    push: mockPush,
   }),
 }));
 
@@ -128,7 +129,7 @@ describe('EpisodesList', () => {
   });
 
   it('should show loading state', () => {
-    render(
+    const { container } = render(
       <EpisodesList
         podcastId={9}
         episodes={[]}
@@ -136,9 +137,9 @@ describe('EpisodesList', () => {
       />
     );
 
-    // Check for loading skeleton
-    const skeletons = screen.getAllByTestId ? [] : document.querySelectorAll('.animate-pulse');
-    // Loading state should be shown - we can't easily test skeletons without data-testid
+    // Check for loading skeleton (animate-pulse class)
+    const skeletons = container.querySelectorAll('.animate-pulse');
+    expect(skeletons.length).toBeGreaterThan(0);
   });
 
   it('should have cursor-pointer class on episode items for clickability indication', () => {
@@ -264,6 +265,86 @@ describe('EpisodesList', () => {
       const iconContainer = container.querySelector('.bg-muted\\/50');
       expect(iconContainer).toBeInTheDocument();
       expect(iconContainer).toHaveClass('text-muted-foreground\\/70');
+    });
+  });
+
+  describe('Podcast Details Button', () => {
+    beforeEach(() => {
+      mockPush.mockClear();
+    });
+
+    it('should display the Podcast Details button', () => {
+      render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      const podcastDetailsButton = screen.getByTestId('podcast-details-button');
+      expect(podcastDetailsButton).toBeInTheDocument();
+      expect(podcastDetailsButton).toHaveTextContent('Podcast Details');
+    });
+
+    it('should navigate to podcast page when Podcast Details button is clicked', async () => {
+      render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      const podcastDetailsButton = screen.getByTestId('podcast-details-button');
+      podcastDetailsButton.click();
+
+      expect(mockPush).toHaveBeenCalledWith('/podcasts/9');
+    });
+
+    it('should have outline variant styling', () => {
+      render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      const podcastDetailsButton = screen.getByTestId('podcast-details-button');
+      // Check for outline variant class indicators
+      expect(podcastDetailsButton).toHaveClass('border-primary/30');
+    });
+
+    it('should be positioned next to Create Episode button', () => {
+      render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      const podcastDetailsButton = screen.getByTestId('podcast-details-button');
+      const createEpisodeButton = screen.getByText('Create Episode');
+
+      // Both buttons should be in the same container (header)
+      expect(podcastDetailsButton.parentElement).toBe(createEpisodeButton.parentElement);
+    });
+
+    it('should include Info icon in the button', () => {
+      render(
+        <EpisodesList
+          podcastId={9}
+          episodes={mockEpisodes}
+          isLoading={false}
+        />
+      );
+
+      const podcastDetailsButton = screen.getByTestId('podcast-details-button');
+      // Check that the button contains an SVG (the Info icon)
+      const icon = podcastDetailsButton.querySelector('svg');
+      expect(icon).toBeInTheDocument();
     });
   });
 });

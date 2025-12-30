@@ -7,9 +7,22 @@ import Link from "next/link";
 import Image from "next/image";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight, Play, Headphones, Users } from "lucide-react";
+import { ChevronLeft, ChevronRight, Play, Pause, Headphones, Users, Mic, Calendar, User } from "lucide-react";
 import { useLandingPagePodcasts } from "@/lib/hooks/usePublicPodcasts";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Badge } from "@/components/ui/badge";
 
 interface SamplePodcastsSectionProps {
   className?: string;
@@ -21,6 +34,25 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
   const carouselRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(true);
+
+  // Audio state
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playingPodcastId, setPlayingPodcastId] = useState<number | null>(null);
+
+  // Modal state
+  const [selectedPodcast, setSelectedPodcast] = useState<LandingPagePodcast | null>(null);
+  const [isModalOpen, setIsModalOpen] = useState(false);
+
+  const handleShowMore = (podcast: LandingPagePodcast) => {
+    setSelectedPodcast(podcast);
+    setIsModalOpen(true);
+  };
+
+  const handleModalPlayClick = () => {
+    if (selectedPodcast) {
+      handlePlayClick(selectedPodcast);
+    }
+  };
 
   const podcasts = data?.podcasts ?? [];
   const totalPodcasts = podcasts.length;
@@ -66,8 +98,75 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
     }
   };
 
-  const handlePlayClick = (podcastTitle: string) => {
-    toast.info(`Playing sample from "${podcastTitle}"`);
+  // Cleanup audio on unmount
+  useEffect(() => {
+    return () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+    };
+  }, []);
+
+  const handlePlayClick = (podcast: LandingPagePodcast) => {
+    const audioUrl = podcast.latestEpisode?.audioUrl;
+
+    // If no audio available, show info toast
+    if (!audioUrl) {
+      toast.info(`No audio available for "${podcast.title}"`);
+      return;
+    }
+
+    // If same podcast is playing, pause it
+    if (playingPodcastId === podcast.podcastId && audioRef.current) {
+      audioRef.current.pause();
+      setPlayingPodcastId(null);
+      return;
+    }
+
+    // Stop any currently playing audio
+    if (audioRef.current) {
+      audioRef.current.pause();
+    }
+
+    // Extract episode ID and use frontend's audio proxy (same-origin)
+    // Backend returns: /api/v1/episodes/120/audio
+    // Frontend proxy: /api/episodes/120/audio
+    const episodeIdMatch = audioUrl.match(/episodes\/(\d+)\/audio/);
+    if (!episodeIdMatch) {
+      toast.error(`Invalid audio URL for "${podcast.title}"`);
+      return;
+    }
+    const episodeId = episodeIdMatch[1];
+    // Use frontend's audio proxy for same-origin requests
+    const fullAudioUrl = `/api/episodes/${episodeId}/audio`;
+
+    // Create and play audio
+    const audio = new Audio(fullAudioUrl);
+    audioRef.current = audio;
+
+    audio.oncanplay = () => {
+      audio.play();
+      setPlayingPodcastId(podcast.podcastId);
+      toast.success(`Playing "${podcast.title}"`);
+    };
+
+    audio.onerror = () => {
+      // Audio requires authentication - suggest signing in
+      toast.info(`Sign in to listen to "${podcast.title}"`, {
+        action: {
+          label: "Sign In",
+          onClick: () => window.location.href = "/auth/signin",
+        },
+      });
+      setPlayingPodcastId(null);
+    };
+
+    audio.onended = () => {
+      setPlayingPodcastId(null);
+    };
+
+    audio.load();
   };
 
   // Loading state
@@ -195,7 +294,7 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
           >
             {podcasts.map((podcast, index) => (
               <div
-                key={podcast.podcast_id}
+                key={podcast.podcastId}
                 className={cn(
                   "flex-shrink-0 w-72 md:w-80 snap-center transition-all duration-300",
                   index === currentIndex && "scale-105"
@@ -204,7 +303,9 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
                 <PodcastCard
                   podcast={podcast}
                   featured={index === currentIndex}
-                  onPlay={() => handlePlayClick(podcast.title)}
+                  isPlaying={playingPodcastId === podcast.podcastId}
+                  onPlay={() => handlePlayClick(podcast)}
+                  onShowMore={() => handleShowMore(podcast)}
                 />
               </div>
             ))}
@@ -237,36 +338,220 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
           </Button>
         </div>
       </div>
+
+      {/* Podcast Info Modal */}
+      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
+        <DialogContent
+          className="sm:max-w-lg"
+          data-testid="podcast-info-modal"
+        >
+          {selectedPodcast && (
+            <>
+              <DialogHeader>
+                <DialogTitle
+                  className="text-xl font-bold"
+                  style={{ fontFamily: 'var(--font-clash)' }}
+                >
+                  {selectedPodcast.title}
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Details about {selectedPodcast.title} podcast
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className="space-y-4 mt-2">
+                {/* About Section */}
+                <div>
+                  <h4 className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2">
+                    <Mic className="w-4 h-4" />
+                    About
+                  </h4>
+                  <p className="text-sm leading-relaxed">
+                    {selectedPodcast.description || 'No description available.'}
+                  </p>
+                </div>
+
+                {/* Latest Episode Section */}
+                {selectedPodcast.latestEpisode && (
+                  <div className="bg-muted/50 rounded-lg p-4">
+                    <h4 className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2">
+                      <Calendar className="w-4 h-4" />
+                      Latest Episode
+                    </h4>
+                    <p className="text-sm font-medium mb-1">
+                      {selectedPodcast.latestEpisode.title}
+                    </p>
+                    <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                      {selectedPodcast.latestEpisode.publishedAt && (
+                        <span>
+                          {new Date(selectedPodcast.latestEpisode.publishedAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                            year: 'numeric'
+                          })}
+                        </span>
+                      )}
+                      {selectedPodcast.latestEpisode.durationSeconds && (
+                        <span className="flex items-center gap-1">
+                          <Headphones className="w-3 h-3" />
+                          {Math.floor(selectedPodcast.latestEpisode.durationSeconds / 60)} min
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Hosts Section */}
+                <div>
+                  <h4 className="text-sm font-semibold text-muted-foreground mb-2 flex items-center gap-2">
+                    <Users className="w-4 h-4" />
+                    Hosts
+                  </h4>
+                  {selectedPodcast.casters && selectedPodcast.casters.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {selectedPodcast.casters.map((caster) => (
+                        <CasterAvatar key={caster.casterId} caster={caster} />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      AI-generated hosts create engaging dialogue, bringing each story to life with natural conversation.
+                    </p>
+                  )}
+                </div>
+
+                {/* Play Button */}
+                {selectedPodcast.latestEpisode?.audioUrl && (
+                  <Button
+                    onClick={handleModalPlayClick}
+                    className="w-full"
+                    data-testid="modal-play-button"
+                  >
+                    <Play className="w-4 h-4 mr-2" />
+                    {playingPodcastId === selectedPodcast.podcastId ? 'Now Playing' : 'Play Latest Episode'}
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </section>
   );
 }
 
+// Type definitions
+interface LandingPageCaster {
+  casterId: number;
+  casterName: string;
+  role: 'host' | 'guest';
+  avatarUrl: string | null;
+  personalityTraits: string | null;
+}
+
 interface LandingPagePodcast {
-  podcast_id: number;
+  podcastId: number;
   title: string;
   description: string | null;
-  cover_image_url: string | null;
-  subscriber_count: number;
-  total_play_count: number;
-  latest_episode: {
-    episode_id: number;
+  coverImageUrl: string | null;
+  subscriberCount: number;
+  totalPlayCount: number;
+  latestEpisode: {
+    episodeId: number;
     title: string;
     description: string | null;
-    duration_seconds: number | null;
-    audio_url: string | null;
-    published_at: string | null;
+    durationSeconds: number | null;
+    audioUrl: string | null;
+    publishedAt: string | null;
   } | null;
+  casters?: LandingPageCaster[];
+}
+
+// Caster Avatar Component with Popover
+interface CasterAvatarProps {
+  caster: LandingPageCaster;
+}
+
+function CasterAvatar({ caster }: CasterAvatarProps) {
+  const [imageError, setImageError] = useState(false);
+  const defaultAvatar = '/assets/default_caster_logo.png';
+  const avatarUrl = imageError ? defaultAvatar : (caster.avatarUrl || defaultAvatar);
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          className="flex items-center gap-2 px-3 py-2 rounded-lg bg-muted/50 hover:bg-muted transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+          data-testid={`caster-avatar-${caster.casterId}`}
+        >
+          <div className="relative w-8 h-8 rounded-full overflow-hidden bg-muted flex-shrink-0">
+            <Image
+              src={avatarUrl}
+              alt={caster.casterName}
+              fill
+              className="object-cover"
+              onError={() => setImageError(true)}
+              unoptimized
+            />
+          </div>
+          <span className="text-sm font-medium">{caster.casterName}</span>
+          <Badge variant="outline" className="text-xs capitalize">
+            {caster.role}
+          </Badge>
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72" align="start">
+        <div className="space-y-3">
+          {/* Header with avatar and name */}
+          <div className="flex items-start gap-3">
+            <div className="relative w-12 h-12 rounded-full overflow-hidden bg-muted flex-shrink-0">
+              <Image
+                src={avatarUrl}
+                alt={caster.casterName}
+                fill
+                className="object-cover"
+                onError={() => setImageError(true)}
+                unoptimized
+              />
+            </div>
+            <div>
+              <h4 className="font-semibold">{caster.casterName}</h4>
+              <Badge
+                variant={caster.role === 'host' ? 'default' : 'secondary'}
+                className="capitalize mt-1"
+              >
+                <Mic className="h-3 w-3 mr-1" />
+                {caster.role}
+              </Badge>
+            </div>
+          </div>
+
+          {/* Personality Traits */}
+          {caster.personalityTraits && (
+            <div>
+              <p className="text-sm text-muted-foreground">
+                {caster.personalityTraits}
+              </p>
+            </div>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 interface PodcastCardProps {
   podcast: LandingPagePodcast;
   featured?: boolean;
+  isPlaying?: boolean;
   onPlay?: () => void;
+  onShowMore?: () => void;
 }
 
-function PodcastCard({ podcast, featured, onPlay }: PodcastCardProps) {
-  const coverUrl = podcast.cover_image_url || '/assets/default_podcast_logo.png';
-  const latestEpisode = podcast.latest_episode;
+function PodcastCard({ podcast, featured, isPlaying, onPlay, onShowMore }: PodcastCardProps) {
+  const [imageError, setImageError] = useState(false);
+  const coverUrl = imageError ? '/assets/default_podcast_logo.png' : (podcast.coverImageUrl || '/assets/default_podcast_logo.png');
+  const latestEpisode = podcast.latestEpisode;
 
   const formatDuration = (seconds: number | null) => {
     if (!seconds) return '';
@@ -280,71 +565,102 @@ function PodcastCard({ podcast, featured, onPlay }: PodcastCardProps) {
         "group overflow-hidden transition-all duration-300",
         "border border-border/50 hover:border-primary/30",
         "hover:shadow-xl hover:shadow-primary/5",
-        featured && "ring-2 ring-primary/50 shadow-xl shadow-primary/10"
+        featured && "ring-2 ring-primary/50 shadow-xl shadow-primary/10",
+        isPlaying && "ring-2 ring-primary shadow-lg shadow-primary/20"
       )}
+      data-testid="podcast-card"
     >
-      <CardContent className="p-0">
-        {/* Cover Image with Play Button */}
-        <div className="relative aspect-square overflow-hidden">
+      <CardContent className="p-0 flex flex-col h-[340px]">
+        {/* Cover Image with Play Button - fixed height with proper image handling */}
+        <div className="relative h-32 overflow-hidden flex-shrink-0 bg-muted">
           <Image
             src={coverUrl}
             alt={podcast.title}
             fill
-            className="object-cover transition-transform duration-300 group-hover:scale-105"
+            className="object-contain transition-transform duration-300 group-hover:scale-105"
+            onError={() => setImageError(true)}
+            unoptimized
           />
           {/* Play overlay */}
-          <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+          <div className={cn(
+            "absolute inset-0 bg-black/40 transition-opacity flex items-center justify-center",
+            isPlaying ? "opacity-100" : "opacity-0 group-hover:opacity-100"
+          )}>
             <button
               onClick={onPlay}
-              className="w-16 h-16 rounded-full bg-primary flex items-center justify-center transform scale-90 group-hover:scale-100 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-foreground/50"
-              aria-label={`Play ${podcast.title}`}
+              className="w-14 h-14 rounded-full bg-primary flex items-center justify-center transform scale-90 group-hover:scale-100 transition-transform focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-foreground/50"
+              aria-label={isPlaying ? `Pause ${podcast.title}` : `Play ${podcast.title}`}
+              data-testid="play-button"
             >
-              <Play className="w-7 h-7 text-primary-foreground ml-1" />
+              {isPlaying ? (
+                <Pause className="w-6 h-6 text-primary-foreground" />
+              ) : (
+                <Play className="w-6 h-6 text-primary-foreground ml-1" />
+              )}
             </button>
           </div>
           {/* Featured badge */}
           {featured && (
-            <div className="absolute top-3 left-3 px-3 py-1 rounded-full bg-primary text-primary-foreground text-xs font-semibold">
+            <div className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-primary text-primary-foreground text-xs font-semibold">
               Featured
             </div>
           )}
         </div>
 
-        {/* Content */}
-        <div className="p-4">
+        {/* Content - fixed layout with consistent spacing */}
+        <div className="p-3 flex-1 flex flex-col min-h-0">
           <h3
-            className="font-semibold text-lg mb-1 line-clamp-1 group-hover:text-primary transition-colors"
+            className="font-semibold text-sm mb-1 line-clamp-1 group-hover:text-primary transition-colors"
             style={{ fontFamily: 'var(--font-clash)' }}
           >
             {podcast.title}
           </h3>
-          {podcast.description && (
-            <p className="text-muted-foreground text-sm line-clamp-2 mb-3">
-              {podcast.description}
+
+          {/* Description with "more" button */}
+          <div className="mb-2 h-10">
+            <p className="text-muted-foreground text-xs leading-4">
+              <span className="line-clamp-2">
+                {(podcast.description || 'AI-generated podcast with engaging content.').slice(0, 80)}...
+              </span>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShowMore?.();
+                }}
+                className="text-primary text-xs font-medium hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded"
+                aria-label={`Show more about ${podcast.title}`}
+                data-testid="show-more-button"
+              >
+                more
+              </button>
             </p>
-          )}
+          </div>
 
           {/* Stats */}
-          <div className="flex items-center gap-4 text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 text-xs text-muted-foreground mb-2">
             <span className="flex items-center gap-1">
-              <Users className="w-3.5 h-3.5" />
-              {podcast.subscriber_count}
+              <Users className="w-3 h-3" />
+              {podcast.subscriberCount}
             </span>
-            {latestEpisode?.duration_seconds && (
+            {latestEpisode?.durationSeconds && (
               <span className="flex items-center gap-1">
-                <Headphones className="w-3.5 h-3.5" />
-                {formatDuration(latestEpisode.duration_seconds)}
+                <Headphones className="w-3 h-3" />
+                {formatDuration(latestEpisode.durationSeconds)}
               </span>
             )}
           </div>
 
-          {/* Latest Episode */}
-          {latestEpisode && (
-            <div className="mt-3 pt-3 border-t border-border/50">
-              <p className="text-xs text-muted-foreground mb-1">Latest Episode</p>
-              <p className="text-sm font-medium line-clamp-1">{latestEpisode.title}</p>
-            </div>
-          )}
+          {/* Latest Episode - fixed at bottom with consistent height */}
+          <div className="mt-auto pt-2 border-t border-border/50 h-12">
+            {latestEpisode ? (
+              <>
+                <p className="text-xs text-muted-foreground mb-0.5">Latest Episode</p>
+                <p className="text-xs font-medium line-clamp-1">{latestEpisode.title}</p>
+              </>
+            ) : (
+              <p className="text-xs text-muted-foreground">No episodes yet</p>
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>

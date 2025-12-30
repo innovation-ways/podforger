@@ -42,6 +42,7 @@ export default function CreatePodcastPage() {
     // Step 1: Basic Info
     title: '',
     description: '',
+    descriptionLlm: '',
     language: 'en',
 
     // Step 2: Episode Config

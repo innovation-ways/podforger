@@ -259,7 +259,8 @@ export async function getPublicEpisodeDetail(
  * @returns List of landing page podcasts with latest episode info
  */
 export async function getLandingPagePodcasts(): Promise<LandingPageResponse> {
-  const response = await fetch(`${API_BASE}/public/podcasts/landing-page`);
+  // F091: Fixed URL path - was /public/podcasts, should be /podcasts/public
+  const response = await fetch(`${API_BASE}/podcasts/public/landing-page`);
 
   if (!response.ok) {
     throw new Error(`Failed to fetch landing page podcasts: ${response.statusText}`);

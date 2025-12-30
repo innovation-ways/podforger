@@ -45,9 +45,10 @@ RUN playwright install chromium
 # Copy application code
 COPY . .
 
-# Copy entrypoint script and make it executable
+# Copy entrypoint scripts and make them executable
 COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
+COPY entrypoint-e2e.sh /app/entrypoint-e2e.sh
+RUN chmod +x /entrypoint.sh /app/entrypoint-e2e.sh
 
 # Create audio files directory
 RUN mkdir -p /app/audio_files

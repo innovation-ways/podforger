@@ -8,6 +8,7 @@ F088: Enhanced with ensure_classified_articles for integrated classification
 during episode generation workflow.
 """
 
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, cast
 
@@ -1941,3 +1942,268 @@ class EpisodeService:
             )
             for c in casters
         ]
+
+    # =========================================================================
+    # F101: Episode-Driven Podcast Visibility
+    # =========================================================================
+
+    async def publish_episode_with_podcast_check(
+        self,
+        episode_id: int,
+        user_id: int,
+        make_podcast_public: bool = False,
+    ) -> "EpisodePublishResult":
+        """
+        Publish an episode with automatic podcast visibility management.
+
+        F101: Episode-Driven Podcast Visibility
+
+        Behavior:
+        1. If podcast is already public → publish episode normally
+        2. If podcast is private AND make_podcast_public=True → set both to public
+        3. If podcast is private AND make_podcast_public=False → return requires_podcast_public=True
+
+        Args:
+            episode_id: Episode ID to publish
+            user_id: User ID making the request (must be podcast owner)
+            make_podcast_public: If True, also make the podcast public
+
+        Returns:
+            EpisodePublishResult with success flag and visibility state
+
+        Raises:
+            ValueError: If episode not found
+            PermissionError: If user is not podcast owner
+        """
+        from sqlalchemy.orm import selectinload
+
+        logger.info(
+            "publish_episode_with_podcast_check",
+            episode_id=episode_id,
+            user_id=user_id,
+            make_podcast_public=make_podcast_public,
+        )
+
+        # Fetch episode with podcast eager loaded
+        result = await self.session.execute(
+            select(Episode)
+            .options(selectinload(Episode.podcast))
+            .where(Episode.episode_id == episode_id)
+        )
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Validate ownership
+        if episode.podcast.user_id != user_id:
+            raise PermissionError("Only the podcast owner can publish episodes")
+
+        # Validate episode is completed
+        if episode.status != "completed":
+            raise ValueError("Only completed episodes can be published")
+
+        # If already public, return success
+        if episode.is_public:
+            logger.info(
+                "episode_already_published",
+                episode_id=episode_id,
+            )
+            return EpisodePublishResult(
+                success=True,
+                requires_podcast_public=False,
+                podcast_visibility_changed=False,
+                podcast_is_public=episode.podcast.is_public,
+                episode=episode,
+                message="Episode is already published",
+            )
+
+        # Check podcast visibility
+        podcast_changed = False
+        if not episode.podcast.is_public:
+            if not make_podcast_public:
+                # Podcast is private and user hasn't confirmed
+                logger.info(
+                    "publish_requires_podcast_public",
+                    episode_id=episode_id,
+                    podcast_id=episode.podcast_id,
+                )
+                return EpisodePublishResult(
+                    success=False,
+                    requires_podcast_public=True,
+                    podcast_visibility_changed=False,
+                    podcast_is_public=False,
+                    episode=None,
+                    message="Podcast is private. Confirm to make it public.",
+                )
+
+            # Make podcast public
+            episode.podcast.is_public = True
+            podcast_changed = True
+            logger.info(
+                "podcast_made_public",
+                podcast_id=episode.podcast_id,
+            )
+
+        # Publish episode
+        episode.is_public = True
+        episode.published_at = datetime.now(UTC)
+
+        # Store podcast is_public value before commit/refresh to avoid lazy load issues
+        final_podcast_is_public = episode.podcast.is_public
+
+        await self.session.commit()
+        await self.session.refresh(episode)
+
+        message = "Episode published successfully"
+        if podcast_changed:
+            message = "Episode and podcast published successfully"
+
+        logger.info(
+            "episode_published",
+            episode_id=episode_id,
+            podcast_visibility_changed=podcast_changed,
+            podcast_is_public=final_podcast_is_public,
+        )
+
+        return EpisodePublishResult(
+            success=True,
+            requires_podcast_public=False,
+            podcast_visibility_changed=podcast_changed,
+            podcast_is_public=final_podcast_is_public,
+            episode=episode,
+            message=message,
+        )
+
+    async def unpublish_episode_with_podcast_check(
+        self,
+        episode_id: int,
+        user_id: int,
+        is_admin: bool = False,
+    ) -> "EpisodePublishResult":
+        """
+        Unpublish an episode with automatic podcast visibility management.
+
+        F101: Episode-Driven Podcast Visibility
+
+        Behavior:
+        1. Unpublish the episode
+        2. Count remaining public episodes for this podcast
+        3. If count = 0 → set podcast.is_public = False
+        4. Return podcast_visibility_changed flag
+
+        Args:
+            episode_id: Episode ID to unpublish
+            user_id: User ID making the request
+            is_admin: If True, allows admin to unpublish any episode
+
+        Returns:
+            EpisodePublishResult with success flag and visibility state
+
+        Raises:
+            ValueError: If episode not found
+            PermissionError: If user is not podcast owner and not admin
+        """
+        from sqlalchemy.orm import selectinload
+
+        logger.info(
+            "unpublish_episode_with_podcast_check",
+            episode_id=episode_id,
+            user_id=user_id,
+            is_admin=is_admin,
+        )
+
+        # Fetch episode with podcast eager loaded
+        result = await self.session.execute(
+            select(Episode)
+            .options(selectinload(Episode.podcast))
+            .where(Episode.episode_id == episode_id)
+        )
+        episode = result.scalar_one_or_none()
+
+        if not episode:
+            raise ValueError(f"Episode {episode_id} not found")
+
+        # Validate ownership or admin
+        if episode.podcast.user_id != user_id and not is_admin:
+            raise PermissionError("Only the podcast owner or admin can unpublish episodes")
+
+        # If already private, return success
+        if not episode.is_public:
+            logger.info(
+                "episode_already_unpublished",
+                episode_id=episode_id,
+            )
+            return EpisodePublishResult(
+                success=True,
+                requires_podcast_public=False,
+                podcast_visibility_changed=False,
+                podcast_is_public=episode.podcast.is_public,
+                episode=episode,
+                message="Episode is already private",
+            )
+
+        # Unpublish episode
+        episode.is_public = False
+        episode.published_at = None
+
+        # Count remaining public episodes (excluding this one)
+        remaining_count_result = await self.session.execute(
+            select(func.count(Episode.episode_id)).where(
+                Episode.podcast_id == episode.podcast_id,
+                Episode.is_public == True,  # noqa: E712
+                Episode.episode_id != episode_id,
+            )
+        )
+        remaining_public = remaining_count_result.scalar() or 0
+
+        # If no remaining public episodes and podcast is public, make it private
+        podcast_changed = False
+        if remaining_public == 0 and episode.podcast.is_public:
+            episode.podcast.is_public = False
+            podcast_changed = True
+            logger.info(
+                "podcast_made_private",
+                podcast_id=episode.podcast_id,
+                reason="no_remaining_public_episodes",
+            )
+
+        # Store podcast is_public value before commit/refresh to avoid lazy load issues
+        final_podcast_is_public = episode.podcast.is_public
+
+        await self.session.commit()
+        await self.session.refresh(episode)
+
+        message = "Episode unpublished successfully"
+        if podcast_changed:
+            message = "Episode unpublished. Podcast is now private (no public episodes remaining)."
+
+        logger.info(
+            "episode_unpublished",
+            episode_id=episode_id,
+            remaining_public_episodes=remaining_public,
+            podcast_visibility_changed=podcast_changed,
+            podcast_is_public=final_podcast_is_public,
+        )
+
+        return EpisodePublishResult(
+            success=True,
+            requires_podcast_public=False,
+            podcast_visibility_changed=podcast_changed,
+            podcast_is_public=final_podcast_is_public,
+            episode=episode,
+            message=message,
+        )
+
+
+# F101: Result dataclass for publish/unpublish operations
+@dataclass
+class EpisodePublishResult:
+    """Result of episode publish/unpublish operation (F101)."""
+
+    success: bool
+    requires_podcast_public: bool = False
+    podcast_visibility_changed: bool = False
+    podcast_is_public: bool = False
+    episode: Episode | None = None
+    message: str = ""

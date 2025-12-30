@@ -258,17 +258,50 @@ class PodcastCountResponse(BaseModel):
 
 
 # F025: Episode Publishing Schemas
+# F101: Episode-Driven Podcast Visibility
+
+
+class EpisodePublishRequest(BaseModel):
+    """Request body for publishing an episode (F101)."""
+
+    make_podcast_public: bool = Field(
+        default=False,
+        alias="makePodcastPublic",
+        description="If true, also make the podcast public when publishing",
+    )
+
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class EpisodePublishResponse(BaseModel):
-    """Schema for publish/unpublish responses."""
+    """Schema for publish/unpublish responses.
+
+    F101: Extended with podcast visibility fields.
+    """
 
     episode_id: int = Field(..., serialization_alias="episodeId")
     is_public: bool = Field(..., serialization_alias="isPublic")
     published_at: datetime | None = Field(None, serialization_alias="publishedAt")
     message: str
 
-    model_config = ConfigDict(from_attributes=True)
+    # F101: New fields for episode-driven podcast visibility
+    requires_podcast_public: bool = Field(
+        default=False,
+        serialization_alias="requiresPodcastPublic",
+        description="True if podcast is private and confirmation needed to publish",
+    )
+    podcast_visibility_changed: bool = Field(
+        default=False,
+        serialization_alias="podcastVisibilityChanged",
+        description="True if podcast visibility was changed by this operation",
+    )
+    podcast_is_public: bool = Field(
+        default=False,
+        serialization_alias="podcastIsPublic",
+        description="Current podcast public status after operation",
+    )
+
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
 
 
 # F026: Public Library Browsing Page Schemas

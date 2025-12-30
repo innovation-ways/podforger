@@ -1,6 +1,7 @@
 /**
- * Step 1: Basic Info - Title, Description, Language, Cover Image
+ * Step 1: Basic Info - Title, Description, AI Generation Instructions, Language, Cover Image
  * Updated to restrict language selection to English only
+ * F095: Added descriptionLlm field for private AI generation instructions
  */
 
 'use client';
@@ -18,6 +19,7 @@ interface BasicInfoStepProps {
   data: {
     title: string;
     description: string;
+    descriptionLlm?: string;
     language: string;
     coverImageFile?: File;
     coverImagePreview?: string;
@@ -29,6 +31,7 @@ interface BasicInfoStepProps {
 export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
   const titleLength = data.title.length;
   const descriptionLength = data.description.length;
+  const descriptionLlmLength = (data.descriptionLlm || '').length;
 
   const handleCoverImageChange = (file: File | null, preview: string | null) => {
     onChange('coverImageFile', file || undefined);
@@ -86,6 +89,39 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
           )}
           <span className="text-sm text-muted-foreground ml-auto" data-testid="description-counter">
             {descriptionLength} / 500
+          </span>
+        </div>
+      </div>
+
+      {/* AI Generation Instructions (F095: descriptionLlm) */}
+      <div>
+        <Label htmlFor="descriptionLlm">
+          AI Generation Instructions
+        </Label>
+        <p className="text-sm text-muted-foreground mb-2">
+          Private instructions for AI episode generation. This content is only visible to you
+          and will never be shown to subscribers or in public views. Use it to tell podforger
+          how you want the podcast to sound like and what kind of content you prefer to listen to.
+        </p>
+        <Textarea
+          id="descriptionLlm"
+          name="descriptionLlm"
+          value={data.descriptionLlm || ''}
+          onChange={(e) => onChange('descriptionLlm', e.target.value)}
+          placeholder="E.g., Focus on breaking news, use a conversational tone, avoid technical jargon..."
+          rows={4}
+          maxLength={5000}
+          className={errors.descriptionLlm ? 'border-red-500' : ''}
+          data-testid="description-llm-input"
+        />
+        <div className="flex justify-between mt-1">
+          {errors.descriptionLlm && (
+            <span className="text-sm text-red-500" data-testid="description-llm-error">
+              {errors.descriptionLlm}
+            </span>
+          )}
+          <span className="text-sm text-muted-foreground ml-auto" data-testid="description-llm-counter">
+            {descriptionLlmLength} / 5000
           </span>
         </div>
       </div>

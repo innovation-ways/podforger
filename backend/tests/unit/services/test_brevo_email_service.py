@@ -668,6 +668,7 @@ class TestBrevoEpisodeCompletedEmail:
                 first_name="John",
                 podcast_title="My Tech Podcast",
                 episode_title="Episode 42: AI News",
+                podcast_id=5,
                 episode_id=100,
                 db=mock_session,
             )
@@ -700,6 +701,7 @@ class TestBrevoEpisodeCompletedEmail:
                 first_name="John",
                 podcast_title="My Podcast",
                 episode_title="Episode 1",
+                podcast_id=5,
                 episode_id=100,
                 db=mock_session,
             )
@@ -718,6 +720,7 @@ class TestBrevoEpisodeCompletedEmail:
             first_name="John",
             podcast_title="My Tech Podcast",
             episode_title="Episode 42: AI News",
+            podcast_id=5,
             episode_id=100,
         )
 
@@ -726,7 +729,7 @@ class TestBrevoEpisodeCompletedEmail:
         assert "My Tech Podcast" in html
         assert "Episode 42: AI News" in html
         assert "Listen Now" in html
-        assert "/episodes/100" in html
+        assert "/podcasts/5/episodes/100" in html
         assert "settings" in html.lower()  # Link to manage notifications
 
     def test_episode_completed_email_sanitizes_html(self, service):
@@ -738,6 +741,7 @@ class TestBrevoEpisodeCompletedEmail:
             first_name="John",
             podcast_title=malicious_title,
             episode_title=malicious_episode,
+            podcast_id=5,
             episode_id=100,
         )
 
@@ -755,6 +759,7 @@ class TestBrevoEpisodeCompletedEmail:
             first_name=malicious_name,
             podcast_title="My Podcast",
             episode_title="Episode 1",
+            podcast_id=5,
             episode_id=100,
         )
 
@@ -768,8 +773,9 @@ class TestBrevoEpisodeCompletedEmail:
             first_name="John",
             podcast_title="My Podcast",
             episode_title="Episode 1",
+            podcast_id=42,
             episode_id=999,
         )
 
-        # Verify URL contains episode ID
-        assert "/episodes/999" in html
+        # Verify URL contains both podcast and episode ID
+        assert "/podcasts/42/episodes/999" in html

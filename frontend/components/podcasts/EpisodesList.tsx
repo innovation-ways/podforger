@@ -3,12 +3,13 @@
  *
  * Displays list of completed episodes for a podcast
  * Each episode card is clickable to open episode detail drawer
+ * Includes "Podcast Details" button for navigation to full podcast view
  */
 
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { Calendar, Clock, Plus, Globe, Lock } from 'lucide-react';
+import { Calendar, Clock, Plus, Globe, Lock, Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -53,6 +54,10 @@ export function EpisodesList({
     router.push(`/podcasts/${podcastId}/episodes/new`);
   };
 
+  const handlePodcastDetails = () => {
+    router.push(`/podcasts/${podcastId}`);
+  };
+
   return (
     <div className="flex-1 flex flex-col overflow-hidden">
       {/* Header */}
@@ -60,14 +65,35 @@ export function EpisodesList({
         <h2 className="text-lg font-semibold text-foreground">
           Episodes ({completedEpisodes.length})
         </h2>
-        <Button
-          onClick={handleCreateEpisode}
-          size="sm"
-          className="bg-primary hover:bg-primary/90 text-primary-foreground"
-        >
-          <Plus className="w-4 h-4 mr-2" />
-          Create Episode
-        </Button>
+        <div className="flex items-center gap-2">
+          <TooltipProvider delayDuration={300}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  onClick={handlePodcastDetails}
+                  size="sm"
+                  variant="outline"
+                  className="gap-2 border-primary/30 hover:border-primary hover:bg-primary/10 text-foreground"
+                  data-testid="podcast-details-button"
+                >
+                  <Info className="w-4 h-4" />
+                  Podcast Details
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="text-xs">
+                View full podcast details and settings
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          <Button
+            onClick={handleCreateEpisode}
+            size="sm"
+            className="bg-primary hover:bg-primary/90 text-primary-foreground"
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Create Episode
+          </Button>
+        </div>
       </div>
 
       {/* Episodes List */}
