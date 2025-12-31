@@ -30,7 +30,8 @@ services:
     environment:
       # CRITICAL: Database URL from Testcontainers ONLY
       # This is validated in entrypoint-e2e.sh to prevent dev/prod connection
-      DATABASE_URL: ${E2E_DATABASE_URL:?E2E_DATABASE_URL must be set - run via global-setup.ts}
+      # Default allows `docker-compose down` without errors; actual URL set by global-setup.ts
+      DATABASE_URL: ${E2E_DATABASE_URL:-postgresql+asyncpg://e2e:e2e@localhost:99999/e2e_placeholder}
 
       # Application Configuration
       APP_NAME: "PodForger E2E Test API"

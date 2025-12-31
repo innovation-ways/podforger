@@ -4,16 +4,21 @@ Public Podcast Discovery API endpoints (DD-17 Phase 3, F083 Episodes).
 Provides REST API for publicly accessible podcast browsing and search.
 - Podcast list/detail: OPTIONAL AUTHENTICATION - excludes own podcasts when authenticated
 - Episode endpoints: AUTHENTICATION REQUIRED - for logged-in users only
+
+Rate limiting applied per SECURITY_AUDIT_REPORT.md Section 2.3:
+- 60 requests/minute for public endpoints
 """
 
 from typing import Literal
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_optional_current_user
+from app.core.config import settings
 from app.core.database import get_db
+from app.middleware.rate_limiting import limiter
 from app.models.user import User
 from app.schemas.public_podcast import (
     LandingPagePodcast,
@@ -58,7 +63,9 @@ router = APIRouter(prefix="/api/v1/podcasts/public", tags=["public"])
     """,
     response_description="Paginated list of public podcasts",
 )
+@limiter.limit(settings.RATE_LIMIT_PUBLIC)
 async def list_public_podcasts(
+    request: Request,
     search: str | None = Query(
         None, max_length=200, description="Search term for title/description"
     ),

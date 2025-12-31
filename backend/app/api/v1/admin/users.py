@@ -184,7 +184,7 @@ async def create_user(
     await session.commit()
     await session.refresh(user)
 
-    logger.info("admin_user_created", user_id=user.user_id, admin_id=admin.id, email=user.email)
+    logger.info("admin_user_created", user_id=user.user_id, admin_id=admin.id)
 
     user_summary = AdminUserSummary(
         id=user.user_id,
@@ -394,13 +394,7 @@ async def verify_user(
 
     await session.commit()
 
-    logger.info(
-        "admin_user_manually_verified",
-        user_id=user.id,
-        user_email=user.email,
-        admin_id=admin.id,
-        admin_email=admin.email,
-    )
+    logger.info("admin_user_manually_verified", user_id=user.id, admin_id=admin.id)
 
     return {
         "message": "User verified successfully",

@@ -3,6 +3,9 @@ Episode Management API Endpoints.
 
 Provides REST API for episode lifecycle management including listing,
 detail retrieval, generation, status polling, retry, and deletion.
+
+Rate limiting applied per SECURITY_AUDIT_REPORT.md Section 2.3:
+- 20 requests/minute for sensitive operations (generate episode, retry)
 """
 
 import base64
@@ -18,6 +21,7 @@ from sqlalchemy.orm import selectinload
 from app.api.dependencies import get_current_user, get_tier_service, require_verified_email
 from app.core.config import settings
 from app.core.database import get_db
+from app.middleware.rate_limiting import limiter
 from app.core.feature_gates import check_episode_quota
 from app.dependencies.audit import AuditLogger, get_audit_logger
 from app.models.content_area import ContentArea, PodcastContentArea
@@ -725,7 +729,9 @@ async def get_episode_detail(
     summary="Trigger episode generation",
     description="Asynchronously generate new episode for podcast",
 )
+@limiter.limit(settings.RATE_LIMIT_SENSITIVE)
 async def trigger_episode_generation(
+    http_request: Request,
     request: EpisodeGenerationRequest,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_verified_email),
@@ -913,7 +919,9 @@ async def get_episode_status(
     summary="Retry failed episode",
     description="Retry episode generation for failed episodes",
 )
+@limiter.limit(settings.RATE_LIMIT_SENSITIVE)
 async def retry_episode(
+    request: Request,
     episode_id: int,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),

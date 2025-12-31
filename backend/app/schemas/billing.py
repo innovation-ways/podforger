@@ -8,6 +8,19 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.constants import (
+    MAX_ACTION_LENGTH,
+    MAX_CURRENCY_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_REASON_LENGTH,
+    MAX_STATUS_LENGTH,
+    MAX_STRIPE_ID_LENGTH,
+    MAX_TIER_LENGTH,
+    MAX_TITLE_LENGTH,
+    MAX_TYPE_LENGTH,
+    MAX_URL_LENGTH,
+)
+
 # ===================================================================
 # Subscription Plan Schemas
 # ===================================================================
@@ -17,11 +30,11 @@ class SubscriptionPlanResponse(BaseModel):
     """Subscription plan details (public endpoint)."""
 
     plan_id: int
-    name: str
-    display_name: str
-    description: str | None = None
+    name: str = Field(..., max_length=MAX_TITLE_LENGTH)
+    display_name: str = Field(..., max_length=MAX_TITLE_LENGTH)
+    description: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     price_cents: int
-    currency: str
+    currency: str = Field(..., max_length=MAX_CURRENCY_LENGTH)
     monthly_minutes: int
     is_active: bool
 
@@ -43,12 +56,12 @@ class TierConfigurationBase(BaseModel):
     """Base tier configuration schema with shared fields."""
 
     tier_name: str = Field(
-        ..., min_length=1, max_length=50, description="Tier identifier (e.g., 'free', 'pro')"
+        ..., min_length=1, max_length=MAX_TIER_LENGTH, description="Tier identifier (e.g., 'free', 'pro')"
     )
     display_name: str = Field(
-        ..., min_length=1, max_length=100, description="Human-readable tier name"
+        ..., min_length=1, max_length=MAX_TITLE_LENGTH, description="Human-readable tier name"
     )
-    description: str | None = Field(None, description="Tier description for marketing")
+    description: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH, description="Tier description for marketing")
     monthly_minutes_quota: int = Field(..., ge=0, description="Monthly audio generation minutes")
     max_podcasts: int | None = Field(None, ge=1, description="Max podcasts (NULL = unlimited)")
     max_episode_duration_minutes: int = Field(..., ge=1, description="Max single episode duration")
@@ -76,9 +89,9 @@ class TierConfigurationCreate(TierConfigurationBase):
 class TierConfigurationUpdate(BaseModel):
     """Schema for updating tier configuration (admin only)."""
 
-    tier_name: str | None = Field(None, min_length=1, max_length=50)
-    display_name: str | None = Field(None, min_length=1, max_length=100)
-    description: str | None = None
+    tier_name: str | None = Field(None, min_length=1, max_length=MAX_TIER_LENGTH)
+    display_name: str | None = Field(None, min_length=1, max_length=MAX_TITLE_LENGTH)
+    description: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     monthly_minutes_quota: int | None = Field(None, ge=0)
     max_podcasts: int | None = Field(None, ge=1)
     max_episode_duration_minutes: int | None = Field(None, ge=1)
@@ -152,14 +165,14 @@ class SubscriptionResponse(BaseModel):
     subscription_id: int
     user_id: int
     plan: SubscriptionPlanResponse
-    status: str
-    tier: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
+    tier: str = Field(..., max_length=MAX_TIER_LENGTH)
     current_period_start: datetime
     current_period_end: datetime
     cancel_at_period_end: bool
     canceled_at: datetime | None = None
     effective_price_cents: int
-    stripe_subscription_id: str | None = None
+    stripe_subscription_id: str | None = Field(None, max_length=MAX_STRIPE_ID_LENGTH)
     created_at: datetime
 
     model_config = ConfigDict(from_attributes=True)
@@ -169,7 +182,7 @@ class SubscriptionCreateRequest(BaseModel):
     """Request to create new subscription."""
 
     plan_id: int
-    payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
+    payment_method_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH, description="Stripe payment method ID (pm_xxxxx)")
 
     @field_validator("payment_method_id")
     @classmethod
@@ -183,11 +196,11 @@ class SubscriptionCreateResponse(BaseModel):
     """Response after creating subscription."""
 
     subscription_id: int
-    status: str
-    tier: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
+    tier: str = Field(..., max_length=MAX_TIER_LENGTH)
     current_period_start: datetime
     current_period_end: datetime
-    stripe_subscription_id: str | None = None
+    stripe_subscription_id: str | None = Field(None, max_length=MAX_STRIPE_ID_LENGTH)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -195,14 +208,14 @@ class SubscriptionCreateResponse(BaseModel):
 class SubscriptionCancelRequest(BaseModel):
     """Request to cancel subscription."""
 
-    reason: str | None = Field(None, description="Cancellation reason (optional)")
+    reason: str | None = Field(None, max_length=MAX_REASON_LENGTH, description="Cancellation reason (optional)")
 
 
 class SubscriptionCancelResponse(BaseModel):
     """Response after canceling subscription."""
 
     subscription_id: int
-    status: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
     cancel_at_period_end: bool
     canceled_at: datetime
     access_until: datetime
@@ -212,7 +225,7 @@ class SubscriptionReactivateResponse(BaseModel):
     """Response after reactivating canceled subscription."""
 
     subscription_id: int
-    status: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
     cancel_at_period_end: bool
     current_period_end: datetime
 
@@ -272,9 +285,9 @@ class PaymentMethodResponse(BaseModel):
     """Payment method details (safe for display)."""
 
     payment_method_id: int
-    payment_type: str
-    card_brand: str | None = None
-    card_last4: str | None = None
+    payment_type: str = Field(..., max_length=MAX_TYPE_LENGTH)
+    card_brand: str | None = Field(None, max_length=MAX_TYPE_LENGTH)
+    card_last4: str | None = Field(None, max_length=4)
     card_exp_month: int | None = None
     card_exp_year: int | None = None
     is_default: bool
@@ -292,7 +305,7 @@ class PaymentMethodListResponse(BaseModel):
 class PaymentMethodAddRequest(BaseModel):
     """Request to add payment method."""
 
-    stripe_payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
+    stripe_payment_method_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH, description="Stripe payment method ID (pm_xxxxx)")
 
     @field_validator("stripe_payment_method_id")
     @classmethod
@@ -306,9 +319,9 @@ class PaymentMethodAddResponse(BaseModel):
     """Response after adding payment method."""
 
     payment_method_id: int
-    stripe_payment_method_id: str
-    card_brand: str | None
-    card_last4: str | None
+    stripe_payment_method_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH)
+    card_brand: str | None = Field(None, max_length=MAX_TYPE_LENGTH)
+    card_last4: str | None = Field(None, max_length=4)
 
 
 class PaymentMethodSetDefaultResponse(BaseModel):
@@ -327,13 +340,13 @@ class InvoiceResponse(BaseModel):
     """Invoice details."""
 
     invoice_id: int
-    stripe_invoice_id: str
-    invoice_type: str
+    stripe_invoice_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH)
+    invoice_type: str = Field(..., max_length=MAX_TYPE_LENGTH)
     amount_total_cents: int
     amount_subtotal_cents: int
     amount_tax_cents: int
-    currency: str
-    status: str
+    currency: str = Field(..., max_length=MAX_CURRENCY_LENGTH)
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
     period_start: datetime | None = None
     period_end: datetime | None = None
     paid_at: datetime | None = None
@@ -360,13 +373,13 @@ class MinutePackageResponse(BaseModel):
     """Minute package details for frontend display."""
 
     package_id: int
-    name: str
-    display_name: str
-    description: str | None = None
+    name: str = Field(..., max_length=MAX_TITLE_LENGTH)
+    display_name: str = Field(..., max_length=MAX_TITLE_LENGTH)
+    description: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     minutes: int
     price_cents: int
-    price_display: str
-    currency: str
+    price_display: str = Field(..., max_length=MAX_TYPE_LENGTH)
+    currency: str = Field(..., max_length=MAX_CURRENCY_LENGTH)
     savings_percent: int | None = None
     is_popular: bool
     expires_months: int
@@ -384,15 +397,15 @@ class MinutePackageListResponse(BaseModel):
 class PackageCheckoutRequest(BaseModel):
     """Request to create checkout session for package purchase."""
 
-    success_url: str = Field(..., description="URL to redirect after successful payment")
-    cancel_url: str = Field(..., description="URL to redirect if payment cancelled")
+    success_url: str = Field(..., max_length=MAX_URL_LENGTH, description="URL to redirect after successful payment")
+    cancel_url: str = Field(..., max_length=MAX_URL_LENGTH, description="URL to redirect if payment cancelled")
 
 
 class PackageCheckoutResponse(BaseModel):
     """Response with Stripe Checkout session URL."""
 
-    checkout_url: str = Field(..., description="Stripe Checkout session URL")
-    session_id: str = Field(..., description="Stripe session ID for tracking")
+    checkout_url: str = Field(..., max_length=MAX_URL_LENGTH, description="Stripe Checkout session URL")
+    session_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH, description="Stripe session ID for tracking")
 
 
 # ===================================================================
@@ -404,7 +417,7 @@ class MinutePurchaseRequest(BaseModel):
     """Request to purchase a la carte minutes."""
 
     minutes: int = Field(..., ge=10, description="Number of minutes to purchase (minimum 10)")
-    payment_method_id: str = Field(..., description="Stripe payment method ID (pm_xxxxx)")
+    payment_method_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH, description="Stripe payment method ID (pm_xxxxx)")
 
     @field_validator("payment_method_id")
     @classmethod
@@ -422,7 +435,7 @@ class MinutePurchaseResponse(BaseModel):
     amount_cents: int
     expires_at: datetime
     invoice_id: int
-    stripe_invoice_id: str
+    stripe_invoice_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH)
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -436,9 +449,9 @@ class UsageRecordResponse(BaseModel):
     """Usage record details."""
 
     usage_record_id: int
-    record_type: str
+    record_type: str = Field(..., max_length=MAX_TYPE_LENGTH)
     minutes: int
-    description: str | None = None
+    description: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     expires_at: datetime | None = None
     created_at: datetime
 
@@ -464,13 +477,13 @@ class UsageSummaryResponse(BaseModel):
 class PortalSessionRequest(BaseModel):
     """Request to create Stripe Customer Portal session."""
 
-    return_url: str = Field(..., description="URL to redirect after portal session")
+    return_url: str = Field(..., max_length=MAX_URL_LENGTH, description="URL to redirect after portal session")
 
 
 class PortalSessionResponse(BaseModel):
     """Response with portal session URL."""
 
-    url: str = Field(..., description="Stripe Customer Portal session URL")
+    url: str = Field(..., max_length=MAX_URL_LENGTH, description="Stripe Customer Portal session URL")
 
 
 # ===================================================================
@@ -482,11 +495,11 @@ class StripeWebhookEventResponse(BaseModel):
     """Webhook event details (for admin/debugging)."""
 
     webhook_event_id: int
-    stripe_event_id: str
-    event_type: str
-    api_version: str | None
+    stripe_event_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH)
+    event_type: str = Field(..., max_length=MAX_TYPE_LENGTH)
+    api_version: str | None = Field(None, max_length=MAX_TYPE_LENGTH)
     processed: bool
-    processing_error: str | None = None
+    processing_error: str | None = Field(None, max_length=MAX_DESCRIPTION_LENGTH)
     processed_at: datetime | None = None
     received_at: datetime
 
@@ -503,33 +516,33 @@ class RefundRequest(BaseModel):
 
     user_id: int
     invoice_id: int
-    reason: str = Field(..., description="Refund reason")
+    reason: str = Field(..., max_length=MAX_REASON_LENGTH, description="Refund reason")
 
 
 class RefundResponse(BaseModel):
     """Response after processing refund."""
 
-    refund_id: str  # Stripe refund ID
+    refund_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH)  # Stripe refund ID
     amount_cents: int
-    status: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
 
 
 class SubscriptionAdjustmentRequest(BaseModel):
     """Admin request to manually adjust subscription."""
 
     user_id: int
-    action: str = Field(..., description="Action: 'upgrade', 'downgrade', 'cancel', 'extend'")
+    action: str = Field(..., max_length=MAX_ACTION_LENGTH, description="Action: 'upgrade', 'downgrade', 'cancel', 'extend'")
     plan_id: int | None = None
-    reason: str = Field(..., description="Reason for adjustment")
+    reason: str = Field(..., max_length=MAX_REASON_LENGTH, description="Reason for adjustment")
 
 
 class SubscriptionAdjustmentResponse(BaseModel):
     """Response after subscription adjustment."""
 
     subscription_id: int
-    status: str
-    tier: str
-    message: str
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
+    tier: str = Field(..., max_length=MAX_TIER_LENGTH)
+    message: str = Field(..., max_length=MAX_DESCRIPTION_LENGTH)
 
 
 # ===================================================================
@@ -540,8 +553,8 @@ class SubscriptionAdjustmentResponse(BaseModel):
 class StripeErrorResponse(BaseModel):
     """Standardized error response for Stripe-related errors."""
 
-    detail: str
-    error_code: str | None = None
+    detail: str = Field(..., max_length=MAX_DESCRIPTION_LENGTH)
+    error_code: str | None = Field(None, max_length=MAX_TYPE_LENGTH)
     stripe_error: dict | None = None
 
 
@@ -563,8 +576,8 @@ class SubscriptionCheckoutRequest(BaseModel):
         default="month",
         description="Billing interval: 'month' or 'year'",
     )
-    success_url: str = Field(..., description="URL after successful payment")
-    cancel_url: str = Field(..., description="URL if checkout cancelled")
+    success_url: str = Field(..., max_length=MAX_URL_LENGTH, description="URL after successful payment")
+    cancel_url: str = Field(..., max_length=MAX_URL_LENGTH, description="URL if checkout cancelled")
 
     @field_validator("billing_interval")
     @classmethod
@@ -601,8 +614,8 @@ class SubscriptionCheckoutResponse(BaseModel):
     Contains the Stripe-hosted checkout page URL for redirect.
     """
 
-    checkout_url: str = Field(..., description="Stripe Checkout URL to redirect to")
-    session_id: str = Field(..., description="Stripe Checkout Session ID")
+    checkout_url: str = Field(..., max_length=MAX_URL_LENGTH, description="Stripe Checkout URL to redirect to")
+    session_id: str = Field(..., max_length=MAX_STRIPE_ID_LENGTH, description="Stripe Checkout Session ID")
 
     model_config = ConfigDict(
         json_schema_extra={

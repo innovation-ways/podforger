@@ -52,7 +52,7 @@ class TestCasterService:
         caster.role = "host"
         caster.voice_filename = "test_voice.wav"
         caster.language_code = "en"
-        caster.personality_traits = '{"traits": ["enthusiastic"]}'
+        caster.personality_traits = {"traits": ["enthusiastic"]}  # JSONB (dict)
         caster.expertise_areas = ["technology"]
         caster.is_active = True
         caster.caster_ref_id = 1

@@ -14,11 +14,15 @@
 
 import { FullConfig } from '@playwright/test';
 import { execSync, spawn, ChildProcess } from 'child_process';
-import { writeFileSync, existsSync, mkdirSync } from 'fs';
+import { writeFileSync, existsSync, mkdirSync, readFileSync } from 'fs';
 import { join } from 'path';
 
 // Store process references for cleanup
 let dockerProcess: ChildProcess | null = null;
+
+// Detect shell for cross-platform compatibility
+const isWindows = process.platform === 'win32';
+const shellOptions = isWindows ? { shell: true } : { shell: '/bin/bash' };
 
 // ============================================================
 // CRITICAL: Database URL Safety Validation
@@ -197,7 +201,7 @@ export default async function globalSetup(config: FullConfig) {
       : `source "${backendDir}/.venv/bin/activate" &&`;
     execSync(
       `cd "${backendDir}" && ${venvActivate} DATABASE_URL="${hostDatabaseUrl}" alembic upgrade head`,
-      { stdio: 'inherit', shell: '/bin/bash' }
+      { stdio: 'inherit', ...shellOptions }
     );
     console.log('✅ Migrations complete!');
 
@@ -209,7 +213,7 @@ export default async function globalSetup(config: FullConfig) {
       // Seed runs on the host, so use hostDatabaseUrl (localhost)
       execSync(
         `cd "${backendDir}" && ${venvActivate} DATABASE_URL="${hostDatabaseUrl}" python -m app.seeds.e2e_seed`,
-        { stdio: 'inherit', shell: '/bin/bash' }
+        { stdio: 'inherit', ...shellOptions }
       );
       console.log('✅ Seed data inserted!');
     } catch (error) {
@@ -256,17 +260,21 @@ export default async function globalSetup(config: FullConfig) {
 
     // Attempt cleanup on failure
     console.log('🧹 Attempting cleanup after failure...');
+
+    // Clean up E2E Docker stack (use dummy URL to allow docker-compose down)
     try {
       execSync(
+        `E2E_DATABASE_URL="postgresql://dummy:dummy@dummy:5432/dummy" ` +
         `docker-compose -f docker-compose.e2e.yml -p podforger-e2e down -v --remove-orphans 2>/dev/null || true`,
-        { stdio: 'pipe', cwd: projectRoot }
+        { stdio: 'pipe', cwd: projectRoot, ...shellOptions }
       );
     } catch {}
 
+    // Clean up PostgreSQL container
     const containerIdFile = join(tempDir, 'postgres-container-id');
     if (existsSync(containerIdFile)) {
       try {
-        const containerId = require('fs').readFileSync(containerIdFile, 'utf-8').trim();
+        const containerId = readFileSync(containerIdFile, 'utf-8').trim();
         execSync(`docker rm -f ${containerId} 2>/dev/null || true`, { stdio: 'pipe' });
       } catch {}
     }

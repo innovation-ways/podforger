@@ -3,14 +3,19 @@ Podcast Management API endpoints (DD-11).
 
 Provides REST API for podcast CRUD operations with multi-user ownership support.
 Implements owner/editor/viewer roles via UserPodcast junction table.
+
+Rate limiting applied per SECURITY_AUDIT_REPORT.md Section 2.3:
+- 20 requests/minute for sensitive operations (create podcast)
 """
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_verified_email
+from app.core.config import settings
 from app.core.database import get_db
+from app.middleware.rate_limiting import limiter
 from app.models.caster import Caster
 from app.models.user import User
 from app.schemas.content_area import ContentAreaResponse
@@ -216,7 +221,9 @@ async def get_podcast_with_access_check(
     summary="Create podcast",
     description="Create new podcast with user as owner. Creates UserPodcast ownership entry.",
 )
+@limiter.limit(settings.RATE_LIMIT_SENSITIVE)
 async def create_podcast(
+    request: Request,
     podcast_data: PodcastCreate,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_verified_email),

@@ -17,7 +17,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -63,7 +63,7 @@ class CasterRef(Base):
     caster_bio = Column(Text, nullable=False)
 
     # Profile Information
-    personality_traits = Column(Text, nullable=True)
+    personality_traits = Column(JSONB, nullable=True)
     expertise_areas = Column(ARRAY(Text), nullable=True)
 
     # Voice Configuration

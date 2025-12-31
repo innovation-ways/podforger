@@ -2,11 +2,17 @@
 
 F070 Update: Added NextAuth.js endpoints for cookie-based authentication,
 Google OAuth callback, and password reset functionality.
+
+Brute force protection applied per SECURITY_AUDIT_REPORT.md Section 2.3:
+- 5 failed attempts: 15-minute lockout
+- 10 failed attempts: 1-hour lockout
+- 20 failed attempts: 24-hour lockout
 """
 
 import uuid
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import get_current_user
 from app.core.config import settings
 from app.core.database import get_db
+from app.middleware.rate_limiting import limiter
 from app.models.billing import Subscription
 from app.models.email_verification_event import EmailVerificationEvent
 from app.models.user import User
@@ -29,6 +36,7 @@ from app.schemas.password_reset import (
 from app.schemas.user import UserCreate, UserRead
 from app.services.brevo_email_service import BrevoEmailService
 from app.services.email_verification_rate_limiter import EmailVerificationRateLimiter
+from app.services.login_attempt_service import LoginAttemptService
 from app.services.password_reset_service import PasswordResetService
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
@@ -40,11 +48,13 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/jwt/login")
+@limiter.limit(settings.RATE_LIMIT_AUTH)
 async def login_for_nextauth(
+    request: Request,
     username: str = Form(...),
     password: str = Form(...),
     db: AsyncSession = Depends(get_db),
-) -> dict:
+) -> JSONResponse:
     """
     Login endpoint for NextAuth.js CredentialsProvider.
 
@@ -55,7 +65,13 @@ async def login_for_nextauth(
     an access_token for the frontend to authenticate with backend API endpoints.
     Uses OAuth2 password flow format (username field contains email).
 
+    Includes brute force protection with progressive lockouts:
+    - 5 failed attempts: 15-minute lockout
+    - 10 failed attempts: 1-hour lockout
+    - 20 failed attempts: 24-hour lockout
+
     Args:
+        request: HTTP request (for IP address extraction)
         username: User email address (OAuth2 standard field name)
         password: User password
         db: Database session
@@ -65,26 +81,80 @@ async def login_for_nextauth(
 
     Raises:
         HTTPException: 401 if credentials are invalid
+        HTTPException: 429 if too many failed attempts (lockout active)
     """
+    import structlog
+
     from app.auth.jwt_manager import JWTManager
     from app.auth.password import verify_password
+
+    logger = structlog.get_logger(__name__)
+
+    # Get client IP for tracking
+    client_ip = request.client.host if request.client else "unknown"
+    ip_identifier = f"ip:{client_ip}"
+    email_identifier = f"email:{username}"
+
+    # Check IP lockout BEFORE any credential validation
+    ip_lockout = LoginAttemptService.is_locked_out(ip_identifier)
+    if ip_lockout.is_locked:
+        logger.warning(
+            "login_blocked_ip_lockout",
+            source_ip=client_ip,
+            attempt_count=ip_lockout.attempt_count,
+            seconds_remaining=ip_lockout.seconds_remaining,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts. Try again in {ip_lockout.seconds_remaining} seconds.",
+            headers={"Retry-After": str(ip_lockout.seconds_remaining)},
+        )
+
+    # Check email lockout (don't reveal if email exists - use generic message)
+    email_lockout = LoginAttemptService.is_locked_out(email_identifier)
+    if email_lockout.is_locked:
+        logger.warning(
+            "login_blocked_email_lockout",
+            email_hash=hash(username) % 10000,  # Log hash, not email
+            attempt_count=email_lockout.attempt_count,
+            seconds_remaining=email_lockout.seconds_remaining,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Too many login attempts. Try again in {email_lockout.seconds_remaining} seconds.",
+            headers={"Retry-After": str(email_lockout.seconds_remaining)},
+        )
 
     # Find user by email (username field contains email per OAuth2 standard)
     result = await db.execute(select(User).where(User.email == username))
     user = result.scalar_one_or_none()
 
     if not user:
+        # Record failed attempt for both IP and email
+        LoginAttemptService.record_failed_attempt(ip_identifier, source_ip=client_ip)
+        LoginAttemptService.record_failed_attempt(email_identifier, source_ip=client_ip)
+        logger.info("login_failed_user_not_found", source_ip=client_ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     # Verify password
     if not verify_password(password, user.hashed_password):
+        # Record failed attempt for both IP and email
+        LoginAttemptService.record_failed_attempt(ip_identifier, source_ip=client_ip)
+        LoginAttemptService.record_failed_attempt(email_identifier, source_ip=client_ip)
+        logger.info("login_failed_invalid_password", user_id=user.id, source_ip=client_ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
 
     # Check if user is active
     if not user.is_active:
+        # Don't record as failed attempt (user exists, password correct)
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="User account is inactive"
         )
+
+    # Successful login - clear all attempt tracking for this email and IP
+    LoginAttemptService.clear_attempts(ip_identifier)
+    LoginAttemptService.clear_attempts(email_identifier)
+    logger.info("login_successful", user_id=user.id, source_ip=client_ip)
 
     # F071 FIX: Generate access token for backend API authentication
     # NextAuth session cookie handles Next.js auth, but we need JWT for FastAPI
@@ -92,20 +162,21 @@ async def login_for_nextauth(
     access_token = jwt_manager.create_access_token(user_id=user.id)
 
     # Return user data + access token for NextAuth to store in session
-    return {
+    return JSONResponse(content={
         "id": user.id,
         "email": user.email,
         "role": user.role,
         "is_superuser": user.is_superuser,
         "is_verified": user.is_verified,
         "access_token": access_token,
-    }
+    })
 
 
 @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+@limiter.limit(settings.RATE_LIMIT_AUTH)
 async def register(
-    user_create: UserCreate,
     request: Request,
+    user_create: UserCreate,
     db: AsyncSession = Depends(get_db),
 ) -> UserRead:
     """
@@ -376,7 +447,9 @@ async def verify_email(
 
 
 @router.post("/oauth/google", response_model=GoogleOAuthResponse)
+@limiter.limit(settings.RATE_LIMIT_AUTH)
 async def google_oauth_callback(
+    request: Request,
     request_data: GoogleOAuthRequest,
     db: AsyncSession = Depends(get_db),
 ) -> GoogleOAuthResponse:
@@ -495,7 +568,9 @@ async def google_oauth_callback(
 
 
 @router.post("/forgot-password", response_model=ForgotPasswordResponse)
+@limiter.limit(settings.RATE_LIMIT_AUTH)
 async def forgot_password(
+    request: Request,
     request_data: ForgotPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ) -> ForgotPasswordResponse:
@@ -542,7 +617,9 @@ async def forgot_password(
 
 
 @router.post("/reset-password", response_model=ResetPasswordResponse)
+@limiter.limit(settings.RATE_LIMIT_AUTH)
 async def reset_password(
+    request: Request,
     request_data: ResetPasswordRequest,
     db: AsyncSession = Depends(get_db),
 ) -> ResetPasswordResponse:

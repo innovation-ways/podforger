@@ -1094,7 +1094,8 @@ class TestGenerateScriptsForExistingEpisode:
         mock_segments = [MagicMock(spec=EpisodeSegment)] * 7
 
         service = EpisodeWorkflowService(mock_db_session)
-        service._select_articles_for_episode = AsyncMock(return_value=mock_articles)
+        # F103: generate_scripts_for_existing_episode now uses _get_linked_articles_for_episode
+        service._get_linked_articles_for_episode = AsyncMock(return_value=mock_articles)
         service._generate_all_scripts = AsyncMock(return_value=mock_segments)
 
         result = await service.generate_scripts_for_existing_episode(episode_id=1)
@@ -1103,7 +1104,7 @@ class TestGenerateScriptsForExistingEpisode:
         assert mock_episode.status == "generating_audio"
         assert mock_episode.script_generated_at is not None
 
-        service._select_articles_for_episode.assert_called_once_with(mock_episode)
+        service._get_linked_articles_for_episode.assert_called_once_with(1)
         service._generate_all_scripts.assert_called_once()
 
     @pytest.mark.asyncio
@@ -1163,7 +1164,8 @@ class TestGenerateScriptsForExistingEpisode:
         mock_db_session.execute = AsyncMock(return_value=mock_result)
 
         service = EpisodeWorkflowService(mock_db_session)
-        service._select_articles_for_episode = AsyncMock(
+        # F103: generate_scripts_for_existing_episode now uses _get_linked_articles_for_episode
+        service._get_linked_articles_for_episode = AsyncMock(
             side_effect=Exception("Article fetch failed")
         )
 
@@ -1211,7 +1213,8 @@ class TestRegenerateEpisodeScripts:
         mock_segments = [MagicMock(spec=EpisodeSegment)] * 7
 
         service = EpisodeWorkflowService(mock_db_session)
-        service._select_articles_for_episode = AsyncMock(return_value=mock_articles)
+        # F103: When regenerate_topics=False, uses _get_linked_articles_for_episode
+        service._get_linked_articles_for_episode = AsyncMock(return_value=mock_articles)
         service._generate_all_scripts = AsyncMock(return_value=mock_segments)
 
         result = await service.regenerate_episode_scripts(episode_id=1, regenerate_topics=False)
@@ -1219,8 +1222,8 @@ class TestRegenerateEpisodeScripts:
         assert result == mock_episode
         assert mock_episode.status == "generating_audio"
 
-        # Verify topics not re-discovered
-        service._select_articles_for_episode.assert_called_once()
+        # Verify linked articles were fetched (not re-selected)
+        service._get_linked_articles_for_episode.assert_called_once_with(1)
 
     @pytest.mark.asyncio
     async def test_regenerate_episode_scripts_with_topic_regeneration(
@@ -1283,7 +1286,8 @@ class TestRegenerateEpisodeScripts:
         mock_segments = [MagicMock(spec=EpisodeSegment)] * 7
 
         service = EpisodeWorkflowService(mock_db_session)
-        service._select_articles_for_episode = AsyncMock(return_value=mock_articles)
+        # F103: When regenerate_topics=False, uses _get_linked_articles_for_episode
+        service._get_linked_articles_for_episode = AsyncMock(return_value=mock_articles)
         service._generate_all_scripts = AsyncMock(return_value=mock_segments)
 
         await service.regenerate_episode_scripts(episode_id=1, regenerate_topics=False)

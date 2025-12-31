@@ -9,6 +9,14 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.constants import (
+    MAX_ERROR_MESSAGE_LENGTH,
+    MAX_MESSAGE_LENGTH,
+    MAX_TITLE_LENGTH,
+    MAX_TYPE_LENGTH,
+    MAX_URL_LENGTH,
+)
+
 # DD-F060: Literal types for schedule run status
 RunStatusType = Literal["success", "failed", "skipped_quota", "skipped_paused"]
 
@@ -22,13 +30,13 @@ class NotificationRead(BaseModel):
 
     notification_id: int = Field(..., description="Unique notification identifier")
     user_id: int = Field(..., description="User ID")
-    notification_type: str = Field(..., description="Type of notification")
-    title: str = Field(..., description="Notification title")
-    message: str = Field(..., description="Notification message body")
-    related_entity_type: str | None = Field(None, description="Related entity type")
+    notification_type: str = Field(..., max_length=MAX_TYPE_LENGTH, description="Type of notification")
+    title: str = Field(..., max_length=MAX_TITLE_LENGTH, description="Notification title")
+    message: str = Field(..., max_length=MAX_MESSAGE_LENGTH, description="Notification message body")
+    related_entity_type: str | None = Field(None, max_length=MAX_TYPE_LENGTH, description="Related entity type")
     related_entity_id: int | None = Field(None, description="Related entity ID")
     is_read: bool = Field(..., description="Whether notification has been read")
-    action_url: str | None = Field(None, description="URL for notification action")
+    action_url: str | None = Field(None, max_length=MAX_URL_LENGTH, description="URL for notification action")
     created_date: datetime | None = Field(None, description="When notification was created")
 
     model_config = {"from_attributes": True}
@@ -80,7 +88,7 @@ class NotificationQueryParams(BaseModel):
     """Schema for notification query parameters."""
 
     unread_only: bool = Field(False, description="Only return unread notifications")
-    notification_type: str | None = Field(None, description="Filter by notification type")
+    notification_type: str | None = Field(None, max_length=MAX_TYPE_LENGTH, description="Filter by notification type")
     limit: int = Field(50, ge=1, le=100, description="Maximum notifications to return")
     offset: int = Field(0, ge=0, description="Number of notifications to skip")
 
@@ -119,12 +127,12 @@ class ScheduleRunHistoryRead(BaseModel):
     started_at: datetime | None = Field(None, description="Run start time")
     completed_at: datetime | None = Field(None, description="Run completion time")
     duration_ms: int | None = Field(None, description="Duration in milliseconds")
-    error_message: str | None = Field(None, description="Error message if failed")
+    error_message: str | None = Field(None, max_length=MAX_ERROR_MESSAGE_LENGTH, description="Error message if failed")
     quota_info: dict | None = Field(None, description="Quota information")
     created_date: datetime | None = Field(None, description="Record creation time")
 
     # Optional podcast info from join
-    podcast_title: str | None = Field(None, description="Podcast title")
+    podcast_title: str | None = Field(None, max_length=MAX_TITLE_LENGTH, description="Podcast title")
 
     model_config = {"from_attributes": True}
 

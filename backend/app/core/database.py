@@ -45,10 +45,10 @@ except ImportError:
     Base = declarative_base(metadata=metadata)  # type: ignore[misc]
 
 
-# Ensure database URL uses async driver
-database_url = settings.DATABASE_URL
-if database_url.startswith("postgresql://"):
-    database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+# Get database URL with SSL parameters (handles async driver conversion)
+# SSL mode is configured via DATABASE_SSL_MODE setting
+# Production enforces SSL (prefer, require, verify-ca, or verify-full)
+database_url = settings.database_url_with_ssl
 
 # Create async engine
 engine = create_async_engine(

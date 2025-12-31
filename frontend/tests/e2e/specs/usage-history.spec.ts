@@ -12,8 +12,8 @@
  * - Mobile responsive layout
  */
 
-import { test, expect } from '../fixtures';
-import { fixtures } from '../fixtures';
+import { test, expect } from '@playwright/test';
+import { loginAsDemoUser } from '../helpers/dev-login';
 
 // Mock usage history response (API returns camelCase due to Pydantic to_camel alias)
 const mockUsageHistoryResponse = {
@@ -70,8 +70,8 @@ const mockUsageHistoryResponse = {
 
 test.describe('Usage History Page', () => {
   test.beforeEach(async ({ page }) => {
-    // Login as test user using fixtures helper
-    await fixtures.login(page);
+    // Login as demo user
+    await loginAsDemoUser(page);
   });
 
   test('should navigate to Usage tab from Settings', async ({ page }) => {

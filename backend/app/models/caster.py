@@ -4,9 +4,8 @@ Caster model.
 Represents podcast hosts and guests with voice profiles.
 """
 
-import ast
 import enum
-from typing import Any, cast
+from typing import Any
 
 from sqlalchemy import (
     ARRAY,
@@ -20,6 +19,7 @@ from sqlalchemy import (
     String,
     Text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 from sqlalchemy.sql import func
 
@@ -61,7 +61,7 @@ class Caster(Base):
     caster_name = Column(String(200), nullable=False)
     caster_bio = Column(Text, nullable=False)
     role = Column(String(50), nullable=False)
-    personality_traits = Column(Text, nullable=True)
+    personality_traits = Column(JSONB, nullable=True)
     expertise_areas = Column(ARRAY(Text), nullable=True)
 
     # Voice Configuration
@@ -98,32 +98,20 @@ class Caster(Base):
         """
         Get personality traits as dictionary.
 
-        The personality_traits column stores JSON as a Text string.
-        This property deserializes it back to a dictionary.
-
-        Supports two formats:
-        1. JSON dict string: '{"traits": ["enthusiastic", "analytical"]}'
-        2. Plain text description: 'Enthusiastic, analytical...' (returns empty dict)
+        The personality_traits column is JSONB, so it's already a dict.
+        This property provides backwards compatibility and null handling.
 
         Returns:
-            Dictionary with personality traits, empty dict if None or invalid
+            Dictionary with personality traits, empty dict if None
         """
-        if not self.personality_traits:
+        if self.personality_traits is None:
             return {}
 
-        # Handle if it's already a dict (shouldn't happen, but defensive)
+        # JSONB column is already a dict
         if isinstance(self.personality_traits, dict):
             return self.personality_traits
 
-        # Try to parse as Python dict string (e.g., from str(dict))
-        if self.personality_traits.strip().startswith("{"):
-            try:
-                return cast(dict[str, Any], ast.literal_eval(self.personality_traits))
-            except (ValueError, SyntaxError):
-                pass
-
-        # Plain text description format - return empty dict to avoid errors
-        # The plain text is available via the personality_traits column directly
+        # Fallback for unexpected types (shouldn't happen with JSONB)
         return {}
 
     def __repr__(self) -> str:

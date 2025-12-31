@@ -55,8 +55,13 @@ from app.api.v1.admin import quota as admin_quota
 from app.api.v1.admin import rss_sources as admin_rss
 from app.api.v1.admin import tiers as admin_tiers
 from app.api.v1.admin import users as admin_users
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
+
 from app.core.config import settings
 from app.middleware.cors_middleware import CustomCORSMiddleware
+from app.middleware.rate_limiting import limiter, rate_limit_exceeded_handler
 from app.middleware.request_tracing import RequestTracingMiddleware
 
 
@@ -103,6 +108,12 @@ app = FastAPI(
     lifespan=lifespan,
     redirect_slashes=False,  # Disable automatic redirects to prevent CORS issues
 )
+
+# Configure rate limiting (must be added before other middleware)
+app.state.limiter = limiter
+app.add_exception_handler(RateLimitExceeded, rate_limit_exceeded_handler)
+if settings.RATE_LIMIT_ENABLED:
+    app.add_middleware(SlowAPIMiddleware)
 
 # Configure request tracing middleware (must be added before CORS)
 app.add_middleware(RequestTracingMiddleware)

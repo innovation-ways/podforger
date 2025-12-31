@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.security import validate_audio_uri, validate_ffmpeg_input_files
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
 from app.services.audio_storage_service import AudioStorageService
@@ -185,6 +186,18 @@ class AudioConcatenationService:
             if not audio_uri:
                 raise ConcatenationError(f"Segment {segment.segment_id} has no audio file")
 
+            # Security: Validate audio URI before processing
+            is_valid, error = validate_audio_uri(audio_uri)
+            if not is_valid:
+                logger.error(
+                    "segment_uri_validation_failed",
+                    segment_id=segment.segment_id,
+                    error=error,
+                )
+                raise ConcatenationError(
+                    f"Segment {segment.segment_id} has invalid audio URI: {error}"
+                )
+
             # Check for processed version (supports both .wav and .mp3)
             final_uri = None
             for ext in [".wav", ".mp3"]:
@@ -306,9 +319,21 @@ class AudioConcatenationService:
 
         Raises:
             RuntimeError: If FFmpeg fails
+            ValueError: If input validation fails
         """
         if not segment_infos:
             raise ValueError("No audio files to concatenate")
+
+        # Validate all input URIs before processing (security: prevent malicious inputs)
+        uris = [seg_info.uri for seg_info in segment_infos]
+        is_valid, error = validate_ffmpeg_input_files(uris)
+        if not is_valid:
+            logger.error(
+                "ffmpeg_input_validation_failed",
+                error=error,
+                segment_count=len(segment_infos),
+            )
+            raise ValueError(f"Audio input validation failed: {error}")
 
         segment_delays = segment_delays or {}
 

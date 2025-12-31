@@ -101,9 +101,10 @@ class TestBrevoWebhookEndpoint:
             headers={"Content-Type": "application/json"},
         )
 
-        # Should still return 200 to prevent webhook retries
-        # Or 422 for validation errors
-        assert response.status_code in [200, 422]
+        # 400 Bad Request is returned for malformed JSON
+        # 200 to prevent webhook retries for valid-but-unprocessable events
+        # 422 for validation errors on well-formed JSON
+        assert response.status_code in [200, 400, 422]
 
 
 class TestStripeWebhookEndpoint:

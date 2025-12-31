@@ -5,11 +5,20 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
+from app.schemas.constants import (
+    MAX_EMAIL_LENGTH,
+    MAX_NAME_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_SHORT_TOKEN_LENGTH,
+    MAX_TYPE_LENGTH,
+    MIN_PASSWORD_LENGTH,
+)
+
 
 class UserPreferencesRead(BaseModel):
     """User preferences response schema."""
 
-    theme: str = "system"
+    theme: str = Field(default="system", max_length=MAX_TYPE_LENGTH)
     email_on_episode_complete: bool = Field(True, alias="emailOnEpisodeComplete")
     email_on_episode_error: bool = Field(True, alias="emailOnEpisodeError")
     email_on_podcast_invite: bool = Field(True, alias="emailOnPodcastInvite")
@@ -52,10 +61,10 @@ class UserRead(BaseModel):
 class UserCreate(BaseModel):
     """User registration schema."""
 
-    email: EmailStr
-    password: str = Field(..., min_length=12, max_length=128)
-    first_name: str | None = Field(None, max_length=100, alias="firstName")
-    last_name: str | None = Field(None, max_length=100, alias="lastName")
+    email: EmailStr = Field(..., max_length=MAX_EMAIL_LENGTH)
+    password: str = Field(..., min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+    first_name: str | None = Field(None, max_length=MAX_NAME_LENGTH, alias="firstName")
+    last_name: str | None = Field(None, max_length=MAX_NAME_LENGTH, alias="lastName")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -103,10 +112,10 @@ class UserCreate(BaseModel):
 class UserUpdate(BaseModel):
     """User update schema."""
 
-    password: str | None = Field(None, min_length=12, max_length=128)
-    email: EmailStr | None = None
-    first_name: str | None = Field(None, max_length=100, alias="firstName")
-    last_name: str | None = Field(None, max_length=100, alias="lastName")
+    password: str | None = Field(None, min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
+    email: EmailStr | None = Field(None, max_length=MAX_EMAIL_LENGTH)
+    first_name: str | None = Field(None, max_length=MAX_NAME_LENGTH, alias="firstName")
+    last_name: str | None = Field(None, max_length=MAX_NAME_LENGTH, alias="lastName")
 
     # User details
     timezone: str | None = Field(None, max_length=50)
@@ -171,14 +180,14 @@ class UserUpdate(BaseModel):
 class PasswordResetRequest(BaseModel):
     """Password reset request schema."""
 
-    email: EmailStr
+    email: EmailStr = Field(..., max_length=MAX_EMAIL_LENGTH)
 
 
 class PasswordResetConfirm(BaseModel):
     """Password reset confirmation schema."""
 
-    token: str
-    new_password: str = Field(..., min_length=12, max_length=128, alias="newPassword")
+    token: str = Field(..., min_length=32, max_length=MAX_SHORT_TOKEN_LENGTH)
+    new_password: str = Field(..., min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH, alias="newPassword")
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -201,7 +210,7 @@ class LoginResponse(BaseModel):
 class EmailVerificationRequest(BaseModel):
     """Email verification schema."""
 
-    token: str
+    token: str = Field(..., min_length=32, max_length=MAX_SHORT_TOKEN_LENGTH)
 
 
 class AvatarUploadResponse(BaseModel):

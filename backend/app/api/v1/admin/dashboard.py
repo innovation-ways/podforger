@@ -68,7 +68,7 @@ async def get_dashboard_stats(
     Performance target: <200ms
     """
     start_time = time.time()
-    logger.info("dashboard_stats_requested", admin_id=admin.user_id, admin_email=admin.email)
+    logger.info("dashboard_stats_requested", admin_id=admin.user_id)
 
     # Build parallel queries for performance
     active_podcasts_query = select(func.count(Podcast.podcast_id)).where(
@@ -298,9 +298,7 @@ async def launch_rss_fetch(
     session.add(audit_log)
     await session.commit()
 
-    logger.info(
-        "rss_fetch_launched", task_id=task.task_id, admin_id=admin.user_id, admin_email=admin.email
-    )
+    logger.info("rss_fetch_launched", task_id=task.task_id, admin_id=admin.user_id)
 
     # Record success metric
     admin_actions_total.labels(action_type="rss_fetch", success="true").inc()
@@ -366,12 +364,7 @@ async def launch_classification(
     session.add(audit_log)
     await session.commit()
 
-    logger.info(
-        "classification_launched",
-        task_id=task.task_id,
-        admin_id=admin.user_id,
-        admin_email=admin.email,
-    )
+    logger.info("classification_launched", task_id=task.task_id, admin_id=admin.user_id)
 
     # Record success metric
     admin_actions_total.labels(action_type="classification", success="true").inc()

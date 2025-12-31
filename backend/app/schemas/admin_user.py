@@ -3,15 +3,24 @@
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from pydantic.alias_generators import to_camel
 
+from app.schemas.constants import (
+    MAX_EMAIL_LENGTH,
+    MAX_FULL_NAME_LENGTH,
+    MAX_PASSWORD_LENGTH,
+    MAX_ROLE_LENGTH,
+    MAX_STATUS_LENGTH,
+    MIN_PASSWORD_LENGTH,
+)
+
 
 class AdminUserSummary(BaseModel):
     """User summary for admin list/detail views."""
 
     id: int
-    email: str
-    name: str
-    role: str
-    status: str
+    email: str = Field(..., max_length=MAX_EMAIL_LENGTH)
+    name: str = Field(..., max_length=MAX_FULL_NAME_LENGTH)
+    role: str = Field(..., max_length=MAX_ROLE_LENGTH)
+    status: str = Field(..., max_length=MAX_STATUS_LENGTH)
     is_verified: bool
     podcast_count: int = 0
     last_login_at: str | None = None
@@ -23,11 +32,11 @@ class AdminUserSummary(BaseModel):
 class AdminUserCreate(BaseModel):
     """Create user request (admin)."""
 
-    email: EmailStr
-    name: str | None = None
-    role: str = "user"
-    status: str = "active"
-    password: str | None = Field(None, min_length=12)
+    email: EmailStr = Field(..., max_length=MAX_EMAIL_LENGTH)
+    name: str | None = Field(None, max_length=MAX_FULL_NAME_LENGTH)
+    role: str = Field(default="user", max_length=MAX_ROLE_LENGTH)
+    status: str = Field(default="active", max_length=MAX_STATUS_LENGTH)
+    password: str | None = Field(None, min_length=MIN_PASSWORD_LENGTH, max_length=MAX_PASSWORD_LENGTH)
 
     model_config = ConfigDict(populate_by_name=True)
 
@@ -35,9 +44,9 @@ class AdminUserCreate(BaseModel):
 class AdminUserUpdate(BaseModel):
     """Update user request (admin)."""
 
-    email: EmailStr | None = None
-    name: str | None = None
-    role: str | None = None
-    status: str | None = None
+    email: EmailStr | None = Field(None, max_length=MAX_EMAIL_LENGTH)
+    name: str | None = Field(None, max_length=MAX_FULL_NAME_LENGTH)
+    role: str | None = Field(None, max_length=MAX_ROLE_LENGTH)
+    status: str | None = Field(None, max_length=MAX_STATUS_LENGTH)
 
     model_config = ConfigDict(populate_by_name=True)

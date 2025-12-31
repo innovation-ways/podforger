@@ -12,6 +12,17 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.constants import (
+    MAX_ADMIN_NOTES_LENGTH,
+    MAX_CATEGORY_LENGTH,
+    MAX_EMAIL_LENGTH,
+    MAX_MESSAGE_LENGTH,
+    MAX_SHORT_TEXT_LENGTH,
+    MAX_STATUS_LENGTH,
+    MAX_TYPE_LENGTH,
+    MAX_URL_LENGTH,
+)
+
 # =============================================================================
 # Request Schemas
 # =============================================================================
@@ -30,25 +41,27 @@ class FeedbackCreate(BaseModel):
     feedback_type: str = Field(
         ...,
         alias="feedbackType",
+        min_length=1,
+        max_length=MAX_TYPE_LENGTH,
         description="Type of feedback (feedback, newsletter, waitlist, contact, issue)",
     )
     email: EmailStr | None = Field(
-        None, description="Contact email (required for anonymous, optional for authenticated)"
+        None, max_length=MAX_EMAIL_LENGTH, description="Contact email (required for anonymous, optional for authenticated)"
     )
-    subject: str | None = Field(None, max_length=500, description="Optional subject line")
+    subject: str | None = Field(None, max_length=MAX_SHORT_TEXT_LENGTH, description="Optional subject line")
     message: str = Field(
-        ..., min_length=1, max_length=10000, description="Feedback message content"
+        ..., min_length=1, max_length=MAX_MESSAGE_LENGTH, description="Feedback message content"
     )
     product_interest: str | None = Field(
         None,
         alias="productInterest",
-        max_length=100,
+        max_length=MAX_CATEGORY_LENGTH,
         description="Product interest (for waitlist type, e.g., 'creator_tier')",
     )
     source_page: str | None = Field(
         None,
         alias="sourcePage",
-        max_length=500,
+        max_length=MAX_URL_LENGTH,
         description="Page URL where feedback was submitted",
     )
 
@@ -63,10 +76,10 @@ class FeedbackUpdate(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
     status: str | None = Field(
-        None, description="Workflow status: new, in_review, responded, resolved, archived, spam"
+        None, max_length=MAX_STATUS_LENGTH, description="Workflow status: new, in_review, responded, resolved, archived, spam"
     )
     admin_notes: str | None = Field(
-        None, alias="adminNotes", description="Admin notes and comments"
+        None, alias="adminNotes", max_length=MAX_ADMIN_NOTES_LENGTH, description="Admin notes and comments"
     )
 
 

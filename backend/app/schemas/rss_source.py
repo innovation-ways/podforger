@@ -19,6 +19,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl
 
+from app.schemas.constants import (
+    MAX_CATEGORY_LENGTH,
+    MAX_DESCRIPTION_LENGTH,
+    MAX_ERROR_MESSAGE_LENGTH,
+    MAX_RSS_NAME_LENGTH,
+    MAX_STATUS_LENGTH,
+)
+
 
 class RssSourceCreateRequest(BaseModel):
     """Schema for creating RSS source.
@@ -29,7 +37,7 @@ class RssSourceCreateRequest(BaseModel):
     name: str = Field(
         ...,
         min_length=1,
-        max_length=200,
+        max_length=MAX_RSS_NAME_LENGTH,
         description="RSS source name",
         examples=["TechCrunch"],
     )
@@ -41,12 +49,13 @@ class RssSourceCreateRequest(BaseModel):
     )
     description: str | None = Field(
         None,
+        max_length=MAX_DESCRIPTION_LENGTH,
         description="RSS source description",
         examples=["Technology news and analysis"],
     )
     category: str | None = Field(
         None,
-        max_length=100,
+        max_length=MAX_CATEGORY_LENGTH,
         description="Content category",
         examples=["Technology"],
     )
@@ -89,7 +98,7 @@ class RssSourceUpdateRequest(BaseModel):
     name: str | None = Field(
         None,
         min_length=1,
-        max_length=200,
+        max_length=MAX_RSS_NAME_LENGTH,
         description="RSS source name",
         examples=["TechCrunch Updated"],
     )
@@ -101,11 +110,12 @@ class RssSourceUpdateRequest(BaseModel):
     )
     description: str | None = Field(
         None,
+        max_length=MAX_DESCRIPTION_LENGTH,
         description="RSS source description",
     )
     category: str | None = Field(
         None,
-        max_length=100,
+        max_length=MAX_CATEGORY_LENGTH,
         description="Content category",
     )
     fetch_interval_minutes: int | None = Field(
@@ -304,10 +314,12 @@ class FetchResultItem(BaseModel):
     rss_name: str = Field(
         ...,
         serialization_alias="rssName",
+        max_length=MAX_RSS_NAME_LENGTH,
         description="RSS source name",
     )
     status: str = Field(
         ...,
+        max_length=MAX_STATUS_LENGTH,
         description="Fetch trigger status",
         examples=["queued", "failed"],
     )
@@ -318,6 +330,7 @@ class FetchResultItem(BaseModel):
     )
     error: str | None = Field(
         None,
+        max_length=MAX_ERROR_MESSAGE_LENGTH,
         description="Error message (if failed)",
     )
 

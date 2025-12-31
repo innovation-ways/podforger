@@ -4,6 +4,9 @@ Webhook endpoints for external service integrations.
 This module handles incoming webhooks from external services like Brevo and Stripe.
 """
 
+import hashlib
+import hmac
+import json
 import logging
 from datetime import UTC, datetime
 
@@ -32,6 +35,36 @@ stripe_service = StripeService()
 webhook_service = WebhookService()
 
 
+def verify_brevo_signature(payload: bytes, signature: str, secret: str) -> bool:
+    """
+    Verify Brevo webhook signature using HMAC-SHA256.
+
+    Args:
+        payload: Raw request body bytes
+        signature: Signature from X-Brevo-Signature header
+        secret: Webhook secret from Brevo dashboard
+
+    Returns:
+        True if signature is valid or secret is not configured (dev mode)
+        False if signature verification fails
+    """
+    if not secret:
+        # Skip verification in development when no secret is configured
+        return True
+
+    if not signature:
+        return False
+
+    expected = hmac.new(
+        secret.encode("utf-8"),
+        payload,
+        hashlib.sha256,
+    ).hexdigest()
+
+    # Use constant-time comparison to prevent timing attacks
+    return hmac.compare_digest(signature, expected)
+
+
 @router.post("/brevo")
 async def handle_brevo_webhook(
     request: Request,
@@ -39,6 +72,9 @@ async def handle_brevo_webhook(
 ) -> Response:
     """
     Handle incoming webhook from Brevo email service.
+
+    SECURITY: Verifies webhook signature using HMAC-SHA256 to prevent spoofing.
+    In production, BREVO_WEBHOOK_SECRET must be configured.
 
     Processes email event notifications like:
     - Email delivered
@@ -51,11 +87,31 @@ async def handle_brevo_webhook(
         db: Database session
 
     Returns:
-        200 OK response (always, even on errors, to prevent retries)
+        200 OK response on success
+        401 Unauthorized if signature verification fails
+
+    Raises:
+        HTTPException: 401 if webhook signature is invalid
     """
+    # Get raw body for signature verification (must be done before parsing)
+    body = await request.body()
+
+    # Verify webhook signature
+    signature = request.headers.get("X-Brevo-Signature", "")
+    if not verify_brevo_signature(body, signature, settings.BREVO_WEBHOOK_SECRET):
+        logger_struct.warning(
+            "brevo_webhook_signature_invalid",
+            signature_prefix=signature[:10] + "..." if len(signature) > 10 else signature,
+            has_secret=bool(settings.BREVO_WEBHOOK_SECRET),
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid webhook signature",
+        )
+
     try:
-        # Parse webhook data
-        webhook_data = await request.json()
+        # Parse JSON after signature verification
+        webhook_data = json.loads(body)
 
         logger_struct.info(
             "brevo_webhook_received",
@@ -69,12 +125,22 @@ async def handle_brevo_webhook(
 
         return Response(status_code=200)
 
-    except Exception as e:
-        # Log error but return 200 to prevent webhook retries
+    except json.JSONDecodeError as e:
         logger_struct.error(
-            "brevo_webhook_error",
+            "brevo_webhook_json_error",
             error=str(e),
-            webhook_data=webhook_data if "webhook_data" in locals() else None,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid JSON payload",
+        ) from e
+
+    except Exception as e:
+        # Log error but return 200 to prevent webhook retries for processing errors
+        logger_struct.error(
+            "brevo_webhook_processing_error",
+            error=str(e),
+            event_type=webhook_data.get("event") if "webhook_data" in locals() else None,
         )
         return Response(status_code=200)
 

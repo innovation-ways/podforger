@@ -5,13 +5,13 @@
  * Tests card styling, hover states, and visual consistency across the application.
  */
 
-import { test, expect } from '../fixtures';
-import { fixtures } from '../fixtures';
+import { test, expect } from '@playwright/test';
+import { loginAsDemoUser } from '../helpers/dev-login';
 
 test.describe('Design Consistency Verification', () => {
   test.beforeEach(async ({ page }) => {
-    // Login using the fixtures helper
-    await fixtures.loginAs(page, 'test@example.com', 'password123');
+    // Login using demo user
+    await loginAsDemoUser(page);
   });
 
   test('Dashboard page has consistent card styling', async ({ page }) => {
@@ -180,8 +180,8 @@ test.describe('Login Page Design', () => {
 
 test.describe('Visual Regression Tests', () => {
   test.beforeEach(async ({ page }) => {
-    // Login using the fixtures helper
-    await fixtures.loginAs(page, 'test@example.com', 'password123');
+    // Login using demo user
+    await loginAsDemoUser(page);
   });
 
   test('Compare all pages for design consistency', async ({ page }) => {

@@ -98,7 +98,7 @@ class CasterService:
             role=role,
             voice_filename=voice_filename,
             language_code=language_code,
-            personality_traits=str(personality_traits or {}),  # Store as Text
+            personality_traits=personality_traits,  # Store as JSONB (native dict)
             expertise_areas=expertise_areas or [],
             is_active=True,
         )
@@ -184,7 +184,7 @@ class CasterService:
             caster.language_code = language_code
 
         if personality_traits is not None:
-            caster.personality_traits = str(personality_traits)
+            caster.personality_traits = personality_traits  # Store as JSONB (native dict)
 
         if expertise_areas is not None:
             caster.expertise_areas = expertise_areas

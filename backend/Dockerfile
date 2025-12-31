@@ -5,7 +5,7 @@ FROM python:3.11-slim
 WORKDIR /app
 
 # Install system dependencies including FFmpeg and Playwright browser dependencies
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     gcc \
     postgresql-client \
@@ -29,31 +29,46 @@ RUN apt-get update && apt-get install -y \
     libxshmfence1 \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements
-COPY requirements.txt .
-COPY requirements-test.txt .
+# Create non-root user and group for security
+# Using UID/GID 1000 which is standard for the first non-root user
+RUN groupadd --gid 1000 podforger \
+    && useradd --uid 1000 --gid podforger --shell /bin/bash --create-home podforger
 
-# Install Python dependencies
+# Copy requirements first for better layer caching
+COPY --chown=podforger:podforger requirements.txt .
+COPY --chown=podforger:podforger requirements-test.txt .
+
+# Install Python dependencies (as root for system-wide installation)
 RUN pip install --no-cache-dir -r requirements.txt
 
 # Install test dependencies (needed for test workers)
 RUN pip install --no-cache-dir -r requirements-test.txt
 
-# Install Playwright browsers (chromium for content extraction)
-RUN playwright install chromium
+# Set Playwright browsers path to user-accessible location
+ENV PLAYWRIGHT_BROWSERS_PATH=/home/podforger/.cache/ms-playwright
 
-# Copy application code
-COPY . .
+# Install Playwright browsers (chromium for content extraction)
+# Need to run as podforger user to install in correct location
+RUN mkdir -p /home/podforger/.cache \
+    && chown -R podforger:podforger /home/podforger/.cache \
+    && su podforger -c "playwright install chromium"
+
+# Copy application code with correct ownership
+COPY --chown=podforger:podforger . .
 
 # Copy entrypoint scripts and make them executable
-COPY entrypoint.sh /entrypoint.sh
-COPY entrypoint-e2e.sh /app/entrypoint-e2e.sh
+COPY --chown=podforger:podforger entrypoint.sh /entrypoint.sh
+COPY --chown=podforger:podforger entrypoint-e2e.sh /app/entrypoint-e2e.sh
 RUN chmod +x /entrypoint.sh /app/entrypoint-e2e.sh
 
-# Create audio files directory
-RUN mkdir -p /app/audio_files
+# Create necessary directories with correct ownership
+RUN mkdir -p /app/audio_files /app/logs /app/data \
+    && chown -R podforger:podforger /app
 
-# Expose port
+# Switch to non-root user for runtime security
+USER podforger
+
+# Expose port (ports > 1024 don't require root)
 EXPOSE 8000
 
 # Health check

@@ -13,17 +13,15 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { fixtures } from '../fixtures';
+import { loginAsDemoUser } from '../helpers/dev-login';
 
 // Test configuration
-const TEST_EMAIL = 'sergio.gaspar@innovation-ways.com';
-const TEST_PASSWORD = 'Jobe.4ever.123';
-const SETTINGS_URL = 'http://localhost:3000/dashboard/settings';
+const SETTINGS_URL = '/dashboard/settings';
 
 test.describe('Settings Persistence', () => {
   test.beforeEach(async ({ page }) => {
     // Login first
-    await fixtures.loginAs(page, TEST_EMAIL, TEST_PASSWORD);
+    await loginAsDemoUser(page);
 
     // Navigate to settings
     await page.goto(SETTINGS_URL);

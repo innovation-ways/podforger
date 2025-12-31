@@ -1,8 +1,8 @@
 # PodForger Infrastructure Documentation
 
-**Last Updated**: 2025-12-28
-**Status**: Pre-Launch - Core infrastructure functional, production setup pending
-**Phase**: Phases 1-4 substantially complete (~65% overall)
+**Last Updated**: 2025-12-31
+**Status**: Pre-Launch - Core infrastructure functional, production deployment ready
+**Phase**: Phases 1-4 substantially complete (~80% overall)
 
 ## Current Infrastructure Status
 
@@ -15,8 +15,20 @@
 | Ollama LLM | ✅ Operational | Local development |
 | Langfuse | ✅ Operational | LLM observability |
 | Tailscale VPN | ✅ Configured | Home server connectivity |
-| Production VPS | ⏸️ Pending | Setup required before launch |
-| Cloudflare CDN | ⏸️ Planned | Future implementation |
+| Production VPS | 📋 Planned | Hetzner CX33 + Dokploy |
+| Audio Storage | 📋 Planned | Cloudflare R2 (S3-compatible) |
+
+## Production Deployment Stack
+
+| Layer | Technology | Cost/Month | Notes |
+|-------|------------|------------|-------|
+| VPS | Hetzner CX33 | ~€5.49 (~$6) | 4 vCPU, 8GB RAM, 80GB SSD |
+| PaaS | Dokploy | $0 | Self-hosted, open-source |
+| Reverse Proxy | Traefik | $0 | Built into Dokploy, auto-SSL |
+| Audio Storage | Cloudflare R2 | ~$1-2 | Zero egress, S3-compatible |
+| **Total** | | **~$7-8/month** | ~90% savings vs traditional cloud |
+
+> **See Also**: [PRODUCTION_DEPLOYMENT_GUIDE.md](./PRODUCTION_DEPLOYMENT_GUIDE.md) for step-by-step setup
 
 ---
 
@@ -80,43 +92,51 @@ PodForger uses a **hybrid deployment architecture** to optimize costs while leve
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### Production Environment (Cloud VPS + Home Server)
+### Production Environment (Hetzner VPS + Home Server + R2)
 
 ```
-┌─────────────────────────────────────────────────────────────┐
-│  CLOUD VPS (4 vCPU, 8GB RAM, 80GB SSD)                     │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────────────────────────────────────────────────┐  │
-│  │  Nginx (Reverse Proxy + SSL)                         │  │
-│  │  - Port 80 (HTTP → HTTPS redirect)                   │  │
-│  │  - Port 443 (HTTPS)                                  │  │
-│  └──────────────────────────────────────────────────────┘  │
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │  PostgreSQL  │  │  FastAPI     │  │  Worker x3   │     │
-│  │  Port: 5432  │  │  Port: 8000  │  │  Background  │     │
-│  └──────────────┘  └──────────────┘  └──────────────┘     │
-│  ┌──────────────┐                                          │
-│  │  Next.js     │                                          │
-│  │  Port: 3000  │                                          │
-│  └──────────────┘                                          │
-└─────────────────────────────────────────────────────────────┘
-                         │
-                         │ Tailscale VPN (100.x.x.x)
-                         │ or Cloudflare Tunnel
-                         │
-┌─────────────────────────────────────────────────────────────┐
-│  HOME SERVER (Ryzen 9 9950X, RTX 5090, 128GB RAM)         │
-├─────────────────────────────────────────────────────────────┤
-│  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐     │
-│  │  Ollama      │  │  Audio API   │  │  Trafilatura │     │
-│  │  Port: 11434 │  │  Port: 5055  │  │  Port: 3002  │     │
-│  └──────────────┘  └──────────────┘  └──────────────┘     │
-│  ┌──────────────┐  ┌──────────────┐                        │
-│  │  Langfuse    │  │  Gitea       │                        │
-│  │  Port: 3001  │  │  Port: 3000  │                        │
-│  └──────────────┘  └──────────────┘                        │
-└─────────────────────────────────────────────────────────────┘
+┌─────────────────────────────────────────────────────────────────────┐
+│  HETZNER CX33 VPS (4 vCPU, 8GB RAM, 80GB SSD) - ~$6/month          │
+├─────────────────────────────────────────────────────────────────────┤
+│  ┌───────────────────────────────────────────────────────────────┐  │
+│  │  Dokploy (Self-hosted PaaS)                                   │  │
+│  │  ┌─────────────────────────────────────────────────────────┐  │  │
+│  │  │  Traefik (Automatic SSL + Reverse Proxy)                │  │  │
+│  │  │  - Port 80/443 (Auto Let's Encrypt)                     │  │  │
+│  │  └─────────────────────────────────────────────────────────┘  │  │
+│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐        │  │
+│  │  │  PostgreSQL  │  │  FastAPI     │  │  Worker x3   │        │  │
+│  │  │  Port: 5432  │  │  Port: 8000  │  │  Background  │        │  │
+│  │  └──────────────┘  └──────────────┘  └──────────────┘        │  │
+│  │  ┌──────────────┐                                             │  │
+│  │  │  Next.js     │                                             │  │
+│  │  │  Port: 3000  │                                             │  │
+│  │  └──────────────┘                                             │  │
+│  └───────────────────────────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────────────┘
+           │                                        │
+           │ Tailscale VPN (100.x.x.x)             │ HTTPS
+           │ Encrypted mesh network                │
+           ▼                                        ▼
+┌──────────────────────────────┐     ┌──────────────────────────────┐
+│  HOME SERVER                 │     │  CLOUDFLARE R2               │
+│  (Ryzen 9 9950X, RTX 5090)  │     │  Audio File Storage          │
+├──────────────────────────────┤     ├──────────────────────────────┤
+│  ┌─────────┐ ┌─────────┐    │     │  - S3-compatible API         │
+│  │ Ollama  │ │Audio API│    │     │  - Zero egress fees          │
+│  │ :11434  │ │  :5055  │    │     │  - ~$1-2/month               │
+│  └─────────┘ └─────────┘    │     │  - podforger-audio bucket    │
+│  ┌─────────┐ ┌─────────┐    │     └──────────────────────────────┘
+│  │Trafilat.│ │Langfuse │    │
+│  │  :3002  │ │  :3001  │    │
+│  └─────────┘ └─────────┘    │
+└──────────────────────────────┘
 ```
+
+**Why Dokploy + Hetzner?**
+- 🔄 **Dokploy**: Open-source PaaS with Docker Compose support, built-in backups, Traefik for SSL
+- 💰 **Hetzner**: European provider with excellent price/performance (~90% cheaper than DigitalOcean)
+- ☁️ **Cloudflare R2**: S3-compatible with zero egress fees (critical for audio streaming)
 
 ---
 
@@ -359,43 +379,25 @@ docker-compose -f docker-compose.dev.yml exec backend python -m app.scripts.crea
 
 ## Production Environment
 
-### Docker Compose Configuration
+> **Full Setup Guide**: See [PRODUCTION_DEPLOYMENT_GUIDE.md](./PRODUCTION_DEPLOYMENT_GUIDE.md) for step-by-step instructions.
 
-**File**: `docker-compose.prod.yml`
+### Platform Overview
+
+PodForger uses **Dokploy** as a self-hosted PaaS on **Hetzner VPS**:
+
+- **Dokploy Dashboard**: `https://YOUR_SERVER_IP:3000` (initial setup)
+- **Traefik**: Automatically manages SSL via Let's Encrypt
+- **Docker Compose**: Native support - deploy directly from GitHub repo
+
+### Docker Compose Configuration (Dokploy)
+
+**File**: `docker-compose.dokploy.yml`
 
 ```yaml
 version: '3.8'
 
 services:
-  # Nginx Reverse Proxy
-  nginx:
-    image: nginx:alpine
-    container_name: podforger-nginx
-    restart: always
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./nginx/conf.d:/etc/nginx/conf.d:ro
-      - ./certbot/conf:/etc/letsencrypt:ro
-      - ./certbot/www:/var/www/certbot:ro
-    depends_on:
-      - backend
-      - frontend
-    networks:
-      - podforger-net
-
-  # Certbot for SSL
-  certbot:
-    image: certbot/certbot:latest
-    container_name: podforger-certbot
-    volumes:
-      - ./certbot/conf:/etc/letsencrypt
-      - ./certbot/www:/var/www/certbot
-    entrypoint: "/bin/sh -c 'trap exit TERM; while :; do certbot renew; sleep 12h & wait $${!}; done;'"
-
-  # PostgreSQL Database
+  # PostgreSQL Database (managed by Dokploy)
   postgres:
     image: postgres:15-alpine
     container_name: podforger-postgres
@@ -406,15 +408,13 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backups:/backups
-    networks:
-      - podforger-net
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
       interval: 30s
       timeout: 10s
       retries: 5
-    # Not exposed externally - internal network only
+    networks:
+      - podforger-net
 
   # FastAPI Backend
   backend:
@@ -440,27 +440,28 @@ services:
       - LANGFUSE_URL=${LANGFUSE_URL}
       - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
       - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-      # Email configuration
+      # Cloudflare R2 Storage
+      - STORAGE_MODE=s3
+      - S3_EPISODE_BUCKET=${R2_BUCKET_NAME}
+      - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - S3_ENDPOINT_URL=${R2_ENDPOINT_URL}
+      - AWS_REGION=auto
+      # Email, Stripe, etc.
       - SMTP_HOST=${SMTP_HOST}
       - SMTP_PORT=${SMTP_PORT}
       - SMTP_USER=${SMTP_USER}
       - SMTP_PASSWORD=${SMTP_PASSWORD}
-      - SMTP_FROM=${SMTP_FROM}
-      # Stripe
       - STRIPE_SECRET_KEY=${STRIPE_SECRET_KEY}
       - STRIPE_WEBHOOK_SECRET=${STRIPE_WEBHOOK_SECRET}
-      # OpenAI/Anthropic (optional fallbacks)
-      - OPENAI_API_KEY=${OPENAI_API_KEY}
-      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
-    volumes:
-      - audio_files:/app/audio_files
     networks:
       - podforger-net
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.backend.rule=Host(`api.podforger.com`)"
+      - "traefik.http.routers.backend.entrypoints=websecure"
+      - "traefik.http.routers.backend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.backend.loadbalancer.server.port=8000"
 
   # Background Workers (3 instances)
   worker-1:
@@ -480,19 +481,14 @@ services:
       - OLLAMA_URL=${OLLAMA_URL}
       - AUDIO_API_URL=${AUDIO_API_URL}
       - TRAFILATURA_API_URL=${TRAFILATURA_API_URL}
-      - LANGFUSE_URL=${LANGFUSE_URL}
-      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-    volumes:
-      - audio_files:/app/audio_files
+      - STORAGE_MODE=s3
+      - S3_EPISODE_BUCKET=${R2_BUCKET_NAME}
+      - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - S3_ENDPOINT_URL=${R2_ENDPOINT_URL}
     networks:
       - podforger-net
     command: python -m app.worker
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
 
   worker-2:
     build:
@@ -511,19 +507,14 @@ services:
       - OLLAMA_URL=${OLLAMA_URL}
       - AUDIO_API_URL=${AUDIO_API_URL}
       - TRAFILATURA_API_URL=${TRAFILATURA_API_URL}
-      - LANGFUSE_URL=${LANGFUSE_URL}
-      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-    volumes:
-      - audio_files:/app/audio_files
+      - STORAGE_MODE=s3
+      - S3_EPISODE_BUCKET=${R2_BUCKET_NAME}
+      - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - S3_ENDPOINT_URL=${R2_ENDPOINT_URL}
     networks:
       - podforger-net
     command: python -m app.worker
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
 
   worker-3:
     build:
@@ -542,19 +533,14 @@ services:
       - OLLAMA_URL=${OLLAMA_URL}
       - AUDIO_API_URL=${AUDIO_API_URL}
       - TRAFILATURA_API_URL=${TRAFILATURA_API_URL}
-      - LANGFUSE_URL=${LANGFUSE_URL}
-      - LANGFUSE_SECRET_KEY=${LANGFUSE_SECRET_KEY}
-      - LANGFUSE_PUBLIC_KEY=${LANGFUSE_PUBLIC_KEY}
-    volumes:
-      - audio_files:/app/audio_files
+      - STORAGE_MODE=s3
+      - S3_EPISODE_BUCKET=${R2_BUCKET_NAME}
+      - AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+      - AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+      - S3_ENDPOINT_URL=${R2_ENDPOINT_URL}
     networks:
       - podforger-net
     command: python -m app.worker
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
 
   # Next.js Frontend
   frontend:
@@ -568,20 +554,27 @@ services:
       - NODE_ENV=production
     networks:
       - podforger-net
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.frontend.rule=Host(`podforger.com`) || Host(`www.podforger.com`)"
+      - "traefik.http.routers.frontend.entrypoints=websecure"
+      - "traefik.http.routers.frontend.tls.certresolver=letsencrypt"
+      - "traefik.http.services.frontend.loadbalancer.server.port=3000"
 
 volumes:
   postgres_data:
-  audio_files:
 
 networks:
   podforger-net:
     driver: bridge
 ```
+
+**Key Differences from Traditional Approach**:
+- ❌ No Nginx container - Traefik handles reverse proxy (built into Dokploy)
+- ❌ No Certbot container - Traefik auto-manages SSL certificates
+- ❌ No `audio_files` volume - Files stored in Cloudflare R2
+- ✅ Traefik labels for automatic routing and SSL
+- ✅ R2 environment variables for S3-compatible storage
 
 ### Production Dockerfile (Backend)
 
@@ -962,6 +955,23 @@ AUDIO_API_URL=http://100.y.y.y:5055
 TRAFILATURA_API_URL=http://100.y.y.y:3002
 LANGFUSE_URL=http://100.y.y.y:3001
 
+# ============================================
+# CLOUDFLARE R2 STORAGE (Audio Files)
+# ============================================
+STORAGE_MODE=s3
+R2_BUCKET_NAME=podforger-audio
+R2_ACCESS_KEY_ID=<FROM_R2_API_TOKEN>
+R2_SECRET_ACCESS_KEY=<FROM_R2_API_TOKEN>
+R2_ENDPOINT_URL=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+R2_PUBLIC_URL=https://audio.podforger.com
+
+# S3-compatible aliases (used by boto3)
+S3_EPISODE_BUCKET=podforger-audio
+AWS_ACCESS_KEY_ID=${R2_ACCESS_KEY_ID}
+AWS_SECRET_ACCESS_KEY=${R2_SECRET_ACCESS_KEY}
+S3_ENDPOINT_URL=${R2_ENDPOINT_URL}
+AWS_REGION=auto
+
 # Langfuse
 LANGFUSE_SECRET_KEY=<PRODUCTION_SECRET_KEY>
 LANGFUSE_PUBLIC_KEY=<PRODUCTION_PUBLIC_KEY>
@@ -1160,21 +1170,56 @@ volumes:
 
 ## SSL/TLS Configuration
 
-### Nginx Configuration
+### Automatic SSL via Traefik (Dokploy)
 
-**File**: `nginx/conf.d/podforger.conf`
+With Dokploy, SSL certificates are **automatically managed** by Traefik:
+
+1. **No manual certificate setup required**
+2. **Automatic Let's Encrypt integration**
+3. **Auto-renewal before expiration**
+4. **HTTP to HTTPS redirect handled automatically**
+
+### How It Works
+
+Traefik labels in `docker-compose.dokploy.yml` configure routing:
+
+```yaml
+labels:
+  - "traefik.enable=true"
+  - "traefik.http.routers.backend.rule=Host(`api.podforger.com`)"
+  - "traefik.http.routers.backend.entrypoints=websecure"
+  - "traefik.http.routers.backend.tls.certresolver=letsencrypt"
+  - "traefik.http.services.backend.loadbalancer.server.port=8000"
+```
+
+**Key Labels**:
+- `entrypoints=websecure`: Use HTTPS (port 443)
+- `tls.certresolver=letsencrypt`: Auto-obtain SSL from Let's Encrypt
+- `Host()`: Domain routing rule
+
+### DNS Configuration
+
+Before deploying, configure DNS A records pointing to Hetzner VPS IP:
+
+| Type | Name | Value | TTL |
+|------|------|-------|-----|
+| A | @ | YOUR_HETZNER_IP | 3600 |
+| A | www | YOUR_HETZNER_IP | 3600 |
+| A | api | YOUR_HETZNER_IP | 3600 |
+| A | audio | (Cloudflare R2 custom domain) | Auto |
+
+### Legacy Nginx Configuration (Reference Only)
+
+> **Note**: The following Nginx configuration is kept for reference only. With Dokploy, Traefik handles all reverse proxy and SSL duties automatically.
+
+<details>
+<summary>Click to expand legacy Nginx config</summary>
 
 ```nginx
 # HTTP - Redirect to HTTPS
 server {
     listen 80;
-    listen [::]:80;
     server_name podforger.com www.podforger.com api.podforger.com;
-
-    location /.well-known/acme-challenge/ {
-        root /var/www/certbot;
-    }
-
     location / {
         return 301 https://$host$request_uri;
     }
@@ -1183,100 +1228,62 @@ server {
 # HTTPS - Frontend
 server {
     listen 443 ssl http2;
-    listen [::]:443 ssl http2;
     server_name podforger.com www.podforger.com;
-
     ssl_certificate /etc/letsencrypt/live/podforger.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/podforger.com/privkey.pem;
-    include /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-
     location / {
         proxy_pass http://frontend:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 
 # HTTPS - Backend API
 server {
     listen 443 ssl http2;
-    listen [::]:443 ssl http2;
     server_name api.podforger.com;
-
     ssl_certificate /etc/letsencrypt/live/api.podforger.com/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/api.podforger.com/privkey.pem;
-    include /etc/letsencrypt/options-ssl-nginx.conf;
-    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
-
-    # Rate limiting
-    limit_req_zone $binary_remote_addr zone=api_limit:10m rate=10r/s;
-    limit_req zone=api_limit burst=20 nodelay;
-
     location / {
         proxy_pass http://backend:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-
-        # CORS headers (if needed)
-        add_header 'Access-Control-Allow-Origin' 'https://podforger.com' always;
-        add_header 'Access-Control-Allow-Methods' 'GET, POST, PUT, DELETE, OPTIONS' always;
-        add_header 'Access-Control-Allow-Headers' 'Authorization, Content-Type' always;
-    }
-
-    # Websocket support (if needed in future)
-    location /ws {
-        proxy_pass http://backend:8000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection "upgrade";
     }
 }
 ```
 
-### SSL Certificate Setup
-
-**Initial Setup**:
-
-```bash
-# 1. Start Nginx with HTTP only first (for ACME challenge)
-docker-compose -f docker-compose.prod.yml up -d nginx
-
-# 2. Obtain SSL certificates
-docker-compose -f docker-compose.prod.yml run --rm certbot certonly \
-    --webroot \
-    --webroot-path=/var/www/certbot \
-    --email admin@podforger.com \
-    --agree-tos \
-    --no-eff-email \
-    -d podforger.com \
-    -d www.podforger.com \
-    -d api.podforger.com
-
-# 3. Restart Nginx with HTTPS configuration
-docker-compose -f docker-compose.prod.yml restart nginx
-```
-
-**Auto-Renewal**:
-
-Certbot container automatically renews certificates every 12 hours. Nginx will automatically pick up renewed certificates.
+</details>
 
 ---
 
 ## Backup & Disaster Recovery
 
-### Automated PostgreSQL Backups
+### Dokploy Built-in Backups (Recommended)
 
-**Backup Script**:
+Dokploy provides **native database backup** functionality with S3-compatible storage destinations (including Cloudflare R2):
+
+#### Setup in Dokploy Dashboard
+
+1. Navigate to **Settings → S3 Destinations**
+2. Add R2 as backup destination:
+   - **Name**: `r2-backups`
+   - **Endpoint**: `https://<ACCOUNT_ID>.r2.cloudflarestorage.com`
+   - **Bucket**: `podforger-backups`
+   - **Region**: `auto`
+   - **Access Key**: (from R2 API token)
+   - **Secret Key**: (from R2 API token)
+
+3. Configure backup schedule:
+   - **Daily**: 2:00 AM UTC
+   - **Retention**: 30 days
+   - **Destination**: `r2-backups`
+
+#### Key Benefits
+- ✅ **Zero egress fees** with R2
+- ✅ **Automatic scheduling** through UI
+- ✅ **One-click restore** from Dokploy dashboard
+- ✅ **No custom scripts** required
+- ✅ **Encrypted at rest** in R2
+
+### Manual Backup Script (Alternative)
+
+For cases where you need manual backup control:
 
 **File**: `scripts/backup_postgres.sh`
 
@@ -1284,38 +1291,23 @@ Certbot container automatically renews certificates every 12 hours. Nginx will a
 #!/bin/bash
 
 # Configuration
-BACKUP_DIR="/mnt/backups/postgres"
+BACKUP_DIR="/tmp/backups"
 CONTAINER_NAME="podforger-postgres"
-RETENTION_DAYS=30
 DATE=$(date +%Y%m%d_%H%M%S)
+R2_BUCKET="podforger-backups"
 
-# Create backup directory if not exists
-mkdir -p "$BACKUP_DIR"
+# Create backup
+docker exec -t "$CONTAINER_NAME" pg_dumpall -c -U podforger | gzip > "$BACKUP_DIR/podforger_backup_$DATE.sql.gz"
 
-# Perform backup
-docker exec -t "$CONTAINER_NAME" pg_dumpall -c -U podforger > "$BACKUP_DIR/podforger_backup_$DATE.sql"
+# Upload to R2 (using AWS CLI with R2 endpoint)
+aws s3 cp "$BACKUP_DIR/podforger_backup_$DATE.sql.gz" \
+    "s3://$R2_BUCKET/postgres/podforger_backup_$DATE.sql.gz" \
+    --endpoint-url "$R2_ENDPOINT_URL"
 
-# Compress backup
-gzip "$BACKUP_DIR/podforger_backup_$DATE.sql"
+# Cleanup local backup
+rm "$BACKUP_DIR/podforger_backup_$DATE.sql.gz"
 
-# Delete old backups
-find "$BACKUP_DIR" -name "podforger_backup_*.sql.gz" -mtime +$RETENTION_DAYS -delete
-
-# Log backup
-echo "$(date): Backup completed - podforger_backup_$DATE.sql.gz" >> /var/log/podforger/backup.log
-
-# Optional: Upload to cloud storage
-# aws s3 cp "$BACKUP_DIR/podforger_backup_$DATE.sql.gz" s3://podforger-backups/postgres/
-```
-
-**Cron Job**:
-
-```cron
-# Backup database daily at 2 AM
-0 2 * * * /path/to/scripts/backup_postgres.sh
-
-# Backup database hourly (for high-value data)
-0 * * * * /path/to/scripts/backup_postgres.sh
+echo "$(date): Backup uploaded to R2" >> /var/log/podforger/backup.log
 ```
 
 ### Database Restore Procedure
@@ -1465,105 +1457,123 @@ done
 
 ## Deployment Procedures
 
-### Initial Production Deployment
+> **Full Step-by-Step Guide**: See [PRODUCTION_DEPLOYMENT_GUIDE.md](./PRODUCTION_DEPLOYMENT_GUIDE.md)
+
+### Initial Production Deployment (Dokploy)
 
 ```bash
-# 1. Provision VPS (e.g., DigitalOcean, Hetzner, Linode)
-#    - 4 vCPU, 8GB RAM, 80GB SSD
+# 1. Provision Hetzner CX33 VPS
+#    - 4 vCPU, 8GB RAM, 80GB SSD (~€5.49/month)
 #    - Ubuntu 22.04 LTS
 
-# 2. Install Docker and Docker Compose
-curl -fsSL https://get.docker.com -o get-docker.sh
-sudo sh get-docker.sh
-sudo usermod -aG docker $USER
-
-# 3. Install Tailscale
+# 2. Install Tailscale (for home server connectivity)
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
 
-# 4. Clone repository
-git clone https://github.com/yourusername/podforger.git
-cd podforger
+# 3. Install Dokploy
+curl -sSL https://dokploy.com/install.sh | sh
 
-# 5. Create production environment file
-cp .env.example .env.prod
-nano .env.prod  # Fill in production values
+# 4. Access Dokploy Dashboard
+#    Open: https://YOUR_SERVER_IP:3000
+#    Create admin account
 
-# 6. Set proper permissions
-chmod 600 .env.prod
+# 5. Configure S3 Destination (Cloudflare R2)
+#    Settings → S3 Destinations → Add R2 bucket
 
-# 7. Obtain SSL certificates (HTTP only first)
-docker-compose -f docker-compose.prod.yml up -d nginx
-docker-compose -f docker-compose.prod.yml run --rm certbot certonly \
-    --webroot --webroot-path=/var/www/certbot \
-    --email admin@podforger.com --agree-tos --no-eff-email \
-    -d podforger.com -d www.podforger.com -d api.podforger.com
+# 6. Create Compose Project in Dokploy
+#    - Connect GitHub repository
+#    - Select docker-compose.dokploy.yml
+#    - Add environment variables
 
-# 8. Start all services
-docker-compose -f docker-compose.prod.yml up -d
+# 7. Configure DNS
+#    Add A records for podforger.com, api.podforger.com, www.podforger.com
+
+# 8. Deploy via Dokploy UI
+#    Click "Deploy" - Dokploy handles the rest
 
 # 9. Run database migrations
-docker-compose -f docker-compose.prod.yml exec backend alembic upgrade head
+docker exec -it podforger-backend alembic upgrade head
 
 # 10. Create admin user
-docker-compose -f docker-compose.prod.yml exec backend python -m app.scripts.create_admin
+docker exec -it podforger-backend python -m app.scripts.create_admin
 
-# 11. Verify deployment
+# 11. Configure backup schedule in Dokploy
+#    Databases → PostgreSQL → Backups → Schedule
+
+# 12. Verify deployment
 curl https://api.podforger.com/health
 curl https://podforger.com
-
-# 12. Set up monitoring and backups
-crontab -e
-# Add backup and monitoring cron jobs
 ```
 
-### Update Deployment (Zero-Downtime)
+### Update Deployment (Via Dokploy)
 
+**Option 1: GitHub Auto-Deploy (Recommended)**
+- Push to main branch → Dokploy auto-deploys via webhook
+- Zero-downtime rolling updates
+
+**Option 2: Manual Deploy**
 ```bash
-# 1. Pull latest code
-git pull origin main
+# In Dokploy Dashboard:
+# 1. Navigate to your Compose project
+# 2. Click "Deploy" button
+# 3. Monitor logs for any issues
+```
 
-# 2. Rebuild images
-docker-compose -f docker-compose.prod.yml build
-
-# 3. Run database migrations (before deploying new code)
-docker-compose -f docker-compose.prod.yml exec backend alembic upgrade head
-
-# 4. Rolling update of backend
-docker-compose -f docker-compose.prod.yml up -d --no-deps --build backend
-
-# 5. Rolling update of workers (one at a time)
-docker-compose -f docker-compose.prod.yml up -d --no-deps --build worker-1
-sleep 10
-docker-compose -f docker-compose.prod.yml up -d --no-deps --build worker-2
-sleep 10
-docker-compose -f docker-compose.prod.yml up -d --no-deps --build worker-3
-
-# 6. Update frontend
-docker-compose -f docker-compose.prod.yml up -d --no-deps --build frontend
-
-# 7. Verify health
-curl https://api.podforger.com/health
+**Database Migrations**:
+```bash
+# After deploy, run migrations if needed
+docker exec -it podforger-backend alembic upgrade head
 ```
 
 ### Rollback Procedure
 
+**Via Dokploy Dashboard**:
+1. Navigate to **Compose Project → Deployments**
+2. Select previous successful deployment
+3. Click **Rollback**
+
+**Via Git (Manual)**:
 ```bash
-# 1. Find previous working commit
-git log --oneline -10
+# 1. SSH into server
+ssh root@YOUR_HETZNER_IP
 
-# 2. Checkout previous commit
-git checkout <commit-hash>
+# 2. Find previous commit
+git -C /app/podforger log --oneline -10
 
-# 3. Rebuild and deploy
-docker-compose -f docker-compose.prod.yml build
-docker-compose -f docker-compose.prod.yml up -d
+# 3. Checkout previous commit
+git -C /app/podforger checkout <commit-hash>
 
-# 4. Rollback database migrations if needed
-docker-compose -f docker-compose.prod.yml exec backend alembic downgrade -1
+# 4. Redeploy via Dokploy or:
+cd /app/podforger && docker compose -f docker-compose.dokploy.yml up -d --build
 
-# 5. Verify rollback
-curl https://api.podforger.com/health
+# 5. Rollback migrations if needed
+docker exec -it podforger-backend alembic downgrade -1
+```
+
+### Emergency Procedures
+
+**Service Down**:
+```bash
+# Check Dokploy status
+dokploy status
+
+# Restart all services
+docker compose -f docker-compose.dokploy.yml restart
+
+# Check logs
+docker logs podforger-backend --tail 100
+```
+
+**Database Recovery**:
+```bash
+# Via Dokploy Dashboard:
+# Databases → PostgreSQL → Backups → Select backup → Restore
+
+# Manual restore from R2:
+aws s3 cp s3://podforger-backups/postgres/latest.sql.gz /tmp/ \
+    --endpoint-url "$R2_ENDPOINT_URL"
+gunzip /tmp/latest.sql.gz
+docker exec -i podforger-postgres psql -U podforger < /tmp/latest.sql
 ```
 
 ---
@@ -1573,17 +1583,35 @@ curl https://api.podforger.com/health
 This infrastructure design provides:
 
 - ✅ **Simple Development Environment**: Single `docker-compose.dev.yml` for local development
-- ✅ **Production-Ready Deployment**: Scalable production setup with 3 workers
-- ✅ **Hybrid Architecture**: Cost optimization using home server for GPU workloads
-- ✅ **Security**: SSL/TLS, encrypted tunneling, secrets management
+- ✅ **Cost-Optimized Production**: Dokploy on Hetzner (~$6/month) + R2 (~$1-2/month) = ~$8/month total
+- ✅ **Hybrid Architecture**: Home server for GPU workloads, cloud VPS for web services
+- ✅ **Zero-Config SSL**: Traefik auto-manages Let's Encrypt certificates
+- ✅ **Built-in Backups**: Dokploy native backup to S3-compatible R2
+- ✅ **Simple Deployments**: GitHub push → auto-deploy via Dokploy webhook
 - ✅ **Reliability**: Health checks, automated backups, disaster recovery procedures
-- ✅ **Monitoring**: Health endpoints, automated monitoring scripts
-- ✅ **Maintainability**: Clear deployment procedures, rollback strategies
+- ✅ **Scalability**: Easy to upgrade VPS tier or add workers
+
+### Cost Comparison
+
+| Approach | Monthly Cost | Notes |
+|----------|--------------|-------|
+| **Dokploy + Hetzner + R2** | ~$8 | Current plan |
+| DigitalOcean + Spaces | ~$60-100 | Similar specs |
+| Vercel + Supabase | ~$45-80 | Serverless limits |
+| AWS/GCP | ~$100-200 | Enterprise features |
+
+### Key Documentation
+
+| Document | Purpose |
+|----------|---------|
+| [PRODUCTION_DEPLOYMENT_GUIDE.md](./PRODUCTION_DEPLOYMENT_GUIDE.md) | Step-by-step deployment |
+| This file | Architecture reference |
+| [CLAUDE.md](../CLAUDE.md) | Development guidelines |
 
 ### Next Steps
 
-1. ✅ **Phase 0 Task 4 Complete**: Infrastructure documentation created
-2. ⏸️ **Phase 0 Task 5**: Create `docs/observability-guide.md` (logging, Langfuse integration)
-3. ⏸️ **Phase 0 Task 6**: Update `CLAUDE.md` with TDD enforcement
-4. ⏸️ **Phase 0 Task 7**: Create `CONTRIBUTING.md` (development workflow)
-5. ⏸️ **Phase 0 Task 8**: Create `docs/api-design.md` (REST API specifications)
+1. ✅ **Infrastructure Documentation**: Complete
+2. ⏸️ **Hetzner Account Setup**: Register and configure CX33 VPS
+3. ⏸️ **Cloudflare R2 Setup**: Create bucket and API tokens
+4. ⏸️ **Dokploy Installation**: Install on Hetzner VPS
+5. ⏸️ **Production Deployment**: Deploy PodForger stack

@@ -6,9 +6,9 @@ This file provides essential context and guidance for Claude Code when working w
 
 **PodForger** is an AI-powered podcast generation platform that automatically creates multi-speaker news podcasts from RSS feeds using LLMs and TTS. Built with **FastAPI** (backend), **Next.js 16** (frontend), **PostgreSQL 15+**, and **VibeVoice TTS** (RTX 5090 GPU).
 
-**Current Stage**: Pre-Launch (~65% complete) - Core features functional, preparing for production
-**Architecture**: Hybrid cloud (Cloud VPS for API/Frontend, Home GPU server for TTS via Tailscale VPN)
-**Key Constraint**: Cost optimization through self-hosted GPU workloads (~$300-500/month savings)
+**Current Stage**: Pre-Launch (~80% complete) - Core features functional, production deployment ready
+**Architecture**: Hybrid cloud (Hetzner VPS + Dokploy for API/Frontend, Home GPU server for TTS via Tailscale VPN)
+**Key Constraint**: Cost optimization through self-hosted GPU workloads + Hetzner (~$8/month total infrastructure)
 
 **Phase Completion Status** (as of 2025-12-28):
 - Phase 1 (Backend Core): ✅ 100% (40/40 tasks)
@@ -221,7 +221,7 @@ ACID transactions for billing, complex queries, JSONB for flexibility, arrays fo
 Simpler deployment (one less service), good for <1000 tasks/min, can migrate to Redis if needed
 
 **Hybrid Cloud Architecture**
-Home RTX 5090 for TTS (~$0/month), Cloud VPS for API/Frontend/DB (~$50-150/month) = ~$300-500/month savings vs all-cloud
+Home RTX 5090 for TTS (~$0/month), Hetzner CX33 + Dokploy + R2 (~$8/month) = ~$500-700/month savings vs all-cloud
 
 **Database-Driven Prompts (DD-18)**
 Runtime configurability without deployments, A/B testing, version tracking in `prompt_templates` table
@@ -240,7 +240,8 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 | **`docs/db_datamodel.md`** | **DATABASE MASTER** (59 tables, 8 categories) |
 | `docs/architecture.md` | System architecture, deployment, tech stack |
 | `docs/frontend-architecture.md` | Next.js structure, component patterns |
-| `docs/infrastructure.md` | Deployment architecture, Docker, Tailscale VPN |
+| `docs/infrastructure.md` | Deployment architecture, Dokploy, Hetzner, R2 |
+| `docs/PRODUCTION_DEPLOYMENT_GUIDE.md` | Step-by-step Dokploy deployment |
 | `docs/LAUNCH_CRITICAL_PATH.md` | Go-live requirements and blockers |
 | `docs/api-design.md` | REST API standards, endpoint docs |
 | `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` | 9-phase complex feature workflow |
@@ -261,7 +262,7 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 - **Database**: PostgreSQL 15+, Alembic migrations, asyncpg driver
 - **TTS**: VibeVoice on RTX 5090 (standalone Docker service)
 - **LLM**: Ollama (dev/classification), OpenAI GPT-4 (prod scripts), Anthropic Claude (prod topics)
-- **Infrastructure**: Docker Compose, Nginx, Tailscale VPN, Cloudflare (future)
+- **Infrastructure**: Dokploy (PaaS), Hetzner VPS, Tailscale VPN, Cloudflare R2 (storage)
 - **Testing**: pytest (backend 80%+ coverage), Playwright (frontend E2E)
 
 ---

@@ -102,6 +102,7 @@ class Settings(BaseSettings):
     BREVO_API_KEY: str | None = None
     BREVO_FROM_EMAIL: str = "noreply@podforger.com"
     BREVO_FROM_NAME: str = "PodForger"
+    BREVO_WEBHOOK_SECRET: str = ""  # Required in production for webhook signature verification
 
     # Frontend URL for verification links
     FRONTEND_URL: str = "http://localhost:3000"
@@ -130,6 +131,79 @@ class Settings(BaseSettings):
     # Tavily Search API (F086)
     TAVILY_API_KEY: str | None = None
 
+    # Rate Limiting Configuration
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_DEFAULT: str = "100/minute"
+    RATE_LIMIT_AUTH: str = "10/minute"
+    RATE_LIMIT_SENSITIVE: str = "20/minute"
+    RATE_LIMIT_PUBLIC: str = "60/minute"
+    RATE_LIMIT_STORAGE: str = "memory://"  # Use redis:// in production
+
+    # Database SSL Configuration
+    # Valid modes: disable, allow, prefer, require, verify-ca, verify-full
+    # Development default: prefer (use SSL if available)
+    # Production requirement: require or higher
+    DATABASE_SSL_MODE: str = "prefer"
+    DATABASE_SSL_CA_CERT: str | None = None  # Path to CA certificate for verify-ca/verify-full
+
+    @field_validator("DATABASE_SSL_MODE")
+    @classmethod
+    def validate_database_ssl_mode(cls, v: str, info: ValidationInfo) -> str:
+        """
+        Validate DATABASE_SSL_MODE and enforce SSL in production.
+
+        Valid modes:
+        - disable: No SSL (development only)
+        - allow: Try SSL, fall back to non-SSL
+        - prefer: Prefer SSL, fall back to non-SSL (development default)
+        - require: Require SSL, no CA verification
+        - verify-ca: Require SSL with CA certificate verification
+        - verify-full: Require SSL with CA and hostname verification
+
+        Production environments must use 'prefer', 'require', 'verify-ca', or 'verify-full'.
+        """
+        valid_modes = {"disable", "allow", "prefer", "require", "verify-ca", "verify-full"}
+        if v not in valid_modes:
+            raise ValueError(
+                f"DATABASE_SSL_MODE must be one of {valid_modes}, got '{v}'"
+            )
+
+        environment = info.data.get("ENVIRONMENT", "development")
+        if environment == "production" and v in {"disable", "allow"}:
+            raise ValueError(
+                "DATABASE_SSL_MODE must be 'prefer', 'require', 'verify-ca', or 'verify-full' "
+                "in production environment. SSL encryption is required for database connections "
+                "in production to protect data in transit."
+            )
+        return v
+
+    @property
+    def database_url_with_ssl(self) -> str:
+        """
+        Get database URL with SSL parameters appended.
+
+        For asyncpg driver, SSL mode is passed via query parameter.
+        Returns the original URL if SSL is disabled.
+        """
+        url = self.DATABASE_URL
+
+        # Ensure async driver
+        if url.startswith("postgresql://"):
+            url = url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+        if self.DATABASE_SSL_MODE == "disable":
+            return url
+
+        # Add SSL mode to connection string
+        separator = "&" if "?" in url else "?"
+        url = f"{url}{separator}ssl={self.DATABASE_SSL_MODE}"
+
+        # Add CA cert if specified and using verify modes
+        if self.DATABASE_SSL_CA_CERT and self.DATABASE_SSL_MODE in {"verify-ca", "verify-full"}:
+            url = f"{url}&sslrootcert={self.DATABASE_SSL_CA_CERT}"
+
+        return url
+
     @field_validator("BREVO_API_KEY")
     @classmethod
     def validate_brevo_key(cls, v: str | None, info: ValidationInfo) -> str | None:
@@ -144,6 +218,19 @@ class Settings(BaseSettings):
             )
         return v
 
+    @field_validator("BREVO_WEBHOOK_SECRET")
+    @classmethod
+    def validate_brevo_webhook_secret(cls, v: str, info: ValidationInfo) -> str:
+        """Ensure BREVO_WEBHOOK_SECRET is set in production environment."""
+        environment = info.data.get("ENVIRONMENT", "development")
+
+        if environment == "production" and not v:
+            raise ValueError(
+                "BREVO_WEBHOOK_SECRET is required in production environment. "
+                "Get the webhook secret from Brevo dashboard and set via environment variable."
+            )
+        return v
+
     @field_validator("STRIPE_SECRET_KEY")
     @classmethod
     def validate_stripe_key(cls, v: str | None, info: ValidationInfo) -> str | None:
@@ -155,6 +242,51 @@ class Settings(BaseSettings):
                 "STRIPE_SECRET_KEY is required when STRIPE_INTEGRATION_ENABLED=true. "
                 "Set via environment variable or .env file."
             )
+        return v
+
+    @field_validator("SECRET_KEY", "NEXTAUTH_SECRET")
+    @classmethod
+    def validate_production_secrets(cls, v: str, info: ValidationInfo) -> str:
+        """
+        Validate secrets are secure in production environment.
+
+        In production:
+        - Rejects default placeholder values
+        - Requires minimum 32 character length
+
+        In development/test: allows defaults for convenience.
+        """
+        environment = info.data.get("ENVIRONMENT", "development")
+
+        # Only enforce strict validation in production
+        if environment != "production":
+            return v
+
+        field_name = info.field_name
+
+        # Check for dangerous placeholder patterns
+        dangerous_patterns = [
+            "change-in-production",
+            "your-secret",
+            "placeholder",
+        ]
+
+        v_lower = v.lower()
+        for pattern in dangerous_patterns:
+            if pattern in v_lower:
+                raise ValueError(
+                    f"{field_name} contains insecure placeholder value in production. "
+                    f"Generate a secure secret with: openssl rand -hex 32"
+                )
+
+        # Check minimum length
+        if len(v) < 32:
+            raise ValueError(
+                f"{field_name} must be at least 32 characters in production "
+                f"(current: {len(v)}). "
+                f"Generate a secure secret with: openssl rand -hex 32"
+            )
+
         return v
 
 

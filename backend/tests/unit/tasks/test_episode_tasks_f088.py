@@ -217,8 +217,15 @@ class TestGenerateEpisodeContentTaskF088Integration:
                     return_value={"selected_count": 5}
                 )
 
-                with patch("app.tasks.episode_tasks.episode_context"):
-                    with patch("app.tasks.episode_tasks.track_stage"):
+                # Properly mock async context managers
+                with patch("app.tasks.episode_tasks.episode_context") as mock_episode_ctx:
+                    mock_episode_ctx.return_value.__aenter__ = AsyncMock()
+                    mock_episode_ctx.return_value.__aexit__ = AsyncMock()
+
+                    with patch("app.tasks.episode_tasks.track_stage") as mock_track_stage:
+                        mock_track_stage.return_value.__aenter__ = AsyncMock()
+                        mock_track_stage.return_value.__aexit__ = AsyncMock()
+
                         # TaskQueueService is imported inside the function, patch at import source
                         with patch(
                             "app.services.task_queue_service.TaskQueueService"
@@ -226,8 +233,19 @@ class TestGenerateEpisodeContentTaskF088Integration:
                             mock_task_service = AsyncMock()
                             MockTaskQueue.return_value = mock_task_service
                             mock_task_service.enqueue = AsyncMock()
-                            # Act
-                            result = await generate_episode_content_task(payload)
+
+                            # Also need to mock ArticleSummarizationService (imported inside function)
+                            with patch(
+                                "app.services.article_summarization_service.ArticleSummarizationService"
+                            ) as MockSumService:
+                                mock_sum_service = AsyncMock()
+                                MockSumService.return_value = mock_sum_service
+                                mock_sum_service.summarize_articles_for_episode = AsyncMock(
+                                    return_value={"summary_count": 5, "skipped_count": 0}
+                                )
+
+                                # Act
+                                result = await generate_episode_content_task(payload)
 
                 # Assert
                 mock_service.select_and_associate_articles.assert_called_once()

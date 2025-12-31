@@ -43,6 +43,9 @@ class TestRegisterSendsVerificationEmail:
         from app.api.routes.auth import register
         from app.schemas.user import UserCreate
 
+        # Access the unwrapped function to bypass rate limiter decorator
+        unwrapped_register = register.__wrapped__
+
         user_data = UserCreate(email="test@example.com", password="SecurePass123!")
 
         with patch("app.api.routes.auth.BrevoEmailService") as mock_email_cls:
@@ -60,7 +63,7 @@ class TestRegisterSendsVerificationEmail:
                 mock_db_session.add = lambda obj: added_objects.append(obj)
 
                 try:
-                    await register(user_data, mock_request, mock_db_session)
+                    await unwrapped_register(user_data, mock_request, mock_db_session)
                 except Exception:
                     pass  # We expect some issues with the mock setup
 

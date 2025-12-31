@@ -14,6 +14,10 @@ import { execSync } from 'child_process';
 import { existsSync, readFileSync, rmSync } from 'fs';
 import { join } from 'path';
 
+// Detect shell for cross-platform compatibility
+const isWindows = process.platform === 'win32';
+const shellOptions = isWindows ? { shell: true as const } : { shell: '/bin/bash' as const };
+
 export default async function globalTeardown(config: FullConfig) {
   console.log('\n' + '='.repeat(60));
   console.log('🧹 PodForger E2E Global Teardown Starting...');
@@ -29,9 +33,11 @@ export default async function globalTeardown(config: FullConfig) {
   // ================================================================
   console.log('📦 Step 1: Stopping E2E Docker stack...');
   try {
+    // Use dummy DATABASE_URL to allow docker-compose to parse the file
     execSync(
+      `E2E_DATABASE_URL="postgresql://dummy:dummy@dummy:5432/dummy" ` +
       `docker-compose -f docker-compose.e2e.yml -p podforger-e2e down -v --remove-orphans`,
-      { stdio: 'inherit', cwd: projectRoot }
+      { stdio: 'inherit', cwd: projectRoot, ...shellOptions }
     );
     console.log('✅ Docker stack stopped!');
   } catch (error) {

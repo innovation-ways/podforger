@@ -3,6 +3,10 @@ Custom CORS middleware for PodForger.
 
 Provides more permissive CORS handling where OPTIONS requests always succeed
 but only authorized origins receive the allow-origin header.
+
+Security Note: Access-Control-Expose-Headers is explicitly restricted to only
+the headers that the frontend needs access to. Using wildcard (*) would expose
+all response headers to JavaScript, potentially leaking sensitive information.
 """
 
 from collections.abc import Awaitable, Callable
@@ -12,6 +16,20 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.types import ASGIApp
+
+
+# Explicitly list headers that the frontend is allowed to read via JavaScript
+# SECURITY: Do NOT use wildcard (*) - only expose headers the frontend actually needs
+EXPOSED_HEADERS: list[str] = [
+    "Content-Type",  # For response parsing
+    "Content-Length",  # For download progress indicators
+    "Content-Disposition",  # For file downloads (audio, exports)
+    "X-Request-ID",  # For debugging/tracing
+    "X-RateLimit-Limit",  # Rate limit info
+    "X-RateLimit-Remaining",  # Rate limit info
+    "X-RateLimit-Reset",  # Rate limit info
+    "Retry-After",  # Rate limiting retry time
+]
 
 
 class CustomCORSMiddleware(BaseHTTPMiddleware):
@@ -89,6 +107,6 @@ class CustomCORSMiddleware(BaseHTTPMiddleware):
         if origin and origin in self.allow_origins:
             response.headers["Access-Control-Allow-Origin"] = origin
             response.headers["Access-Control-Allow-Credentials"] = "true"
-            response.headers["Access-Control-Expose-Headers"] = "*"
+            response.headers["Access-Control-Expose-Headers"] = ", ".join(EXPOSED_HEADERS)
 
         return response

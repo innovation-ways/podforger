@@ -13,7 +13,11 @@ Benefits:
 - Parallel-safe: Each worker can have its own container
 """
 
+# CRITICAL: Disable slowapi rate limiting BEFORE any app imports
+# This must be at module level, before pytest fixtures run
 import os
+
+os.environ["RATE_LIMIT_ENABLED"] = "false"
 import sys
 import asyncio
 import tempfile
@@ -53,6 +57,9 @@ def configure_environment():
     # Disable external services in tests
     os.environ.setdefault("STRIPE_SECRET_KEY", "sk_test_fake")
     os.environ.setdefault("STRIPE_WEBHOOK_SECRET", "whsec_test_fake")
+
+    # Note: RATE_LIMIT_ENABLED=false is already set at module level (line 20)
+    # This is kept for documentation and as a safety measure
 
     yield
 
@@ -995,7 +1002,7 @@ async def sample_casters(session: AsyncSession, sample_podcast):
             caster_name="Alex",
             caster_bio="Enthusiastic host",
             role=CasterRole.HOST.value,
-            personality_traits='{"traits": ["enthusiastic", "knowledgeable"]}',
+            personality_traits={"traits": ["enthusiastic", "knowledgeable"]},
             voice_provider="VibeVoice",
             voice_filename="voice_alex_001.wav",
             language_code="en",
@@ -1006,7 +1013,7 @@ async def sample_casters(session: AsyncSession, sample_podcast):
             caster_name="Sam",
             caster_bio="Analytical co-host",
             role=CasterRole.GUEST.value,
-            personality_traits='{"traits": ["analytical", "humorous"]}',
+            personality_traits={"traits": ["analytical", "humorous"]},
             voice_provider="VibeVoice",
             voice_filename="voice_sam_002.wav",
             language_code="en",

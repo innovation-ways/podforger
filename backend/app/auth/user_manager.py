@@ -71,7 +71,8 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             # Refresh user to load the preferences relationship
             await self.user_db.session.refresh(user, ["preferences"])
 
-        logger.info("user_registered", user_id=user.user_id, email=user.email)
+        # Note: email removed from logs for GDPR compliance (user_id sufficient for debugging)
+        logger.info("user_registered", user_id=user.user_id)
 
     async def on_after_login(
         self, user: User, request: Request | None = None, response: Response | None = None
@@ -89,7 +90,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
         # Update last_login timestamp
         await self.user_db.update(user, {"last_login": datetime.now(UTC)})
 
-        logger.info("user_login_success", user_id=user.user_id, email=user.email)
+        logger.info("user_login_success", user_id=user.user_id)
 
     async def on_after_forgot_password(
         self, user: User, token: str, request: Request | None = None
@@ -102,7 +103,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             token: Reset token
             request: HTTP request (if available)
         """
-        logger.info("password_reset_requested", user_id=user.user_id, email=user.email)
+        logger.info("password_reset_requested", user_id=user.user_id)
         # TODO: Send email with reset token
         # In production, integrate with email service
 
@@ -117,7 +118,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             token: Verification token
             request: HTTP request (if available)
         """
-        logger.info("email_verification_requested", user_id=user.user_id, email=user.email)
+        logger.info("email_verification_requested", user_id=user.user_id)
         # TODO: Send email with verification token
         # In production, integrate with email service
 
@@ -129,7 +130,7 @@ class UserManager(IntegerIDMixin, BaseUserManager[User, int]):
             user: User whose password was reset
             request: HTTP request (if available)
         """
-        logger.info("password_reset_completed", user_id=user.user_id, email=user.email)
+        logger.info("password_reset_completed", user_id=user.user_id)
 
     async def forgot_password(self, user: User, request: Request | None = None) -> str:
         """

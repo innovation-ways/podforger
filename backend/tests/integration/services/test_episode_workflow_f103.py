@@ -55,7 +55,8 @@ async def sample_podcast(db_session, sample_user):
     )
     db_session.add(podcast)
     await db_session.commit()
-    await db_session.refresh(podcast)
+    # Eagerly load content_areas to avoid lazy loading issues in service
+    await db_session.refresh(podcast, ["content_areas"])
     return podcast
 
 
@@ -63,9 +64,9 @@ async def sample_podcast(db_session, sample_user):
 async def sample_rss_source(db_session):
     """Create a sample RSS source."""
     source = RSSSource(
-        rss_url="https://example.com/feed.xml",
+        feed_url="https://example.com/feed.xml",
         rss_name="Tech News Daily",
-        rss_description="Daily tech news",
+        description="Daily tech news",
         is_active=True,
     )
     db_session.add(source)
@@ -85,13 +86,12 @@ async def sample_articles(db_session, sample_rss_source):
     ]
     for i, title in enumerate(titles):
         article = RSSArticle(
-            source_id=sample_rss_source.source_id,
+            source_id=sample_rss_source.rss_id,
             title=title,
             content=f"Full content about {title.lower()}. " * 50,
-            summary=f"Summary of {title.lower()}",
-            url=f"https://example.com/article-{i}",
+            description=f"Description of {title.lower()}",
+            url=f"https://example.com/article-f103-{i}",
             published_date=datetime.now(UTC),
-            guid=f"guid-f103-{i}",
         )
         db_session.add(article)
         articles.append(article)
@@ -129,6 +129,7 @@ async def sample_episode(db_session, sample_podcast):
     """Create a sample episode."""
     episode = Episode(
         podcast_id=sample_podcast.podcast_id,
+        episode_number=1,
         title="F103 Test Episode",
         status="pending",
     )

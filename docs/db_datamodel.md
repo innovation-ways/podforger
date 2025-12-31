@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-21
-**Status**: ✅ Aligned with Alembic migrations (F095 LLM Description added)
+**Last Updated**: 2025-12-31
+**Status**: ✅ Aligned with Alembic migrations (Security: personality_traits to JSONB)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
@@ -106,7 +106,7 @@
 | caster_name        | VARCHAR(200)             | NO       | -                 | Caster display name                 |
 | caster_bio         | TEXT                     | NO       | -                 | Caster biography (REQUIRED)         |
 | role               | VARCHAR(50)              | NO       | -                 | Role: 'host' or 'guest'             |
-| personality_traits | TEXT                     | YES      | NULL              | Personality description             |
+| personality_traits | JSONB                    | YES      | NULL              | Personality traits (JSON object)    |
 | expertise_areas    | TEXT[]                   | YES      | NULL              | Array of expertise areas            |
 | voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'elevenlabs') |
 | voice_id           | VARCHAR(200)             | NO       | -                 | Voice ID from provider              |
@@ -151,7 +151,7 @@
 | content_area_slug         | VARCHAR(50) (FK)         | NO       | -                 | Foreign key to content_areas               |
 | caster_name               | VARCHAR(100)             | NO       | -                 | Display name (e.g., "Alex Thompson")       |
 | caster_bio                | TEXT                     | NO       | -                 | Short biography describing the caster      |
-| personality_traits        | TEXT                     | YES      | NULL              | Text description of personality            |
+| personality_traits        | JSONB                    | YES      | NULL              | Personality traits (JSON object)           |
 | expertise_areas           | TEXT[]                   | YES      | NULL              | Array of expertise topics                  |
 | voice_filename            | VARCHAR(255)             | NO       | -                 | Voice reference file for TTS               |
 | language_code             | VARCHAR(10)              | NO       | 'en'              | ISO language code (default: 'en')          |

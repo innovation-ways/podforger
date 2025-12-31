@@ -2,8 +2,10 @@
  * Next.js Middleware
  *
  * F070: NextAuth.js Migration
+ * Security Headers: HIGH priority security fix
  *
  * Handles server-side authentication and route protection.
+ * Applies security headers to ALL responses.
  * Unauthenticated users are redirected to the sign-in page.
  *
  * Public routes (no auth required):
@@ -15,11 +17,124 @@
  *
  * Protected routes (auth required):
  * - /dashboard/* (including /dashboard/library)
+ *
+ * Security headers applied to all responses:
+ * - X-Content-Type-Options: Prevents MIME sniffing
+ * - X-Frame-Options: Prevents clickjacking
+ * - X-XSS-Protection: Legacy XSS protection
+ * - Referrer-Policy: Controls referrer information
+ * - Permissions-Policy: Restricts browser features
+ * - Content-Security-Policy: Controls resource loading
  */
 
 import { getToken } from 'next-auth/jwt';
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+
+// =============================================================================
+// Security Headers Configuration
+// =============================================================================
+
+const isDev = process.env.NODE_ENV === 'development';
+
+/**
+ * Static security headers applied to all responses
+ */
+const securityHeaders: Record<string, string> = {
+  'X-Content-Type-Options': 'nosniff',
+  'X-Frame-Options': 'DENY',
+  'X-XSS-Protection': '1; mode=block',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), interest-cohort=()',
+};
+
+/**
+ * Content Security Policy directives
+ * Configurable via environment variables for different environments
+ */
+function buildCSPDirectives(): Record<string, string[]> {
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+
+  // Parse additional CSP sources from environment
+  const extraConnectSrc = process.env.CSP_EXTRA_CONNECT_SRC?.split(',').filter(Boolean) || [];
+  const extraScriptSrc = process.env.CSP_EXTRA_SCRIPT_SRC?.split(',').filter(Boolean) || [];
+
+  const directives: Record<string, string[]> = {
+    'default-src': ["'self'"],
+    'script-src': [
+      "'self'",
+      "'unsafe-inline'", // Required for Next.js inline scripts
+      ...(isDev ? ["'unsafe-eval'"] : []), // Required for Next.js dev hot reload
+      'https://js.stripe.com', // Stripe.js
+      ...extraScriptSrc,
+    ],
+    'style-src': [
+      "'self'",
+      "'unsafe-inline'", // Required for Tailwind CSS and styled-jsx
+    ],
+    'img-src': [
+      "'self'",
+      'data:',
+      'blob:',
+      'https:', // Allow external images (podcast covers, avatars)
+    ],
+    'font-src': ["'self'"],
+    'connect-src': [
+      "'self'",
+      apiUrl,
+      'https://api.stripe.com',
+      'https://checkout.stripe.com',
+      ...(isDev ? ['ws://localhost:3000', 'ws://localhost:3001'] : []), // WebSocket for HMR in dev
+      ...extraConnectSrc,
+    ],
+    'frame-src': [
+      "'self'",
+      'https://js.stripe.com', // Stripe 3D Secure iframe
+      'https://hooks.stripe.com', // Stripe webhooks
+    ],
+    'frame-ancestors': ["'none'"], // Prevent embedding in iframes (clickjacking protection)
+    'base-uri': ["'self'"],
+    'form-action': ["'self'"],
+    'object-src': ["'none'"], // Prevent Flash/Java plugins
+    'upgrade-insecure-requests': [], // Upgrade HTTP to HTTPS
+  };
+
+  return directives;
+}
+
+/**
+ * Build CSP header string from directives
+ */
+function buildCSP(): string {
+  const directives = buildCSPDirectives();
+  return Object.entries(directives)
+    .map(([key, values]) => {
+      if (values.length === 0) {
+        return key; // Directives like upgrade-insecure-requests have no values
+      }
+      return `${key} ${values.join(' ')}`;
+    })
+    .join('; ');
+}
+
+/**
+ * Apply security headers to a response
+ */
+function applySecurityHeaders(response: NextResponse): NextResponse {
+  // Apply static security headers
+  Object.entries(securityHeaders).forEach(([key, value]) => {
+    response.headers.set(key, value);
+  });
+
+  // Apply CSP header
+  response.headers.set('Content-Security-Policy', buildCSP());
+
+  return response;
+}
+
+// =============================================================================
+// Route Configuration
+// =============================================================================
 
 /**
  * Check if a path is public (no authentication required)
@@ -73,8 +188,10 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   // Allow public routes without any auth check
+  // Security headers are still applied to public routes
   if (isPublicPath(pathname)) {
-    return NextResponse.next();
+    const response = NextResponse.next();
+    return applySecurityHeaders(response);
   }
 
   // Get the token using NextAuth's getToken
@@ -90,18 +207,21 @@ export async function middleware(req: NextRequest) {
     console.log('[Middleware] No token, redirecting to signin');
     const signInUrl = new URL('/auth/signin', req.url);
     signInUrl.searchParams.set('callbackUrl', pathname);
-    return NextResponse.redirect(signInUrl);
+    const response = NextResponse.redirect(signInUrl);
+    return applySecurityHeaders(response);
   }
 
   // Check for admin routes - require admin role
   const isAdminRoute = pathname.startsWith('/admin');
   if (isAdminRoute && token.role !== 'admin' && token.role !== 'superadmin') {
     console.log('[Middleware] Admin route but no admin role, redirecting to dashboard');
-    return NextResponse.redirect(new URL('/dashboard', req.url));
+    const response = NextResponse.redirect(new URL('/dashboard', req.url));
+    return applySecurityHeaders(response);
   }
 
   console.log('[Middleware] Allowing access to', pathname);
-  return NextResponse.next();
+  const response = NextResponse.next();
+  return applySecurityHeaders(response);
 }
 
 /**

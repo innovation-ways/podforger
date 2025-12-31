@@ -11,7 +11,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.datastructures import Headers
 
-from app.middleware.cors_middleware import CustomCORSMiddleware
+from app.middleware.cors_middleware import CustomCORSMiddleware, EXPOSED_HEADERS
 
 
 class TestCustomCORSMiddlewareInit:
@@ -321,7 +321,11 @@ class TestActualRequest:
         assert response.status_code == 200
         assert response.headers["Access-Control-Allow-Origin"] == "http://localhost:3000"
         assert response.headers["Access-Control-Allow-Credentials"] == "true"
-        assert response.headers["Access-Control-Expose-Headers"] == "*"
+        # Verify exposed headers are set to specific list, not wildcard
+        exposed_headers = response.headers["Access-Control-Expose-Headers"]
+        assert "*" not in exposed_headers  # SECURITY: wildcard must NOT be used
+        assert "Content-Type" in exposed_headers
+        assert "X-Request-ID" in exposed_headers
 
     @pytest.mark.asyncio
     async def test_get_request_unauthorized_origin(self, middleware):
@@ -588,3 +592,113 @@ class TestEdgeCases:
 
         # GET should call next
         assert call_next_called is True
+
+
+class TestExposedHeadersSecurity:
+    """Tests for CORS exposed headers security (wildcard restriction)."""
+
+    @pytest.fixture
+    def mock_app(self):
+        """Create mock ASGI app."""
+
+        async def app(scope, receive, send):
+            pass
+
+        return app
+
+    @pytest.fixture
+    def middleware(self, mock_app):
+        """Create middleware with test configuration."""
+        return CustomCORSMiddleware(
+            app=mock_app,
+            allow_origins=["http://localhost:3000"],
+        )
+
+    def _create_request(
+        self,
+        method: str = "GET",
+        origin: str | None = None,
+    ) -> Request:
+        """Helper to create mock request."""
+        headers = {}
+        if origin:
+            headers["origin"] = origin
+
+        scope = {
+            "type": "http",
+            "method": method,
+            "path": "/test",
+            "headers": [(k.encode(), v.encode()) for k, v in headers.items()],
+        }
+        return Request(scope)
+
+    def test_exposed_headers_constant_no_wildcard(self):
+        """Test that EXPOSED_HEADERS constant does not contain wildcard."""
+        assert "*" not in EXPOSED_HEADERS
+        # Also verify no header name contains asterisk
+        for header in EXPOSED_HEADERS:
+            assert "*" not in header
+
+    def test_exposed_headers_includes_required_headers(self):
+        """Test that EXPOSED_HEADERS includes headers the frontend needs."""
+        # Headers the frontend actually uses
+        required_headers = [
+            "Content-Type",
+            "Content-Length",
+            "Content-Disposition",
+            "X-Request-ID",
+        ]
+        for header in required_headers:
+            assert header in EXPOSED_HEADERS, f"Missing required header: {header}"
+
+    def test_exposed_headers_includes_rate_limit_headers(self):
+        """Test that rate limit headers are exposed for client handling."""
+        rate_limit_headers = [
+            "X-RateLimit-Limit",
+            "X-RateLimit-Remaining",
+            "X-RateLimit-Reset",
+            "Retry-After",
+        ]
+        for header in rate_limit_headers:
+            assert header in EXPOSED_HEADERS, f"Missing rate limit header: {header}"
+
+    @pytest.mark.asyncio
+    async def test_expose_headers_response_no_wildcard(self, middleware):
+        """Test that actual response does NOT contain wildcard in exposed headers."""
+        request = self._create_request(
+            method="GET",
+            origin="http://localhost:3000",
+        )
+
+        async def call_next(req):
+            return Response(status_code=200, content=b"OK")
+
+        response = await middleware.dispatch(request, call_next)
+
+        exposed = response.headers.get("Access-Control-Expose-Headers", "")
+        # CRITICAL: Wildcard must NOT be present
+        assert "*" not in exposed
+        # Verify it contains expected headers
+        assert "Content-Type" in exposed
+        assert "X-Request-ID" in exposed
+        assert "Retry-After" in exposed
+
+    @pytest.mark.asyncio
+    async def test_expose_headers_is_comma_separated_list(self, middleware):
+        """Test that exposed headers are properly formatted as comma-separated."""
+        request = self._create_request(
+            method="GET",
+            origin="http://localhost:3000",
+        )
+
+        async def call_next(req):
+            return Response(status_code=200, content=b"OK")
+
+        response = await middleware.dispatch(request, call_next)
+
+        exposed = response.headers.get("Access-Control-Expose-Headers", "")
+        # Should be comma-separated with proper formatting
+        headers_list = [h.strip() for h in exposed.split(",")]
+        assert len(headers_list) == len(EXPOSED_HEADERS)
+        for header in EXPOSED_HEADERS:
+            assert header in headers_list
