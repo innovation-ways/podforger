@@ -140,7 +140,7 @@ class TestOnAfterRegister:
             call_args = mock_logger.info.call_args
             assert call_args[0][0] == "user_registered"
             assert call_args[1]["user_id"] == mock_user.user_id
-            assert call_args[1]["email"] == mock_user.email
+            # Note: email removed from logs for GDPR compliance
 
 
 class TestOnAfterLogin:
@@ -185,7 +185,7 @@ class TestOnAfterLogin:
             call_args = mock_logger.info.call_args
             assert call_args[0][0] == "user_login_success"
             assert call_args[1]["user_id"] == mock_user.user_id
-            assert call_args[1]["email"] == mock_user.email
+            # Note: email removed from logs for GDPR compliance
 
 
 class TestOnAfterForgotPassword:
@@ -208,7 +208,7 @@ class TestOnAfterForgotPassword:
             call_args = mock_logger.info.call_args
             assert call_args[0][0] == "password_reset_requested"
             assert call_args[1]["user_id"] == mock_user.user_id
-            assert call_args[1]["email"] == mock_user.email
+            # Note: email removed from logs for GDPR compliance
 
 
 class TestOnAfterRequestVerify:
@@ -231,7 +231,7 @@ class TestOnAfterRequestVerify:
             call_args = mock_logger.info.call_args
             assert call_args[0][0] == "email_verification_requested"
             assert call_args[1]["user_id"] == mock_user.user_id
-            assert call_args[1]["email"] == mock_user.email
+            # Note: email removed from logs for GDPR compliance
 
 
 class TestOnAfterResetPassword:
@@ -254,7 +254,7 @@ class TestOnAfterResetPassword:
             call_args = mock_logger.info.call_args
             assert call_args[0][0] == "password_reset_completed"
             assert call_args[1]["user_id"] == mock_user.user_id
-            assert call_args[1]["email"] == mock_user.email
+            # Note: email removed from logs for GDPR compliance
 
 
 class TestForgotPassword:

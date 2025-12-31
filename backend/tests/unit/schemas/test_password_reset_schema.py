@@ -91,7 +91,7 @@ class TestResetPasswordRequest:
         with pytest.raises(ValidationError) as exc_info:
             ResetPasswordRequest(
                 token="a" * 32,
-                new_password="short",  # Less than 8 chars
+                new_password="short",  # Less than 12 chars
             )
 
         errors = exc_info.value.errors()
@@ -112,9 +112,9 @@ class TestResetPasswordRequest:
         """Test minimum valid password length is accepted."""
         request = ResetPasswordRequest(
             token="a" * 32,
-            new_password="12345678",  # Exactly 8 chars
+            new_password="123456789012",  # Exactly 12 chars (minimum)
         )
-        assert len(request.new_password) == 8
+        assert len(request.new_password) == 12
 
     def test_maximum_valid_password(self):
         """Test maximum valid password length is accepted."""

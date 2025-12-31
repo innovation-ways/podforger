@@ -356,9 +356,16 @@ class TestConfigSettings:
 
     def test_rate_limit_enabled_default(self) -> None:
         """Should have rate limiting enabled by default."""
-        from app.core.config import settings
+        import os
+        from unittest.mock import patch
+        from app.core.config import Settings
 
-        assert settings.RATE_LIMIT_ENABLED is True
+        # Test default value with fresh Settings instance (avoiding conftest override)
+        with patch.dict(
+            os.environ, {"DATABASE_URL": "postgresql://test:test@localhost/test"}, clear=True
+        ):
+            fresh_settings = Settings(_env_file=None)
+            assert fresh_settings.RATE_LIMIT_ENABLED is True
 
     def test_rate_limit_default_value(self) -> None:
         """Should have default rate limit of 100/minute."""

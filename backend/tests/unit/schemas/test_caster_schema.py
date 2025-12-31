@@ -23,7 +23,7 @@ class TestCasterBase:
             caster_name="Alex Thompson",
             caster_bio="Tech journalist with 10 years experience",
             role="host",
-            personality_traits="Analytical, curious",
+            personality_traits={"traits": ["Analytical", "curious"]},
             expertise_areas=["AI", "Software Engineering"],
             voice_provider="vibevoice",
             voice_filename="alex_voice.wav",

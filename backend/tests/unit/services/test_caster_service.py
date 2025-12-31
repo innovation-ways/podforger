@@ -263,8 +263,8 @@ class TestCasterService:
         # Act
         await service.update_caster(caster_id=1, personality_traits=new_traits)
 
-        # Assert
-        assert mock_caster.personality_traits == str(new_traits)
+        # Assert - personality_traits is stored as native dict (JSONB)
+        assert mock_caster.personality_traits == new_traits
 
     @pytest.mark.asyncio
     async def test_update_caster_updates_expertise_areas(self, service, mock_session, mock_caster):
@@ -517,6 +517,6 @@ class TestCasterService:
         mock_session.add.assert_called_once()
         added_caster = mock_session.add.call_args[0][0]
         assert added_caster.language_code == "en"
-        assert added_caster.personality_traits == "{}"
+        assert added_caster.personality_traits is None  # None when not provided
         assert added_caster.expertise_areas == []
         assert added_caster.voice_filename == "uploaded_voice.wav"

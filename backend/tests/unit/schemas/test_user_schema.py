@@ -372,25 +372,26 @@ class TestPasswordResetConfirm:
 
     def test_valid_confirmation(self):
         """Test valid confirmation data."""
+        token = "a" * 32  # 32 character token (minimum length)
         confirm = PasswordResetConfirm(
-            token="abc123token",
+            token=token,
             newPassword="SecureNewPassword123!",
         )
-        assert confirm.token == "abc123token"
+        assert confirm.token == token
         assert confirm.new_password == "SecureNewPassword123!"
 
     def test_password_min_length(self):
         """Test password minimum length on confirmation."""
         with pytest.raises(ValidationError):
             PasswordResetConfirm(
-                token="abc123",
-                newPassword="Short1!",
+                token="a" * 32,  # Valid token
+                newPassword="Short1!",  # Invalid: too short
             )
 
     def test_camelcase_input(self):
         """Test camelCase input works."""
         confirm = PasswordResetConfirm(
-            token="abc123",
+            token="a" * 32,  # 32 character token (minimum length)
             newPassword="SecureNewPassword123!",
         )
         assert confirm.new_password == "SecureNewPassword123!"
@@ -428,8 +429,9 @@ class TestEmailVerificationRequest:
 
     def test_valid_token(self):
         """Test valid token is accepted."""
-        request = EmailVerificationRequest(token="verification-token-123")
-        assert request.token == "verification-token-123"
+        token = "a" * 32  # 32 character token (minimum length)
+        request = EmailVerificationRequest(token=token)
+        assert request.token == token
 
     def test_token_required(self):
         """Test token is required."""
