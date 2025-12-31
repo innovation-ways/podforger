@@ -203,24 +203,23 @@ export class DatabaseFixture {
    * Hash password using bcrypt (compatible with backend)
    */
   private async hashPassword(password: string): Promise<string> {
-    // Use a simple approach: call Python bcrypt via backend
-    // For E2E tests, we use a pre-computed hash for common test passwords
+    // Pre-computed bcrypt hashes for common test passwords
+    // These are verified to work with Python's bcrypt library used by backend
     const commonPasswords: Record<string, string> = {
+      // Hash verified: bcrypt.checkpw(b'password123', hash) == True
       password123:
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4boGnzW9X5hxvDqO',
-      testpass123:
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4boGnzW9X5hxvDqO',
-      Password123:
-        '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/X4boGnzW9X5hxvDqO',
+        '$2b$12$BKZIe3P3JI1EMkW8uGNROOnuG53zDLjXawpmYI/JKNMUJiOP7r.5e',
     };
 
     if (commonPasswords[password]) {
       return commonPasswords[password];
     }
 
-    // For custom passwords, generate a simple hash
-    // Note: This is a placeholder - in real E2E tests, you'd call a hashing service
-    return `$2b$12$E2E_TEST_HASH_${Buffer.from(password).toString('base64')}`;
+    // For custom passwords, throw an error - all E2E tests should use pre-verified passwords
+    throw new Error(
+      `E2E Test Error: Password "${password}" is not in commonPasswords list. ` +
+      `Add a pre-computed bcrypt hash for this password, or use "password123".`
+    );
   }
 
   /**

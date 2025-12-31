@@ -106,6 +106,9 @@ services:
       NODE_ENV: production
       # Runtime API URL - use container name for SSR, localhost for client
       NEXT_PUBLIC_API_URL: http://localhost:8088
+      # Backend Auth URL for server-side NextAuth (runs inside container)
+      # Must use internal Docker network address since authorize() runs server-side
+      AUTH_URL: http://e2e-backend:8000
       # NextAuth configuration
       NEXTAUTH_URL: http://localhost:3033
       NEXTAUTH_SECRET: e2e-nextauth-secret-not-for-production-use

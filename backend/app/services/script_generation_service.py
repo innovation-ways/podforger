@@ -359,10 +359,12 @@ class ScriptGenerationService:
         caster_info = self._format_casters_for_prompt(casters)
 
         # F103: Use article summaries if available, fallback to truncated content
+        # Include ALL articles (no limit) with source attribution
         articles_text = "\n\n".join(
             [
-                f"- {article.title}: {classification.article_summary or article.content[:500]}"
-                for article, classification in articles[:5]
+                f"- {article.title} (Source: {getattr(article.source, 'rss_name', 'Unknown')}): "
+                f"{classification.article_summary or (article.content[:500] if article.content else '')}"
+                for article, classification in articles
             ]
         )
 
