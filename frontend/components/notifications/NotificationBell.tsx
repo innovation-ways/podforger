@@ -35,6 +35,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
           variant="ghost"
           size="icon"
           className={cn('relative', className)}
+          data-testid="notification-bell"
           aria-label={
             hasUnread
               ? `${unreadCount} unread notification${unreadCount > 1 ? 's' : ''}`
@@ -46,6 +47,7 @@ export function NotificationBell({ className }: NotificationBellProps) {
             <Badge
               variant="destructive"
               className="absolute -top-1 -right-1 h-5 min-w-[20px] flex items-center justify-center p-0 text-xs"
+              data-testid="unread-count"
             >
               {unreadCount > 99 ? '99+' : unreadCount}
             </Badge>

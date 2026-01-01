@@ -17,13 +17,6 @@ from sqlalchemy import and_, exists, not_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.langfuse_client import langfuse_client
-from app.core.metrics import (
-    article_composite_score,
-    article_diversity_score,
-    article_freshness_score,
-    article_relevance_score,
-    article_selection_duration,
-)
 from app.models import EpisodeArticle, RSSArticle, RSSArticleClassification
 
 logger = structlog.get_logger(__name__)
@@ -135,13 +128,7 @@ class ArticleSelectionService:
             if hasattr(article, "extracted_topics") and article.extracted_topics:
                 selected_topics.update(article.extracted_topics)
 
-        # Metrics: Track duration
         duration = time.time() - start_time
-        article_selection_duration.labels(podcast_id=str(podcast_id)).observe(duration)
-
-        # Metrics: Track scores for selected articles
-        for _article, score in scored_articles[: len(selected)]:
-            article_composite_score.labels(podcast_id=str(podcast_id)).observe(score)
 
         # Langfuse: Log selection decision with full context
         selected_articles_data = []
@@ -216,12 +203,6 @@ class ArticleSelectionService:
         composite = (relevance_score + freshness_score) * (
             1 - diversity_weight
         ) + diversity_score * diversity_weight
-
-        # Metrics: Track individual score components
-        podcast_id_str = str(article.podcast_id)
-        article_relevance_score.labels(podcast_id=podcast_id_str).observe(relevance_score)
-        article_freshness_score.labels(podcast_id=podcast_id_str).observe(freshness_score)
-        article_diversity_score.labels(podcast_id=podcast_id_str).observe(diversity_score)
 
         return float(composite)
 

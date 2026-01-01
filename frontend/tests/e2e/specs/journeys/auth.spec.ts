@@ -21,8 +21,9 @@ test.describe('Authentication Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      // Verify dashboard is displayed
+      // Wait for dashboard to fully load and verify
       const dashboard = new DashboardPage(page);
+      await dashboard.waitForDashboardLoad();
       expect(await dashboard.isDisplayed()).toBe(true);
     });
 
@@ -75,8 +76,9 @@ test.describe('Authentication Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      // Verify logged in
+      // Wait for dashboard to fully load and verify
       const dashboard = new DashboardPage(page);
+      await dashboard.waitForDashboardLoad();
       expect(await dashboard.isDisplayed()).toBe(true);
 
       // Logout
@@ -119,14 +121,16 @@ test.describe('Authentication Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      // Verify logged in
+      // Wait for dashboard to fully load and verify
       const dashboard = new DashboardPage(page);
+      await dashboard.waitForDashboardLoad();
       expect(await dashboard.isDisplayed()).toBe(true);
 
       // Refresh page
       await page.reload();
 
-      // Should still be on dashboard
+      // Wait for dashboard to load again and verify
+      await dashboard.waitForDashboardLoad();
       expect(await dashboard.isDisplayed()).toBe(true);
     });
 
@@ -139,6 +143,10 @@ test.describe('Authentication Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
+      // Wait for initial dashboard load
+      const dashboard = new DashboardPage(page);
+      await dashboard.waitForDashboardLoad();
+
       // Navigate to different pages
       await page.goto('/dashboard/library');
       await expect(page).toHaveURL(/library/);
@@ -146,8 +154,9 @@ test.describe('Authentication Journeys', () => {
       await page.goto('/dashboard/settings');
       await expect(page).toHaveURL(/settings/);
 
+      // Return to dashboard and verify
       await page.goto('/dashboard');
-      const dashboard = new DashboardPage(page);
+      await dashboard.waitForDashboardLoad();
       expect(await dashboard.isDisplayed()).toBe(true);
     });
   });

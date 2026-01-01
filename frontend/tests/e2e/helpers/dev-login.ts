@@ -7,10 +7,11 @@
 
 import { Page } from "@playwright/test";
 
-// Demo user credentials (seeded in dev database)
+// Demo user credentials (seeded in dev database and E2E database)
+// E2E seed uses password123 which has a verified bcrypt hash
 export const DEMO_USER = {
   email: "demo@podforger.dev",
-  password: "demo123",
+  password: "password123",
 };
 
 /**

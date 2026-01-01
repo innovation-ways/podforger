@@ -13,7 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_role
 from app.core.database import get_db
-from app.core.metrics import rss_source_fetch_triggered_total, rss_source_operations_total
 from app.models.user import User
 from app.services.rss_source_service import RSSSourceService
 
@@ -199,7 +198,6 @@ async def create_rss_source(
             fetch_interval_minutes=request.fetch_interval_minutes,
         )
 
-        rss_source_operations_total.labels(operation="create", status="success").inc()
         logger.info(
             "rss_source_created_via_api",
             rss_id=rss_source.rss_id,
@@ -211,12 +209,10 @@ async def create_rss_source(
 
     except ValueError as e:
         await session.rollback()
-        rss_source_operations_total.labels(operation="create", status="failure").inc()
         logger.warning("rss_source_creation_failed", error=str(e), user_id=current_user.id)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
     except Exception as e:
         await session.rollback()
-        rss_source_operations_total.labels(operation="create", status="failure").inc()
         logger.error(
             "rss_source_creation_error", error=str(e), user_id=current_user.id, exc_info=True
         )
@@ -434,8 +430,6 @@ async def trigger_fetch_all(
             successful=len([r for r in results if r.get("status") == "queued"]),
             user_id=current_user.id,
         )
-
-        rss_source_fetch_triggered_total.labels(status="success").inc()
 
         return {
             "message": f"Fetch triggered for {len(results)} sources",

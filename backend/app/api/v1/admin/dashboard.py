@@ -19,11 +19,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import require_admin
 from app.core.database import get_db
-from app.core.metrics import (
-    admin_actions_total,
-    admin_dashboard_latency_seconds,
-    admin_dashboard_requests_total,
-)
 from app.models.audit import AuditLog
 from app.models.episode import Episode
 from app.models.feedback_submission import FeedbackSubmission
@@ -151,8 +146,8 @@ async def get_dashboard_stats(
 
     # Record metrics
     duration = time.time() - start_time
-    admin_dashboard_requests_total.labels(endpoint="stats", method="GET", status_code="200").inc()
-    admin_dashboard_latency_seconds.labels(endpoint="stats").observe(duration)
+    # METRICS REMOVED: admin_dashboard_requests_total.labels(endpoint="stats", method="GET", status_code="200").inc()
+    # METRICS REMOVED: admin_dashboard_latency_seconds.labels(endpoint="stats").observe(duration)
 
     return DashboardStatsResponse(
         active_podcasts=results[0] or 0,
@@ -236,10 +231,10 @@ async def get_recent_activity(
 
     # Record metrics
     duration = time.time() - start_time
-    admin_dashboard_requests_total.labels(
-        endpoint="activity", method="GET", status_code="200"
-    ).inc()
-    admin_dashboard_latency_seconds.labels(endpoint="activity").observe(duration)
+    # METRICS REMOVED: admin_dashboard_requests_total.labels(
+    #     endpoint="activity", method="GET", status_code="200"
+    # ).inc()
+    # METRICS REMOVED: admin_dashboard_latency_seconds.labels(endpoint="activity").observe(duration)
 
     return RecentActivityResponse(activities=activities, total=total, limit=limit, offset=offset)
 
@@ -271,7 +266,7 @@ async def launch_rss_fetch(
             "rss_fetch_already_running", admin_id=admin.user_id, task_id=existing_task.task_id
         )
         # Record failure metric
-        admin_actions_total.labels(action_type="rss_fetch", success="false").inc()
+    # METRICS REMOVED: admin_actions_total.labels(action_type="rss_fetch", success="false").inc()
         return QuickActionResponse(
             success=False, task_id=existing_task.task_id, message="RSS fetch task already running"
         )
@@ -301,7 +296,7 @@ async def launch_rss_fetch(
     logger.info("rss_fetch_launched", task_id=task.task_id, admin_id=admin.user_id)
 
     # Record success metric
-    admin_actions_total.labels(action_type="rss_fetch", success="true").inc()
+    # METRICS REMOVED: admin_actions_total.labels(action_type="rss_fetch", success="true").inc()
 
     return QuickActionResponse(
         success=True, task_id=task.task_id, message="RSS fetch task launched successfully"
@@ -335,7 +330,7 @@ async def launch_classification(
             "classification_already_running", admin_id=admin.user_id, task_id=existing_task.task_id
         )
         # Record failure metric
-        admin_actions_total.labels(action_type="classification", success="false").inc()
+    # METRICS REMOVED: admin_actions_total.labels(action_type="classification", success="false").inc()
         return QuickActionResponse(
             success=False,
             task_id=existing_task.task_id,
@@ -367,7 +362,7 @@ async def launch_classification(
     logger.info("classification_launched", task_id=task.task_id, admin_id=admin.user_id)
 
     # Record success metric
-    admin_actions_total.labels(action_type="classification", success="true").inc()
+    # METRICS REMOVED: admin_actions_total.labels(action_type="classification", success="true").inc()
 
     return QuickActionResponse(
         success=True, task_id=task.task_id, message="Classification task launched successfully"
@@ -445,10 +440,10 @@ async def get_episode_trends(
 
     # Record metrics
     duration = time.time() - start_time
-    admin_dashboard_requests_total.labels(
-        endpoint="charts/episode-trends", method="GET", status_code="200"
-    ).inc()
-    admin_dashboard_latency_seconds.labels(endpoint="charts/episode-trends").observe(duration)
+    # METRICS REMOVED: admin_dashboard_requests_total.labels(
+    #     endpoint="charts/episode-trends", method="GET", status_code="200"
+    # ).inc()
+    # METRICS REMOVED: admin_dashboard_latency_seconds.labels(endpoint="charts/episode-trends").observe(duration)
 
     return EpisodeTrendsResponse(data=data)
 
@@ -485,10 +480,10 @@ async def get_task_breakdown(
 
     # Record metrics
     duration = time.time() - start_time
-    admin_dashboard_requests_total.labels(
-        endpoint="charts/task-breakdown", method="GET", status_code="200"
-    ).inc()
-    admin_dashboard_latency_seconds.labels(endpoint="charts/task-breakdown").observe(duration)
+    # METRICS REMOVED: admin_dashboard_requests_total.labels(
+    #     endpoint="charts/task-breakdown", method="GET", status_code="200"
+    # ).inc()
+    # METRICS REMOVED: admin_dashboard_latency_seconds.labels(endpoint="charts/task-breakdown").observe(duration)
 
     return TaskBreakdownResponse(data=data)
 
@@ -553,9 +548,9 @@ async def get_user_growth(
 
     # Record metrics
     duration = time.time() - start_time
-    admin_dashboard_requests_total.labels(
-        endpoint="charts/user-growth", method="GET", status_code="200"
-    ).inc()
-    admin_dashboard_latency_seconds.labels(endpoint="charts/user-growth").observe(duration)
+    # METRICS REMOVED: admin_dashboard_requests_total.labels(
+    #     endpoint="charts/user-growth", method="GET", status_code="200"
+    # ).inc()
+    # METRICS REMOVED: admin_dashboard_latency_seconds.labels(endpoint="charts/user-growth").observe(duration)
 
     return UserGrowthResponse(data=data)

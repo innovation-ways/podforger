@@ -18,7 +18,7 @@ from sqlalchemy import func as sql_func
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
-from app.api.dependencies import get_current_user, get_tier_service, require_verified_email
+from app.api.dependencies import get_current_user, get_optional_current_user, get_tier_service, require_verified_email
 from app.core.config import settings
 from app.core.database import get_db
 from app.middleware.rate_limiting import limiter
@@ -1218,28 +1218,31 @@ async def get_all_episodes(
 @router.get(
     "/{episode_id}/audio",
     summary="Stream episode audio",
-    description="Stream episode audio file with range request support for seeking",
+    description="Stream episode audio file with range request support for seeking. Supports public episodes without authentication.",
 )
 async def stream_episode_audio(
     episode_id: int,
     request: Request,
     db: AsyncSession = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    current_user: User | None = Depends(get_optional_current_user),
 ) -> Response:
     """
     Stream episode audio file.
 
     Supports range requests for seeking in audio player.
-    Requires user to have access to the episode's podcast (public or owner).
+    - Unauthenticated users: Can access public episodes only
+    - Authenticated users: Can access their own episodes + public episodes
     """
-    logger.info("stream_episode_audio_request", episode_id=episode_id, user_id=current_user.user_id)
+    user_id = current_user.user_id if current_user else None
+    logger.info("stream_episode_audio_request", episode_id=episode_id, user_id=user_id, authenticated=current_user is not None)
 
     service = EpisodeService(db)
 
     # Check access (respecting is_public flag)
-    has_access = await service.check_episode_access(current_user.user_id, episode_id)
+    # For unauthenticated users (user_id=None), only public episodes are accessible
+    has_access = await service.check_episode_access(user_id, episode_id)
     if not has_access:
-        logger.warning("access_denied", user_id=current_user.user_id, episode_id=episode_id)
+        logger.warning("access_denied", user_id=user_id, episode_id=episode_id, authenticated=current_user is not None)
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="You do not have access to this episode",

@@ -19,7 +19,6 @@ from decimal import Decimal
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import StreamingResponse
-from prometheus_client import Counter, Histogram
 from sqlalchemy import and_, case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,48 +42,6 @@ from app.schemas.admin.analytics import (
 
 router = APIRouter(prefix="/admin/analytics", tags=["admin-analytics"])
 logger = structlog.get_logger()
-
-
-# ============================================================================
-# Prometheus Metrics
-# ============================================================================
-
-# Counter for analytics operations (success/error)
-analytics_operations = Counter(
-    "admin_analytics_operations_total",
-    "Total admin analytics operations",
-    ["endpoint", "status"],
-)
-
-# Histogram for response times (lenient buckets for slower queries)
-analytics_response_time = Histogram(
-    "admin_analytics_response_seconds",
-    "Analytics endpoint response time",
-    ["endpoint"],
-    buckets=[0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
-)
-
-# Counter for cache hits/misses
-analytics_cache_hits = Counter(
-    "admin_analytics_cache_hits_total",
-    "Analytics cache hits and misses",
-    ["endpoint", "result"],
-)
-
-# Histogram for query durations (database query time)
-analytics_query_duration = Histogram(
-    "admin_analytics_query_duration_seconds",
-    "Analytics database query duration",
-    ["endpoint", "query_type"],
-    buckets=[0.1, 0.25, 0.5, 1.0, 2.5, 5.0, 10.0],
-)
-
-# Counter for query errors
-analytics_query_errors = Counter(
-    "admin_analytics_query_errors_total",
-    "Analytics database query errors",
-    ["endpoint", "error_type"],
-)
 
 
 # ============================================================================
@@ -228,12 +185,6 @@ async def get_llm_costs(
         result = await session.execute(query)
         rows = result.all()
 
-        # Track query duration
-        query_duration = time.time() - query_start
-        analytics_query_duration.labels(endpoint="llm_costs", query_type="usage_logs").observe(
-            query_duration
-        )
-
         # Build provider breakdowns
         costs_by_provider = []
         total_cost = Decimal("0.00")
@@ -278,10 +229,6 @@ async def get_llm_costs(
             ]
             logger.info("llm_costs_csv_export", admin_id=admin.id, row_count=len(csv_data))
 
-            # Track metrics
-            analytics_operations.labels(endpoint="llm_costs", status="success").inc()
-            analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
-
             return export_to_csv(csv_data, f"llm_costs_{date_range}")
 
         response = LLMCostsResponse(
@@ -301,22 +248,11 @@ async def get_llm_costs(
             total_requests=total_requests,
         )
 
-        # Track success metrics
-        analytics_operations.labels(endpoint="llm_costs", status="success").inc()
-        analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
-
         return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
-        # Re-raise HTTP exceptions (validation errors)
-        analytics_operations.labels(endpoint="llm_costs", status="error").inc()
-        analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
         raise
     except Exception as e:
-        # Track database/unexpected errors
-        analytics_operations.labels(endpoint="llm_costs", status="error").inc()
-        analytics_query_errors.labels(endpoint="llm_costs", error_type=type(e).__name__).inc()
-        analytics_response_time.labels(endpoint="llm_costs").observe(time.time() - start_time)
         logger.error("llm_costs_analytics_error", admin_id=admin.id, error=str(e))
         raise
 
@@ -368,11 +304,6 @@ async def get_episode_stats(
         status_result = await session.execute(status_query)
         status_rows = status_result.all()
 
-        # Track query duration
-        analytics_query_duration.labels(
-            endpoint="episode_stats", query_type="status_counts"
-        ).observe(time.time() - query_start)
-
         # Calculate total and status breakdown
         total_episodes = sum(row.count for row in status_rows)
         status_breakdown = []
@@ -413,11 +344,6 @@ async def get_episode_stats(
         avg_time_result = await session.execute(avg_time_query)
         avg_generation_time = avg_time_result.scalar() or 0.0
 
-        # Track query duration
-        analytics_query_duration.labels(
-            endpoint="episode_stats", query_type="generation_time"
-        ).observe(time.time() - query_start)
-
         # Handle CSV export
         if export == "csv":
             csv_data = [
@@ -429,12 +355,6 @@ async def get_episode_stats(
                 for s in status_breakdown
             ]
             logger.info("episode_stats_csv_export", admin_id=admin.id, row_count=len(csv_data))
-
-            # Track metrics
-            analytics_operations.labels(endpoint="episode_stats", status="success").inc()
-            analytics_response_time.labels(endpoint="episode_stats").observe(
-                time.time() - start_time
-            )
 
             return export_to_csv(csv_data, f"episode_stats_{date_range}")
 
@@ -455,20 +375,11 @@ async def get_episode_stats(
             success_rate=success_rate,
         )
 
-        # Track success metrics
-        analytics_operations.labels(endpoint="episode_stats", status="success").inc()
-        analytics_response_time.labels(endpoint="episode_stats").observe(time.time() - start_time)
-
         return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
-        analytics_operations.labels(endpoint="episode_stats", status="error").inc()
-        analytics_response_time.labels(endpoint="episode_stats").observe(time.time() - start_time)
         raise
     except Exception as e:
-        analytics_operations.labels(endpoint="episode_stats", status="error").inc()
-        analytics_query_errors.labels(endpoint="episode_stats", error_type=type(e).__name__).inc()
-        analytics_response_time.labels(endpoint="episode_stats").observe(time.time() - start_time)
         logger.error("episode_stats_error", admin_id=admin.id, error=str(e))
         raise
 
@@ -512,11 +423,6 @@ async def get_rss_health(
         sources_result = await session.execute(sources_query)
         sources = sources_result.scalars().all()
 
-        # Track query duration
-        analytics_query_duration.labels(endpoint="rss_health", query_type="sources_list").observe(
-            time.time() - query_start
-        )
-
         total_sources = len(sources)
         stale_sources_count = 0
         source_stats = []
@@ -547,11 +453,6 @@ async def get_rss_health(
 
             fetch_stats_result = await session.execute(fetch_stats_query)
             fetch_stats = fetch_stats_result.first()
-
-            # Track per-source query duration
-            analytics_query_duration.labels(
-                endpoint="rss_health", query_type="fetch_stats"
-            ).observe(time.time() - query_start)
 
             total_jobs = fetch_stats.total_jobs or 0
             successful = fetch_stats.successful or 0
@@ -604,10 +505,6 @@ async def get_rss_health(
             ]
             logger.info("rss_health_csv_export", admin_id=admin.id, row_count=len(csv_data))
 
-            # Track metrics
-            analytics_operations.labels(endpoint="rss_health", status="success").inc()
-            analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
-
             return export_to_csv(csv_data, f"rss_health_{date_range}")
 
         response = RSSHealthResponse(
@@ -628,20 +525,11 @@ async def get_rss_health(
             stale_sources=stale_sources_count,
         )
 
-        # Track success metrics
-        analytics_operations.labels(endpoint="rss_health", status="success").inc()
-        analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
-
         return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
-        analytics_operations.labels(endpoint="rss_health", status="error").inc()
-        analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
         raise
     except Exception as e:
-        analytics_operations.labels(endpoint="rss_health", status="error").inc()
-        analytics_query_errors.labels(endpoint="rss_health", error_type=type(e).__name__).inc()
-        analytics_response_time.labels(endpoint="rss_health").observe(time.time() - start_time)
         logger.error("rss_health_error", admin_id=admin.id, error=str(e))
         raise
 
@@ -684,10 +572,6 @@ async def get_user_activity(
         total_users_result = await session.execute(total_users_query)
         total_users = total_users_result.scalar() or 0
 
-        analytics_query_duration.labels(endpoint="user_activity", query_type="total_users").observe(
-            time.time() - query_start
-        )
-
         # Get active users (based on last_login)
         query_start = time.time()
         active_today_query = select(func.count(User.id)).where(
@@ -717,10 +601,6 @@ async def get_user_activity(
         active_30days_result = await session.execute(active_30days_query)
         active_users_30days = active_30days_result.scalar() or 0
 
-        analytics_query_duration.labels(
-            endpoint="user_activity", query_type="active_users"
-        ).observe(time.time() - query_start)
-
         # Get new users
         query_start = time.time()
         new_today_query = select(func.count(User.id)).where(
@@ -740,10 +620,6 @@ async def get_user_activity(
         )
         new_30days_result = await session.execute(new_30days_query)
         new_users_30days = new_30days_result.scalar() or 0
-
-        analytics_query_duration.labels(endpoint="user_activity", query_type="new_users").observe(
-            time.time() - query_start
-        )
 
         # Get user growth data (cumulative counts by date)
         query_start = time.time()
@@ -770,10 +646,6 @@ async def get_user_activity(
         baseline_result = await session.execute(baseline_query)
         cumulative = baseline_result.scalar() or 0
 
-        analytics_query_duration.labels(endpoint="user_activity", query_type="growth_data").observe(
-            time.time() - query_start
-        )
-
         user_growth_data = []
         for row in growth_rows:
             cumulative += row.new_users
@@ -794,12 +666,6 @@ async def get_user_activity(
                 for point in user_growth_data
             ]
             logger.info("user_activity_csv_export", admin_id=admin.id, row_count=len(csv_data))
-
-            # Track metrics
-            analytics_operations.labels(endpoint="user_activity", status="success").inc()
-            analytics_response_time.labels(endpoint="user_activity").observe(
-                time.time() - start_time
-            )
 
             return export_to_csv(csv_data, f"user_activity_{date_range}")
 
@@ -824,19 +690,10 @@ async def get_user_activity(
             active_users_30days=active_users_30days,
         )
 
-        # Track success metrics
-        analytics_operations.labels(endpoint="user_activity", status="success").inc()
-        analytics_response_time.labels(endpoint="user_activity").observe(time.time() - start_time)
-
         return response.model_dump(by_alias=True, mode="json")
 
     except HTTPException:
-        analytics_operations.labels(endpoint="user_activity", status="error").inc()
-        analytics_response_time.labels(endpoint="user_activity").observe(time.time() - start_time)
         raise
     except Exception as e:
-        analytics_operations.labels(endpoint="user_activity", status="error").inc()
-        analytics_query_errors.labels(endpoint="user_activity", error_type=type(e).__name__).inc()
-        analytics_response_time.labels(endpoint="user_activity").observe(time.time() - start_time)
         logger.error("user_activity_error", admin_id=admin.id, error=str(e))
         raise

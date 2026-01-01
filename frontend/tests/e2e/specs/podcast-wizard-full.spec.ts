@@ -3,11 +3,18 @@
  * Tests full wizard navigation, data persistence, and edge cases
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test.describe.skip('Podcast Wizard - Complete Flow', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('Podcast Wizard - Complete Flow', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user
+    const email = `wizard-full-${Date.now()}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+
     await page.goto('/podcasts/new');
+    await page.waitForLoadState('networkidle');
   });
 
   test('should complete full wizard flow successfully', async ({ page }) => {

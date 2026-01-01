@@ -5,6 +5,7 @@ Service layer for publicly accessible podcast browsing and search.
 No authentication required - exposes only public podcasts.
 """
 
+import json
 from typing import Any
 
 from sqlalchemy import func, or_, select
@@ -806,12 +807,17 @@ class PublicPodcastService:
                     if caster.avatar:
                         avatar_url = f"/api/v1/casters/{caster.caster_id}/avatar"
 
+                    # Convert personality_traits JSONB to string for API response
+                    personality_traits_str = None
+                    if caster.personality_traits:
+                        personality_traits_str = json.dumps(caster.personality_traits)
+
                     casters_data.append({
                         "caster_id": caster.caster_id,
                         "caster_name": caster.caster_name,
                         "role": role,
                         "avatar_url": avatar_url,
-                        "personality_traits": caster.personality_traits,
+                        "personality_traits": personality_traits_str,
                     })
 
             landing_page_podcasts.append(

@@ -11,6 +11,9 @@
 // Counter for generating unique IDs
 let counter = 0;
 
+// Random ID for this worker process (helps with parallel test isolation)
+const workerId = Math.random().toString(36).substring(2, 8);
+
 function nextId(): number {
   return ++counter;
 }
@@ -21,10 +24,11 @@ function timestamp(): number {
 
 /**
  * Generate a unique test email
- * Format: e2e-test-{timestamp}-{counter}@test.podforger.local
+ * Format: e2e-test-{workerId}-{timestamp}-{counter}@test.podforger.local
+ * The workerId ensures uniqueness across parallel workers
  */
 export function uniqueEmail(prefix: string = 'e2e-test'): string {
-  return `${prefix}-${timestamp()}-${nextId()}@test.podforger.local`;
+  return `${prefix}-${workerId}-${timestamp()}-${nextId()}@test.podforger.local`;
 }
 
 /**

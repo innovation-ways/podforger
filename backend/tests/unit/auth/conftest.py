@@ -10,12 +10,11 @@ import sys
 from unittest.mock import MagicMock
 
 # Mock missing modules before any imports
-# Note: feedparser and prometheus_client are installed - no mock needed
+# Note: feedparser is installed - no mock needed
 sys.modules["boto3"] = MagicMock()
 sys.modules["langfuse"] = MagicMock()
 sys.modules["openai"] = MagicMock()
 sys.modules["anthropic"] = MagicMock()
-# prometheus_client is installed - do NOT mock it as it breaks other tests
 
 # Set environment variables before any imports
 os.environ.setdefault("SECRET_KEY", "test-secret-key-for-testing-only")

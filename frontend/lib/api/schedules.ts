@@ -127,11 +127,15 @@ export const podcastSchedules = {
       snakeCaseData.description = data.description;
     }
 
+    const bodyStr = JSON.stringify(snakeCaseData);
+    console.error('[schedules.create] Input data:', JSON.stringify(data));
+    console.error('[schedules.create] Snake case data:', bodyStr);
+
     const response = await apiClient<Record<string, unknown>>(
       PODCAST_SCHEDULE_ENDPOINTS.CREATE(podcastId),
       {
         method: 'POST',
-        body: JSON.stringify(snakeCaseData),
+        body: bodyStr,
       }
     );
     return transformPodcastSchedule(response);

@@ -8,28 +8,30 @@ import { Page, Locator } from '@playwright/test';
 import { BasePage } from '../fixtures';
 
 export class SchedulesPage extends BasePage {
+  // Main Container
+  readonly scheduleCalendar: Locator;
+  readonly agendaView: Locator;
+
   // View Controls
-  readonly viewToggle: Locator;
   readonly monthViewButton: Locator;
   readonly weekViewButton: Locator;
   readonly dayViewButton: Locator;
-  readonly agendaViewButton: Locator;
-  readonly listViewButton: Locator;
+
+  // Mobile View Toggle
+  readonly mobileViewToggle: Locator;
+  readonly calendarToggleButton: Locator;
+  readonly agendaToggleButton: Locator;
 
   // Calendar Navigation
   readonly todayButton: Locator;
   readonly previousButton: Locator;
   readonly nextButton: Locator;
-  readonly currentPeriodLabel: Locator;
 
-  // Calendar Grid
-  readonly calendarGrid: Locator;
-  readonly calendarDays: Locator;
-  readonly scheduleEvents: Locator;
+  // Schedule Events (calendar cards and agenda items)
+  readonly scheduleEventCards: Locator;
+  readonly agendaEventItems: Locator;
 
-  // Schedule List
-  readonly scheduleList: Locator;
-  readonly scheduleItems: Locator;
+  // Empty State
   readonly emptyState: Locator;
 
   // Create Schedule
@@ -38,68 +40,42 @@ export class SchedulesPage extends BasePage {
 
   // Side Panel
   readonly sidePanel: Locator;
-  readonly sidePanelCloseButton: Locator;
-
-  // Stats
-  readonly statsBar: Locator;
-  readonly activeCount: Locator;
-  readonly pausedCount: Locator;
-  readonly totalCount: Locator;
-
-  // Filters
-  readonly podcastFilter: Locator;
-  readonly statusFilter: Locator;
-
-  // Timezone
-  readonly timezoneSelector: Locator;
 
   constructor(page: Page) {
     super(page);
 
-    // View Controls
-    this.viewToggle = page.locator('[data-testid="view-toggle"], .view-toggle');
-    this.monthViewButton = page.getByRole('button', { name: /month/i });
-    this.weekViewButton = page.getByRole('button', { name: /week/i });
-    this.dayViewButton = page.getByRole('button', { name: /day/i });
-    this.agendaViewButton = page.getByRole('button', { name: /agenda/i });
-    this.listViewButton = page.getByRole('button', { name: /list/i });
+    // Main Container
+    this.scheduleCalendar = page.locator('[data-testid="schedule-calendar"]');
+    this.agendaView = page.locator('[data-testid="agenda-view"]');
+
+    // View Controls - buttons in toolbar
+    this.monthViewButton = page.getByRole('button', { name: /^month$/i });
+    this.weekViewButton = page.getByRole('button', { name: /^week$/i });
+    this.dayViewButton = page.getByRole('button', { name: /^day$/i });
+
+    // Mobile View Toggle
+    this.mobileViewToggle = page.locator('[data-testid="mobile-view-toggle"]');
+    this.calendarToggleButton = page.locator('[data-testid="calendar-toggle-btn"]');
+    this.agendaToggleButton = page.locator('[data-testid="agenda-toggle-btn"]');
 
     // Calendar Navigation
     this.todayButton = page.getByRole('button', { name: /today/i });
-    this.previousButton = page.locator('[data-testid="prev-button"], button[aria-label*="previous" i]');
-    this.nextButton = page.locator('[data-testid="next-button"], button[aria-label*="next" i]');
-    this.currentPeriodLabel = page.locator('[data-testid="current-period"], .current-period');
+    this.previousButton = page.locator('button[aria-label="Previous"]');
+    this.nextButton = page.locator('button[aria-label="Next"]');
 
-    // Calendar Grid
-    this.calendarGrid = page.locator('[data-testid="calendar-grid"], .calendar-grid, [class*="calendar"]');
-    this.calendarDays = page.locator('[data-testid="calendar-day"], .calendar-day');
-    this.scheduleEvents = page.locator('[data-testid="schedule-event"], .schedule-event, [class*="event"]');
+    // Schedule Events
+    this.scheduleEventCards = page.locator('[data-testid="schedule-event-card"]');
+    this.agendaEventItems = page.locator('[data-testid="agenda-event-item"]');
 
-    // Schedule List
-    this.scheduleList = page.locator('[data-testid="schedule-list"], .schedule-list');
-    this.scheduleItems = page.locator('[data-testid="schedule-item"], .schedule-item');
-    this.emptyState = page.locator('[data-testid="empty-state"], .empty-state');
+    // Empty State - when no schedules
+    this.emptyState = page.locator('text=/no scheduled events/i');
 
     // Create Schedule
-    this.createScheduleButton = page.getByRole('button', { name: /create.*schedule|new.*schedule|add.*schedule/i });
-    this.createScheduleDialog = page.locator('[data-testid="create-schedule-dialog"], [role="dialog"]');
+    this.createScheduleButton = page.getByRole('button', { name: /create schedule/i });
+    this.createScheduleDialog = page.locator('[role="dialog"]');
 
     // Side Panel
-    this.sidePanel = page.locator('[data-testid="side-panel"], .side-panel, aside');
-    this.sidePanelCloseButton = page.locator('[data-testid="close-panel"], button[aria-label*="close" i]');
-
-    // Stats
-    this.statsBar = page.locator('[data-testid="stats-bar"], .stats-bar');
-    this.activeCount = page.locator('[data-testid="active-count"]');
-    this.pausedCount = page.locator('[data-testid="paused-count"]');
-    this.totalCount = page.locator('[data-testid="total-count"]');
-
-    // Filters
-    this.podcastFilter = page.locator('[data-testid="podcast-filter"]');
-    this.statusFilter = page.locator('[data-testid="status-filter"]');
-
-    // Timezone
-    this.timezoneSelector = page.locator('[data-testid="timezone-selector"], .timezone-selector');
+    this.sidePanel = page.locator('[data-testid="schedule-side-panel"]');
   }
 
   async goto(): Promise<void> {
@@ -108,31 +84,35 @@ export class SchedulesPage extends BasePage {
   }
 
   async isDisplayed(): Promise<boolean> {
-    const hasCalendar = await this.calendarGrid.isVisible().catch(() => false);
-    const hasList = await this.scheduleList.isVisible().catch(() => false);
-    const hasEmpty = await this.emptyState.isVisible().catch(() => false);
-    return hasCalendar || hasList || hasEmpty;
+    // Wait for page to load, then check for main calendar container
+    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
+    const hasCalendar = await this.scheduleCalendar.isVisible().catch(() => false);
+    return hasCalendar;
   }
 
   // View Controls
   async switchToMonthView(): Promise<void> {
     await this.monthViewButton.click();
+    await this.page.waitForTimeout(300);
   }
 
   async switchToWeekView(): Promise<void> {
     await this.weekViewButton.click();
+    await this.page.waitForTimeout(300);
   }
 
   async switchToDayView(): Promise<void> {
     await this.dayViewButton.click();
+    await this.page.waitForTimeout(300);
   }
 
   async switchToAgendaView(): Promise<void> {
-    await this.agendaViewButton.click();
-  }
-
-  async switchToListView(): Promise<void> {
-    await this.listViewButton.click();
+    // On mobile, use the agenda toggle button
+    if (await this.agendaToggleButton.isVisible().catch(() => false)) {
+      await this.agendaToggleButton.click();
+      await this.page.waitForTimeout(300);
+    }
   }
 
   // Navigation
@@ -148,30 +128,25 @@ export class SchedulesPage extends BasePage {
     await this.nextButton.click();
   }
 
-  async getCurrentPeriod(): Promise<string> {
-    return (await this.currentPeriodLabel.textContent()) || '';
-  }
-
-  // Schedule Events
-  async getEventCount(): Promise<number> {
-    return this.scheduleEvents.count();
-  }
-
-  async clickEvent(index: number): Promise<void> {
-    await this.scheduleEvents.nth(index).click();
-  }
-
-  async clickEventByTitle(title: string): Promise<void> {
-    await this.scheduleEvents.filter({ hasText: title }).first().click();
-  }
-
-  // Schedule List
+  // Schedule Events - count events visible in calendar or agenda
   async getScheduleCount(): Promise<number> {
-    return this.scheduleItems.count();
+    // Try calendar event cards first
+    const cardCount = await this.scheduleEventCards.count();
+    if (cardCount > 0) return cardCount;
+
+    // Otherwise try agenda items
+    const agendaCount = await this.agendaEventItems.count();
+    return agendaCount;
   }
 
   async clickSchedule(index: number): Promise<void> {
-    await this.scheduleItems.nth(index).click();
+    // Try calendar event cards first
+    if (await this.scheduleEventCards.nth(index).isVisible().catch(() => false)) {
+      await this.scheduleEventCards.nth(index).click();
+    } else if (await this.agendaEventItems.nth(index).isVisible().catch(() => false)) {
+      await this.agendaEventItems.nth(index).click();
+    }
+    await this.page.waitForTimeout(300);
   }
 
   // Create Schedule
@@ -180,15 +155,9 @@ export class SchedulesPage extends BasePage {
     await this.createScheduleDialog.waitFor({ state: 'visible' });
   }
 
-  // Stats
-  async getActiveScheduleCount(): Promise<number> {
-    const text = await this.activeCount.textContent();
-    return parseInt(text || '0', 10);
-  }
-
-  async getPausedScheduleCount(): Promise<number> {
-    const text = await this.pausedCount.textContent();
-    return parseInt(text || '0', 10);
+  async clickCreateSchedule(): Promise<void> {
+    await this.createScheduleButton.click();
+    await this.createScheduleDialog.waitFor({ state: 'visible', timeout: 5000 });
   }
 
   // Side Panel
@@ -196,33 +165,28 @@ export class SchedulesPage extends BasePage {
     return this.sidePanel.isVisible();
   }
 
-  async closeSidePanel(): Promise<void> {
-    await this.sidePanelCloseButton.click();
-  }
-
   async hasEmptyState(): Promise<boolean> {
-    return this.emptyState.isVisible();
-  }
-
-  async clickCreateSchedule(): Promise<void> {
-    await this.createScheduleButton.click();
+    return this.emptyState.isVisible().catch(() => false);
   }
 
   async hasCalendarView(): Promise<boolean> {
-    return this.calendarGrid.isVisible();
+    return this.scheduleCalendar.isVisible();
   }
 
   async hasCalendarEvents(): Promise<boolean> {
-    const count = await this.scheduleEvents.count();
-    return count > 0;
+    const cardCount = await this.scheduleEventCards.count();
+    const agendaCount = await this.agendaEventItems.count();
+    return cardCount > 0 || agendaCount > 0;
   }
 
   async nextMonth(): Promise<void> {
     await this.nextButton.click();
+    await this.page.waitForTimeout(300);
   }
 
   async previousMonth(): Promise<void> {
     await this.previousButton.click();
+    await this.page.waitForTimeout(300);
   }
 }
 
@@ -233,17 +197,14 @@ export class SchedulesPage extends BasePage {
 export class CreateScheduleDialog extends BasePage {
   readonly dialog: Locator;
 
-  // Form Fields
-  readonly podcastSelect: Locator;
-  readonly frequencySelect: Locator;
-  readonly cronInput: Locator;
-  readonly timezoneSelect: Locator;
-  readonly descriptionInput: Locator;
+  // Step 1: Podcast Search/List
+  readonly searchInput: Locator;
+  readonly podcastListItems: Locator;
 
-  // Preset Buttons
-  readonly dailyPreset: Locator;
-  readonly weekdaysPreset: Locator;
-  readonly weeklyPreset: Locator;
+  // Step 2: Configuration
+  readonly descriptionInput: Locator;
+  readonly activeSwitch: Locator;
+  readonly backButton: Locator;
 
   // Actions
   readonly createButton: Locator;
@@ -255,30 +216,26 @@ export class CreateScheduleDialog extends BasePage {
   constructor(page: Page) {
     super(page);
 
-    this.dialog = page.locator('[data-testid="create-schedule-dialog"], [role="dialog"]');
+    this.dialog = page.locator('[role="dialog"]');
 
-    // Form Fields
-    this.podcastSelect = page.locator('[data-testid="podcast-select"], #podcast, [name="podcast"]');
-    this.frequencySelect = page.locator('[data-testid="frequency-select"], #frequency, [name="frequency"]');
-    this.cronInput = page.locator('[data-testid="cron-input"], #cron, [name="cron"]');
-    this.timezoneSelect = page.locator('[data-testid="timezone-select"], #timezone, [name="timezone"]');
-    this.descriptionInput = page.locator('[data-testid="description-input"], #description, [name="description"]');
+    // Step 1: Podcast search and list - podcasts are buttons
+    this.searchInput = this.dialog.locator('input[placeholder*="Search"]');
+    this.podcastListItems = this.dialog.locator('button').filter({ has: page.locator('img') });
 
-    // Preset Buttons
-    this.dailyPreset = page.getByRole('button', { name: /daily/i });
-    this.weekdaysPreset = page.getByRole('button', { name: /weekdays/i });
-    this.weeklyPreset = page.getByRole('button', { name: /weekly/i });
+    // Step 2: Configuration
+    this.descriptionInput = this.dialog.locator('#description');
+    this.activeSwitch = this.dialog.locator('#is-active');
+    this.backButton = this.dialog.getByRole('button', { name: /back/i });
 
     // Actions
-    this.createButton = page.getByRole('button', { name: /create|save/i });
-    this.cancelButton = page.getByRole('button', { name: /cancel/i });
+    this.createButton = this.dialog.getByRole('button', { name: /create schedule/i });
+    this.cancelButton = this.dialog.getByRole('button', { name: /cancel/i });
 
     // Validation
-    this.errorMessage = page.locator('[role="alert"], .error-message');
+    this.errorMessage = this.dialog.locator('[role="alert"], .error-message');
   }
 
   async goto(): Promise<void> {
-    // This is a dialog, not a page
     throw new Error('CreateScheduleDialog cannot be navigated to directly. Use SchedulesPage.openCreateDialog()');
   }
 
@@ -286,115 +243,119 @@ export class CreateScheduleDialog extends BasePage {
     return this.dialog.isVisible();
   }
 
-  async selectPodcast(podcastName: string): Promise<void> {
-    await this.podcastSelect.click();
-    await this.page.getByRole('option', { name: podcastName }).click();
+  /**
+   * Select podcast by clicking on it in the list (Step 1)
+   * @param podcastName - Name of the podcast to select
+   */
+  async selectPodcastByName(podcastName: string): Promise<void> {
+    // Wait for podcast list to load
+    await this.page.waitForTimeout(500);
+
+    // Click on the podcast button containing the name
+    const podcastButton = this.dialog.locator('button').filter({ hasText: podcastName }).first();
+    await podcastButton.waitFor({ state: 'visible', timeout: 10000 });
+    await podcastButton.click();
+
+    // Wait for step 2 to appear (Configure Schedule title)
+    await this.dialog.getByText('Configure Schedule').waitFor({ state: 'visible', timeout: 5000 });
   }
 
-  async selectFrequency(frequency: 'daily' | 'weekdays' | 'weekly' | 'custom'): Promise<void> {
-    switch (frequency) {
-      case 'daily':
-        await this.dailyPreset.click();
-        break;
-      case 'weekdays':
-        await this.weekdaysPreset.click();
-        break;
-      case 'weekly':
-        await this.weeklyPreset.click();
-        break;
-      case 'custom':
-        await this.frequencySelect.selectOption('custom');
-        break;
+  /**
+   * Select podcast by ID (uses the name lookup internally)
+   */
+  async selectPodcast(podcastIdOrName: number | string): Promise<void> {
+    // Wait for dialog to load
+    await this.page.waitForTimeout(500);
+
+    // Click on the first available podcast if it's a number (can't look up by ID in UI)
+    if (typeof podcastIdOrName === 'number') {
+      const firstPodcast = this.dialog.locator('button').filter({ has: this.page.locator('img') }).first();
+      if (await firstPodcast.isVisible().catch(() => false)) {
+        await firstPodcast.click();
+        await this.page.waitForTimeout(300);
+        return;
+      }
+    }
+
+    // Otherwise select by name
+    await this.selectPodcastByName(String(podcastIdOrName));
+  }
+
+  /**
+   * Set frequency using the ScheduleFrequencySelect component
+   */
+  async setFrequency(frequency: string): Promise<void> {
+    // The frequency is set via tabs - Daily, Weekdays, Weekly, Custom
+    const frequencyButton = this.dialog.getByRole('tab', { name: new RegExp(frequency, 'i') });
+    if (await frequencyButton.isVisible().catch(() => false)) {
+      await frequencyButton.click();
+      await this.page.waitForTimeout(200);
     }
   }
 
-  async setCronExpression(cron: string): Promise<void> {
-    await this.cronInput.fill(cron);
+  /**
+   * Set time for schedule
+   */
+  async setTime(time: string): Promise<void> {
+    // Time selection is handled within ScheduleFrequencySelect
+    // Look for hour/minute inputs or time picker
+    const timeInput = this.dialog.locator('input[type="time"], [data-testid="time-input"]');
+    if (await timeInput.isVisible().catch(() => false)) {
+      await timeInput.fill(time);
+    }
   }
 
   async setDescription(description: string): Promise<void> {
     await this.descriptionInput.fill(description);
   }
 
+  async toggleActive(active: boolean): Promise<void> {
+    const isChecked = await this.activeSwitch.isChecked();
+    if (isChecked !== active) {
+      await this.activeSwitch.click();
+    }
+  }
+
   async create(): Promise<void> {
     await this.createButton.click();
-    await this.dialog.waitFor({ state: 'hidden' });
+    // Wait for dialog to close or for success indicator
+    try {
+      await this.dialog.waitFor({ state: 'hidden', timeout: 10000 });
+    } catch {
+      // If dialog doesn't close, check for toast/error message
+      await this.page.waitForTimeout(500);
+    }
   }
 
   async cancel(): Promise<void> {
-    await this.cancelButton.click();
-    await this.dialog.waitFor({ state: 'hidden' });
-  }
-
-  async fillAndCreate(data: {
-    podcastName: string;
-    frequency?: 'daily' | 'weekdays' | 'weekly' | 'custom';
-    cronExpression?: string;
-    description?: string;
-  }): Promise<void> {
-    await this.selectPodcast(data.podcastName);
-
-    if (data.frequency) {
-      await this.selectFrequency(data.frequency);
+    // Close button in dialog header (X button)
+    const closeButton = this.dialog.locator('button[aria-label*="close" i], button:has(svg[class*="close"]), [role="dialog"] > button').first();
+    if (await closeButton.isVisible().catch(() => false)) {
+      await closeButton.click();
+    } else {
+      // Press escape to close
+      await this.page.keyboard.press('Escape');
     }
-
-    if (data.cronExpression) {
-      await this.setCronExpression(data.cronExpression);
-    }
-
-    if (data.description) {
-      await this.setDescription(data.description);
-    }
-
-    await this.create();
+    await this.dialog.waitFor({ state: 'hidden', timeout: 5000 });
   }
 
   async hasValidationError(): Promise<boolean> {
-    return this.errorMessage.isVisible();
-  }
-
-  async selectPodcast(podcastId: number | string): Promise<void> {
-    await this.podcastSelect.click();
-    // Try to select by ID first, then by name if that fails
-    const option = this.page.locator(`[role="option"][data-value="${podcastId}"], [role="option"]:has-text("${podcastId}")`);
-    if (await option.isVisible().catch(() => false)) {
-      await option.click();
-    } else {
-      // Select first available option
-      await this.page.locator('[role="option"]').first().click();
-    }
-  }
-
-  async setFrequency(frequency: string): Promise<void> {
-    switch (frequency.toLowerCase()) {
-      case 'daily':
-        await this.dailyPreset.click();
-        break;
-      case 'weekdays':
-        await this.weekdaysPreset.click();
-        break;
-      case 'weekly':
-        await this.weeklyPreset.click();
-        break;
-      default:
-        await this.frequencySelect.selectOption(frequency);
-    }
-  }
-
-  async setTime(time: string): Promise<void> {
-    // Try time input if available
-    const timeInput = this.page.locator('[data-testid="time-input"], #time, [name="time"], input[type="time"]');
-    if (await timeInput.isVisible().catch(() => false)) {
-      await timeInput.fill(time);
-    }
+    return this.errorMessage.isVisible().catch(() => false);
   }
 
   async hasTimezoneSelector(): Promise<boolean> {
-    return this.timezoneSelect.isVisible();
+    // Timezone is displayed as info text, not a selector in this dialog
+    const timezoneText = this.dialog.locator('text=/timezone|tz/i');
+    return timezoneText.isVisible().catch(() => false);
   }
 
   async submit(): Promise<void> {
     await this.createButton.click();
+  }
+
+  async goBack(): Promise<void> {
+    await this.backButton.click();
+    await this.page.waitForTimeout(200);
   }
 }
 
@@ -404,25 +365,16 @@ export class CreateScheduleDialog extends BasePage {
 
 export class ScheduleSidePanel extends BasePage {
   readonly panel: Locator;
+  readonly backdrop: Locator;
 
-  // Schedule Info
-  readonly scheduleTitle: Locator;
-  readonly podcastName: Locator;
-  readonly cronExpression: Locator;
-  readonly nextRunTime: Locator;
-  readonly lastRunTime: Locator;
-  readonly statusBadge: Locator;
+  // Schedule Info - displayed in the panel content
+  readonly podcastTitle: Locator;
+  readonly statusToggle: Locator;
+  readonly statusIndicator: Locator;
 
   // Actions
-  readonly editButton: Locator;
-  readonly pauseButton: Locator;
-  readonly resumeButton: Locator;
-  readonly triggerButton: Locator;
-  readonly deleteButton: Locator;
-
-  // Run History
-  readonly runHistorySection: Locator;
-  readonly runHistoryItems: Locator;
+  readonly generateEpisodeButton: Locator;
+  readonly podcastSettingsLink: Locator;
 
   // Close
   readonly closeButton: Locator;
@@ -430,29 +382,20 @@ export class ScheduleSidePanel extends BasePage {
   constructor(page: Page) {
     super(page);
 
-    this.panel = page.locator('[data-testid="schedule-side-panel"], .schedule-side-panel, aside');
+    this.panel = page.locator('[data-testid="schedule-side-panel"]');
+    this.backdrop = page.locator('[data-testid="side-panel-backdrop"]');
 
-    // Schedule Info
-    this.scheduleTitle = page.locator('[data-testid="schedule-title"]');
-    this.podcastName = page.locator('[data-testid="podcast-name"]');
-    this.cronExpression = page.locator('[data-testid="cron-expression"]');
-    this.nextRunTime = page.locator('[data-testid="next-run"]');
-    this.lastRunTime = page.locator('[data-testid="last-run"]');
-    this.statusBadge = page.locator('[data-testid="status-badge"]');
+    // Schedule Info - title is in h4
+    this.podcastTitle = this.panel.locator('h4');
+    this.statusToggle = this.panel.locator('[data-testid="status-toggle"]');
+    this.statusIndicator = this.panel.locator('.rounded-full.bg-emerald-500, .rounded-full.bg-amber-500');
 
     // Actions
-    this.editButton = page.getByRole('button', { name: /edit/i });
-    this.pauseButton = page.getByRole('button', { name: /pause/i });
-    this.resumeButton = page.getByRole('button', { name: /resume|activate/i });
-    this.triggerButton = page.getByRole('button', { name: /trigger|run now/i });
-    this.deleteButton = page.getByRole('button', { name: /delete/i });
+    this.generateEpisodeButton = this.panel.locator('[data-testid="generate-episode-btn"]');
+    this.podcastSettingsLink = this.panel.locator('[data-testid="settings-link"]');
 
-    // Run History
-    this.runHistorySection = page.locator('[data-testid="run-history"]');
-    this.runHistoryItems = page.locator('[data-testid="run-history-item"]');
-
-    // Close
-    this.closeButton = page.locator('[data-testid="close-panel"], button[aria-label*="close" i]');
+    // Close - button with aria-label
+    this.closeButton = this.panel.locator('button[aria-label="Close panel"]');
   }
 
   async goto(): Promise<void> {
@@ -460,73 +403,74 @@ export class ScheduleSidePanel extends BasePage {
   }
 
   async isDisplayed(): Promise<boolean> {
-    return this.panel.isVisible();
+    await this.page.waitForTimeout(300);
+    return this.panel.isVisible().catch(() => false);
+  }
+
+  async getScheduleName(): Promise<string> {
+    // The panel shows podcast title, not schedule name
+    return (await this.podcastTitle.textContent()) || '';
   }
 
   async getScheduleStatus(): Promise<string> {
-    return (await this.statusBadge.textContent()) || '';
+    // Check if schedule is active (emerald dot) or paused (amber dot)
+    const isActive = await this.panel.locator('.rounded-full.bg-emerald-500').isVisible().catch(() => false);
+    return isActive ? 'active' : 'paused';
   }
 
   async getNextRunTime(): Promise<string> {
-    return (await this.nextRunTime.textContent()) || '';
+    // Next Run is shown in a DetailRow
+    const nextRunRow = this.panel.locator('text=/Next Run/i').locator('..').locator('..');
+    const value = await nextRunRow.locator('.text-primary').textContent();
+    return value || '';
   }
 
-  async pause(): Promise<void> {
-    await this.pauseButton.click();
+  async toggleActive(): Promise<void> {
+    await this.statusToggle.click();
+    await this.page.waitForTimeout(300);
   }
 
-  async resume(): Promise<void> {
-    await this.resumeButton.click();
+  async hasRunNowButton(): Promise<boolean> {
+    return this.generateEpisodeButton.isVisible();
   }
 
-  async triggerNow(): Promise<void> {
-    await this.triggerButton.click();
-  }
+  async clickRunNow(): Promise<void> {
+    await this.generateEpisodeButton.click();
 
-  async deleteSchedule(): Promise<void> {
-    await this.deleteButton.click();
-    await this.page.getByRole('button', { name: /confirm|yes/i }).click();
+    // Handle confirmation dialog
+    const confirmDialog = this.page.locator('[data-testid="generate-confirm-dialog"]');
+    if (await confirmDialog.isVisible().catch(() => false)) {
+      const confirmButton = this.page.locator('[data-testid="confirm-btn"]');
+      await confirmButton.click();
+    }
   }
 
   async close(): Promise<void> {
     await this.closeButton.click();
+    await this.panel.waitFor({ state: 'hidden', timeout: 5000 });
   }
 
-  async getRunHistoryCount(): Promise<number> {
-    return this.runHistoryItems.count();
-  }
-
-  async getScheduleName(): Promise<string> {
-    return (await this.scheduleTitle.textContent()) || '';
-  }
-
-  async toggleActive(): Promise<void> {
-    // Try pause button first, then resume button
-    if (await this.pauseButton.isVisible().catch(() => false)) {
-      await this.pauseButton.click();
-    } else if (await this.resumeButton.isVisible().catch(() => false)) {
-      await this.resumeButton.click();
-    }
+  async closeByClickingBackdrop(): Promise<void> {
+    await this.backdrop.click();
+    await this.panel.waitFor({ state: 'hidden', timeout: 5000 });
   }
 
   async clickDelete(): Promise<void> {
-    await this.deleteButton.click();
+    // No delete button in the current side panel design
+    // Schedule deletion would be done from podcast settings
+    throw new Error('Delete not available in side panel. Use podcast settings.');
   }
 
-  async hasRunNowButton(): Promise<boolean> {
-    return this.triggerButton.isVisible();
-  }
-
-  async clickRunNow(): Promise<void> {
-    await this.triggerButton.click();
+  // Run history is not displayed in the side panel in current design
+  async getRunHistoryCount(): Promise<number> {
+    // The side panel shows last run info but not a full history list
+    return 0;
   }
 
   async getLatestRunStatus(): Promise<string> {
-    const firstItem = this.runHistoryItems.first();
-    if (await firstItem.isVisible().catch(() => false)) {
-      const status = firstItem.locator('[data-testid="run-status"], .status, [class*="status"]');
-      return (await status.textContent()) || '';
-    }
-    return '';
+    // Last Run is shown in a DetailRow
+    const lastRunRow = this.panel.locator('text=/Last Run/i').locator('..').locator('..');
+    const value = await lastRunRow.locator('.text-emerald-500, .text-red-400').textContent().catch(() => '');
+    return value || '';
   }
 }

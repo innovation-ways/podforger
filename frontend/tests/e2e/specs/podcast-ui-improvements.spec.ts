@@ -7,15 +7,16 @@
  * 3. PodcastDetailHero - Public/Private visibility badge
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Podcast UI Improvements', () => {
   test.beforeEach(async ({ page }) => {
-    // Login with demo user
+    // Login with test user
     await page.goto('/auth/signin');
-    await page.fill('input[placeholder="you@example.com"]', 'demo@podforger.dev');
-    await page.fill('input[type="password"]', 'demo123');
-    await page.click('button:has-text("Sign in")');
+    await page.waitForSelector('#email', { timeout: 10000 });
+    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
+    await page.fill('#password', 'Jobe.4ever.123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
     // Wait for dashboard
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });

@@ -229,12 +229,3 @@ async def health_check() -> dict[str, str]:
     return {"status": "healthy"}
 
 
-@app.get("/metrics")
-async def metrics() -> Response:
-    """Metrics endpoint for Prometheus scraping."""
-    from fastapi.responses import Response
-    from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
-
-    # Generate Prometheus metrics in text format
-    metrics_output = generate_latest()
-    return Response(content=metrics_output, media_type=CONTENT_TYPE_LATEST)

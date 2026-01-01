@@ -8,16 +8,17 @@
  * the user should return to Schedules, not Podcast Details.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Podcast Settings Back Navigation', () => {
   test.beforeEach(async ({ page }) => {
     // Login as test user
     await page.goto('/auth/signin');
-    await page.fill('input[type="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[type="password"]', 'Jobe.4ever.123');
-    await page.click('button:has-text("Sign in")');
-    await page.waitForURL('/dashboard');
+    await page.waitForSelector('#email', { timeout: 10000 });
+    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
+    await page.fill('#password', 'Jobe.4ever.123');
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL(/dashboard/, { timeout: 15000 });
   });
 
   test('should navigate back to Schedules when coming from Schedules page', async ({ page }) => {

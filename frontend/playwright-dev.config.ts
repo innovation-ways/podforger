@@ -10,6 +10,10 @@ import { defineConfig, devices } from '@playwright/test';
  * Use this for quick local testing without full E2E infrastructure.
  * Run with: npx playwright test --config playwright-dev.config.ts
  */
+
+// Force dev mode for database fixture
+process.env.E2E_DEV_MODE = 'true';
+
 export default defineConfig({
   testDir: './tests/e2e/specs',
 

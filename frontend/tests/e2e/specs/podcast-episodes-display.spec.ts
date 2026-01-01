@@ -12,23 +12,23 @@
  * only completed episodes.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Podcast Episodes Display', () => {
   test.beforeEach(async ({ page }) => {
     // Login
-    await page.goto('http://localhost:3000/auth/signin');
-    await page.waitForLoadState('networkidle');
+    await page.goto('/auth/signin');
+    await page.waitForSelector('#email', { timeout: 10000 });
     await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
     await page.fill('#password', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: /sign in/i }).click();
+    await page.waitForURL(/dashboard/, { timeout: 15000 });
     await page.waitForTimeout(2000);
   });
 
   test('should display all completed episodes for a podcast', async ({ page }) => {
     // Navigate to a podcast with multiple completed episodes
-    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.goto('/dashboard/podcasts/9');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 
@@ -64,7 +64,7 @@ test.describe('Podcast Episodes Display', () => {
     });
 
     // Navigate to podcast detail page
-    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.goto('/dashboard/podcasts/9');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 
@@ -75,7 +75,7 @@ test.describe('Podcast Episodes Display', () => {
   });
 
   test('should show correct episode count in the episodes section', async ({ page }) => {
-    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.goto('/dashboard/podcasts/9');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 
@@ -96,7 +96,7 @@ test.describe('Podcast Episodes Display', () => {
 
   test('should display full episode titles without truncation', async ({ page }) => {
     // Navigate to the episodes list page for the podcast
-    await page.goto('http://localhost:3000/podcasts/9/episodes');
+    await page.goto('/podcasts/9/episodes');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 
@@ -131,7 +131,7 @@ test.describe('Podcast Episodes Display', () => {
 
   test('should display full episode titles on dashboard episodes page', async ({ page }) => {
     // Navigate to the dashboard episodes page
-    await page.goto('http://localhost:3000/dashboard/episodes');
+    await page.goto('/dashboard/episodes');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 
@@ -161,7 +161,7 @@ test.describe('Podcast Episodes Display', () => {
 
   test('should have cursor pointer on episode items to indicate clickability', async ({ page }) => {
     // Navigate to a podcast with completed episodes
-    await page.goto('http://localhost:3000/dashboard/podcasts/9');
+    await page.goto('/dashboard/podcasts/9');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
 

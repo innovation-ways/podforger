@@ -23,18 +23,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.permissions import require_admin
 from app.core.database import get_db
-from app.core.metrics import (
-    audit_log_api_duration_seconds,
-    audit_log_export_records_total,
-    audit_log_export_total,
-    audit_log_filter_usage_total,
-    audit_log_operations_total,
-    security_event_api_duration_seconds,
-    security_event_operations_total,
-    security_event_resolution_duration_seconds,
-    security_events_by_severity,
-    security_events_unresolved_total,
-)
 from app.models.audit import AuditLog, SecurityIncident
 from app.models.user import User
 from app.schemas.admin.audit_security import (
@@ -230,20 +218,21 @@ async def list_audit_logs(
     start_time = time.time()
 
     # Track filter usage
-    if user_id is not None:
-        audit_log_filter_usage_total.labels(filter_type="user_id").inc()
-    if email:
-        audit_log_filter_usage_total.labels(filter_type="email").inc()
-    if action_type:
-        audit_log_filter_usage_total.labels(filter_type="action_type").inc()
-    if resource_type:
-        audit_log_filter_usage_total.labels(filter_type="resource_type").inc()
-    if resource_id is not None:
-        audit_log_filter_usage_total.labels(filter_type="resource_id").inc()
-    if date_from or date_to:
-        audit_log_filter_usage_total.labels(filter_type="date_range").inc()
-    if search:
-        audit_log_filter_usage_total.labels(filter_type="search").inc()
+    # METRICS REMOVED: Prometheus metrics for filter usage tracking
+    # if user_id is not None:
+    #     audit_log_filter_usage_total.labels(filter_type="user_id").inc()
+    # if email:
+    #     audit_log_filter_usage_total.labels(filter_type="email").inc()
+    # if action_type:
+    #     audit_log_filter_usage_total.labels(filter_type="action_type").inc()
+    # if resource_type:
+    #     audit_log_filter_usage_total.labels(filter_type="resource_type").inc()
+    # if resource_id is not None:
+    #     audit_log_filter_usage_total.labels(filter_type="resource_id").inc()
+    # if date_from or date_to:
+    #     audit_log_filter_usage_total.labels(filter_type="date_range").inc()
+    # if search:
+    #     audit_log_filter_usage_total.labels(filter_type="search").inc()
 
     logger.info(
         "audit_logs_list_requested",
@@ -344,8 +333,8 @@ async def list_audit_logs(
 
     # Track metrics
     duration = time.time() - start_time
-    audit_log_api_duration_seconds.labels(endpoint="list").observe(duration)
-    audit_log_operations_total.labels(operation="list", status="success").inc()
+    # METRICS REMOVED: audit_log_api_duration_seconds.labels(endpoint="list").observe(duration)
+    # METRICS REMOVED: audit_log_operations_total.labels(operation="list", status="success").inc()
 
     return AuditLogListResponse(
         data=audit_log_responses,
@@ -426,8 +415,8 @@ async def show_audit_log(
 
     # Track metrics
     duration = time.time() - start_time
-    audit_log_api_duration_seconds.labels(endpoint="get").observe(duration)
-    audit_log_operations_total.labels(operation="get", status="success").inc()
+    # METRICS REMOVED: audit_log_api_duration_seconds.labels(endpoint="get").observe(duration)
+    # METRICS REMOVED: audit_log_operations_total.labels(operation="get", status="success").inc()
 
     return format_audit_log(audit_log)
 
@@ -563,10 +552,10 @@ async def export_audit_logs(
 
         # Track metrics
         duration = time.time() - start_time
-        audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
-        audit_log_export_total.labels(format="csv", status="success").inc()
-        audit_log_export_records_total.labels(format="csv").inc(len(export_data))
-        audit_log_operations_total.labels(operation="export", status="success").inc()
+    # METRICS REMOVED: audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
+        # METRICS REMOVED: audit_log_export_total.labels(format="csv", status="success").inc()
+        # METRICS REMOVED: audit_log_export_records_total.labels(format="csv").inc(len(export_data))
+    # METRICS REMOVED: audit_log_operations_total.labels(operation="export", status="success").inc()
 
         return StreamingResponse(
             iter([csv_content]),
@@ -588,10 +577,10 @@ async def export_audit_logs(
 
         # Track metrics
         duration = time.time() - start_time
-        audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
-        audit_log_export_total.labels(format="json", status="success").inc()
-        audit_log_export_records_total.labels(format="json").inc(len(export_data))
-        audit_log_operations_total.labels(operation="export", status="success").inc()
+    # METRICS REMOVED: audit_log_api_duration_seconds.labels(endpoint="export").observe(duration)
+        # METRICS REMOVED: audit_log_export_total.labels(format="json", status="success").inc()
+        # METRICS REMOVED: audit_log_export_records_total.labels(format="json").inc(len(export_data))
+    # METRICS REMOVED: audit_log_operations_total.labels(operation="export", status="success").inc()
 
         return StreamingResponse(
             iter([json_content]),
@@ -737,8 +726,8 @@ async def list_security_incidents(
 
     # Track metrics
     duration = time.time() - start_time
-    security_event_api_duration_seconds.labels(endpoint="list").observe(duration)
-    security_event_operations_total.labels(operation="list", status="success").inc()
+    # METRICS REMOVED: security_event_api_duration_seconds.labels(endpoint="list").observe(duration)
+    # METRICS REMOVED: security_event_operations_total.labels(operation="list", status="success").inc()
 
     # Update severity gauge (count unresolved events by severity)
     severity_counts = await session.execute(
@@ -746,8 +735,9 @@ async def list_security_incidents(
         .where(SecurityIncident.status != "resolved")
         .group_by(SecurityIncident.severity)
     )
-    for severity_type, count in severity_counts.all():
-        security_events_by_severity.labels(severity=severity_type).set(count)
+    # METRICS REMOVED: Prometheus gauge for security events by severity
+    # for severity_type, count in severity_counts.all():
+    #     security_events_by_severity.labels(severity=severity_type).set(count)
 
     # Update unresolved total
     unresolved_count = await session.execute(
@@ -755,7 +745,7 @@ async def list_security_incidents(
             SecurityIncident.status != "resolved"
         )
     )
-    security_events_unresolved_total.set(unresolved_count.scalar() or 0)
+    # METRICS REMOVED: security_events_unresolved_total.set(unresolved_count.scalar() or 0)
 
     return SecurityEventListResponse(
         data=incident_responses,
@@ -865,12 +855,12 @@ async def resolve_security_incident(
 
     # Track metrics
     duration = time.time() - start_time
-    security_event_api_duration_seconds.labels(endpoint="resolve").observe(duration)
-    security_event_operations_total.labels(operation="resolve", status="success").inc()
+    # METRICS REMOVED: security_event_api_duration_seconds.labels(endpoint="resolve").observe(duration)
+    # METRICS REMOVED: security_event_operations_total.labels(operation="resolve", status="success").inc()
 
     # Track resolution duration (time from detection to resolution)
     if incident.detected_date and incident.resolved_date:
         resolution_time = (incident.resolved_date - incident.detected_date).total_seconds()
-        security_event_resolution_duration_seconds.observe(resolution_time)
+        # METRICS REMOVED: security_event_resolution_duration_seconds.observe(resolution_time)
 
     return format_security_event(incident)

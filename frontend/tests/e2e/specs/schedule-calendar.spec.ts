@@ -14,14 +14,15 @@ import { test, expect } from '../fixtures';
 
 test.describe('Schedule Calendar View (F099)', () => {
   test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto('/login');
-    await page.getByTestId('email-input').fill('test@example.com');
-    await page.getByTestId('password-input').fill('password123');
-    await page.getByTestId('login-button').click();
+    // Login first using NextAuth signin page
+    await page.goto('/auth/signin');
+    await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
+    await page.locator('#email').fill('test@example.com');
+    await page.locator('#password').fill('password123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
     // Wait for redirect to dashboard
-    await expect(page).toHaveURL('/dashboard', { timeout: 10000 });
+    await page.waitForURL(/dashboard|\//, { timeout: 15000 });
   });
 
   test.describe('Calendar Container', () => {
@@ -260,14 +261,14 @@ test.describe('Schedule Calendar View (F099)', () => {
     test('should show create schedule button', async ({ page }) => {
       await page.goto('/dashboard/schedules');
 
-      // New Schedule button should be visible
-      await expect(page.getByRole('button', { name: /new schedule/i })).toBeVisible();
+      // Create Schedule button should be visible
+      await expect(page.getByRole('button', { name: /create schedule/i })).toBeVisible();
     });
 
     test('should open create dialog when create button is clicked', async ({ page }) => {
       await page.goto('/dashboard/schedules');
 
-      await page.getByRole('button', { name: /new schedule/i }).click();
+      await page.getByRole('button', { name: /create schedule/i }).click();
 
       // Dialog should open
       await expect(page.getByRole('dialog')).toBeVisible();

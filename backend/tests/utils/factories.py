@@ -285,13 +285,22 @@ class TestDataFactory:
             "caster_name": caster_name,
             "caster_bio": f"Bio for {caster_name}",
             "role": "host",
-            "personality_traits": "Enthusiastic and knowledgeable",
+            "personality_traits": {"traits": ["enthusiastic", "knowledgeable"]},
             "voice_provider": "VibeVoice",
             "voice_filename": f"voice_{uuid.uuid4().hex[:8]}.wav",
             "language_code": "en",
             "is_active": True,
         }
         defaults.update(kwargs)
+
+        # Convert JSON string to dict if needed (for backwards compatibility)
+        if isinstance(defaults.get("personality_traits"), str):
+            import json
+            try:
+                defaults["personality_traits"] = json.loads(defaults["personality_traits"])
+            except json.JSONDecodeError:
+                # If it's not valid JSON, wrap it in a description dict
+                defaults["personality_traits"] = {"description": defaults["personality_traits"]}
 
         caster = Caster(**defaults)
         session.add(caster)

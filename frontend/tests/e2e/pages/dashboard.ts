@@ -46,12 +46,19 @@ export class DashboardPage extends BasePage {
   readonly emptyState: Locator;
   readonly getStartedButton: Locator;
 
+  // Main dashboard container
+  readonly dashboardContainer: Locator;
+
   constructor(page: Page) {
     super(page);
 
+    // Main dashboard container
+    this.dashboardContainer = page.locator('[data-testid="dashboard-page"]');
+
     // Navigation
     this.sidebar = page.locator('[data-testid="sidebar"], nav, aside');
-    this.libraryLink = page.getByRole('link', { name: /library|podcasts/i });
+    // Use exact match for Library to avoid matching "My Podcasts"
+    this.libraryLink = page.getByRole('link', { name: 'Library' });
     this.episodesLink = page.getByRole('link', { name: /episodes/i });
     this.schedulesLink = page.getByRole('link', { name: /schedules/i });
     this.settingsLink = page.getByRole('link', { name: /settings/i });
@@ -90,7 +97,11 @@ export class DashboardPage extends BasePage {
   }
 
   async isDisplayed(): Promise<boolean> {
-    // Check for either usage card or empty state
+    // Check for dashboard page container first
+    const hasDashboard = await this.dashboardContainer.isVisible().catch(() => false);
+    if (hasDashboard) return true;
+
+    // Fallback: Check for either usage card or empty state
     const hasUsage = await this.usageCard.isVisible().catch(() => false);
     const hasEmpty = await this.emptyState.isVisible().catch(() => false);
     return hasUsage || hasEmpty;
@@ -236,8 +247,9 @@ export class DashboardPage extends BasePage {
   async waitForDashboardLoad(): Promise<void> {
     await this.page.waitForLoadState('networkidle');
 
-    // Wait for either usage card or empty state to be visible
+    // Wait for dashboard container, usage card, or empty state to be visible
     await Promise.race([
+      this.dashboardContainer.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
       this.usageCard.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
       this.emptyState.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
     ]);

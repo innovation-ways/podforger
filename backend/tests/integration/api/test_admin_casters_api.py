@@ -161,7 +161,7 @@ class TestAdminCastersCreateEndpoint:
             "voice_pitch": 95,
             "language_code": "en",
             "is_active": True,
-            "personality_traits": "Enthusiastic and knowledgeable",
+            "personality_traits": {"description": "Enthusiastic and knowledgeable"},
             "expertise_areas": ["technology", "AI"],
         }
 
@@ -279,7 +279,7 @@ class TestAdminCastersUpdateEndpoint:
             voice_pitch=100,
             language_code="en",
             is_active=True,
-            personality_traits="Original traits",
+            personality_traits={"description": "Original traits"},
             expertise_areas=["tech"],
         )
         session.add(caster)
@@ -299,7 +299,7 @@ class TestAdminCastersUpdateEndpoint:
             "voice_pitch": 90,
             "language_code": "es",
             "is_active": False,
-            "personality_traits": "Updated traits",
+            "personality_traits": {"description": "Updated traits"},
             "expertise_areas": ["AI", "ML"],
         }
 

@@ -81,12 +81,12 @@ export class EpisodeListPage extends BasePage {
 
   async filterByStatus(status: string): Promise<void> {
     await this.statusFilter.selectOption(status);
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
   }
 
   async filterByPodcast(podcastId: string): Promise<void> {
     await this.podcastFilter.selectOption(podcastId);
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
   }
 
   async search(query: string): Promise<void> {
@@ -96,12 +96,12 @@ export class EpisodeListPage extends BasePage {
 
   async goToNextPage(): Promise<void> {
     await this.nextButton.click();
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
   }
 
   async goToPreviousPage(): Promise<void> {
     await this.previousButton.click();
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForTimeout(500);
   }
 
   async hasEmptyState(): Promise<boolean> {
@@ -163,8 +163,9 @@ export class EpisodeDetailPage extends BasePage {
   constructor(page: Page) {
     super(page);
 
-    // Header
-    this.episodeTitle = page.locator('h1, [data-testid="episode-title"]');
+    // Header - use a more specific locator that works on episode detail page
+    // The h1 on episode detail page is inside the container at font-bold mb-4
+    this.episodeTitle = page.locator('[data-testid="episode-title"], h1.text-4xl, h1.font-bold').first();
     this.podcastTitle = page.locator('[data-testid="podcast-title"], .podcast-title');
     this.episodeNumber = page.locator('[data-testid="episode-number"], .episode-number');
     this.statusBadge = page.locator('[data-testid="status-badge"], .status-badge');
@@ -172,12 +173,14 @@ export class EpisodeDetailPage extends BasePage {
     this.duration = page.locator('[data-testid="duration"], .duration');
 
     // Navigation
-    this.previousEpisodeButton = page.getByRole('button', { name: /previous|prev/i });
-    this.nextEpisodeButton = page.getByRole('button', { name: /next/i });
-    this.backToPodcastLink = page.getByRole('link', { name: /back.*podcast/i });
+    this.previousEpisodeButton = page.getByTestId('prev-episode-button');
+    this.nextEpisodeButton = page.getByTestId('next-episode-button');
+    // The back link can say "Back to Episodes" or "Back to [Podcast Name]"
+    this.backToPodcastLink = page.locator('a:has-text("Back to")');
 
-    // Audio Player
-    this.audioPlayer = page.locator('[data-testid="audio-player"], .audio-player, audio');
+    // Audio Player (UnifiedAudioPlayer component has data-testid="unified-audio-player")
+    // Use specific testid first to avoid matching nested audio element
+    this.audioPlayer = page.getByTestId('unified-audio-player');
     this.playButton = page.getByRole('button', { name: /play/i });
     this.pauseButton = page.getByRole('button', { name: /pause/i });
     this.progressBar = page.locator('[data-testid="progress-bar"], .progress-bar, input[type="range"]');
@@ -211,15 +214,60 @@ export class EpisodeDetailPage extends BasePage {
   }
 
   async goto(podcastId: number | string, episodeId: number | string): Promise<void> {
-    await this.page.goto(`/dashboard/library/podcasts/${podcastId}/episodes/${episodeId}`);
+    await this.page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
     await this.waitForReady();
   }
 
   async isDisplayed(): Promise<boolean> {
-    return this.episodeTitle.isVisible();
+    // Wait for DOM to be ready (don't use networkidle - it times out with API polling)
+    await this.page.waitForLoadState('domcontentloaded');
+    try {
+      await this.episodeTitle.waitFor({ state: 'visible', timeout: 10000 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Wait for page content to fully load
+   */
+  async waitForPageLoad(): Promise<void> {
+    await this.page.waitForLoadState('domcontentloaded');
+    await Promise.race([
+      this.episodeTitle.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+      this.page.locator('.error, [role="alert"]').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+    ]);
+  }
+
+  /**
+   * Check if next episode navigation is available
+   */
+  async hasNextEpisode(): Promise<boolean> {
+    return this.nextEpisodeButton.isVisible();
+  }
+
+  /**
+   * Check if audio player is available
+   */
+  async hasAudioPlayer(): Promise<boolean> {
+    // Wait for page data to load and React to render the audio player
+    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForTimeout(1500); // Allow time for API data to load and render
+    try {
+      // Try to find the audio player with a reasonable timeout
+      await this.audioPlayer.waitFor({ state: 'visible', timeout: 5000 });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   async getTitle(): Promise<string> {
+    // Wait for page to load and title to appear
+    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForTimeout(500);
+    await this.episodeTitle.waitFor({ state: 'visible', timeout: 5000 });
     return (await this.episodeTitle.textContent()) || '';
   }
 
@@ -309,5 +357,41 @@ export class EpisodeDetailPage extends BasePage {
 
   async goBackToPodcast(): Promise<void> {
     await this.backToPodcastLink.click();
+  }
+
+  /**
+   * Check if segments section exists
+   */
+  async hasSegments(): Promise<boolean> {
+    return this.segmentsSection.isVisible().catch(() => false);
+  }
+
+  /**
+   * Check if segment detail panel exists
+   */
+  async hasSegmentPanel(): Promise<boolean> {
+    const panel = this.page.locator('[data-testid="segment-panel"], .segment-detail-panel, [class*="segment"][class*="panel"]');
+    return panel.isVisible().catch(() => false);
+  }
+
+  /**
+   * Check if download button exists
+   */
+  async hasDownloadButton(): Promise<boolean> {
+    return this.downloadButton.isVisible().catch(() => false);
+  }
+
+  /**
+   * Check if share button exists
+   */
+  async hasShareButton(): Promise<boolean> {
+    return this.shareButton.isVisible().catch(() => false);
+  }
+
+  /**
+   * Click play button (alias for play())
+   */
+  async clickPlay(): Promise<void> {
+    await this.playButton.click();
   }
 }

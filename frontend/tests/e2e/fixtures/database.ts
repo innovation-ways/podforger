@@ -48,6 +48,17 @@ export interface TestEpisode {
   title: string;
   status?: string;
   episode_number?: number;
+  description?: string;
+  audio_duration_seconds?: number;
+}
+
+export interface TestSegment {
+  segment_id: number;
+  episode_id: number;
+  segment_order: number;
+  segment_type: string;
+  script_text: string;
+  audio_duration_seconds?: number;
 }
 
 export interface TestSchedule {
@@ -70,21 +81,46 @@ export interface TestScheduleRun {
 export class DatabaseFixture {
   private pool: Pool | null = null;
   private databaseUrl: string;
+  private isDevMode: boolean = false;
 
   constructor() {
-    // Read database URL from temp file created by global-setup
+    // Force dev mode via environment variable for reliable dev testing
+    const forceDevMode = process.env.E2E_DEV_MODE === 'true';
+
+    // Try to read database URL from temp file created by global-setup
     const tempDir = join(__dirname, '..', '..', '..', '..', '.e2e-temp');
     const dbUrlFile = join(tempDir, 'database-url-sync');
 
-    if (!existsSync(dbUrlFile)) {
+    if (!forceDevMode && existsSync(dbUrlFile)) {
+      // E2E mode: use Testcontainers database
+      this.databaseUrl = readFileSync(dbUrlFile, 'utf-8').trim();
+      this.validateDatabaseUrl(this.databaseUrl);
+      this.isDevMode = false;
+    } else if (forceDevMode) {
+      // Explicit dev mode: use dev database (set via E2E_DEV_MODE=true)
+      console.warn(
+        '⚠️ E2E_DEV_MODE=true: Using dev database for testing.\n' +
+        '   This is for development only. Production E2E tests use Testcontainers.'
+      );
+      this.databaseUrl = 'postgresql://podforger:podforger_dev@localhost:5432/podforger';
+      this.isDevMode = true;
+    } else {
+      // CRITICAL ERROR: E2E mode but no database URL file
+      // This prevents accidental connection to dev/prod database
       throw new Error(
-        'E2E database URL file not found. Ensure global-setup.ts has run.\n' +
-          `Expected file: ${dbUrlFile}`
+        '\n🚨 CRITICAL E2E SETUP ERROR 🚨\n\n' +
+        'E2E database URL file not found: ' + dbUrlFile + '\n\n' +
+        'This usually means:\n' +
+        '1. global-setup.ts did not run (missing Testcontainers database)\n' +
+        '2. The .e2e-temp directory was not created\n' +
+        '3. Database setup failed during global setup\n\n' +
+        'To fix:\n' +
+        '- Run full E2E tests: make e2e (includes global-setup)\n' +
+        '- For dev testing: npx playwright test --config playwright-dev.config.ts\n' +
+        '- Check global-setup.ts logs for errors\n\n' +
+        '🛡️ SAFETY: Refusing to fall back to dev database to protect your data.\n'
       );
     }
-
-    this.databaseUrl = readFileSync(dbUrlFile, 'utf-8').trim();
-    this.validateDatabaseUrl(this.databaseUrl);
   }
 
   private validateDatabaseUrl(url: string): void {
@@ -159,8 +195,16 @@ export class DatabaseFixture {
   // =========================================================
 
   /**
+   * Check if running in dev mode (against dev database)
+   */
+  public isRunningInDevMode(): boolean {
+    return this.isDevMode;
+  }
+
+  /**
    * Create a verified user directly in database (bypasses email verification)
    * Note: tier is determined by subscription, not stored on users table
+   * In dev mode, emails are prefixed with 'e2e-dev-' for easy cleanup
    */
   async createVerifiedUser(
     email: string,
@@ -173,10 +217,23 @@ export class DatabaseFixture {
   ): Promise<TestUser> {
     const { firstName = 'Test', lastName = 'User', tier = 'free' } = options;
 
+    // In dev mode, prefix email to identify test users for cleanup
+    const effectiveEmail = this.isDevMode && !email.startsWith('e2e-dev-')
+      ? `e2e-dev-${email}`
+      : email;
+
     // Hash password using bcrypt format (same as backend uses)
     // For E2E tests, we'll use a pre-computed hash for "password123"
     // In production, the backend would hash this properly
     const passwordHash = await this.hashPassword(password);
+
+    // Check if user already exists (in dev mode, reuse existing test users)
+    if (this.isDevMode) {
+      const existing = await this.getUserByEmail(effectiveEmail);
+      if (existing) {
+        return { ...existing, tier };
+      }
+    }
 
     // Create user without tier column (tier is determined by subscription)
     const result = await this.query<TestUser>(
@@ -185,14 +242,14 @@ export class DatabaseFixture {
         is_verified, is_active, created_date, updated_date
       ) VALUES ($1, $2, $3, $4, true, true, NOW(), NOW())
       RETURNING user_id, email, first_name, last_name`,
-      [email, passwordHash, firstName, lastName]
+      [effectiveEmail, passwordHash, firstName, lastName]
     );
 
     const user = result[0];
 
     // If tier is specified and not free, create a subscription record
     if (tier && tier !== 'free') {
-      await this.setUserTier(email, tier);
+      await this.setUserTier(effectiveEmail, tier);
     }
 
     // Return user with tier for test convenience
@@ -224,14 +281,28 @@ export class DatabaseFixture {
 
   /**
    * Get user by email
+   * Note: tier is determined by subscription, not stored on users table
    */
   async getUserByEmail(email: string): Promise<TestUser | null> {
     const result = await this.query<TestUser>(
-      `SELECT user_id, email, first_name, last_name, tier, is_verified as email_verified
+      `SELECT user_id, email, first_name, last_name, is_verified as email_verified
        FROM users WHERE email = $1`,
       [email]
     );
-    return result[0] || null;
+    if (!result[0]) return null;
+
+    // Determine tier from subscription (if any)
+    const subscriptions = await this.query<{ plan_name: string }>(
+      `SELECT sp.name as plan_name
+       FROM subscriptions s
+       JOIN subscription_plans sp ON s.plan_id = sp.plan_id
+       WHERE s.user_id = $1 AND s.status = 'active'
+       LIMIT 1`,
+      [result[0].user_id]
+    );
+
+    const tier = subscriptions.length > 0 ? subscriptions[0].plan_name : 'free';
+    return { ...result[0], tier };
   }
 
   /**
@@ -268,10 +339,10 @@ export class DatabaseFixture {
 
     if (plans.length > 0) {
       await this.execute(
-        `INSERT INTO subscriptions (user_id, plan_id, status, current_period_start, current_period_end, created_date, updated_date)
-         VALUES ($1, $2, 'active', NOW(), NOW() + INTERVAL '30 days', NOW(), NOW())
-         ON CONFLICT (user_id) DO UPDATE SET plan_id = $2, status = 'active'`,
-        [user.user_id, plans[0].plan_id]
+        `INSERT INTO subscriptions (user_id, plan_id, status, tier, stripe_customer_id, current_period_start, current_period_end, created_at, updated_at)
+         VALUES ($1, $2, 'active', $3, $4, NOW(), NOW() + INTERVAL '30 days', NOW(), NOW())
+         ON CONFLICT (user_id) DO UPDATE SET plan_id = $2, tier = $3, status = 'active'`,
+        [user.user_id, plans[0].plan_id, tier, `cus_test_${user.user_id}`]
       );
     }
   }
@@ -339,6 +410,7 @@ export class DatabaseFixture {
 
   /**
    * Create a test podcast for a user
+   * Creates entry in podcasts table and links via user_podcasts junction table
    */
   async createPodcast(
     userEmail: string,
@@ -359,16 +431,38 @@ export class DatabaseFixture {
       status = 'active',
     } = options;
 
+    console.log(`[DB] Creating podcast for user: ${userEmail} (user_id: ${user.user_id})`);
+
+    // Insert into podcasts table (main podcast data)
     const result = await this.query<TestPodcast>(
-      `INSERT INTO user_podcasts (
+      `INSERT INTO podcasts (
         user_id, title, description, status,
-        language, created_at, updated_at
+        language_code, created_date, updated_at
       ) VALUES ($1, $2, $3, $4, 'en', NOW(), NOW())
       RETURNING podcast_id, user_id, title, description, status`,
       [user.user_id, title, description, status]
     );
 
-    return result[0];
+    const podcast = result[0];
+    console.log(`[DB] Created podcast: podcast_id=${podcast.podcast_id}, user_id=${podcast.user_id}`);
+
+    // Create user_podcasts junction entry
+    await this.execute(
+      `INSERT INTO user_podcasts (user_id, podcast_id, role, created_date)
+       VALUES ($1, $2, 'owner', NOW())
+       ON CONFLICT (user_id, podcast_id) DO NOTHING`,
+      [user.user_id, podcast.podcast_id]
+    );
+    console.log(`[DB] Created user_podcasts junction: user_id=${user.user_id}, podcast_id=${podcast.podcast_id}`);
+
+    // Verify the junction was created
+    const junctionCheck = await this.query<{ count: string }>(
+      `SELECT COUNT(*) as count FROM user_podcasts WHERE user_id = $1 AND podcast_id = $2`,
+      [user.user_id, podcast.podcast_id]
+    );
+    console.log(`[DB] Junction verification: ${junctionCheck[0]?.count} entries found`);
+
+    return podcast;
   }
 
   /**
@@ -379,8 +473,10 @@ export class DatabaseFixture {
     if (!user) return [];
 
     return this.query<TestPodcast>(
-      `SELECT podcast_id, user_id, title, description, status
-       FROM user_podcasts WHERE user_id = $1`,
+      `SELECT p.podcast_id, p.user_id, p.title, p.description, p.status
+       FROM podcasts p
+       JOIN user_podcasts up ON p.podcast_id = up.podcast_id
+       WHERE up.user_id = $1`,
       [user.user_id]
     );
   }
@@ -391,6 +487,7 @@ export class DatabaseFixture {
 
   /**
    * Create a test episode for a podcast
+   * Supports optional description, audioDurationSeconds for more realistic test data
    */
   async createEpisode(
     podcastId: number,
@@ -398,9 +495,17 @@ export class DatabaseFixture {
       title?: string;
       status?: string;
       episodeNumber?: number;
+      description?: string;
+      audioDurationSeconds?: number;
     } = {}
   ): Promise<TestEpisode> {
-    const { title = 'Test Episode', status = 'completed', episodeNumber } = options;
+    const {
+      title = 'Test Episode',
+      status = 'completed',
+      episodeNumber,
+      description,
+      audioDurationSeconds,
+    } = options;
 
     // Get next episode number if not provided
     let epNumber = episodeNumber;
@@ -415,14 +520,52 @@ export class DatabaseFixture {
 
     const insertResult = await this.query<TestEpisode>(
       `INSERT INTO episodes (
-        podcast_id, title, status, episode_number,
-        created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, NOW(), NOW())
-      RETURNING episode_id, podcast_id, title, status, episode_number`,
-      [podcastId, title, status, epNumber]
+        podcast_id, title, status, episode_number, description, audio_duration_seconds,
+        created_date, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+      RETURNING episode_id, podcast_id, title, status, episode_number, description, audio_duration_seconds`,
+      [podcastId, title, status, epNumber, description || null, audioDurationSeconds || null]
     );
 
     return insertResult[0];
+  }
+
+  /**
+   * Create test segments for an episode
+   * Creates a basic set of segments (intro, topic, outro) for testing
+   */
+  async createTestSegments(
+    episodeId: number,
+    options: {
+      count?: number;
+      withAudioDuration?: boolean;
+    } = {}
+  ): Promise<TestSegment[]> {
+    const { count = 3, withAudioDuration = true } = options;
+    const segments: TestSegment[] = [];
+
+    const segmentTypes = ['intro', 'topic', 'topic', 'outro'];
+    const segmentCount = Math.min(count, segmentTypes.length);
+
+    for (let i = 0; i < segmentCount; i++) {
+      const segmentType = segmentTypes[i] || 'topic';
+      const duration = withAudioDuration ? 30 + Math.floor(Math.random() * 60) : null;
+
+      const result = await this.query<TestSegment>(
+        `INSERT INTO episode_segments (
+          episode_id, segment_order, segment_type, script_text, audio_duration_seconds,
+          status, created_date
+        ) VALUES ($1, $2, $3, $4, $5, 'completed', NOW())
+        RETURNING segment_id, episode_id, segment_order, segment_type, script_text, audio_duration_seconds`,
+        [episodeId, i + 1, segmentType, `Test script for ${segmentType} segment`, duration]
+      );
+
+      if (result[0]) {
+        segments.push(result[0]);
+      }
+    }
+
+    return segments;
   }
 
   // =========================================================
@@ -448,16 +591,26 @@ export class DatabaseFixture {
       is_active = true,
     } = options;
 
+    // Use the correct scheduled_tasks table with payload_template for podcast_id
     const result = await this.query<TestSchedule>(
-      `INSERT INTO podcast_schedules (
-        podcast_id, name, cron_expression, timezone,
-        is_active, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, NOW(), NOW())
-      RETURNING schedule_id, podcast_id, name, cron_expression, timezone, is_active`,
-      [podcastId, name, cron_expression, timezone, is_active]
+      `INSERT INTO scheduled_tasks (
+        task_type, payload_template, cron_expression, description,
+        is_active, user_timezone, created_date, updated_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+      RETURNING schedule_id, task_type, cron_expression, description as name, is_active, user_timezone as timezone`,
+      [
+        'scheduled_episode_creation',
+        JSON.stringify({ podcast_id: podcastId, schedule_id: '{schedule_id}' }),
+        cron_expression,
+        name,
+        is_active,
+        timezone,
+      ]
     );
 
-    return result[0];
+    // Add podcast_id to the returned object for convenience
+    const schedule = result[0];
+    return { ...schedule, podcast_id: podcastId };
   }
 
   /**
@@ -494,11 +647,16 @@ export class DatabaseFixture {
    * Get schedules for a podcast
    */
   async getSchedulesByPodcast(podcastId: number): Promise<TestSchedule[]> {
-    return this.query<TestSchedule>(
-      `SELECT schedule_id, podcast_id, name, cron_expression, timezone, is_active
-       FROM podcast_schedules WHERE podcast_id = $1`,
-      [podcastId]
+    const results = await this.query<TestSchedule & { payload_template: object }>(
+      `SELECT schedule_id, task_type, cron_expression, description as name, is_active, user_timezone as timezone, payload_template
+       FROM scheduled_tasks
+       WHERE task_type IN ('scheduled_episode_creation', 'episode_generation')
+         AND payload_template->>'podcast_id' = $1`,
+      [String(podcastId)]
     );
+
+    // Add podcast_id to each result for convenience
+    return results.map((s) => ({ ...s, podcast_id: podcastId }));
   }
 
   // =========================================================
@@ -520,6 +678,13 @@ export class DatabaseFixture {
     }
 
     return users.length;
+  }
+
+  /**
+   * Clean up all dev mode test users (prefixed with 'e2e-dev-')
+   */
+  async cleanupDevModeUsers(): Promise<number> {
+    return this.cleanupTestUsers('e2e-dev-%');
   }
 
   /**

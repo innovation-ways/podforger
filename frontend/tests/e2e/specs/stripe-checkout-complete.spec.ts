@@ -7,10 +7,21 @@
  * Prerequisites:
  * - Backend running with Stripe webhook forwarding
  * - Run: stripe listen --forward-to localhost:8000/api/v1/webhooks/stripe
+ *
+ * IMPORTANT: These tests require real Stripe integration and are SKIPPED
+ * in the standard E2E test environment which uses mock APIs.
+ * Run manually with: npx playwright test stripe-checkout-complete.spec.ts
  */
 import { test, expect } from '@playwright/test';
 
+// Skip these tests by default - they require real Stripe integration
+// To run: STRIPE_ENABLED=true npx playwright test stripe-checkout-complete.spec.ts
+const STRIPE_ENABLED = process.env.STRIPE_ENABLED === 'true';
+
 test.describe('Stripe Checkout Complete Flow', () => {
+  // Skip all tests if Stripe is not enabled
+  test.skip(!STRIPE_ENABLED, 'Stripe integration not enabled - set STRIPE_ENABLED=true to run');
+
   // Use longer timeout for Stripe checkout pages
   test.setTimeout(120000);
 

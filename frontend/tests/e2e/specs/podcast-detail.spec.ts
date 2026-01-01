@@ -1,12 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Podcast detail page design', () => {
   test('podcast detail page has correct design', async ({ page }) => {
     // Login
-    await page.goto('/login');
-    await page.fill('input[name="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[name="password"]', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
+    await page.goto('/auth/signin');
+    await page.waitForSelector('#email', { timeout: 10000 });
+    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
+    await page.fill('#password', 'Jobe.4ever.123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
     // Wait for dashboard
     await page.waitForURL(/\/dashboard/, { timeout: 15000 });

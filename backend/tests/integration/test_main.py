@@ -282,13 +282,14 @@ class TestCoreEndpoints:
 
         assert "/health" in routes
 
-    def test_metrics_endpoint_exists(self):
-        """Test metrics endpoint is registered."""
-        from app.main import app
-
-        routes = [route.path for route in app.routes]
-
-        assert "/metrics" in routes
+    # METRICS REMOVED: /metrics endpoint no longer exists
+    # def test_metrics_endpoint_exists(self):
+    #     """Test metrics endpoint is registered."""
+    #     from app.main import app
+    #
+    #     routes = [route.path for route in app.routes]
+    #
+    #     assert "/metrics" in routes
 
     @pytest.mark.asyncio
     async def test_root_endpoint_response(self):
@@ -313,22 +314,6 @@ class TestCoreEndpoints:
         assert response is not None
         assert "status" in response
         assert response["status"] == "healthy"
-
-    @pytest.mark.asyncio
-    async def test_metrics_endpoint_returns_prometheus_format(self):
-        """Test metrics endpoint returns Prometheus metrics."""
-        from app.main import metrics
-        from fastapi.responses import Response
-
-        response = await metrics()
-
-        assert response is not None
-        assert isinstance(response, Response)
-
-        # Check content type
-        assert response.media_type is not None
-        assert "text/plain" in response.media_type or "prometheus" in response.media_type.lower()
-
 
 class TestLifespanEvents:
     """Test application lifespan events."""
@@ -471,16 +456,17 @@ class TestApplicationIntegration:
             data = response.json()
             assert data["status"] == "healthy"
 
-    def test_metrics_endpoint_via_test_client(self):
-        """Test metrics endpoint via TestClient."""
-        from app.main import app
-
-        with TestClient(app) as client:
-            response = client.get("/metrics")
-
-            assert response.status_code == 200
-            # Prometheus metrics format
-            assert response.headers.get("content-type") is not None
+    # METRICS REMOVED: /metrics endpoint no longer exists
+    # def test_metrics_endpoint_via_test_client(self):
+    #     """Test metrics endpoint via TestClient."""
+    #     from app.main import app
+    #
+    #     with TestClient(app) as client:
+    #         response = client.get("/metrics")
+    #
+    #         assert response.status_code == 200
+    #         # Prometheus metrics format
+    #         assert response.headers.get("content-type") is not None
 
     def test_cors_headers_present_in_responses(self):
         """Test CORS headers are present in responses."""
@@ -536,7 +522,7 @@ class TestApplicationConfiguration:
         required_patterns = [
             "/",  # Root
             "/health",  # Health check
-            "/metrics",  # Metrics
+            # "/metrics",  # Metrics - REMOVED
         ]
 
         for pattern in required_patterns:

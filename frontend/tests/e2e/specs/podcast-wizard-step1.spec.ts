@@ -3,12 +3,19 @@
  * Tests title, description, AI generation instructions (F095), language, and cover image upload
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test.describe.skip('Podcast Wizard - Step 1: Basic Info', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('Podcast Wizard - Step 1: Basic Info', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user
+    const email = `wizard-step1-${Date.now()}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+
     // Navigate to create podcast wizard
     await page.goto('/podcasts/new');
+    await page.waitForLoadState('networkidle');
 
     // Should start on step 1
     await expect(page.getByTestId('wizard-step-1')).toBeVisible();

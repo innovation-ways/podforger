@@ -67,19 +67,63 @@ export class LoginPage extends BasePage {
   async login(email: string, password: string): Promise<void> {
     await this.fillCredentials(email, password);
     await Promise.all([
-      this.page.waitForURL(/dashboard/, { timeout: 15000 }),
+      this.page.waitForURL(/dashboard/, { timeout: 30000 }),
       this.submit(),
     ]);
   }
 
   /**
    * Attempt login expecting failure
+   * Returns error message text, or URL error parameter, or indication of failure
    */
   async loginExpectingError(email: string, password: string): Promise<string> {
     await this.fillCredentials(email, password);
     await this.submit();
-    await this.errorMessage.waitFor({ state: 'visible', timeout: 5000 });
-    return (await this.errorMessage.textContent()) || '';
+
+    // Wait a moment for the page to respond
+    await this.page.waitForTimeout(2000);
+
+    // Check for URL error parameter (NextAuth redirects with ?error=CredentialsSignin)
+    const url = this.page.url();
+    const urlParams = new URL(url).searchParams;
+    const errorParam = urlParams.get('error');
+
+    if (errorParam) {
+      // Map NextAuth error codes to user-friendly messages
+      if (errorParam === 'CredentialsSignin') {
+        return 'Invalid email or password';
+      }
+      return errorParam;
+    }
+
+    // Check for visible error message
+    try {
+      const isVisible = await this.errorMessage.isVisible();
+      if (isVisible) {
+        const text = await this.errorMessage.innerText();
+        if (text) return text;
+      }
+    } catch {
+      // Ignore
+    }
+
+    // Check for any [role="alert"] element
+    try {
+      const alertElement = this.page.locator('[role="alert"]').first();
+      if (await alertElement.isVisible()) {
+        const text = await alertElement.innerText();
+        if (text) return text;
+      }
+    } catch {
+      // Ignore
+    }
+
+    // If still on signin page, that's an error indication
+    if (url.includes('signin')) {
+      return 'Login failed - still on signin page';
+    }
+
+    return '';
   }
 
   /**

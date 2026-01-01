@@ -12,13 +12,6 @@ import structlog
 from botocore.exceptions import ClientError
 from fastapi import UploadFile
 
-from app.core.metrics import (
-    voice_file_deletes_total,
-    voice_file_size_bytes,
-    voice_file_upload_duration_seconds,
-    voice_file_uploads_total,
-)
-
 logger = structlog.get_logger()
 
 
@@ -81,7 +74,6 @@ class VoiceFileService:
                 content_type=file.content_type,
                 caster_name=caster_name,
             )
-            voice_file_uploads_total.labels(status="failure").inc()
             raise ValueError("Voice file must be WAV format")
 
         # Read and validate file size
@@ -96,7 +88,6 @@ class VoiceFileService:
                 limit_mb=self.max_file_size_mb,
                 caster_name=caster_name,
             )
-            voice_file_uploads_total.labels(status="failure").inc()
             raise ValueError(
                 f"Voice file exceeds {self.max_file_size_mb}MB limit (got {file_size_mb:.2f}MB)"
             )
@@ -116,11 +107,7 @@ class VoiceFileService:
                 Bucket=self.s3_bucket, Key=filename, Body=content, ContentType="audio/wav"
             )
 
-            # Record success metrics
             duration = time.time() - start_time
-            voice_file_uploads_total.labels(status="success").inc()
-            voice_file_upload_duration_seconds.observe(duration)
-            voice_file_size_bytes.observe(file_size_bytes_value)
 
             logger.info(
                 "voice_file_uploaded",
@@ -133,7 +120,6 @@ class VoiceFileService:
             return filename
 
         except ClientError as e:
-            voice_file_uploads_total.labels(status="failure").inc()
             logger.error(
                 "s3_upload_failed",
                 error=str(e),
@@ -141,9 +127,6 @@ class VoiceFileService:
                 caster_name=caster_name,
             )
             raise ValueError(f"Failed to upload voice file: {e}") from e
-        except Exception:
-            voice_file_uploads_total.labels(status="failure").inc()
-            raise
 
     async def delete_voice_file(self, filename: str) -> None:
         """
@@ -157,9 +140,7 @@ class VoiceFileService:
         """
         try:
             self.s3_client.delete_object(Bucket=self.s3_bucket, Key=filename)
-            voice_file_deletes_total.labels(status="success").inc()
             logger.info("voice_file_deleted", filename=filename)
         except ClientError as e:
-            voice_file_deletes_total.labels(status="failure").inc()
             logger.error("s3_delete_failed", error=str(e), filename=filename)
             raise ValueError(f"Failed to delete voice file: {e}") from e

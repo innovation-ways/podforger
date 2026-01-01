@@ -1,17 +1,17 @@
 /**
  * Test podcast logo visibility - verifies default logo is shown for podcasts without custom covers
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test('podcast logos are visible on podcasts page', async ({ page }) => {
   // Navigate to login page
-  await page.goto('/login');
-  await page.waitForLoadState('networkidle');
+  await page.goto('/auth/signin');
+  await page.waitForSelector('#email', { timeout: 10000 });
 
   // Fill in login credentials
-  await page.fill('input[name="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[name="password"]', 'Jobe.4ever.123');
-  await page.click('button[type="submit"]');
+  await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
+  await page.fill('#password', 'Jobe.4ever.123');
+  await page.getByRole('button', { name: /sign in/i }).click();
 
   // Wait for navigation to dashboard
   await page.waitForURL('**/dashboard**', { timeout: 15000 });

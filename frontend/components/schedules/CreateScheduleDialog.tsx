@@ -181,12 +181,12 @@ export function CreateScheduleDialog({
 
     setIsCreating(true);
     try {
-      // Backend expects snake_case field names (fixed 2025-11-29)
+      // Use the API client properly
       await podcastSchedules.create(selectedPodcast.podcastId, {
-        cron_expression: cronExpression.trim(),
+        cronExpression: cronExpression.trim(),
         description: description.trim() || undefined,
-        is_active: isActive,
-      } as unknown as Parameters<typeof podcastSchedules.create>[1]);
+        isActive: isActive,
+      });
 
       // Invalidate queries to refresh data
       queryClient.invalidateQueries({ queryKey: ['all-user-schedules'] });
@@ -338,6 +338,7 @@ export function CreateScheduleDialog({
                 Back
               </Button>
               <Button
+                type="button"
                 onClick={handleCreate}
                 disabled={isCreating}
                 className="gap-2"

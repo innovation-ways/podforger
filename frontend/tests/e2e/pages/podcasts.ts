@@ -44,7 +44,8 @@ export class LibraryPage extends BasePage {
     // Podcast Grid
     this.podcastCards = page.locator('[data-testid="podcast-card"], .podcast-card, [class*="podcast"][class*="card"]');
     this.emptyState = page.locator('[data-testid="empty-state"], .empty-state');
-    this.createPodcastButton = page.getByRole('button', { name: /create.*podcast|new.*podcast/i });
+    // Create Podcast is a link in sidebar, not a button on the page
+    this.createPodcastButton = page.getByRole('link', { name: /create.*podcast|new.*podcast/i });
 
     // Filters
     this.searchInput = page.locator('[data-testid="search-input"], input[placeholder*="search" i]');
@@ -108,7 +109,9 @@ export class LibraryPage extends BasePage {
 
   async clickCreatePodcast(): Promise<void> {
     await this.createPodcastButton.click();
-    await this.page.waitForURL(/new|create|wizard/);
+    // Wait for redirect chain: /dashboard/podcasts/new -> /podcasts/new
+    await this.page.waitForURL(/\/podcasts\/new$/, { timeout: 15000 });
+    await this.page.waitForLoadState('domcontentloaded');
   }
 
   async hasEmptyState(): Promise<boolean> {
@@ -137,10 +140,14 @@ export class PodcastDetailPage extends BasePage {
   readonly subscriberCount: Locator;
   readonly lastUpdated: Locator;
 
-  // Episodes List
+  // Episodes List (on episodes page, not podcast detail)
   readonly episodesSection: Locator;
   readonly episodeItems: Locator;
   readonly viewAllEpisodesLink: Locator;
+
+  // Episode Statistics (on podcast detail page)
+  readonly episodeStatistics: Locator;
+  readonly viewEpisodesButton: Locator;
 
   // Tabs
   readonly episodesTab: Locator;
@@ -166,10 +173,15 @@ export class PodcastDetailPage extends BasePage {
     this.subscriberCount = page.locator('[data-testid="subscriber-count"]');
     this.lastUpdated = page.locator('[data-testid="last-updated"]');
 
-    // Episodes List
+    // Episodes List (on /podcasts/[id]/episodes page)
     this.episodesSection = page.locator('[data-testid="episodes-section"], section:has-text("episodes")');
-    this.episodeItems = page.locator('[data-testid="episode-item"], .episode-item, .episode-row');
+    // Match episode rows: either with testid, or button role with cursor-pointer class (specific to EpisodeRow)
+    this.episodeItems = page.locator('[data-testid^="episode-row"], [data-testid="episode-item"], div[role="button"][tabindex="0"].cursor-pointer');
     this.viewAllEpisodesLink = page.getByRole('link', { name: /view all|see all/i });
+
+    // Episode Statistics (on podcast detail page)
+    this.episodeStatistics = page.locator('[data-testid="episode-statistics"]');
+    this.viewEpisodesButton = page.locator('[data-testid="view-episodes-button"]');
 
     // Tabs
     this.episodesTab = page.getByRole('tab', { name: /episodes/i });
@@ -178,12 +190,44 @@ export class PodcastDetailPage extends BasePage {
   }
 
   async goto(podcastId: number | string): Promise<void> {
-    await this.page.goto(`/dashboard/library/podcasts/${podcastId}`);
+    await this.page.goto(`/podcasts/${podcastId}`);
     await this.waitForReady();
   }
 
   async isDisplayed(): Promise<boolean> {
-    return this.podcastTitle.isVisible();
+    // Wait for DOM to be ready (don't use networkidle - it times out with API polling)
+    await this.page.waitForLoadState('domcontentloaded');
+    try {
+      await this.podcastTitle.waitFor({ state: 'visible', timeout: 10000 });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Click on a specific episode by episode ID
+   */
+  async clickEpisode(episodeId: number | string): Promise<void> {
+    // Try to click an episode link/row that contains the episode ID
+    const episodeLink = this.page.locator(`a[href*="episodes/${episodeId}"], [data-episode-id="${episodeId}"]`).first();
+    if (await episodeLink.isVisible().catch(() => false)) {
+      await episodeLink.click();
+    } else {
+      // Fallback to clicking the first episode item
+      await this.episodeItems.first().click();
+    }
+  }
+
+  /**
+   * Wait for page content to fully load
+   */
+  async waitForPageLoad(): Promise<void> {
+    await this.page.waitForLoadState('domcontentloaded');
+    await Promise.race([
+      this.podcastTitle.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+      this.page.locator('.error, [role="alert"]').waitFor({ state: 'visible', timeout: 10000 }).catch(() => {}),
+    ]);
   }
 
   async getTitle(): Promise<string> {
@@ -204,11 +248,59 @@ export class PodcastDetailPage extends BasePage {
   }
 
   async getEpisodeCount(): Promise<number> {
+    // Wait for DOM and give React time to render the episodes list
+    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForTimeout(1000);
     return this.episodeItems.count();
   }
 
-  async clickEpisode(index: number): Promise<void> {
+  /**
+   * Wait for episodes to load on the episodes page
+   */
+  async waitForEpisodes(timeout = 10000): Promise<boolean> {
+    await this.page.waitForLoadState('domcontentloaded');
+    try {
+      await this.episodeItems.first().waitFor({ state: 'visible', timeout });
+      return true;
+    } catch {
+      // No episodes found (might be empty state)
+      return false;
+    }
+  }
+
+  /**
+   * Click on episode by index (backwards compatible)
+   * Note: Podcast detail page doesn't show episodes - use goToEpisodesPage() first
+   */
+  async clickEpisodeByIndex(index: number): Promise<void> {
     await this.episodeItems.nth(index).click();
+    // Wait for navigation to episode detail page
+    await this.page.waitForURL(/\/episodes\/\d+/, { timeout: 10000 });
+    await this.page.waitForLoadState('domcontentloaded');
+  }
+
+  /**
+   * Navigate to episodes list page via View All button or direct URL
+   */
+  async goToEpisodesPage(): Promise<void> {
+    // Wait for page to render
+    await this.page.waitForLoadState('domcontentloaded');
+    await this.page.waitForTimeout(1000);
+
+    // Try clicking the View Episodes button if visible
+    const buttonVisible = await this.viewEpisodesButton.isVisible().catch(() => false);
+    if (buttonVisible) {
+      await this.viewEpisodesButton.click();
+    } else {
+      // Fallback: navigate directly via URL
+      const currentUrl = this.page.url();
+      const episodesUrl = currentUrl.replace(/\/podcasts\/(\d+).*/, '/podcasts/$1/episodes');
+      await this.page.goto(episodesUrl);
+    }
+
+    await this.page.waitForLoadState('domcontentloaded');
+    // Wait for URL to change to episodes page
+    await this.page.waitForURL(/\/episodes/, { timeout: 10000 });
   }
 
   async selectEpisodesTab(): Promise<void> {
@@ -269,26 +361,28 @@ export class PodcastCreatePage extends BasePage {
 
     // Step 1: Basic Info
     this.titleInput = page.locator('#title, [name="title"]');
-    this.descriptionInput = page.locator('#description, [name="description"], textarea');
+    // Use testid to avoid matching <meta name="description"> and other textareas
+    this.descriptionInput = page.getByTestId('description-input');
     this.languageSelect = page.locator('#language, [name="language"]');
 
     // Step 2: Content Areas
     this.contentAreaCheckboxes = page.locator('[data-testid="content-area"], input[type="checkbox"][name*="content"]');
 
-    // Step 3: Casters
-    this.casterCards = page.locator('[data-testid="caster-card"], .caster-card');
-    this.hostCasterSelect = page.locator('[data-testid="host-caster"], #hostCaster');
-    this.coCasterSelect = page.locator('[data-testid="co-caster"], #coCaster');
+    // Step 4: Casters - use prefix match for caster-card testids
+    this.casterCards = page.locator('[data-testid^="caster-card-"]');
+    this.hostCasterSelect = page.locator('[data-testid="host-caster-selection"]');
+    this.coCasterSelect = page.locator('[data-testid="guest-caster-selection"]');
 
     // Step 4: Cover Image
     this.coverImageUpload = page.locator('input[type="file"]');
     this.coverImagePreview = page.locator('[data-testid="cover-preview"], .cover-preview');
 
-    // Navigation
-    this.nextButton = page.getByRole('button', { name: /next|continue/i });
-    this.backButton = page.getByRole('button', { name: /back|previous/i });
+    // Navigation - use testids to avoid matching Next.js dev tools button
+    this.nextButton = page.getByTestId('wizard-next-button');
+    this.backButton = page.getByTestId('wizard-back-button');
     this.skipButton = page.getByRole('button', { name: /skip/i });
-    this.createButton = page.getByRole('button', { name: /create|finish|done/i });
+    // Review step has 'create-podcast-button' testid
+    this.createButton = page.getByTestId('create-podcast-button');
     this.cancelButton = page.getByRole('button', { name: /cancel/i });
 
     // Validation
@@ -296,12 +390,18 @@ export class PodcastCreatePage extends BasePage {
   }
 
   async goto(): Promise<void> {
-    await this.page.goto('/dashboard/library/podcasts/new');
+    await this.page.goto('/podcasts/new');
     await this.waitForReady();
   }
 
   async isDisplayed(): Promise<boolean> {
-    return this.titleInput.isVisible();
+    await this.page.waitForLoadState('domcontentloaded');
+    try {
+      await this.titleInput.waitFor({ state: 'visible', timeout: 10000 });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   // Step 1: Basic Info
@@ -319,18 +419,89 @@ export class PodcastCreatePage extends BasePage {
     }
   }
 
-  // Step 2: Content Areas
+  // Step 3: Content Areas (Note: wizard step 3, after Basic Info and Episode Configuration)
   async selectContentAreas(areas: string[]): Promise<void> {
+    // Wait for content areas to load from API
+    await this.page.locator('[data-testid="content-areas-grid"]').waitFor({ state: 'visible', timeout: 10000 });
+
     for (const area of areas) {
-      await this.page
-        .locator(`[data-testid="content-area-${area}"], label:has-text("${area}")`)
-        .click();
+      // Find content area card by text content (h4 contains the name)
+      const card = this.page.locator('[data-testid^="content-area-card-"]').filter({ hasText: area });
+      await card.click();
     }
   }
 
-  // Step 3: Casters
+  /**
+   * Check if we're on a specific step by testid
+   */
+  async isOnStep(step: number): Promise<boolean> {
+    return this.page.locator(`[data-testid="wizard-step-${step}"]`).isVisible().catch(() => false);
+  }
+
+  /**
+   * Navigate to a specific wizard step
+   * Step 1: Basic Info, Step 2: Episode Config, Step 3: Content Areas, Step 4: Casters, Step 5: Review
+   */
+  async goToStep(targetStep: number): Promise<void> {
+    // Keep clicking Next until we reach the target step
+    for (let attempts = 0; attempts < 5; attempts++) {
+      if (await this.isOnStep(targetStep)) {
+        return;
+      }
+      await this.goToNextStep();
+      await this.page.waitForTimeout(500); // Wait for transition
+    }
+  }
+
+  // Step 4: Casters
   async selectCaster(index: number): Promise<void> {
-    await this.casterCards.nth(index).click();
+    // Wait for the casters step to fully load (use first() to avoid strict mode with multiple elements)
+    await this.page.locator('[data-testid="wizard-step-4"]').first().waitFor({ state: 'visible', timeout: 15000 });
+
+    // Wait for host caster section to be visible
+    await this.page.locator('[data-testid="host-caster-selection"]').waitFor({ state: 'visible', timeout: 10000 });
+
+    // Wait for caster cards to be loaded
+    await this.page.waitForSelector('[data-testid^="select-caster-"]', { state: 'visible', timeout: 15000 });
+
+    // Wait for animations to settle
+    await this.page.waitForTimeout(1000);
+
+    // Find all caster selection buttons in the host section
+    const hostSection = this.page.locator('[data-testid="host-caster-selection"]');
+    const casterButtons = hostSection.locator('[data-testid^="select-caster-"]');
+    const buttonCount = await casterButtons.count();
+
+    if (buttonCount === 0) {
+      throw new Error('No host caster selection buttons found');
+    }
+
+    if (index >= buttonCount) {
+      throw new Error(`Caster index ${index} out of range, only ${buttonCount} casters available`);
+    }
+
+    const selectButton = casterButtons.nth(index);
+
+    // Scroll to button and ensure it's visible
+    await selectButton.scrollIntoViewIfNeeded();
+    await selectButton.waitFor({ state: 'visible', timeout: 5000 });
+
+    // Click the button using Playwright's click method
+    await selectButton.click({ force: true });
+
+    // Wait for selection to register in React state
+    await this.page.waitForTimeout(500);
+
+    // Verify selection succeeded by checking for bg-primary class
+    const hasSelectedClass = await selectButton.evaluate((el) => {
+      return el.classList.contains('bg-primary');
+    }).catch(() => false);
+
+    if (!hasSelectedClass) {
+      // Try using dispatchEvent for native click
+      await selectButton.dispatchEvent('click');
+      await this.page.waitForTimeout(500);
+    }
   }
 
   async selectCasterByName(name: string): Promise<void> {
@@ -339,11 +510,32 @@ export class PodcastCreatePage extends BasePage {
 
   // Navigation
   async goToNextStep(): Promise<void> {
+    // Get current step number before clicking (use first() to avoid strict mode violation)
+    const stepBefore = await this.page.locator('[data-testid^="wizard-step-"]').first().getAttribute('data-testid');
+    const stepNumBefore = stepBefore ? parseInt(stepBefore.replace('wizard-step-', '')) : 0;
+
     await this.nextButton.click();
+
+    // Wait for transition - either step changes or error toast appears
+    await this.page.waitForTimeout(500); // Allow time for validation
+
+    // Wait for next step to appear (current step + 1)
+    if (stepNumBefore < 5) {
+      const nextStepNum = stepNumBefore + 1;
+      await this.page.locator(`[data-testid="wizard-step-${nextStepNum}"]`).first().waitFor({
+        state: 'visible',
+        timeout: 5000,
+      }).catch(() => {
+        // Step didn't change - validation might have failed
+      });
+    }
   }
 
   async goToPreviousStep(): Promise<void> {
+    // Back button only appears after step 1
+    await this.backButton.waitFor({ state: 'visible', timeout: 5000 });
     await this.backButton.click();
+    await this.page.waitForTimeout(500);
   }
 
   async skipStep(): Promise<void> {
@@ -351,12 +543,40 @@ export class PodcastCreatePage extends BasePage {
   }
 
   async finishCreation(): Promise<void> {
+    // Check what step we're on
+    const currentStepEl = await this.page.locator('[data-testid^="wizard-step-"]').first();
+    const testid = await currentStepEl.getAttribute('data-testid');
+    const currentStep = testid ? parseInt(testid.replace('wizard-step-', '')) : 0;
+
+    // If not on step 5, navigate there first
+    if (currentStep < 5) {
+      console.log(`Currently on step ${currentStep}, navigating to step 5...`);
+      for (let step = currentStep; step < 5; step++) {
+        await this.goToNextStep();
+      }
+    }
+
+    // Now wait for Review step to be fully visible
+    await this.page.locator('[data-testid="wizard-step-5"]').first().waitFor({ state: 'visible', timeout: 10000 });
     await this.createButton.click();
-    await this.page.waitForURL(/podcasts\/\d+|library/);
+    await this.page.waitForURL(/podcasts\/\d+|dashboard.*podcasts|library/, { timeout: 15000 });
   }
 
   async cancel(): Promise<void> {
     await this.cancelButton.click();
+
+    // Wait for confirmation dialog and click "Yes, Cancel"
+    const confirmDialog = this.page.locator('[data-testid="cancel-dialog"]');
+    await confirmDialog.waitFor({ state: 'visible', timeout: 5000 }).catch(() => {
+      // If dialog doesn't appear, maybe cancel navigates directly
+    });
+
+    // Click the confirm button if dialog appeared
+    const confirmButton = this.page.locator('[data-testid="cancel-confirm-yes"]');
+    if (await confirmButton.isVisible().catch(() => false)) {
+      await confirmButton.click();
+      await this.page.waitForURL(/dashboard|library/, { timeout: 10000 });
+    }
   }
 
   // Complete Flow
@@ -475,7 +695,7 @@ export class PodcastSettingsPage extends BasePage {
   }
 
   async goto(podcastId: number | string): Promise<void> {
-    await this.page.goto(`/dashboard/library/podcasts/${podcastId}/settings`);
+    await this.page.goto(`/podcasts/${podcastId}/settings`);
     await this.waitForReady();
   }
 

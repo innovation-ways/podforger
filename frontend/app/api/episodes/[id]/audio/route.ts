@@ -26,29 +26,24 @@ export async function GET(
 ) {
   const { id } = await params;
 
-  // 1. Validate NextAuth session
+  // 1. Check NextAuth session (optional for public episodes)
   const authOptions = await getAuthOptions();
   const session = await getServerSession(authOptions);
 
-  if (!session?.user) {
-    return new NextResponse('Unauthorized', { status: 401 });
-  }
-
-  // 2. Get access token from session
-  const accessToken = (session as any).accessToken as string | undefined;
-
-  if (!accessToken) {
-    console.error('[AudioProxy] No access token in session');
-    return new NextResponse('Unauthorized - No access token', { status: 401 });
-  }
-
-  // 3. Build target URL
+  // 2. Build target URL
   const targetUrl = `${BACKEND_URL}/episodes/${id}/audio`;
 
-  // 4. Build request headers with Bearer token
-  const headers: HeadersInit = {
-    'Authorization': `Bearer ${accessToken}`,
-  };
+  // 3. Build request headers
+  const headers: HeadersInit = {};
+
+  // 4. Add Bearer token if authenticated (backend will check episode.is_public)
+  if (session?.user) {
+    const accessToken = (session as any).accessToken as string | undefined;
+    if (accessToken) {
+      headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+  }
+  // If no session, backend will allow access only if episode.is_public is true
 
   // 5. Forward Range header for seeking support
   const rangeHeader = request.headers.get('range');

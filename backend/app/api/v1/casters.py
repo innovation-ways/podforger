@@ -5,18 +5,18 @@ Provides REST API for managing podcast casters (hosts/guests) with voice file up
 """
 
 from datetime import datetime
+from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from fastapi.responses import RedirectResponse, Response
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, require_role
 from app.core.config import settings
 from app.core.database import get_db
-from app.core.metrics import caster_operations_total
 from app.models.user import User
 from app.services.caster_service import CasterService
 from app.services.voice_file_service import VoiceFileService
@@ -24,6 +24,30 @@ from app.services.voice_file_service import VoiceFileService
 logger = structlog.get_logger()
 
 router = APIRouter(prefix="/api/v1/casters", tags=["casters"])
+
+
+def _extract_personality_traits(traits: dict | str | None) -> str | None:
+    """
+    Extract personality traits as a string from JSONB data.
+
+    The database stores personality_traits as JSONB which can be:
+    - A dict with a "description" key: {"description": "Calm, reassuring..."}
+    - A dict with a "traits" list: {"traits": ["calm", "articulate"]}
+    - A plain string (legacy data)
+    - None
+    """
+    if traits is None:
+        return None
+    if isinstance(traits, str):
+        return traits
+    if isinstance(traits, dict):
+        if "description" in traits:
+            return traits["description"]
+        if "traits" in traits and isinstance(traits["traits"], list):
+            return ", ".join(str(t) for t in traits["traits"])
+        string_values = [str(v) for v in traits.values() if v]
+        return ", ".join(string_values) if string_values else None
+    return None
 
 
 # Response Models
@@ -43,6 +67,12 @@ class CasterResponse(BaseModel):
     expertise_areas: list[str] | None = None
     is_active: bool
     created_date: datetime
+
+    @field_validator("personality_traits", mode="before")
+    @classmethod
+    def convert_personality_traits(cls, v: Any) -> str | None:
+        """Convert JSONB dict to string for API response."""
+        return _extract_personality_traits(v)
 
     model_config = ConfigDict(from_attributes=True, populate_by_name=True, alias_generator=to_camel)
 
@@ -116,7 +146,6 @@ async def create_caster(
             expertise_areas=expertise_list,
         )
 
-        caster_operations_total.labels(operation="create", status="success").inc()
         logger.info(
             "caster_created_via_api",
             caster_id=caster.caster_id,
@@ -127,7 +156,6 @@ async def create_caster(
         return CasterResponse.model_validate(caster)
 
     except ValueError as e:
-        caster_operations_total.labels(operation="create", status="failure").inc()
         logger.warning("caster_creation_failed", error=str(e), user_id=current_user.id)
         raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e)) from e
 

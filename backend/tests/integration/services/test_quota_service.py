@@ -435,12 +435,13 @@ async def test_f091_episode_generation_uses_alacarte_when_monthly_exhausted(
     session.add(podcast)
 
     # Simulate 24 minutes used from monthly quota (Free tier has 30)
+    # NOTE: created_at must be within current billing period (this month for free tier)
     consumption_record = UsageRecord(
         user_id=test_user.id,
         record_type="consumption",
         minutes=-24,
         description="Previous episode consumption",
-        created_at=datetime.now(UTC) - timedelta(days=1),
+        created_at=datetime.now(UTC) - timedelta(hours=1),  # 1 hour ago, not 1 day ago
     )
     session.add(consumption_record)
     await session.flush()
@@ -505,12 +506,13 @@ async def test_f091_episode_generation_alacarte_only_no_monthly(
     session.add(podcast)
 
     # Fully exhaust monthly quota (30 minutes used = Free tier limit)
+    # NOTE: created_at must be within current billing period (this month for free tier)
     consumption_record = UsageRecord(
         user_id=test_user.id,
         record_type="consumption",
         minutes=-30,
         description="Monthly fully consumed",
-        created_at=datetime.now(UTC) - timedelta(days=1),
+        created_at=datetime.now(UTC) - timedelta(hours=1),  # 1 hour ago, not 1 day ago
     )
     session.add(consumption_record)
     await session.flush()

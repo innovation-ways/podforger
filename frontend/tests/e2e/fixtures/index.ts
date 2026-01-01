@@ -145,14 +145,17 @@ export const test = base.extend<E2EFixtures>({
     await setupAllExternalMocks(page, {});
 
     // Create a test user (use password from commonPasswords in database.ts)
-    const email = factories.uniqueEmail();
+    const baseEmail = factories.uniqueEmail();
     const password = 'password123';
 
-    await db.createVerifiedUser(email, password, {
+    const user = await db.createVerifiedUser(baseEmail, password, {
       firstName: 'Test',
       lastName: 'User',
       tier: 'free',
     });
+
+    // Use the actual email from created user (may be prefixed in dev mode)
+    const email = user.email;
 
     // Login
     await page.goto('/auth/signin');
@@ -176,14 +179,17 @@ export const test = base.extend<E2EFixtures>({
       await setupAllExternalMocks(page, {});
 
       // Create a test user (use password from commonPasswords in database.ts)
-      const email = factories.uniqueEmail();
+      const baseEmail = factories.uniqueEmail();
       const password = 'password123';
 
-      await db.createVerifiedUser(email, password, {
+      const user = await db.createVerifiedUser(baseEmail, password, {
         firstName: 'Test',
         lastName: 'User',
         tier: 'free',
       });
+
+      // Use the actual email from created user (may be prefixed in dev mode)
+      const email = user.email;
 
       // Login
       await page.goto('/auth/signin');
@@ -280,6 +286,7 @@ export function testId(): string {
 
 /**
  * Create a test user with unique email (parallel-safe)
+ * Returns the actual email used (may be prefixed in dev mode)
  */
 export async function createTestUser(
   db: DatabaseFixture,
@@ -289,18 +296,19 @@ export async function createTestUser(
     lastName?: string;
   } = {}
 ): Promise<{ email: string; password: string; userId: string }> {
-  const email = factories.uniqueEmail();
+  const baseEmail = factories.uniqueEmail();
   // Use password from commonPasswords in database.ts
   const password = 'password123';
 
-  const user = await db.createVerifiedUser(email, password, {
+  const user = await db.createVerifiedUser(baseEmail, password, {
     firstName: options.firstName || 'Test',
     lastName: options.lastName || 'User',
     tier: options.tier || 'free',
   });
 
+  // Return the actual email from the created user (may be prefixed in dev mode)
   return {
-    email,
+    email: user.email,
     password,
     userId: user.user_id,
   };

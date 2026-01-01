@@ -101,6 +101,39 @@ async def get_all_active_casters(db: AsyncSession) -> list[CasterRef]:
     return cast(list[CasterRef], result.scalars().all())
 
 
+def _extract_personality_traits(traits: dict | str | None) -> str | None:
+    """
+    Extract personality traits as a string from JSONB data.
+
+    The database stores personality_traits as JSONB which can be:
+    - A dict with a "description" key: {"description": "Calm, reassuring..."}
+    - A dict with a "traits" list: {"traits": ["calm", "articulate"]}
+    - A plain string (legacy data)
+    - None
+
+    Args:
+        traits: JSONB personality traits data
+
+    Returns:
+        String representation of personality traits or None
+    """
+    if traits is None:
+        return None
+    if isinstance(traits, str):
+        return traits
+    if isinstance(traits, dict):
+        # Try "description" key first
+        if "description" in traits:
+            return traits["description"]
+        # Try "traits" list
+        if "traits" in traits and isinstance(traits["traits"], list):
+            return ", ".join(str(t) for t in traits["traits"])
+        # Fallback: join all string values
+        string_values = [str(v) for v in traits.values() if v]
+        return ", ".join(string_values) if string_values else None
+    return None
+
+
 def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceResponse:
     """
     Build CasterReferenceResponse from CasterRef model.
@@ -121,12 +154,15 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
     if caster.has_voice_sample:
         voice_sample_url = f"{base_url}/casters/references/{caster.caster_ref_id}/voice-sample"
 
+    # Convert JSONB personality_traits to string for API response
+    personality_traits_str = _extract_personality_traits(caster.personality_traits)
+
     return CasterReferenceResponse(
         casterRefId=caster.caster_ref_id,
         contentAreaSlug=caster.content_area_slug,
         casterName=caster.caster_name,
         casterBio=caster.caster_bio,
-        personalityTraits=caster.personality_traits,
+        personalityTraits=personality_traits_str,
         expertiseAreas=caster.expertise_areas,
         voiceFilename=caster.voice_filename,
         languageCode=caster.language_code,

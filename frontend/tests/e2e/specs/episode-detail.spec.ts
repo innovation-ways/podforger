@@ -1,380 +1,305 @@
 /**
  * Episode Detail Page E2E Tests
- * Comprehensive test suite for episode detail page with all states
+ * Tests for episode detail page with all states (completed, in-progress, failed)
  *
- * NOTE: Skipped - UI structure has changed, tests need rewrite
+ * Current UI Structure:
+ * - EpisodeDetailHeader: Episode metadata, title, action buttons
+ * - UnifiedAudioPlayer: Audio player with segment timeline (completed episodes)
+ * - EpisodeGenerationProgress: Progress indicator (in-progress episodes)
+ * - TopicCards: Topic cards with research sources
+ * - SegmentDetailPanel: Active segment details
  */
 
-import { test, expect } from '../fixtures';
+import { test, expect } from '@playwright/test';
+import { loginAsDemoUser } from '../helpers/dev-login';
 
-// Helper function to login
-async function loginAsTestUser(page: any) {
-  await page.goto('/login');
-  await page.getByTestId('email-input').fill('test@example.com');
-  await page.getByTestId('password-input').fill('password123');
-  await page.getByTestId('login-button').click();
-  await page.waitForURL('/dashboard');
-}
+// Mock episode data for API interception
+const mockCompletedEpisode = {
+  episodeId: 1,
+  podcastId: 1,
+  episodeNumber: 5,
+  title: 'AI Breakthroughs and Climate Tech',
+  description: 'Latest developments in AI and climate technology',
+  status: 'completed',
+  isPublic: false,
+  publishedAt: null,
+  publishedDate: '2025-10-28T10:00:00Z',
+  audioDurationSeconds: 1245,
+  audioStreamUrl: '/api/episodes/1/audio',
+  podcastTitle: 'Tech News Daily',
+  createdAt: '2025-10-27T10:00:00Z',
+  segments: [
+    {
+      segmentId: 1,
+      episodeId: 1,
+      segmentType: 'intro',
+      segmentOrder: 1,
+      scriptText: 'Welcome to Tech News Daily, your source for the latest in technology.',
+      participatingCasters: [1],
+      durationSeconds: 30,
+      startTimeSeconds: 0,
+      status: 'completed',
+    },
+    {
+      segmentId: 2,
+      episodeId: 1,
+      segmentType: 'news',
+      segmentOrder: 2,
+      scriptText: 'Today we cover the latest AI breakthroughs from OpenAI and Google.',
+      participatingCasters: [1, 2],
+      durationSeconds: 180,
+      startTimeSeconds: 30,
+      status: 'completed',
+    },
+    {
+      segmentId: 3,
+      episodeId: 1,
+      segmentType: 'topic',
+      segmentOrder: 3,
+      scriptText: 'Let\'s dive deep into the new language model efficiency techniques.',
+      participatingCasters: [1, 2],
+      durationSeconds: 420,
+      startTimeSeconds: 210,
+      topicId: 1,
+      status: 'completed',
+    },
+    {
+      segmentId: 4,
+      episodeId: 1,
+      segmentType: 'outro',
+      segmentOrder: 4,
+      scriptText: 'Thanks for listening to Tech News Daily!',
+      participatingCasters: [1],
+      durationSeconds: 30,
+      startTimeSeconds: 630,
+      status: 'completed',
+    },
+  ],
+  topics: [
+    {
+      topicId: 1,
+      title: 'AI Language Model Efficiency',
+      description: 'New architectures and techniques for more efficient AI models',
+      topicSource: 'llm',
+      isUsed: true,
+      status: 'used',
+      sourceArticleCount: 2,
+      researchSources: [
+        { sourceId: 1, url: 'https://example.com/ai-efficiency', title: 'Efficient Training of Large Language Models', description: 'Research paper on efficient training' },
+        { sourceId: 2, url: 'https://example.com/stanford-ai', title: 'Stanford Announces AI Breakthrough', description: 'University research announcement' },
+      ],
+    },
+  ],
+};
 
-// Active test for capturing episode detail page design
-test.describe('Episode detail page design capture', () => {
-  test('episode detail page captured', async ({ page }) => {
-    // Login with real user
-    await page.goto('/login');
-    await page.fill('input[name="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[name="password"]', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
+const mockInProgressEpisode = {
+  ...mockCompletedEpisode,
+  episodeId: 2,
+  status: 'generating_audio',
+  segments: [],
+  audioDurationSeconds: null,
+  audioStreamUrl: null,
+};
 
-    // Wait for dashboard
-    await page.waitForURL(/\/dashboard/, { timeout: 15000 });
+const mockFailedEpisode = {
+  ...mockCompletedEpisode,
+  episodeId: 3,
+  status: 'failed',
+  segments: [],
+  topics: [],
+  audioDurationSeconds: null,
+  audioStreamUrl: null,
+};
 
-    // Navigate to My Podcasts
-    await page.click('aside nav a[href="/dashboard/podcasts"]');
-    await page.waitForURL(/\/dashboard\/podcasts/, { timeout: 10000 });
+const mockCasters = {
+  casters: {
+    '1': { casterId: 1, name: 'Alex', voiceId: 'alex', avatarUrl: null },
+    '2': { casterId: 2, name: 'Jordan', voiceId: 'jordan', avatarUrl: null },
+  },
+};
 
-    // Wait for podcasts to load
-    await page.waitForTimeout(2000);
-
-    // Click the Innovation Ways podcast
-    const podcast = page.locator('a[href^="/dashboard/podcasts/"]:has-text("Innovation")').first();
-    if (await podcast.isVisible()) {
-      await podcast.click();
-    } else {
-      await page.locator('aside a[href^="/dashboard/podcasts/"]').first().click();
-    }
-
-    // Wait for podcast detail to load
-    await page.waitForTimeout(2000);
-
-    // Click on an episode to open the episode detail drawer/page
-    const episodeItem = page.locator('[data-testid^="episode-item-"]').first();
-    if (await episodeItem.isVisible()) {
-      await episodeItem.click();
-
-      // Wait for episode detail to load
-      await page.waitForTimeout(3000);
-
-      // Take screenshot of episode detail
-      await page.screenshot({ path: 'tests/e2e/episode-detail-capture.png', fullPage: true });
-
-      console.log('TEST PASSED: Episode detail page captured');
-    } else {
-      console.log('No episodes found to click');
-      await page.screenshot({ path: 'tests/e2e/episode-detail-no-episodes.png', fullPage: true });
-    }
-  });
-});
-
-// Skip: UI structure changed - episode detail routes and data-testids don't match current UI
-test.describe.skip('Episode Detail Page - Completed Episode', () => {
+test.describe('Episode Detail Page - Completed Episode', () => {
   test.beforeEach(async ({ page }) => {
-    await loginAsTestUser(page);
-    // Navigate to completed episode (podcast_id: 1, episode_id: 1)
-    await page.goto('/podcasts/1/episodes/1');
+    await loginAsDemoUser(page);
+
+    // Mock API responses
+    await page.route('**/api/v1/episodes/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCompletedEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/1/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/1/audio', async (route) => {
+      // Return a minimal audio response for testing
+      await route.fulfill({
+        status: 200,
+        contentType: 'audio/mpeg',
+        body: Buffer.from([]),
+      });
+    });
   });
 
-  test('should display episode metadata and header', async ({ page }) => {
+  test('should display episode header with metadata', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
     // Check header section exists
     const header = page.getByTestId('episode-detail-header');
     await expect(header).toBeVisible();
 
-    // Check episode number
-    await expect(header).toContainText('Episode 5');
+    // Check episode number badge
+    await expect(header.locator('text=Episode 5')).toBeVisible();
 
     // Check episode title
-    await expect(header).toContainText('AI Breakthroughs and Climate Tech');
-
-    // Check status badge
-    const statusBadge = page.getByTestId('episode-status-badge');
-    await expect(statusBadge).toBeVisible();
-    await expect(statusBadge).toContainText('Completed');
-    await expect(statusBadge).toHaveClass(/bg-green/);
-
-    // Check publish date is displayed
-    await expect(header).toContainText('2025-10-28');
-
-    // Check duration is displayed
-    await expect(header).toContainText('20:45');
+    await expect(page.locator('h1')).toContainText('AI Breakthroughs and Climate Tech');
   });
 
-  test('should display action buttons in header', async ({ page }) => {
-    const header = page.getByTestId('episode-detail-header');
+  test('should display unified audio player for completed episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
 
-    // Check download button
-    const downloadButton = page.getByTestId('download-button');
-    await expect(downloadButton).toBeVisible();
-    await expect(downloadButton).toBeEnabled();
-
-    // Check share button
-    const shareButton = page.getByTestId('share-button');
-    await expect(shareButton).toBeVisible();
-    await expect(shareButton).toBeEnabled();
-  });
-
-  test('should display main audio player with controls', async ({ page }) => {
     // Check audio player exists
-    const audioPlayer = page.getByTestId('episode-audio-player');
+    const audioPlayer = page.getByTestId('unified-audio-player');
     await expect(audioPlayer).toBeVisible();
 
     // Check play/pause button
-    const playPauseButton = page.getByTestId('main-play-pause-button');
+    const playPauseButton = page.getByTestId('play-pause-button');
     await expect(playPauseButton).toBeVisible();
-    await expect(playPauseButton).toBeEnabled();
 
-    // Check seek slider
-    const seekSlider = page.getByTestId('main-seek-slider');
-    await expect(seekSlider).toBeVisible();
+    // Check waveform visualization
+    const waveform = page.getByTestId('waveform');
+    await expect(waveform).toBeVisible();
 
-    // Check volume slider
-    const volumeSlider = page.getByTestId('main-volume-slider');
-    await expect(volumeSlider).toBeVisible();
-
-    // Check mute button
-    const muteButton = page.getByTestId('main-mute-button');
-    await expect(muteButton).toBeVisible();
-    await expect(muteButton).toBeEnabled();
-
-    // Check time display (current time / duration)
-    await expect(audioPlayer).toContainText('0:00');
-    await expect(audioPlayer).toContainText('20:45');
+    // Check time display
+    await expect(page.getByTestId('current-time')).toBeVisible();
+    await expect(page.getByTestId('duration')).toBeVisible();
   });
 
-  test('should play/pause audio when play button clicked', async ({ page }) => {
-    const playPauseButton = page.getByTestId('main-play-pause-button');
+  test('should display segment timeline', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
 
-    // Initial state should be paused (play icon)
-    await expect(playPauseButton).toContainText('Play');
+    // Check segment timeline exists
+    const timeline = page.getByTestId('segment-timeline');
+    await expect(timeline).toBeVisible();
+
+    // Check segments are displayed (4 segments in mock data)
+    await expect(page.getByTestId('segment-block-0')).toBeVisible();
+    await expect(page.getByTestId('segment-block-1')).toBeVisible();
+    await expect(page.getByTestId('segment-block-2')).toBeVisible();
+    await expect(page.getByTestId('segment-block-3')).toBeVisible();
+  });
+
+  test('should show segment detail panel when segment is clicked', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    // Wait for timeline to load
+    await page.waitForSelector('[data-testid="segment-timeline"]');
+
+    // Click first segment
+    await page.getByTestId('segment-block-0').click();
+
+    // Segment detail panel should appear
+    const detailPanel = page.getByTestId('segment-detail-panel');
+    await expect(detailPanel).toBeVisible();
+  });
+
+  test('should display topics section', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    // Check topics section exists
+    const topicsSection = page.getByTestId('topics-section');
+    await expect(topicsSection).toBeVisible();
+
+    // Check topic card is displayed
+    await expect(page.getByTestId('topic-card-1')).toBeVisible();
+    await expect(page.locator('text=AI Language Model Efficiency')).toBeVisible();
+  });
+
+  test('should toggle play/pause when button clicked', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    const playPauseButton = page.getByTestId('play-pause-button');
+    await expect(playPauseButton).toBeVisible();
+
+    // Check initial state has Play icon (aria-label)
+    await expect(playPauseButton).toHaveAttribute('aria-label', 'Play');
 
     // Click to play
     await playPauseButton.click();
     await page.waitForTimeout(300);
 
-    // Should show pause icon
-    await expect(playPauseButton).toContainText('Pause');
+    // Should show Pause
+    await expect(playPauseButton).toHaveAttribute('aria-label', 'Pause');
 
     // Click to pause
     await playPauseButton.click();
     await page.waitForTimeout(300);
 
-    // Should show play icon again
-    await expect(playPauseButton).toContainText('Play');
+    // Should show Play again
+    await expect(playPauseButton).toHaveAttribute('aria-label', 'Play');
   });
 
-  test('should control volume with mute button', async ({ page }) => {
-    const muteButton = page.getByTestId('main-mute-button');
+  test('should have download button in audio player', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
 
-    // Initial state should be unmuted (volume icon)
-    await expect(muteButton).toHaveAttribute('aria-label', 'Mute');
-
-    // Click to mute
-    await muteButton.click();
-    await page.waitForTimeout(100);
-
-    // Should show muted state
-    await expect(muteButton).toHaveAttribute('aria-label', 'Unmute');
-
-    // Click to unmute
-    await muteButton.click();
-    await page.waitForTimeout(100);
-
-    // Should show unmuted state again
-    await expect(muteButton).toHaveAttribute('aria-label', 'Mute');
+    // Check download button in unified audio player
+    const downloadButton = page.getByTestId('unified-audio-player').getByTestId('download-button');
+    await expect(downloadButton).toBeVisible();
   });
 
-  test('should display segment timeline with correct segments', async ({ page }) => {
-    // Check segment timeline exists
-    const timeline = page.getByTestId('segment-timeline');
-    await expect(timeline).toBeVisible();
+  test('should display research sources when topic expanded', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
 
-    // Check all segments are displayed (7 segments in mock data)
-    const segmentBlocks = page.getByTestId('segment-block');
-    await expect(segmentBlocks).toHaveCount(7);
+    // Find and click show sources button for topic
+    const showSourcesButton = page.getByTestId('show-sources-topic-1');
+    if (await showSourcesButton.isVisible()) {
+      await showSourcesButton.click();
 
-    // Check first segment (intro)
-    const firstSegment = segmentBlocks.first();
-    await expect(firstSegment).toBeVisible();
-    await expect(firstSegment).toContainText('Intro');
-    await expect(firstSegment).toHaveClass(/bg-blue/); // intro color
-  });
-
-  test('should show segment types with correct colors', async ({ page }) => {
-    const segmentBlocks = page.getByTestId('segment-block');
-    const allSegments = await segmentBlocks.all();
-
-    // Verify color coding by segment type
-    // intro: blue
-    const introSegment = allSegments[0];
-    await expect(introSegment).toHaveClass(/bg-blue/);
-
-    // news: green
-    const newsSegment = allSegments[1];
-    await expect(newsSegment).toHaveClass(/bg-green/);
-
-    // main_transition: gray
-    const transitionSegment = allSegments[2];
-    await expect(transitionSegment).toHaveClass(/bg-gray/);
-
-    // topic: purple
-    const topicSegment = allSegments[3];
-    await expect(topicSegment).toHaveClass(/bg-purple/);
-
-    // outro: blue
-    const outroSegment = allSegments[6];
-    await expect(outroSegment).toHaveClass(/bg-blue/);
-  });
-
-  test('should open segment details modal when segment clicked', async ({ page }) => {
-    // Click first segment
-    const firstSegment = page.getByTestId('segment-block').first();
-    await firstSegment.click();
-
-    // Modal should appear
-    const modal = page.getByTestId('segment-details-modal');
-    await expect(modal).toBeVisible();
-
-    // Check modal content
-    await expect(modal).toContainText('Intro');
-    await expect(modal).toContainText('Alex'); // Caster name
-    await expect(modal).toContainText('0:30'); // Duration
-
-    // Check script is displayed
-    await expect(modal).toContainText('Welcome to Tech News Daily');
-  });
-
-  test('should close segment details modal', async ({ page }) => {
-    // Open modal
-    await page.getByTestId('segment-block').first().click();
-    const modal = page.getByTestId('segment-details-modal');
-    await expect(modal).toBeVisible();
-
-    // Close modal (X button or close button)
-    const closeButton = modal.locator('button:has-text("Close"), button[aria-label="Close"]').first();
-    await closeButton.click();
-
-    // Modal should disappear
-    await expect(modal).not.toBeVisible();
-  });
-
-  test('should display topic summary section', async ({ page }) => {
-    // Check topic summary section exists
-    const topicSection = page.getByTestId('topic-summary');
-    await expect(topicSection).toBeVisible();
-
-    // Check section heading
-    await expect(topicSection).toContainText('Topics');
-
-    // Check topic badges (2 topics in mock data)
-    const topicBadges = page.getByTestId('topic-badge');
-    await expect(topicBadges).toHaveCount(2);
-
-    // Check first topic
-    const firstTopic = topicBadges.first();
-    await expect(firstTopic).toBeVisible();
-    await expect(firstTopic).toContainText('AI Language Model Efficiency');
-  });
-
-  test('should open topic research modal when topic clicked', async ({ page }) => {
-    // Click first topic badge
-    const firstTopic = page.getByTestId('topic-badge').first();
-    await firstTopic.click();
-
-    // Modal should appear
-    const modal = page.getByTestId('topic-research-modal');
-    await expect(modal).toBeVisible();
-
-    // Check modal content
-    await expect(modal).toContainText('AI Language Model Efficiency');
-    await expect(modal).toContainText('New architectures and techniques'); // Description
-
-    // Check research sources are listed
-    await expect(modal).toContainText('Research Sources');
-    await expect(modal).toContainText('Efficient Training of Large Language Models');
-    await expect(modal).toContainText('Stanford Announces AI Breakthrough');
-  });
-
-  test('should close topic research modal', async ({ page }) => {
-    // Open modal
-    await page.getByTestId('topic-badge').first().click();
-    const modal = page.getByTestId('topic-research-modal');
-    await expect(modal).toBeVisible();
-
-    // Close modal
-    const closeButton = modal.locator('button:has-text("Close"), button[aria-label="Close"]').first();
-    await closeButton.click();
-
-    // Modal should disappear
-    await expect(modal).not.toBeVisible();
-  });
-
-  test('should display source articles section', async ({ page }) => {
-    // Check source articles section exists
-    const articlesSection = page.getByTestId('source-articles-section');
-    await expect(articlesSection).toBeVisible();
-
-    // Check section heading
-    await expect(articlesSection).toContainText('Source Articles');
-
-    // Check articles are listed (4 articles in mock data)
-    const articles = articlesSection.locator('[data-testid^="article-"]');
-    await expect(articles).toHaveCount(4);
-
-    // Check first article
-    const firstArticle = articles.first();
-    await expect(firstArticle).toContainText('OpenAI Announces GPT-5');
-    await expect(firstArticle).toContainText('TechCrunch'); // Source name
-    await expect(firstArticle).toContainText('OpenAI has unveiled GPT-5'); // Summary
-  });
-
-  test('should have external links in source articles', async ({ page }) => {
-    const articlesSection = page.getByTestId('source-articles-section');
-    const firstArticle = articlesSection.locator('[data-testid^="article-"]').first();
-
-    // Check for external link
-    const link = firstArticle.locator('a[href^="https://"]');
-    await expect(link).toBeVisible();
-    await expect(link).toHaveAttribute('target', '_blank');
-    await expect(link).toHaveAttribute('rel', /noopener/);
-  });
-
-  test('should handle download button click', async ({ page }) => {
-    const downloadButton = page.getByTestId('download-button');
-
-    // Setup download listener
-    const downloadPromise = page.waitForEvent('download');
-
-    // Click download button
-    await downloadButton.click();
-
-    // Note: In mock mode, this might not trigger actual download
-    // In real implementation, this would download the audio file
-  });
-
-  test('should handle share button click', async ({ page }) => {
-    const shareButton = page.getByTestId('share-button');
-
-    // Click share button
-    await shareButton.click();
-
-    // Check if share options appear or clipboard is used
-    // Implementation detail: could show toast or copy to clipboard
-    await page.waitForTimeout(500);
+      // Check research sources are displayed
+      const sourcesSection = page.getByTestId('research-sources-topic-1');
+      await expect(sourcesSection).toBeVisible();
+    }
   });
 });
 
-test.describe.skip('Episode Detail Page - In Progress Episode', () => {
+test.describe('Episode Detail Page - In Progress Episode', () => {
   test.beforeEach(async ({ page }) => {
-    await loginAsTestUser(page);
-    // Navigate to in-progress episode (podcast_id: 1, episode_id: 2)
-    await page.goto('/podcasts/1/episodes/2');
+    await loginAsDemoUser(page);
+
+    await page.route('**/api/v1/episodes/2', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockInProgressEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/2/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
   });
 
   test('should display generation progress indicator', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/2');
+
     // Check progress section exists
     const progressSection = page.getByTestId('episode-generation-progress');
     await expect(progressSection).toBeVisible();
 
-    // Check status text
-    await expect(progressSection).toContainText('Generating Audio');
+    // Check it shows generating status
+    await expect(progressSection).toContainText('Generating');
 
     // Check progress bar exists
     const progressBar = progressSection.locator('[role="progressbar"]');
@@ -382,160 +307,142 @@ test.describe.skip('Episode Detail Page - In Progress Episode', () => {
   });
 
   test('should not display audio player for in-progress episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/2');
+
     // Audio player should not be visible
-    const audioPlayer = page.getByTestId('episode-audio-player');
+    const audioPlayer = page.getByTestId('unified-audio-player');
     await expect(audioPlayer).not.toBeVisible();
   });
 
   test('should not display segment timeline for in-progress episode', async ({ page }) => {
-    // Segment timeline should not be visible (no segments yet)
-    const timeline = page.getByTestId('segment-timeline');
-    await expect(timeline).not.toBeVisible();
-  });
+    await page.goto('/podcasts/1/episodes/2');
 
-  test('should display topics even for in-progress episode', async ({ page }) => {
-    // Topics are generated before audio, so they should be visible
-    const topicSection = page.getByTestId('topic-summary');
-    await expect(topicSection).toBeVisible();
-
-    // Check topics exist
-    const topicBadges = page.getByTestId('topic-badge');
-    await expect(topicBadges).toHaveCount(2); // 2 topics in mock in-progress data
-  });
-
-  test('should poll for updates on in-progress episode', async ({ page }) => {
-    // Wait for initial load
-    const progressSection = page.getByTestId('episode-generation-progress');
-    await expect(progressSection).toBeVisible();
-
-    // Wait for potential polling (5 seconds in implementation)
-    // Note: Mock data won't change, but we verify polling mechanism works
-    await page.waitForTimeout(6000);
-
-    // Progress section should still be visible (episode hasn't changed in mock)
-    await expect(progressSection).toBeVisible();
-  });
-
-  test('should disable download button for in-progress episode', async ({ page }) => {
-    const downloadButton = page.getByTestId('download-button');
-
-    // Download button should be disabled or not visible
-    if (await downloadButton.isVisible()) {
-      await expect(downloadButton).toBeDisabled();
-    }
-  });
-});
-
-test.describe.skip('Episode Detail Page - Failed Episode', () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsTestUser(page);
-    // Navigate to failed episode (podcast_id: 1, episode_id: 3)
-    await page.goto('/podcasts/1/episodes/3');
-  });
-
-  test('should display failed status in header', async ({ page }) => {
-    const header = page.getByTestId('episode-detail-header');
-    await expect(header).toBeVisible();
-
-    // Check status badge
-    const statusBadge = page.getByTestId('episode-status-badge');
-    await expect(statusBadge).toBeVisible();
-    await expect(statusBadge).toContainText('Failed');
-    await expect(statusBadge).toHaveClass(/bg-red/);
-  });
-
-  test('should display error message', async ({ page }) => {
-    // Error message should be visible
-    await expect(page.locator('text=/Failed to generate audio/')).toBeVisible();
-    await expect(page.locator('text=/TTS service timeout/')).toBeVisible();
-  });
-
-  test('should display retry button', async ({ page }) => {
-    // Check retry button exists
-    const retryButton = page.getByTestId('retry-button');
-    await expect(retryButton).toBeVisible();
-    await expect(retryButton).toBeEnabled();
-    await expect(retryButton).toContainText('Retry');
-  });
-
-  test('should handle retry button click', async ({ page }) => {
-    const retryButton = page.getByTestId('retry-button');
-
-    // Click retry button
-    await retryButton.click();
-
-    // Should show loading state or confirmation
-    // Implementation detail: might show toast or redirect
-    await page.waitForTimeout(500);
-  });
-
-  test('should not display audio player for failed episode', async ({ page }) => {
-    // Audio player should not be visible
-    const audioPlayer = page.getByTestId('episode-audio-player');
-    await expect(audioPlayer).not.toBeVisible();
-  });
-
-  test('should not display segment timeline for failed episode', async ({ page }) => {
     // Segment timeline should not be visible
     const timeline = page.getByTestId('segment-timeline');
     await expect(timeline).not.toBeVisible();
   });
 
-  test('should not display topics for failed episode', async ({ page }) => {
-    // Topics section should not be visible (no topics in mock failed data)
-    const topicSection = page.getByTestId('topic-summary');
-    await expect(topicSection).not.toBeVisible();
-  });
-});
+  test('should display topics if available', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/2');
 
-test.describe.skip('Episode Detail Page - Accessibility', () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsTestUser(page);
-    await page.goto('/podcasts/1/episodes/1');
-  });
-
-  test('should have proper heading hierarchy', async ({ page }) => {
-    // Check h1 exists (episode title)
-    const h1 = page.locator('h1');
-    await expect(h1).toBeVisible();
-
-    // Check section headings
-    await expect(page.locator('h2, h3').first()).toBeVisible();
-  });
-
-  test('should have ARIA labels on interactive elements', async ({ page }) => {
-    // Audio player controls should have labels
-    const playButton = page.getByTestId('main-play-pause-button');
-    await expect(playButton).toHaveAttribute('aria-label');
-
-    const muteButton = page.getByTestId('main-mute-button');
-    await expect(muteButton).toHaveAttribute('aria-label');
-  });
-
-  test('should be keyboard navigable', async ({ page }) => {
-    // Tab through interactive elements
-    await page.keyboard.press('Tab'); // First focusable element
-
-    // Verify focus is visible
-    const focusedElement = page.locator(':focus');
-    await expect(focusedElement).toBeVisible();
-  });
-
-  test('should have proper alt text for images', async ({ page }) => {
-    // Check thumbnail/cover image
-    const images = page.locator('img');
-    const imageCount = await images.count();
-
-    for (let i = 0; i < imageCount; i++) {
-      const img = images.nth(i);
-      await expect(img).toHaveAttribute('alt');
+    // Topics should still be visible if they exist
+    const topicsSection = page.getByTestId('topics-section');
+    if (mockInProgressEpisode.topics.length > 0) {
+      await expect(topicsSection).toBeVisible();
     }
   });
 });
 
-test.describe.skip('Episode Detail Page - Responsive Design', () => {
+test.describe('Episode Detail Page - Failed Episode', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsDemoUser(page);
+
+    await page.route('**/api/v1/episodes/3', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockFailedEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/3/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
+  });
+
+  test('should display error message for failed episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/3');
+
+    // Error message should be visible
+    await expect(page.locator('text=/Episode Generation Failed/i')).toBeVisible();
+  });
+
+  test('should display retry button for failed episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/3');
+
+    // Retry button should be visible
+    const retryButton = page.getByTestId('retry-button');
+    await expect(retryButton).toBeVisible();
+    await expect(retryButton).toContainText('Retry');
+  });
+
+  test('should not display audio player for failed episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/3');
+
+    // Audio player should not be visible
+    const audioPlayer = page.getByTestId('unified-audio-player');
+    await expect(audioPlayer).not.toBeVisible();
+  });
+
+  test('should not display segment timeline for failed episode', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/3');
+
+    // Segment timeline should not be visible
+    const timeline = page.getByTestId('segment-timeline');
+    await expect(timeline).not.toBeVisible();
+  });
+});
+
+test.describe('Episode Detail Page - Navigation', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsDemoUser(page);
+
+    await page.route('**/api/v1/episodes/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCompletedEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/1/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
+  });
+
+  test('should have back navigation link', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    // Back link should be visible
+    const backLink = page.locator('a:has-text("Back")');
+    await expect(backLink).toBeVisible();
+  });
+
+  test('should display podcast title in footer', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    // Podcast info should be visible
+    await expect(page.locator('text=/From podcast/i')).toBeVisible();
+  });
+});
+
+test.describe('Episode Detail Page - Responsive Design', () => {
   test('should display correctly on mobile viewport', async ({ page }) => {
-    await loginAsTestUser(page);
+    await loginAsDemoUser(page);
+
+    await page.route('**/api/v1/episodes/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCompletedEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/1/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
 
     // Set mobile viewport
     await page.setViewportSize({ width: 375, height: 667 });
@@ -546,48 +453,60 @@ test.describe.skip('Episode Detail Page - Responsive Design', () => {
     const header = page.getByTestId('episode-detail-header');
     await expect(header).toBeVisible();
 
-    const audioPlayer = page.getByTestId('episode-audio-player');
+    const audioPlayer = page.getByTestId('unified-audio-player');
     await expect(audioPlayer).toBeVisible();
 
     const timeline = page.getByTestId('segment-timeline');
     await expect(timeline).toBeVisible();
   });
-
-  test('should stack elements vertically on mobile', async ({ page }) => {
-    await loginAsTestUser(page);
-    await page.setViewportSize({ width: 375, height: 667 });
-    await page.goto('/podcasts/1/episodes/1');
-
-    // Get header and player positions
-    const header = page.getByTestId('episode-detail-header');
-    const headerBox = await header.boundingBox();
-
-    const audioPlayer = page.getByTestId('episode-audio-player');
-    const playerBox = await audioPlayer.boundingBox();
-
-    // Player should be below header
-    if (headerBox && playerBox) {
-      expect(playerBox.y).toBeGreaterThan(headerBox.y + headerBox.height);
-    }
-  });
 });
 
-test.describe.skip('Episode Detail Page - Dark Mode', () => {
-  test('should display correctly in dark mode', async ({ page }) => {
-    await loginAsTestUser(page);
+test.describe('Episode Detail Page - Accessibility', () => {
+  test.beforeEach(async ({ page }) => {
+    await loginAsDemoUser(page);
 
-    // Set dark mode (assumes theme toggle available)
+    await page.route('**/api/v1/episodes/1', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCompletedEpisode),
+      });
+    });
+
+    await page.route('**/api/v1/episodes/1/casters', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockCasters),
+      });
+    });
+  });
+
+  test('should have proper heading hierarchy', async ({ page }) => {
     await page.goto('/podcasts/1/episodes/1');
 
-    // Toggle dark mode
-    await page.locator('[data-testid="theme-toggle"]').click();
-    await page.waitForTimeout(300);
+    // Check h1 exists (episode title)
+    const h1 = page.locator('h1');
+    await expect(h1).toBeVisible();
+    await expect(h1).toContainText('AI Breakthroughs');
+  });
 
-    // Check elements are visible in dark mode
-    const header = page.getByTestId('episode-detail-header');
-    await expect(header).toBeVisible();
+  test('should have ARIA labels on audio controls', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
 
-    const audioPlayer = page.getByTestId('episode-audio-player');
-    await expect(audioPlayer).toBeVisible();
+    // Play/pause button should have aria-label
+    const playButton = page.getByTestId('play-pause-button');
+    await expect(playButton).toHaveAttribute('aria-label');
+  });
+
+  test('should be keyboard navigable', async ({ page }) => {
+    await page.goto('/podcasts/1/episodes/1');
+
+    // Tab through interactive elements
+    await page.keyboard.press('Tab');
+
+    // Verify focus is visible
+    const focusedElement = page.locator(':focus');
+    await expect(focusedElement).toBeVisible();
   });
 });

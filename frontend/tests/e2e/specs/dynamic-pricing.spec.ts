@@ -9,14 +9,15 @@ import { test, expect } from "@playwright/test";
 test.describe("F051: Dynamic Pricing - Landing Page", () => {
   test.beforeEach(async ({ page }) => {
     await page.goto("/");
-  });
-
-  test("displays pricing section with tiers", async ({ page }) => {
     // Scroll to pricing section
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+    // Wait for pricing API to load - wait for a pricing card to appear
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
+  });
 
+  test("displays pricing section with tiers", async ({ page }) => {
     // Wait for pricing section to be visible
     await expect(page.getByRole("heading", { name: /simple, transparent pricing/i })).toBeVisible();
 
@@ -28,46 +29,27 @@ test.describe("F051: Dynamic Pricing - Landing Page", () => {
 
     // Verify Pro tier displays correctly
     await expect(page.getByRole("heading", { name: /pro tier/i })).toBeVisible();
-    await expect(page.getByText("$10/mo")).toBeVisible();
+    // Price and interval are in separate spans, so check for $10 only
+    await expect(page.getByText("$10")).toBeVisible();
     await expect(page.getByText("240 minutes", { exact: true })).toBeVisible();
   });
 
   test("Pro tier is highlighted as most popular", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     await expect(page.getByText("Most Popular")).toBeVisible();
   });
 
   test("displays billing interval toggle", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Verify billing toggle is present
     await expect(page.getByText("Monthly")).toBeVisible();
     await expect(page.getByText("Annual")).toBeVisible();
   });
 
   test("displays savings badge for annual billing", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Should show savings badge
     await expect(page.getByText(/save \d+%/i)).toBeVisible();
   });
 
   test("displays free tier features", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Verify Free tier feature list - use exact match to avoid description text
     await expect(page.getByText("30 minutes", { exact: true })).toBeVisible();
     await expect(page.getByText("3 podcasts")).toBeVisible();
@@ -76,11 +58,6 @@ test.describe("F051: Dynamic Pricing - Landing Page", () => {
   });
 
   test("displays pro tier features", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Verify Pro tier feature list - use exact match to avoid description text
     await expect(page.getByText("240 minutes", { exact: true })).toBeVisible();
     await expect(page.getByText("Unlimited podcasts")).toBeVisible();
@@ -92,33 +69,19 @@ test.describe("F051: Dynamic Pricing - Landing Page", () => {
   });
 
   test("has CTA buttons for each tier", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
-    // Verify CTA buttons
-    await expect(page.getByRole("link", { name: /get started free/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /upgrade to pro/i })).toBeVisible();
+    // Verify CTA buttons within the pricing section
+    const pricingSection = page.locator("#pricing");
+    await expect(pricingSection.getByRole("link", { name: /get started free/i })).toBeVisible();
+    await expect(pricingSection.getByRole("link", { name: /upgrade to pro/i })).toBeVisible();
   });
 
   test("free tier CTA links to registration", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Check link destination (within pricing section)
     const freeLink = page.locator("#pricing").getByRole("link", { name: /get started free/i });
     await expect(freeLink).toHaveAttribute("href", "/register");
   });
 
   test("pro tier CTA links to registration with plan", async ({ page }) => {
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Check link destination
     const proLink = page.getByRole("link", { name: /upgrade to pro/i });
     await expect(proLink).toHaveAttribute("href", /register.*plan=pro/);
@@ -126,14 +89,17 @@ test.describe("F051: Dynamic Pricing - Landing Page", () => {
 });
 
 test.describe("F051: Dynamic Pricing - Accessibility", () => {
-  test("pricing section has proper heading hierarchy", async ({ page }) => {
+  test.beforeEach(async ({ page }) => {
     await page.goto("/#pricing");
-
     // Scroll to pricing section
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+    // Wait for pricing API to load
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
+  });
 
+  test("pricing section has proper heading hierarchy", async ({ page }) => {
     // Should have section heading
     await expect(page.getByRole("heading", { level: 2, name: /pricing/i })).toBeVisible();
 
@@ -143,13 +109,6 @@ test.describe("F051: Dynamic Pricing - Accessibility", () => {
   });
 
   test("pricing toggle is accessible", async ({ page }) => {
-    await page.goto("/#pricing");
-
-    // Scroll to pricing section
-    await page.evaluate(() => {
-      document.querySelector("#pricing")?.scrollIntoView();
-    });
-
     // Should have accessible toggle
     const toggle = page.getByRole("switch", { name: /toggle.*billing/i });
     await expect(toggle).toBeVisible();

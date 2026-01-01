@@ -66,6 +66,7 @@ export const ScheduleEventCard = memo(function ScheduleEventCard({
     return (
       <button
         onClick={onClick}
+        data-testid="schedule-event-card"
         className={`
           w-full px-2 py-1 rounded text-left border
           ${styles.bg} ${styles.border} ${styles.glow}
@@ -93,6 +94,7 @@ export const ScheduleEventCard = memo(function ScheduleEventCard({
   return (
     <button
       onClick={onClick}
+      data-testid="schedule-event-card"
       className={`
         absolute left-1 right-1 p-2 rounded-lg border
         ${styles.bg} ${styles.border} ${styles.glow}

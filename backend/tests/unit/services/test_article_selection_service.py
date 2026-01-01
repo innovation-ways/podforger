@@ -64,15 +64,13 @@ class TestArticleSelectionService:
         mock_article.published_date = datetime.now(timezone.utc) - timedelta(hours=6)
         mock_session.get.return_value = mock_article
 
-        # Patch metrics and langfuse
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.article_composite_score"):
-                with patch("app.services.article_selection_service.langfuse_client"):
-                    # Act
-                    result = await service.select_articles_for_episode(
-                        podcast_id=1,
-                        target_article_count=5,
-                    )
+        # Patch langfuse
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act
+            result = await service.select_articles_for_episode(
+                podcast_id=1,
+                target_article_count=5,
+            )
 
         # Assert
         assert len(result) == 1
@@ -88,13 +86,12 @@ class TestArticleSelectionService:
         mock_result.scalars.return_value.all.return_value = []
         mock_session.execute.return_value = mock_result
 
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.langfuse_client"):
-                # Act
-                result = await service.select_articles_for_episode(
-                    podcast_id=1,
-                    target_article_count=5,
-                )
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act
+            result = await service.select_articles_for_episode(
+                podcast_id=1,
+                target_article_count=5,
+            )
 
         # Assert
         assert result == []
@@ -121,19 +118,12 @@ class TestArticleSelectionService:
         mock_article.published_date = datetime.now(timezone.utc) - timedelta(hours=2)
         mock_session.get.return_value = mock_article
 
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.article_composite_score"):
-                with patch("app.services.article_selection_service.article_relevance_score"):
-                    with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch(
-                            "app.services.article_selection_service.article_diversity_score"
-                        ):
-                            with patch("app.services.article_selection_service.langfuse_client"):
-                                # Act
-                                result = await service.select_articles_for_episode(
-                                    podcast_id=1,
-                                    target_article_count=3,
-                                )
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act
+            result = await service.select_articles_for_episode(
+                podcast_id=1,
+                target_article_count=3,
+            )
 
         # Assert - should return at most 3 articles
         assert len(result) <= 3
@@ -151,16 +141,13 @@ class TestArticleSelectionService:
         mock_classification.confidence_score = 80
         mock_classification.extracted_topics = None
 
-        with patch("app.services.article_selection_service.article_relevance_score"):
-            with patch("app.services.article_selection_service.article_freshness_score"):
-                with patch("app.services.article_selection_service.article_diversity_score"):
-                    # Act
-                    score = await service._calculate_article_score(
-                        article=mock_classification,
-                        max_age_days=7,
-                        diversity_weight=0.2,
-                        selected_topics=set(),
-                    )
+        # Act
+        score = await service._calculate_article_score(
+            article=mock_classification,
+            max_age_days=7,
+            diversity_weight=0.2,
+            selected_topics=set(),
+        )
 
         # Assert - score should be relatively high (freshness near 100 + relevance 80)
         # With 20% diversity weight: (80 + ~99) * 0.8 + 0 * 0.2 = ~143
@@ -179,16 +166,13 @@ class TestArticleSelectionService:
         mock_classification.confidence_score = 80
         mock_classification.extracted_topics = None
 
-        with patch("app.services.article_selection_service.article_relevance_score"):
-            with patch("app.services.article_selection_service.article_freshness_score"):
-                with patch("app.services.article_selection_service.article_diversity_score"):
-                    # Act
-                    score = await service._calculate_article_score(
-                        article=mock_classification,
-                        max_age_days=7,
-                        diversity_weight=0.2,
-                        selected_topics=set(),
-                    )
+        # Act
+        score = await service._calculate_article_score(
+            article=mock_classification,
+            max_age_days=7,
+            diversity_weight=0.2,
+            selected_topics=set(),
+        )
 
         # Assert - score should be lower due to age
         # Freshness ~ (100 - (144/168 * 100)) ~ 14
@@ -230,16 +214,13 @@ class TestArticleSelectionService:
         # Already selected topics
         selected_topics = {"AI"}  # 1 of 3 topics already selected
 
-        with patch("app.services.article_selection_service.article_relevance_score"):
-            with patch("app.services.article_selection_service.article_freshness_score"):
-                with patch("app.services.article_selection_service.article_diversity_score"):
-                    # Act
-                    score = await service._calculate_article_score(
-                        article=mock_classification,
-                        max_age_days=7,
-                        diversity_weight=0.3,
-                        selected_topics=selected_topics,
-                    )
+        # Act
+        score = await service._calculate_article_score(
+            article=mock_classification,
+            max_age_days=7,
+            diversity_weight=0.3,
+            selected_topics=selected_topics,
+        )
 
         # Assert - diversity score = (2 unique / 3 total) * 100 = 66.67
         assert score > 0
@@ -310,14 +291,13 @@ class TestArticleSelectionService:
         mock_result.scalars.return_value.all.return_value = []
         mock_session.execute.return_value = mock_result
 
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.langfuse_client"):
-                # Act
-                result = await service.select_articles(
-                    podcast_id=1,
-                    min_articles=5,
-                    max_articles=15,
-                )
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act
+            result = await service.select_articles(
+                podcast_id=1,
+                min_articles=5,
+                max_articles=15,
+            )
 
         # Assert
         assert result == []
@@ -331,14 +311,13 @@ class TestArticleSelectionService:
         mock_result.scalars.return_value.all.return_value = []
         mock_session.execute.return_value = mock_result
 
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.langfuse_client"):
-                # Act - min=3, max=20, should use min(max, 15) = 15, max(3, 15) = 15
-                result = await service.select_articles(
-                    podcast_id=1,
-                    min_articles=3,
-                    max_articles=20,
-                )
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act - min=3, max=20, should use min(max, 15) = 15, max(3, 15) = 15
+            result = await service.select_articles(
+                podcast_id=1,
+                min_articles=3,
+                max_articles=20,
+            )
 
         # Assert
         assert result == []
@@ -367,55 +346,12 @@ class TestArticleSelectionService:
         mock_article.published_date = datetime.now(timezone.utc) - timedelta(hours=1)
         mock_session.get.return_value = mock_article
 
-        with patch("app.services.article_selection_service.article_selection_duration"):
-            with patch("app.services.article_selection_service.article_composite_score"):
-                with patch("app.services.article_selection_service.article_relevance_score"):
-                    with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch(
-                            "app.services.article_selection_service.article_diversity_score"
-                        ):
-                            with patch("app.services.article_selection_service.langfuse_client"):
-                                # Act
-                                result = await service.select_articles_for_episode(
-                                    podcast_id=1,
-                                    target_article_count=5,
-                                )
+        with patch("app.services.article_selection_service.langfuse_client"):
+            # Act
+            result = await service.select_articles_for_episode(
+                podcast_id=1,
+                target_article_count=5,
+            )
 
         # Assert - both articles should be selected
         assert len(result) == 2
-
-    @pytest.mark.asyncio
-    async def test_select_articles_for_episode_tracks_metrics(
-        self, service, mock_session, mock_classification
-    ):
-        """Test select_articles_for_episode tracks Prometheus metrics."""
-        # Arrange
-        mock_result = MagicMock()
-        mock_result.scalars.return_value.all.return_value = [mock_classification]
-        mock_session.execute.return_value = mock_result
-
-        mock_article = MagicMock()
-        mock_article.published_date = datetime.now(timezone.utc) - timedelta(hours=1)
-        mock_session.get.return_value = mock_article
-
-        with patch(
-            "app.services.article_selection_service.article_selection_duration"
-        ) as mock_duration:
-            with patch(
-                "app.services.article_selection_service.article_composite_score"
-            ) as mock_composite:
-                with patch("app.services.article_selection_service.article_relevance_score"):
-                    with patch("app.services.article_selection_service.article_freshness_score"):
-                        with patch(
-                            "app.services.article_selection_service.article_diversity_score"
-                        ):
-                            with patch("app.services.article_selection_service.langfuse_client"):
-                                # Act
-                                await service.select_articles_for_episode(
-                                    podcast_id=1,
-                                    target_article_count=5,
-                                )
-
-        # Assert - metrics should be tracked
-        mock_duration.labels.assert_called()
-        mock_composite.labels.assert_called()

@@ -64,6 +64,7 @@ export function SegmentBlock({
       onMouseLeave={onLeave}
       onClick={onPlay}
       data-testid={`segment-block-${segmentId}`}
+      data-segment-type={segmentType}
     />
   );
 }

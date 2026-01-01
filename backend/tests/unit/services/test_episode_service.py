@@ -949,10 +949,7 @@ class TestSelectAndAssociateArticles:
         service.session.add = MagicMock()
         service.session.commit = AsyncMock()
 
-        with (
-            patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle,
-            patch("app.services.episode_service.articles_selected"),
-        ):
+        with patch("app.services.episode_service.EpisodeArticle") as MockEpisodeArticle:
             # Act
             result = await service.select_and_associate_articles(episode_id=1)
 
@@ -1002,8 +999,7 @@ class TestSelectAndAssociateArticles:
         service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.articles_selected"):
-            await service.select_and_associate_articles(episode_id=1)
+        await service.select_and_associate_articles(episode_id=1)
 
         # Verify calculate_target_article_count was called with news duration
         service.article_selector.calculate_target_article_count.assert_called_once_with(
@@ -1024,8 +1020,7 @@ class TestSelectAndAssociateArticles:
         service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.articles_selected"):
-            await service.select_and_associate_articles(episode_id=1, target_count=15)
+        await service.select_and_associate_articles(episode_id=1, target_count=15)
 
         # Verify calculate_target_article_count was NOT called
         service.article_selector.calculate_target_article_count.assert_not_called()
@@ -1048,10 +1043,9 @@ class TestSelectAndAssociateArticles:
         service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.articles_selected"):
-            await service.select_and_associate_articles(
-                episode_id=1, target_count=5, min_confidence_score=80
-            )
+        await service.select_and_associate_articles(
+            episode_id=1, target_count=5, min_confidence_score=80
+        )
 
         call_args = service.article_selector.select_articles_for_episode.call_args
         assert call_args.kwargs["min_confidence_score"] == 80
@@ -1070,8 +1064,7 @@ class TestSelectAndAssociateArticles:
         service.article_selector.select_articles_for_episode = AsyncMock(return_value=[])
         service.session.commit = AsyncMock()
 
-        with patch("app.services.episode_service.articles_selected"):
-            result = await service.select_and_associate_articles(episode_id=1, target_count=5)
+        result = await service.select_and_associate_articles(episode_id=1, target_count=5)
 
         assert result["selected_count"] == 0
         assert result["article_ids"] == []
@@ -1114,8 +1107,7 @@ class TestSelectAndAssociateArticles:
 
             MockEpisodeArticle.side_effect = track_creation
 
-            with patch("app.services.episode_service.articles_selected"):
-                result = await service.select_and_associate_articles(episode_id=42, target_count=5)
+            result = await service.select_and_associate_articles(episode_id=42, target_count=5)
 
         # Verify 3 associations were created
         assert len(created_associations) == 3
@@ -1145,41 +1137,7 @@ class TestSelectAndAssociateArticles:
         service.session.add = MagicMock()
         service.session.commit = AsyncMock()
 
-        with (
-            patch("app.services.episode_service.EpisodeArticle"),
-            patch("app.services.episode_service.articles_selected"),
-        ):
+        with patch("app.services.episode_service.EpisodeArticle"):
             await service.select_and_associate_articles(episode_id=1, target_count=5)
 
         service.session.commit.assert_called_once()
-
-    @pytest.mark.asyncio
-    async def test_select_and_associate_articles_tracks_metrics(self, service):
-        """Test Prometheus metrics are tracked."""
-        mock_episode = MagicMock()
-        mock_episode.episode_id = 1
-        mock_episode.podcast_id = 10
-
-        mock_podcast = MagicMock()
-        mock_podcast.podcast_id = 10
-
-        mock_class1 = MagicMock()
-        mock_class1.article_id = 101
-        mock_class2 = MagicMock()
-        mock_class2.article_id = 102
-
-        service.session.get = AsyncMock(side_effect=[mock_episode, mock_podcast])
-        service.article_selector.select_articles_for_episode = AsyncMock(
-            return_value=[mock_class1, mock_class2]
-        )
-        service.session.add = MagicMock()
-        service.session.commit = AsyncMock()
-
-        with (
-            patch("app.services.episode_service.EpisodeArticle"),
-            patch("app.services.episode_service.articles_selected") as mock_metric,
-        ):
-            await service.select_and_associate_articles(episode_id=1, target_count=5)
-
-        mock_metric.labels.assert_called_once_with(podcast_id="10")
-        mock_metric.labels.return_value.inc.assert_called_once_with(2)

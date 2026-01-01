@@ -19,15 +19,24 @@
 // Note: Environment variables with NEXT_PUBLIC_ prefix are inlined at build time
 // Using a function to ensure consistent access across the codebase
 export function getApiBaseUrl(): string {
+  // In browser context, use the local proxy to avoid CORS issues
+  // The proxy at /api/v1/[...path] forwards requests to the backend
+  if (typeof window !== 'undefined') {
+    return '/api/v1';
+  }
+  // In server context (SSR, API routes), use direct backend URL
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 }
 
-export const API_BASE_URL = getApiBaseUrl();
+// For static exports and constants, use the direct backend URL
+// These are used for constructing absolute URLs (like image sources)
+const DIRECT_API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+export const API_BASE_URL = DIRECT_API_BASE_URL;
 // Auth endpoints are at root level, not under /api/v1
 const AUTH_BASE_URL = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
 // Backend host without /api/v1 path (for constructing absolute URLs)
 export function getBackendHost(): string {
-  return getApiBaseUrl().replace(/\/api\/v1\/?$/, '');
+  return DIRECT_API_BASE_URL.replace(/\/api\/v1\/?$/, '');
 }
 export const BACKEND_HOST = getBackendHost();
 
@@ -90,7 +99,8 @@ export async function apiClient<T>(
 ): Promise<T> {
   // Only auth endpoints go to root URL, all others (including /users) go to /api/v1
   const isAuthEndpoint = endpoint.startsWith('/auth');
-  const baseUrl = isAuthEndpoint ? AUTH_BASE_URL : API_BASE_URL;
+  // Use dynamic getApiBaseUrl() to get the appropriate URL based on environment
+  const baseUrl = isAuthEndpoint ? AUTH_BASE_URL : getApiBaseUrl();
   const url = `${baseUrl}${endpoint}`;
 
   try {
@@ -128,6 +138,11 @@ export async function apiClient<T>(
       if (session?.accessToken) {
         headers['Authorization'] = `Bearer ${session.accessToken}`;
       }
+    }
+
+    // DEBUG: Log body for POST requests
+    if (options?.method === 'POST' && options?.body) {
+      console.log('[apiClient] POST body:', typeof options.body === 'string' ? options.body.substring(0, 200) : 'non-string body');
     }
 
     const response = await fetch(url, {

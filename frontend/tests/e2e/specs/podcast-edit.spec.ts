@@ -3,12 +3,19 @@
  * Testing podcast edit functionality using wizard
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test.describe.skip('Podcast Edit Page', () => {
-  test.beforeEach(async ({ page }) => {
+test.describe('Podcast Edit Page', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user
+    const email = `podcast-edit-${Date.now()}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+
     // Navigate to podcast edit page (using mock podcast ID 1)
     await page.goto('/podcasts/1/edit');
+    await page.waitForLoadState('networkidle');
   });
 
   test('edit page loads with existing podcast data pre-filled', async ({ page }) => {

@@ -18,14 +18,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import InsufficientArticlesError
 from app.core.langfuse_client import langfuse_client
-from app.core.metrics import (
-    articles_selected,
-    episode_state_transition_failures,
-    episode_state_transitions,
-    episodes_completed,
-    episodes_created,
-    episodes_failed,
-)
 from app.models import Episode, EpisodeArticle, LLMConfiguration, Podcast
 from app.models.topic import EpisodeTopic, Topic
 from app.schemas.episode import (
@@ -162,9 +154,6 @@ class EpisodeService:
         await self.session.commit()
         await self.session.refresh(episode)
 
-        # Metrics
-        episodes_created.labels(podcast_id=str(podcast_id)).inc()
-
         logger.info(
             "episode_created",
             episode_id=episode.episode_id,
@@ -207,11 +196,6 @@ class EpisodeService:
         try:
             self.state_machine.transition(current_state, new_state)
         except InvalidTransitionError as e:
-            # Metrics: Track failed transitions
-            episode_state_transition_failures.labels(
-                from_state=current_state, to_state=new_state, error_type="invalid_transition"
-            ).inc()
-
             # Langfuse: Log failed transition
             langfuse_client.log_state_transition(
                 episode_id=episode_id,
@@ -231,25 +215,13 @@ class EpisodeService:
         # Set completed_date for completed state
         if new_state == EpisodeStatus.COMPLETED.value:
             episode.completed_date = datetime.now(UTC)
-            # Metrics: Track completed episodes
-            episodes_completed.labels(podcast_id=str(episode.podcast_id)).inc()
         elif new_state == EpisodeStatus.FAILED.value:
-            # Metrics: Track failed episodes
-            episodes_failed.labels(
-                podcast_id=str(episode.podcast_id), failed_state=current_state
-            ).inc()
-
             # Clean up article and topic associations to allow reuse
             # This prevents failed episodes from locking resources
             await self._cleanup_failed_episode_associations(episode_id)
 
         await self.session.commit()
         await self.session.refresh(episode)
-
-        # Metrics: Track successful transitions
-        episode_state_transitions.labels(
-            from_state=current_state, to_state=new_state, podcast_id=str(episode.podcast_id)
-        ).inc()
 
         # Langfuse: Log state transition
         trace_id = langfuse_client.log_state_transition(
@@ -368,9 +340,6 @@ class EpisodeService:
             article_ids.append(article.article_id)
 
         await self.session.commit()
-
-        # Metrics: Track articles selected
-        articles_selected.labels(podcast_id=str(podcast.podcast_id)).inc(len(article_ids))
 
         logger.info(
             "articles_associated_with_episode",
@@ -944,16 +913,16 @@ class EpisodeService:
 
         return user_role_level >= required_role_level
 
-    async def check_episode_access(self, user_id: int, episode_id: int) -> bool:
+    async def check_episode_access(self, user_id: int | None, episode_id: int) -> bool:
         """
         Check if user can access episode based on episode.is_public flag (F025).
 
-        Rules (F025 Public/Private Episode Publishing Control):
-        - If episode.is_public == True: Any authenticated user can access
-        - If episode.is_public == False: Only podcast owner can access
+        Rules (F025 Public/Private Episode Publishing Control - Updated for Landing Page):
+        - If episode.is_public == True: Any user can access (authenticated or not)
+        - If episode.is_public == False: Only podcast owner can access (requires authentication)
 
         Args:
-            user_id: User ID from JWT token
+            user_id: User ID from JWT token, or None for unauthenticated users
             episode_id: Episode ID to check
 
         Returns:
@@ -976,18 +945,19 @@ class EpisodeService:
 
         episode, podcast_owner_id = row
 
-        # F025: Public episode - Allow any authenticated user
+        # F025: Public episode - Allow any user (authenticated or not)
         if episode.is_public:
             logger.debug(
                 "episode_access_granted_public",
                 episode_id=episode_id,
                 user_id=user_id,
                 is_public=True,
+                authenticated=user_id is not None,
             )
             return True
 
-        # F025: Private episode - Only allow owner
-        if podcast_owner_id == user_id:
+        # F025: Private episode - Only allow owner (requires authentication)
+        if user_id and podcast_owner_id == user_id:
             logger.debug(
                 "episode_access_granted_owner",
                 episode_id=episode_id,
@@ -1002,6 +972,7 @@ class EpisodeService:
             user_id=user_id,
             is_public=episode.is_public,
             podcast_owner_id=podcast_owner_id,
+            authenticated=user_id is not None,
         )
         return False
 

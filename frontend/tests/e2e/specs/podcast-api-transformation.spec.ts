@@ -3,13 +3,18 @@
  * Verifies that camelCase frontend data is correctly transformed to snake_case for backend API
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-// Skip: Podcast API transformation tests need wizard UI updates - selectors don't match current implementation
-test.describe.skip('Podcast API Transformation', () => {
-  test.beforeEach(async ({ page }) => {
-    // Mock authentication
+test.describe('Podcast API Transformation', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user
+    const email = `api-transform-${Date.now()}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+
     await page.goto('/podcasts/new');
+    await page.waitForLoadState('networkidle');
   });
 
   test('should transform camelCase to snake_case when creating podcast', async ({ page }) => {

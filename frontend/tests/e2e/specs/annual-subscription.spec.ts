@@ -13,6 +13,8 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+    // Wait for pricing API to load - wait for a pricing card to appear
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
   });
 
   test("pricing page shows billing toggle", async ({ page }) => {
@@ -28,14 +30,15 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
   });
 
   test("toggle switches to annual pricing", async ({ page }) => {
-    // Initially shows monthly price ($10/mo)
-    await expect(page.getByText("$10/mo")).toBeVisible();
+    // Initially shows monthly price ($10 with /mo label)
+    // Price and interval are in separate spans, so check for $10 only
+    await expect(page.getByText("$10")).toBeVisible();
 
     // Click the toggle to switch to annual
     await page.getByRole("switch", { name: /toggle.*billing/i }).click();
 
-    // Should show annual pricing pattern
-    await expect(page.getByText(/\$\d+\/mo|\$\d+\/yr|billed annually/i)).toBeVisible();
+    // Should show annual pricing pattern (billed annually text)
+    await expect(page.getByText(/billed annually/i)).toBeVisible();
   });
 
   test("free tier always shows Free", async ({ page }) => {
@@ -59,13 +62,15 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
   test("pro tier shows pricing", async ({ page }) => {
     // Pro tier should be visible with price
     await expect(page.getByRole("heading", { name: /pro tier/i })).toBeVisible();
-    await expect(page.getByText("$10/mo")).toBeVisible();
+    // Price and interval are in separate spans, so check for $10 only
+    await expect(page.getByText("$10")).toBeVisible();
   });
 
   test("CTA buttons are visible", async ({ page }) => {
-    // Both tier CTAs should be visible
-    await expect(page.getByRole("link", { name: /get started free/i })).toBeVisible();
-    await expect(page.getByRole("link", { name: /upgrade to pro/i })).toBeVisible();
+    // Both tier CTAs should be visible within the pricing section
+    const pricingSection = page.locator("#pricing");
+    await expect(pricingSection.getByRole("link", { name: /get started free/i })).toBeVisible();
+    await expect(pricingSection.getByRole("link", { name: /upgrade to pro/i })).toBeVisible();
   });
 });
 
@@ -76,6 +81,8 @@ test.describe("F082: Annual Subscription - Toggle Behavior", () => {
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+    // Wait for pricing API to load
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
   });
 
   test("toggle can be clicked multiple times", async ({ page }) => {
@@ -92,8 +99,8 @@ test.describe("F082: Annual Subscription - Toggle Behavior", () => {
     await toggle.click();
     await page.waitForTimeout(300);
 
-    // Should still be functional
-    await expect(page.getByText("$10/mo")).toBeVisible();
+    // Should still be functional - price and interval are in separate spans
+    await expect(page.getByText("$10")).toBeVisible();
   });
 
   test("savings percentage is displayed", async ({ page }) => {
@@ -110,6 +117,9 @@ test.describe("F082: Annual Subscription - Accessibility", () => {
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+
+    // Wait for pricing API to load
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
 
     // Toggle should have accessible role
     const toggle = page.getByRole("switch", { name: /toggle.*billing/i });
@@ -129,6 +139,9 @@ test.describe("F082: Annual Subscription - Accessibility", () => {
     await page.evaluate(() => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
+
+    // Wait for pricing API to load
+    await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
 
     // Tier headings should be present
     await expect(page.getByRole("heading", { name: /free tier/i })).toBeVisible();

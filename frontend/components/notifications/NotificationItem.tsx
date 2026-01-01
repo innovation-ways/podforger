@@ -123,6 +123,8 @@ export function NotificationItem({
           ? 'bg-transparent hover:bg-gray-50 dark:hover:bg-gray-800/50'
           : 'bg-primary/5 dark:bg-primary/10 border-l-2 border-primary hover:bg-primary/10 dark:hover:bg-primary/15'
       )}
+      data-testid="notification-item"
+      data-unread={!notification.is_read}
     >
       {/* Icon */}
       <div className="flex-shrink-0 mt-0.5">
