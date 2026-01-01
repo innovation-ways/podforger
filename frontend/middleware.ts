@@ -53,7 +53,11 @@ const securityHeaders: Record<string, string> = {
  * Configurable via environment variables for different environments
  */
 function buildCSPDirectives(): Record<string, string[]> {
-  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+
+  // Extract origin for CSP (CSP connect-src only supports origins, not paths)
+  // e.g., 'http://localhost:8000/api/v1' -> 'http://localhost:8000'
+  const apiOrigin = new URL(apiUrl).origin;
 
   // Parse additional CSP sources from environment
   const extraConnectSrc = process.env.CSP_EXTRA_CONNECT_SRC?.split(',').filter(Boolean) || [];
@@ -81,11 +85,12 @@ function buildCSPDirectives(): Record<string, string[]> {
     ],
     'font-src': [
       "'self'",
-      'https://api.fontshare.com', // Allow Fontshare fonts
+      'https://api.fontshare.com', // Allow Fontshare stylesheets
+      'https://cdn.fontshare.com',  // Allow Fontshare font files (.woff2, .woff, .ttf)
     ],
     'connect-src': [
       "'self'",
-      apiUrl,
+      apiOrigin, // Use origin only (not path) for CSP compatibility
       'https://api.stripe.com',
       'https://checkout.stripe.com',
       ...(isDev ? ['ws://localhost:3000', 'ws://localhost:3001'] : []), // WebSocket for HMR in dev
