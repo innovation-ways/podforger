@@ -71,6 +71,7 @@ function buildCSPDirectives(): Record<string, string[]> {
     'style-src': [
       "'self'",
       "'unsafe-inline'", // Required for Tailwind CSS and styled-jsx
+      'https://api.fontshare.com', // Allow Fontshare stylesheets
     ],
     'img-src': [
       "'self'",
@@ -78,7 +79,10 @@ function buildCSPDirectives(): Record<string, string[]> {
       'blob:',
       'https:', // Allow external images (podcast covers, avatars)
     ],
-    'font-src': ["'self'"],
+    'font-src': [
+      "'self'",
+      'https://api.fontshare.com', // Allow Fontshare fonts
+    ],
     'connect-src': [
       "'self'",
       apiUrl,
@@ -178,6 +182,7 @@ function isPublicPath(pathname: string): boolean {
     '/assets/', // Public assets (logos, icons)
     '/api/public/', // Public API endpoints
     '/api/v1/public/', // Public API v1 endpoints (no auth required)
+    '/api/v1/pricing', // Pricing endpoint - public for landing page
     // NOTE: /library removed - now requires authentication at /dashboard/library
   ];
 

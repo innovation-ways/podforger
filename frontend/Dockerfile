@@ -13,13 +13,19 @@ RUN npm ci --ignore-scripts
 FROM node:20-alpine AS builder
 WORKDIR /app
 
+# Accept build arguments for Next.js public environment variables
+# These must be set at build time as Next.js embeds them in the static bundle
+ARG NEXT_PUBLIC_API_URL=http://localhost:8000
+
 # Copy dependencies from deps stage
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
 # Build Next.js application with standalone output
+# Set NEXT_PUBLIC_* vars as ENV so Next.js can embed them during build
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV NODE_ENV=production
+ENV NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
 RUN npm run build
 
 # Stage 3: Runner
