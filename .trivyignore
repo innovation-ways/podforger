@@ -1,0 +1,29 @@
+# Trivy Ignore File
+# Use this file to suppress known false positives or accepted risks
+# Format: CVE-ID or vulnerability ID, one per line
+# Comments start with #
+
+# ============================================
+# ACCEPTED RISKS (document reason for each)
+# ============================================
+
+# Example: CVE-XXXX-XXXXX  # Reason: Not exploitable in our context because...
+
+# ============================================
+# FALSE POSITIVES
+# ============================================
+
+# Example: CVE-YYYY-YYYYY  # False positive: We don't use the affected function
+
+# ============================================
+# DEV-ONLY DEPENDENCIES (not in production)
+# ============================================
+
+# Example: CVE-ZZZZ-ZZZZZ  # Only in dev/test dependencies, not deployed
+
+# ============================================
+# PENDING FIXES (track upstream issues)
+# ============================================
+
+# Example: CVE-AAAA-AAAAA  # Waiting for fix: https://github.com/xxx/issue/123
+

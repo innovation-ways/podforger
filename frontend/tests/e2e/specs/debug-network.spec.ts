@@ -43,7 +43,7 @@ test('debug network connectivity', async ({ page, db, setupMocks }) => {
   // Test 3: Try to make a request to the backend using the same URL pattern as apiClient
   console.log('\n=== TEST 3: Direct backend request ===');
   const backendResult = await page.evaluate(async (podcastId) => {
-    const apiBaseUrl = 'http://localhost:8000/api/v1';
+    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
     const url = `${apiBaseUrl}/podcasts/${podcastId}`;
     console.log('Attempting fetch to:', url);
 
@@ -93,7 +93,8 @@ test('debug network connectivity', async ({ page, db, setupMocks }) => {
   const xhrResult = await page.evaluate(async (podcastId) => {
     return new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
-      const url = `http://localhost:8000/api/v1/podcasts/${podcastId}`;
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
+      const url = `${apiBaseUrl}/podcasts/${podcastId}`;
 
       xhr.onload = () => {
         resolve({

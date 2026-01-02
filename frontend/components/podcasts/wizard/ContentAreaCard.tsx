@@ -7,9 +7,9 @@
 
 import { useMemo } from 'react';
 import { Card } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import { ContentArea } from '@/lib/types/wizard';
 import { cn } from '@/lib/utils';
+import { Check } from 'lucide-react';
 import * as LucideIcons from 'lucide-react';
 
 interface ContentAreaCardProps {
@@ -45,14 +45,28 @@ export function ContentAreaCard({ contentArea, selected, disabled, onSelect }: C
       data-testid={`content-area-card-${contentArea.contentAreaId}`}
     >
       <div className="flex items-start gap-3">
-        <Checkbox
-          checked={selected}
-          disabled={disabled}
-          onCheckedChange={() => !disabled && onSelect()}
-          data-testid={`content-area-checkbox-${contentArea.contentAreaId}`}
-          aria-label={`Select ${contentArea.name} content area`}
-          className="mt-1"
-        />
+        {/* Native checkbox with visual overlay for E2E test compatibility */}
+        <div className="relative mt-1">
+          <input
+            type="checkbox"
+            checked={selected}
+            disabled={disabled}
+            onChange={() => !disabled && onSelect()}
+            data-testid={`content-area-checkbox-${contentArea.contentAreaId}`}
+            aria-label={`Select ${contentArea.name} content area`}
+            className="absolute inset-0 w-5 h-5 opacity-0 cursor-pointer z-10"
+          />
+          <div
+            className={cn(
+              'w-5 h-5 rounded border-2 flex items-center justify-center transition-all pointer-events-none',
+              selected ? 'bg-primary border-primary' : 'border-input bg-background',
+              disabled && 'cursor-not-allowed opacity-50'
+            )}
+            aria-hidden="true"
+          >
+            {selected && <Check className="w-3 h-3 text-primary-foreground" />}
+          </div>
+        </div>
 
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-2">

@@ -14,6 +14,7 @@ import { useState, useMemo, useRef, useCallback, useEffect } from 'react';
 import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
+import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
 import {
   Dialog,
   DialogContent,
@@ -211,9 +212,9 @@ function CasterSelectCard({
             )}
           </div>
 
-          {caster.personalityTraits && (
+          {getPersonalityTraitsText(caster.personalityTraits) && (
             <p className="text-xs text-muted-foreground line-clamp-1">
-              {caster.personalityTraits}
+              {getPersonalityTraitsText(caster.personalityTraits)}
             </p>
           )}
 

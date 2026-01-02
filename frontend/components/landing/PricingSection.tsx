@@ -43,7 +43,7 @@ export function PricingSection({ className }: PricingSectionProps) {
 
   return (
     <section
-      className={cn("section-padding relative overflow-hidden", className)}
+      className={cn("section-padding relative overflow-x-hidden", className)}
       id="pricing"
       data-testid="pricing-section"
     >
@@ -86,7 +86,7 @@ export function PricingSection({ className }: PricingSectionProps) {
 
         {/* Pricing Grid */}
         {pricing && !isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto pt-12">
             {pricing.tiers.map((tier, index) => (
               <PricingCard
                 key={tier.tierName}
@@ -157,7 +157,7 @@ function PricingCard({ tier, index, billingInterval }: PricingCardProps) {
       className={cn(
         "pricing-card",
         "relative p-8 rounded-2xl transition-all duration-500",
-        "border flex flex-col",
+        "border flex flex-col !overflow-visible",
         tier.isHighlighted
           ? "bg-card border-primary/50 shadow-xl shadow-primary/10 scale-[1.02] z-10"
           : "bg-card/50 border-border/50 hover:border-primary/30",
@@ -169,7 +169,7 @@ function PricingCard({ tier, index, billingInterval }: PricingCardProps) {
     >
       {/* Popular Badge */}
       {tier.isHighlighted && (
-        <div className="absolute -top-4 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold flex items-center gap-1.5">
+        <div className="absolute -top-5 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full bg-primary text-primary-foreground text-sm font-semibold flex items-center gap-1.5 whitespace-nowrap z-20">
           <Sparkles className="w-4 h-4" />
           Most Popular
         </div>

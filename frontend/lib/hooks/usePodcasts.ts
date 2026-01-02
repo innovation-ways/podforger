@@ -25,7 +25,9 @@ export function usePodcasts(filters?: { status?: 'active' | 'archived' }) {
     queryFn: async () => {
       const params = new URLSearchParams();
       if (filters?.status) {
-        params.append('status', filters.status);
+        // Backend expects is_active=true/false, not status=active/archived
+        const isActive = filters.status === 'active' ? 'true' : 'false';
+        params.append('is_active', isActive);
       }
 
       const endpoint = params.toString()
@@ -33,7 +35,7 @@ export function usePodcasts(filters?: { status?: 'active' | 'archived' }) {
         : PODCAST_ENDPOINTS.LIST;
 
       const response = await apiClient<{items: Podcast[]}>(endpoint);
-      
+
       // Return just the items array for backwards compatibility
       return response.items;
     },

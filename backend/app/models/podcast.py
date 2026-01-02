@@ -146,6 +146,18 @@ class Podcast(Base):
     def __repr__(self) -> str:
         return f"<Podcast(id={self.podcast_id}, title='{self.title}', status={self.status})>"
 
+    @property
+    def cover_image_url(self) -> str | None:
+        """
+        Generate cover image URL if cover image exists.
+
+        Returns the API endpoint URL for retrieving the podcast's cover image.
+        Frontend will use this URL which goes through the authentication proxy.
+        """
+        if self.cover_image:
+            return f"/api/podcasts/{self.podcast_id}/cover"
+        return None
+
     def get_calculated_duration_minutes(self) -> int:
         """
         Calculate the actual episode duration from segment_mix configuration.

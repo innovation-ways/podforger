@@ -17,6 +17,7 @@ import { Play, Pause, Check, Mic, Volume2, VolumeX, Sparkles, Award } from 'luci
 import { cn } from '@/lib/utils';
 import { castersApi } from '@/lib/api/wizard-api';
 import { toast } from 'sonner';
+import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
 import {
   Popover,
   PopoverContent,
@@ -140,7 +141,7 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
   };
 
   // Handle selection indicator click
-  const handleSelectClick = (e: React.MouseEvent) => {
+  const handleSelectClick = (e: React.MouseEvent | React.ChangeEvent) => {
     e.stopPropagation();
     if (!disabled) {
       onSelect();
@@ -280,7 +281,11 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
               {/* Personality/Bio Preview */}
               {(caster.personalityTraits || caster.casterBio) && (
                 <p className="text-sm text-muted-foreground line-clamp-1">
-                  {caster.personalityTraits || caster.casterBio}
+                  {typeof caster.personalityTraits === 'object' && caster.personalityTraits !== null && 'description' in caster.personalityTraits
+                    ? (caster.personalityTraits as { description: string }).description
+                    : typeof caster.personalityTraits === 'string'
+                    ? caster.personalityTraits
+                    : caster.casterBio}
                 </p>
               )}
 
@@ -312,31 +317,78 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
 
           {/* Selection Button */}
           <div className="flex-shrink-0">
-            <motion.button
-              onClick={handleSelectClick}
-              className={cn(
-                'w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all',
-                selected
-                  ? 'bg-primary border-primary'
-                  : 'border-muted-foreground/30 hover:border-primary/50 hover:bg-primary/10',
-                mode === 'guest' && 'rounded-md',
-                disabled && 'cursor-not-allowed'
-              )}
-              whileTap={{ scale: 0.9 }}
-              data-testid={`select-caster-${casterId}`}
-              aria-label={selected ? `Deselect ${casterName}` : `Select ${casterName} as ${mode}`}
-            >
-              {selected ? (
+            {mode === 'host' ? (
+              <div className="relative">
+                <input
+                  type="radio"
+                  name="host-caster"
+                  value={casterId}
+                  checked={selected}
+                  onChange={handleSelectClick}
+                  className="absolute inset-0 w-8 h-8 opacity-0 cursor-pointer z-10"
+                  disabled={disabled}
+                  data-testid={`host-radio-${casterId}`}
+                  aria-label={`Select ${casterName} as host`}
+                />
                 <motion.div
-                  initial={{ scale: 0 }}
-                  animate={{ scale: 1 }}
+                  className={cn(
+                    'w-8 h-8 rounded-full border-2 flex items-center justify-center transition-all pointer-events-none',
+                    selected
+                      ? 'bg-primary border-primary'
+                      : 'border-muted-foreground/30',
+                    disabled && 'cursor-not-allowed'
+                  )}
+                  whileTap={{ scale: 0.9 }}
+                  data-testid={`select-caster-${casterId}`}
+                  aria-hidden="true"
                 >
-                  <Check className="w-4 h-4 text-primary-foreground" />
+                  {selected ? (
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                    >
+                      <Check className="w-4 h-4 text-primary-foreground" />
+                    </motion.div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">+</span>
+                  )}
                 </motion.div>
-              ) : (
-                <span className="text-xs text-muted-foreground">+</span>
-              )}
-            </motion.button>
+              </div>
+            ) : (
+              <div className="relative">
+                <input
+                  type="checkbox"
+                  checked={selected}
+                  onChange={handleSelectClick}
+                  className="absolute inset-0 w-8 h-8 opacity-0 cursor-pointer z-10"
+                  disabled={disabled}
+                  data-testid={`guest-checkbox-${casterId}`}
+                  aria-label={selected ? `Deselect ${casterName}` : `Select ${casterName} as guest`}
+                />
+                <motion.div
+                  className={cn(
+                    'w-8 h-8 rounded-md border-2 flex items-center justify-center transition-all pointer-events-none',
+                    selected
+                      ? 'bg-primary border-primary'
+                      : 'border-muted-foreground/30',
+                    disabled && 'cursor-not-allowed'
+                  )}
+                  whileTap={{ scale: 0.9 }}
+                  aria-hidden="true"
+                >
+                  {selected ? (
+                    <motion.div
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                    >
+                      <Check className="w-4 h-4 text-primary-foreground" />
+                    </motion.div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">+</span>
+                  )}
+                </motion.div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -412,14 +464,14 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
           )}
 
           {/* Personality Traits */}
-          {caster.personalityTraits && (
+          {getPersonalityTraitsText(caster.personalityTraits) && (
             <div>
               <div className="flex items-center gap-1 mb-2">
                 <Sparkles className="h-4 w-4 text-amber-500" />
                 <span className="text-sm font-medium">Personality</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {caster.personalityTraits}
+                {getPersonalityTraitsText(caster.personalityTraits)}
               </p>
             </div>
           )}

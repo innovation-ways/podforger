@@ -153,4 +153,22 @@ describe('CreatorModeBanner', () => {
     render(<CreatorModeBanner />);
     expect(screen.getByTestId('creator-mode-banner')).toBeInTheDocument();
   });
+
+  describe('Layout Fixes - Dark Mode Visibility', () => {
+    it('renders Notify Me button with primary variant for dark mode visibility', () => {
+      render(<CreatorModeBanner />);
+      const button = screen.getByTestId('creator-mode-notify-button');
+
+      // Button should have primary colors for visibility in dark mode
+      expect(button).toHaveClass('bg-primary');
+      expect(button).toHaveClass('text-primary-foreground');
+    });
+
+    it('Notify Me button has hover styles', () => {
+      render(<CreatorModeBanner />);
+      const button = screen.getByTestId('creator-mode-notify-button');
+
+      expect(button).toHaveClass('hover:bg-primary/90');
+    });
+  });
 });

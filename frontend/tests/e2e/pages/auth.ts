@@ -337,7 +337,15 @@ export class SignOutPage extends BasePage {
 
   async goto(): Promise<void> {
     await this.page.goto('/auth/signout');
-    await this.waitForReady();
+    // Wait for sign out button instead of networkidle (avoids timeout with polling/long requests)
+    await this.signOutButton.waitFor({ state: 'visible', timeout: 10000 });
+  }
+
+  /**
+   * Override waitForReady to avoid networkidle timeout
+   */
+  protected async waitForReady(): Promise<void> {
+    await this.signOutButton.waitFor({ state: 'visible', timeout: 10000 });
   }
 
   async isDisplayed(): Promise<boolean> {

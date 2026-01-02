@@ -37,7 +37,7 @@ async def caster_ref(session: AsyncSession, content_area: ContentArea) -> Caster
     caster = CasterRef(
         caster_name="Test Host",
         caster_bio="A test host bio",
-        personality_traits="friendly, informative",
+        personality_traits={"description": "friendly, informative"},
         expertise_areas=["technology"],
         voice_filename="test_voice.wav",
         language_code="en",

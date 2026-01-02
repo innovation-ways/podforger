@@ -112,7 +112,8 @@ test('debug session and API calls', async ({ page, db, setupMocks }) => {
         headers['Authorization'] = `Bearer ${session.accessToken}`;
       }
 
-      const apiUrl = `http://localhost:8000/api/v1/podcasts/${podcastId}`;
+      const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
+      const apiUrl = `${apiBaseUrl}/podcasts/${podcastId}`;
       console.log('Fetching:', apiUrl);
       console.log('Headers:', JSON.stringify(headers));
 

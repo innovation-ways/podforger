@@ -9,7 +9,7 @@ import { Footer } from "@/components/layout/Footer";
 
 export default function LandingPage() {
   return (
-    <main id="main-content" role="main" tabIndex={-1} className="relative overflow-hidden">
+    <main id="main-content" role="main" tabIndex={-1} className="relative overflow-x-hidden">
       {/* 1. Hero Section */}
       <HeroSection />
 

@@ -18,6 +18,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { castersApi } from '@/lib/api/wizard-api';
 import type { CasterReference } from '@/lib/types/wizard';
+import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
 import { cn } from '@/lib/utils';
 import {
   Mic,
@@ -270,9 +271,9 @@ export function CasterDisplayCard({
                     </Badge>
                   )}
                 </div>
-                {caster?.personalityTraits && (
+                {caster && getPersonalityTraitsText(caster.personalityTraits) && (
                   <p className="text-sm text-muted-foreground line-clamp-1 mt-0.5">
-                    {caster.personalityTraits}
+                    {getPersonalityTraitsText(caster.personalityTraits)}
                   </p>
                 )}
                 <div className="flex items-center gap-2 mt-1.5 text-xs text-muted-foreground">

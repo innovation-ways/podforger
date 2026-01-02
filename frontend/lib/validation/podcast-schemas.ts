@@ -207,10 +207,10 @@ export function validateWizardStep(step: number, data: Partial<CompletePodcastFo
         episodeConfigSchema.parse(data);
         break;
       case 3:
-        contentAreasSchema.parse(data);
+        castersSchema.parse(data);
         break;
       case 4:
-        castersSchema.parse(data);
+        contentAreasSchema.parse(data);
         break;
       case 5:
         completePodcastSchema.parse(data);

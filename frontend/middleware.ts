@@ -36,6 +36,7 @@ import type { NextRequest } from 'next/server';
 // =============================================================================
 
 const isDev = process.env.NODE_ENV === 'development';
+const isTest = process.env.NODE_ENV === 'test' || process.env.PLAYWRIGHT === 'true' || process.env.E2E_TEST === 'true';
 
 /**
  * Static security headers applied to all responses
@@ -57,7 +58,13 @@ function buildCSPDirectives(): Record<string, string[]> {
 
   // Extract origin for CSP (CSP connect-src only supports origins, not paths)
   // e.g., 'http://localhost:8000/api/v1' -> 'http://localhost:8000'
-  const apiOrigin = new URL(apiUrl).origin;
+  let apiOrigin: string;
+  try {
+    apiOrigin = new URL(apiUrl).origin;
+  } catch (e) {
+    // Fallback if URL parsing fails
+    apiOrigin = 'http://localhost:8000';
+  }
 
   // Parse additional CSP sources from environment
   const extraConnectSrc = process.env.CSP_EXTRA_CONNECT_SRC?.split(',').filter(Boolean) || [];
@@ -94,6 +101,7 @@ function buildCSPDirectives(): Record<string, string[]> {
       'https://api.stripe.com',
       'https://checkout.stripe.com',
       ...(isDev ? ['ws://localhost:3000', 'ws://localhost:3001'] : []), // WebSocket for HMR in dev
+      ...(isTest || isDev ? ['http://localhost:8000', 'http://localhost:3000'] : []), // Explicit localhost for E2E tests
       ...extraConnectSrc,
     ],
     'frame-src': [

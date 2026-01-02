@@ -74,8 +74,8 @@ export function CreatorModeBanner({ className }: CreatorModeBannerProps) {
           </div>
           <Button
             onClick={() => setShowModal(true)}
-            variant="outline"
-            className="whitespace-nowrap"
+            variant="default"
+            className="whitespace-nowrap bg-primary hover:bg-primary/90 text-primary-foreground"
             data-testid="creator-mode-notify-button"
           >
             Notify Me

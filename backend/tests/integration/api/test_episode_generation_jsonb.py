@@ -158,7 +158,7 @@ class TestEpisodeGenerationJSONB:
             role="host",
             voice_filename="jordan.mp3",
             voice_provider="vibevoice",
-            personality_traits="professional, authoritative, clear communicator",
+            personality_traits={"description": "professional, authoritative, clear communicator"},
         )
         session.add(caster1)
         await session.flush()
@@ -345,7 +345,7 @@ class TestEpisodeGenerationJSONB:
             role="host",
             voice_filename="string.mp3",
             voice_provider="vibevoice",
-            personality_traits="enthusiastic, engaging",
+            personality_traits={"description": "enthusiastic, engaging"},
         )
 
         session.add_all([caster_jsonb_desc, caster_jsonb_other, caster_string])

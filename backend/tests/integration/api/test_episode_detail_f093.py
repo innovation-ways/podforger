@@ -55,7 +55,7 @@ async def f093_episode_with_data(session: AsyncSession, test_user, factory):
         caster_name="Test Host",
         caster_bio="A test host for F093",
         role="host",
-        personality_traits="Friendly, informative",
+        personality_traits={"description": "Friendly, informative"},
         expertise_areas=["technology", "science"],
         voice_provider="vibevoice",
         is_active=True,

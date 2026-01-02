@@ -425,7 +425,7 @@ class TestGetCastersForSegment:
         mock_caster.caster_name = "Alice"
         mock_caster.caster_bio = "Host bio"
         mock_caster.role = "host"
-        mock_caster.personality_traits = "Friendly, knowledgeable"
+        mock_caster.personality_traits = {"description": "Friendly, knowledgeable"}
         mock_caster.expertise_areas = ["tech", "science"]  # Already a list (ARRAY in DB)
         mock_caster.avatar = None
 

@@ -31,26 +31,27 @@ test.describe('Public Header Navigation', () => {
     // Desktop auth buttons should be visible
     const header = page.locator('header');
     await expect(header.getByText('Log In')).toBeVisible();
-    await expect(header.getByText('Sign Up')).toBeVisible();
+    await expect(header.getByText('Get Started')).toBeVisible();
   });
 
   test('should navigate to login page when clicking Log In', async ({ page }) => {
-    // Click login link in header
+    // Click login link in header (NextAuth uses /auth/signin)
     const header = page.locator('header');
     await header.getByText('Log In').click();
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL('/auth/signin');
   });
 
-  test('should navigate to register page when clicking Sign Up', async ({ page }) => {
-    // Click signup link in header
+  test('should navigate to register page when clicking Get Started', async ({ page }) => {
+    // Click signup link in header (app uses /register for registration)
     const header = page.locator('header');
-    await header.getByText('Sign Up').click();
+    await header.getByText('Get Started').click();
     await expect(page).toHaveURL('/register');
   });
 
-  test('should have sticky header on scroll', async ({ page }) => {
+  test('should have fixed header', async ({ page }) => {
+    // Header uses fixed positioning (not sticky)
     const header = page.locator('header');
-    await expect(header).toHaveClass(/sticky/);
+    await expect(header).toHaveClass(/fixed/);
   });
 
   test('should hide hamburger menu on desktop', async ({ page }) => {

@@ -73,7 +73,7 @@ export function ContentAreasStep({ data, onChange, errors }: ContentAreasStepPro
           </span>
         </div>
         <p className="text-sm text-muted-foreground mb-6">
-          Choose 1-3 content areas for your podcast. These will determine the topics covered in your episodes.
+          Select 1-3 content areas for your podcast. These will determine the topics covered in your episodes.
         </p>
 
         <div

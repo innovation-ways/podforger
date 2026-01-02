@@ -89,10 +89,11 @@ async def test_personality_traits_jsonb_to_string_conversion(
     mock_caster_with_null_traits
 ):
     """
-    Test that personality_traits JSONB field is correctly converted to JSON string.
+    Test that personality_traits JSONB field is correctly handled as dict.
 
     This is a regression test for the bug where JSONB personality_traits
     caused Pydantic validation failures in the landing page endpoint.
+    The fix was to accept dict[str, Any] instead of str.
     """
     # Setup mock query results
     podcast_result = MagicMock()
@@ -135,16 +136,15 @@ async def test_personality_traits_jsonb_to_string_conversion(
     # Verify casters data
     assert len(podcast_data["casters"]) == 2
 
-    # CRITICAL: Verify personality_traits is a JSON string, not a dict
+    # CRITICAL: Verify personality_traits is a dict (JSONB), not a string
     caster1 = podcast_data["casters"][0]
     assert caster1["caster_id"] == 1
     assert caster1["caster_name"] == "Test Caster"
-    assert isinstance(caster1["personality_traits"], str), \
-        "personality_traits must be a JSON string, not a dict"
+    assert isinstance(caster1["personality_traits"], dict), \
+        "personality_traits must be a dict (JSONB), not a string"
 
-    # Verify the JSON string can be parsed back to the original dict
-    parsed_traits = json.loads(caster1["personality_traits"])
-    assert parsed_traits == {
+    # Verify the dict structure matches expected JSONB format
+    assert caster1["personality_traits"] == {
         "description": "Enthusiastic, curious, optimistic",
         "tone": "conversational"
     }

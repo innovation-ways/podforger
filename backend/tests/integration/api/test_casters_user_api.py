@@ -65,7 +65,7 @@ class TestCastersAPI:
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
-            personality_traits="Friendly, knowledgeable",
+            personality_traits={"description": "Friendly, knowledgeable"},
             expertise_areas=["technology", "science"],
             is_active=True,
         )
@@ -100,7 +100,7 @@ class TestCastersAPI:
             content_area_slug="technology",
             caster_name="Ref Caster",
             caster_bio="Reference caster",
-            personality_traits="Professional and knowledgeable",
+            personality_traits={"description": "Professional and knowledgeable"},
             expertise_areas=["tech"],
             voice_filename="ref_voice.wav",
             language_code="en",

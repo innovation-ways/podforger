@@ -181,7 +181,7 @@ async def test_casters(session: AsyncSession, test_podcast: Podcast):
             caster_name=f"Caster {i + 1}",
             caster_bio=f"Bio for caster {i + 1}",
             role="host" if i == 0 else "guest",
-            personality_traits="Enthusiastic, knowledgeable",
+            personality_traits={"description": "Enthusiastic, knowledgeable"},
             expertise_areas=["AI", "Technology"] if i == 0 else ["Science", "Research"],
             voice_provider="VibeVoice",
             voice_filename=f"voice_{i + 1}.wav",

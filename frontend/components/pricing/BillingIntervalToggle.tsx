@@ -1,13 +1,12 @@
 /**
  * BillingIntervalToggle Component - F082 Annual Subscriptions
  *
- * Toggle switch for monthly/annual billing with savings badge display.
- * Used in pricing sections to let users select billing interval.
+ * Modern toggle switch for monthly/annual billing with savings badge display.
+ * Designed with PodForger's green accent theme and optimized for dark mode visibility.
  */
 'use client';
 
 import { useState } from 'react';
-import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
@@ -23,7 +22,12 @@ export interface BillingIntervalToggleProps {
 }
 
 /**
- * Toggle component for switching between monthly and annual billing
+ * Modern toggle component for switching between monthly and annual billing
+ * Features:
+ * - Custom-styled toggle with PodForger green accent (#1db954)
+ * - High contrast for dark mode visibility
+ * - Smooth animations and transitions
+ * - Accessible keyboard navigation
  *
  * @example
  * <BillingIntervalToggle
@@ -50,40 +54,99 @@ export function BillingIntervalToggle({
       className={cn('flex items-center justify-center gap-4 py-6', className)}
       data-testid="billing-interval-toggle"
     >
-      <span
+      {/* Monthly Label */}
+      <button
+        onClick={() => handleChange(false)}
         className={cn(
-          'text-sm font-medium transition-colors',
-          !isAnnual ? 'text-foreground' : 'text-muted-foreground'
+          'text-sm font-medium transition-all duration-300 cursor-pointer select-none',
+          !isAnnual
+            ? 'text-primary font-semibold scale-105'
+            : 'text-muted-foreground hover:text-foreground'
         )}
         data-testid="billing-toggle-monthly-label"
+        aria-label="Select monthly billing"
       >
         Monthly
-      </span>
+      </button>
 
-      <Switch
-        checked={isAnnual}
-        onCheckedChange={handleChange}
+      {/* Custom Toggle Switch */}
+      <button
+        role="switch"
+        aria-checked={isAnnual}
+        onClick={() => handleChange(!isAnnual)}
         aria-label="Toggle between monthly and annual billing"
         data-testid="billing-interval-switch"
-      />
-
-      <span
         className={cn(
-          'text-sm font-medium transition-colors',
-          isAnnual ? 'text-foreground' : 'text-muted-foreground'
+          "relative inline-flex h-7 w-14 shrink-0 cursor-pointer rounded-full transition-all duration-300 ease-in-out",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+          "shadow-lg hover:shadow-xl",
+          // Background gradient based on state
+          isAnnual
+            ? "bg-gradient-to-r from-primary to-green-500"
+            : "bg-gradient-to-r from-gray-300 to-gray-400 dark:from-gray-600 dark:to-gray-700"
+        )}
+      >
+        {/* Toggle Thumb */}
+        <span
+          className={cn(
+            "pointer-events-none inline-block h-6 w-6 transform rounded-full shadow-xl transition-all duration-300 ease-in-out",
+            "bg-white dark:bg-gray-100",
+            "ring-2 ring-white dark:ring-gray-100",
+            // Position based on state
+            isAnnual ? "translate-x-[1.875rem]" : "translate-x-0.5",
+            // Scale effect on toggle
+            "scale-100 hover:scale-110"
+          )}
+          aria-hidden="true"
+        >
+          {/* Inner glow effect */}
+          <span className={cn(
+            "absolute inset-0 rounded-full transition-all duration-300",
+            isAnnual
+              ? "bg-gradient-to-br from-green-400/20 to-primary/20"
+              : "bg-gradient-to-br from-gray-200/30 to-gray-300/30"
+          )} />
+        </span>
+
+        {/* Animated background pulse when active */}
+        {isAnnual && (
+          <span className="absolute inset-0 rounded-full bg-primary/20 animate-pulse" aria-hidden="true" />
+        )}
+      </button>
+
+      {/* Annual Label */}
+      <button
+        onClick={() => handleChange(true)}
+        className={cn(
+          'text-sm font-medium transition-all duration-300 cursor-pointer select-none',
+          isAnnual
+            ? 'text-primary font-semibold scale-105'
+            : 'text-muted-foreground hover:text-foreground'
         )}
         data-testid="billing-toggle-annual-label"
+        aria-label="Select annual billing"
       >
         Annual
-      </span>
+      </button>
 
+      {/* Savings Badge */}
       {savingsPercent > 0 && (
         <Badge
           variant="secondary"
-          className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-100"
+          className={cn(
+            "relative overflow-hidden transition-all duration-300",
+            "bg-gradient-to-r from-green-500/10 to-primary/10",
+            "border border-primary/30",
+            "text-primary dark:text-green-400",
+            "font-semibold",
+            "shadow-md hover:shadow-lg",
+            "animate-in fade-in slide-in-from-right-2 duration-500"
+          )}
           data-testid="billing-savings-badge"
         >
-          Save {savingsPercent}%
+          {/* Background shimmer effect */}
+          <span className="absolute inset-0 bg-gradient-to-r from-transparent via-primary/10 to-transparent animate-shimmer" aria-hidden="true" />
+          <span className="relative">Save {savingsPercent}%</span>
         </Badge>
       )}
     </div>

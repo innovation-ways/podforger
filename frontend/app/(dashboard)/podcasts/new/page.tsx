@@ -29,8 +29,8 @@ import { toast } from 'sonner';
 const STEP_TITLES: Record<WizardStepNumber, string> = {
   1: 'Basic Info',
   2: 'Episode Configuration',
-  3: 'Content Areas',
-  4: 'Casters',
+  3: 'Casters',
+  4: 'Content Areas',
   5: 'Review & Submit',
 };
 
@@ -90,7 +90,30 @@ export default function CreatePodcastPage() {
       }
       return prev; // Return same object to prevent unnecessary re-renders
     });
-  }, []);
+
+    // For segmentMix changes, re-validate immediately to show/hide validation errors
+    if (field === 'segmentMix' || field.startsWith('segmentMix.')) {
+      // Use setTimeout to ensure state update completes first
+      setTimeout(() => {
+        const result = validateWizardStep(currentStep, { ...formData, [field]: value } as any);
+        if (!result.success && result.errors) {
+          setErrors(result.errors);
+        } else {
+          setErrors({});
+        }
+      }, 0);
+    }
+  }, [currentStep, formData]);
+
+  const handleFieldBlur = useCallback((field: string) => {
+    // Trigger validation when field loses focus
+    const result = validateWizardStep(currentStep, formData as any);
+    if (!result.success && result.errors) {
+      setErrors(result.errors);
+    } else {
+      setErrors({});
+    }
+  }, [currentStep, formData]);
 
   const validateCurrentStep = (): boolean => {
     const result = validateWizardStep(currentStep, formData as any);
@@ -126,7 +149,7 @@ export default function CreatePodcastPage() {
   };
 
   const confirmCancel = () => {
-    router.push('/dashboard/podcasts');
+    router.push('/podcasts');
   };
 
   const handleEditStep = (step: WizardStepNumber) => {
@@ -137,13 +160,13 @@ export default function CreatePodcastPage() {
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <BasicInfoStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
+        return <BasicInfoStep data={formData as any} onChange={handleFieldChange} errors={errors} onBlur={handleFieldBlur} />;
       case 2:
         return <EpisodeConfigStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 3:
-        return <ContentAreasStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
-      case 4:
         return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
+      case 4:
+        return <ContentAreasStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 5:
         return <ReviewStep data={formData as any} onEditStep={handleEditStep} />;
       default:
@@ -154,6 +177,12 @@ export default function CreatePodcastPage() {
   const progress = (currentStep / 5) * 100;
   const isFirstStep = currentStep === 1;
   const isLastStep = currentStep === 5;
+
+  // Check if Next button should be disabled
+  const isNextDisabled = useMemo(() => {
+    const result = validateWizardStep(currentStep, formData as any);
+    return !result.success;
+  }, [currentStep, formData]);
 
   return (
     <div className="container max-w-4xl mx-auto py-8">
@@ -187,6 +216,14 @@ export default function CreatePodcastPage() {
         </Button>
 
         <div className="flex gap-3">
+          <Button
+            variant="ghost"
+            onClick={() => toast.info('Save Draft functionality coming soon')}
+            data-testid="wizard-save-draft-button"
+          >
+            Save Draft
+          </Button>
+
           {!isFirstStep && (
             <Button
               variant="outline"
@@ -198,7 +235,7 @@ export default function CreatePodcastPage() {
           )}
 
           {!isLastStep && (
-            <Button onClick={handleNext} data-testid="wizard-next-button">
+            <Button onClick={handleNext} disabled={isNextDisabled} data-testid="wizard-next-button">
               Next
             </Button>
           )}

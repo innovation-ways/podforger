@@ -133,14 +133,14 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
       onChange('guestCasterIds', data.guestCasterIds.filter(id => id !== casterId));
     } else {
       // Add to guests (if not already at max)
-      if (data.guestCasterIds.length < 10) {
+      if (data.guestCasterIds.length < 3) {
         onChange('guestCasterIds', [...data.guestCasterIds, casterId]);
       }
     }
   };
 
   const guestCount = data.guestCasterIds.length;
-  const maxGuestsReached = guestCount >= 10;
+  const maxGuestsReached = guestCount >= 3;
 
   if (isLoading) {
     return (
@@ -214,7 +214,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
             <Mic className="w-4 h-4 text-primary" />
           </div>
           <Label className="text-base font-medium">
-            Select Host <span className="text-destructive">*</span>
+            Select Host Caster <span className="text-destructive">*</span> <span className="text-sm text-muted-foreground">(required)</span>
           </Label>
           {selectedHost && (
             <Badge variant="secondary" className="ml-auto bg-primary/10 text-primary border-primary/20">
@@ -294,7 +294,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
           <div className="p-2 rounded-lg bg-secondary">
             <Users className="w-4 h-4 text-muted-foreground" />
           </div>
-          <Label className="text-base font-medium">Add Guest Casters</Label>
+          <Label className="text-base font-medium">Select Guest Casters <span className="text-sm text-muted-foreground">(optional, max 3)</span></Label>
           <Badge
             variant={maxGuestsReached ? 'default' : 'secondary'}
             className={cn(
@@ -303,7 +303,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
             )}
             data-testid="guest-counter"
           >
-            {guestCount}/10 guests
+            {guestCount}/3
           </Badge>
         </div>
 

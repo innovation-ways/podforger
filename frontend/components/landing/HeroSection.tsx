@@ -115,10 +115,10 @@ export function HeroSection({ className }: HeroSectionProps) {
       </div>
 
       {/* Sound Wave Decorations */}
-      <div className="absolute left-8 top-1/3 opacity-10 hidden lg:block">
+      <div className="absolute left-8 top-1/3 opacity-30 hidden lg:block">
         <SoundWaveVisual />
       </div>
-      <div className="absolute right-8 bottom-1/3 opacity-10 hidden lg:block">
+      <div className="absolute right-8 bottom-1/3 opacity-30 hidden lg:block">
         <SoundWaveVisual />
       </div>
 
@@ -211,7 +211,7 @@ function SoundWaveVisual() {
       {[40, 65, 85, 50, 75, 45, 90, 60, 70, 55].map((height, i) => (
         <div
           key={i}
-          className="w-1.5 rounded-full bg-primary/40"
+          className="w-1.5 rounded-full bg-primary dark:bg-primary/80"
           style={{
             height: `${height}%`,
             animation: `soundWave 1.5s ease-in-out infinite`,

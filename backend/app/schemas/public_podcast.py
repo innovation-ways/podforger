@@ -5,7 +5,7 @@ Response schemas for publicly accessible podcast discovery without authenticatio
 """
 
 from datetime import datetime
-from typing import Literal
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -368,7 +368,7 @@ class LandingPageCaster(BaseModel):
     avatar_url: str | None = Field(
         None, description="Avatar image URL", serialization_alias="avatarUrl"
     )
-    personality_traits: str | None = Field(
+    personality_traits: dict[str, Any] | None = Field(
         None, description="Personality traits", serialization_alias="personalityTraits"
     )
 
@@ -380,7 +380,10 @@ class LandingPageCaster(BaseModel):
                 "casterName": "Alex",
                 "role": "host",
                 "avatarUrl": "/api/v1/casters/1/avatar",
-                "personalityTraits": "Energetic and curious",
+                "personalityTraits": {
+                    "description": "Energetic and curious",
+                    "tone": "conversational"
+                },
             }
         },
     )

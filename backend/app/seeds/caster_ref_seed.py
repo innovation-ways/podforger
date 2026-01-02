@@ -60,6 +60,7 @@ async def seed_caster_refs(session: AsyncSession) -> None:
     Creates at least 4 caster references (2 for tech-ai, 2 for finance-investing)
     to support tests that require multiple casters.
     """
+    print("  - Seeding caster references and content areas...")
     # Ensure content areas exist first
     await seed_content_areas(session)
 
@@ -123,3 +124,4 @@ async def seed_caster_refs(session: AsyncSession) -> None:
             session.add(caster_ref)
 
     await session.commit()
+    print(f"    -> Seeded {len(caster_refs_data)} caster references successfully")

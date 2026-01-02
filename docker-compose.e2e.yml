@@ -103,6 +103,8 @@ services:
       args:
         # Build-time API URL for Next.js static generation
         NEXT_PUBLIC_API_URL: http://localhost:8088
+        # Build-time Auth URL for Next.js static generation
+        NEXT_PUBLIC_AUTH_URL: http://localhost:8088
     container_name: podforger-e2e-frontend
     ports:
       - "3033:3000"  # Different port from dev (3000)

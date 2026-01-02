@@ -4,35 +4,35 @@ test.describe('Protected Routes', () => {
   test('should redirect unauthenticated user to login', async ({ page }) => {
     await page.goto('/dashboard');
 
-    await expect(page).toHaveURL('/login');
+    // NextAuth redirects to /auth/signin with callbackUrl query parameter
+    await expect(page).toHaveURL(/auth\/signin/);
   });
 
   test('should allow authenticated user to access dashboard', async ({ page }) => {
-    // First login using the existing user from fixtures
-    await page.goto('/login');
-    await page.getByTestId('email-input').fill('existing@example.com');
-    await page.getByTestId('password-input').fill('Password123!');
-    await page.getByTestId('login-button').click();
+    // Login using demo user from E2E seed data (demo@podforger.dev / password123)
+    await page.goto('/auth/signin');
+    await page.getByLabel(/email/i).fill('demo@podforger.dev');
+    await page.getByLabel(/password/i).fill('password123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
     // After login, should be on dashboard
     await expect(page).toHaveURL('/dashboard');
     await expect(page.locator('h1')).toContainText('Hello,');
   });
 
-  test('should redirect to dashboard after login from protected route', async ({ page }) => {
-    // Try to access protected route
-    await page.goto('/podcasts');
+  test('should redirect back to original route after login', async ({ page }) => {
+    // Try to access a valid protected route (library page)
+    await page.goto('/dashboard/library');
 
-    // Should redirect to login
-    await expect(page).toHaveURL('/login');
+    // Should redirect to login with callbackUrl
+    await expect(page).toHaveURL(/auth\/signin/);
 
-    // Use existing@example.com with Password123! to match fixtures
-    await page.getByTestId('email-input').fill('existing@example.com');
-    await page.getByTestId('password-input').fill('Password123!');
-    await page.getByTestId('login-button').click();
+    // Login with demo user from E2E seed data
+    await page.getByLabel(/email/i).fill('demo@podforger.dev');
+    await page.getByLabel(/password/i).fill('password123');
+    await page.getByRole('button', { name: /sign in/i }).click();
 
-    // Current behavior: login always redirects to dashboard
-    // Note: redirect-to-original feature may be added in the future
-    await expect(page).toHaveURL('/dashboard');
+    // NextAuth redirects back to the original protected route
+    await expect(page).toHaveURL(/dashboard\/library/);
   });
 });

@@ -47,7 +47,8 @@ test.describe("Minute Packages - F084", () => {
       await page.waitForLoadState("networkidle");
 
       // Should see "Popular" badge (PackageCard uses "Popular" not "Most Popular")
-      await expect(page.getByText("Popular")).toBeVisible({ timeout: 10000 });
+      // Use .first() to avoid strict mode violation (text also appears in description)
+      await expect(page.getByText("Popular").first()).toBeVisible({ timeout: 10000 });
     });
 
     test("should show savings badges on eligible packages", async ({ page }) => {

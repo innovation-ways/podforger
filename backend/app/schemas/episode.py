@@ -5,6 +5,7 @@ Episode Pydantic schemas for API request/response validation.
 from datetime import date as date_type
 from datetime import datetime
 from decimal import Decimal
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -412,7 +413,7 @@ class SegmentCasterInfo(BaseModel):
     caster_name: str = Field(..., serialization_alias="casterName")
     caster_bio: str | None = Field(None, serialization_alias="casterBio")
     role: str  # 'host' or 'guest'
-    personality_traits: str | None = Field(None, serialization_alias="personalityTraits")
+    personality_traits: dict[str, Any] | None = Field(None, serialization_alias="personalityTraits")
     expertise_areas: list[str] | None = Field(None, serialization_alias="expertiseAreas")
     avatar_url: str | None = Field(None, serialization_alias="avatarUrl")
 

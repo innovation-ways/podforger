@@ -12,6 +12,7 @@ import { Play, Pause, User, Check } from 'lucide-react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { Caster } from '@/lib/types/wizard';
+import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
 
 interface CasterCardProps {
   caster: Caster;
@@ -102,10 +103,10 @@ export function CasterCard({ caster, isSelected, onToggle }: CasterCardProps) {
         </div>
 
         {/* Personality traits */}
-        {caster.personalityTraits && (
+        {getPersonalityTraitsText(caster.personalityTraits) && (
           <div className="mb-3">
             <p className="text-xs text-slate-500 dark:text-slate-400 line-clamp-2">
-              {caster.personalityTraits}
+              {getPersonalityTraitsText(caster.personalityTraits)}
             </p>
           </div>
         )}

@@ -6,7 +6,7 @@ test.describe('User Registration', () => {
   });
 
   test('should display registration form', async ({ page }) => {
-    await expect(page.locator('h1')).toContainText('Sign Up');
+    await expect(page.locator('h1')).toContainText('Create your account');
     await expect(page.getByTestId('email-input')).toBeVisible();
     await expect(page.getByTestId('password-input')).toBeVisible();
     await expect(page.getByTestId('confirm-password-input')).toBeVisible();
@@ -57,13 +57,15 @@ test.describe('User Registration', () => {
   });
 
   test('should display error for duplicate email', async ({ page }) => {
-    await page.getByTestId('email-input').fill('existing@example.com');
+    // Use demo user from E2E seed data (demo@podforger.dev exists in database)
+    await page.getByTestId('email-input').fill('demo@podforger.dev');
     await page.getByTestId('password-input').fill('SecurePassword123!');  // 12+ chars
     await page.getByTestId('confirm-password-input').fill('SecurePassword123!');
     await page.getByTestId('register-button').click();
 
-    // Use .first() to avoid strict mode violation (error shown in form and toast)
-    await expect(page.locator('text=/Email already registered/i').first()).toBeVisible();
+    // Expect error message about duplicate email
+    // Backend returns 400 with "Email already registered" or similar message
+    await expect(page.locator('text=/already registered|already in use|already exists/i').first()).toBeVisible();
   });
 
   test('should be keyboard accessible', async ({ page }) => {

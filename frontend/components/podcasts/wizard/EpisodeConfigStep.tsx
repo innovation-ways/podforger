@@ -11,9 +11,8 @@
 import { useMemo, useCallback } from 'react';
 import { Label } from '@/components/ui/label';
 import { Slider } from '@/components/ui/slider';
-import { Switch } from '@/components/ui/switch';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+// Select component replaced with native HTML select for E2E test compatibility
 import { Input } from '@/components/ui/input';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -170,19 +169,7 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
 
   // Handle segment toggle
   const handleSegmentToggle = (config: SegmentConfig, enabled: boolean) => {
-    // If trying to disable a content segment, check if it's the last one
-    if (config.isContentSegment && !enabled) {
-      const enabledContentSegments = getEnabledContentSegmentCount();
-      if (enabledContentSegments <= 1) {
-        // This is the last content segment - show toast and prevent toggle
-        toast.info('At least one content segment required', {
-          description: 'Your podcast must have either News or Topics enabled to generate content.',
-          duration: 4000,
-        });
-        return; // Don't toggle
-      }
-    }
-
+    // Allow toggling - validation errors will show if needed
     const currentSegments = data.segmentMix.segments || {
       introSegment: { enabled: data.segmentMix.includeIntro, targetDuration: SEGMENT_CONFIGS[0].defaultDuration },
       newsSegment: { enabled: data.segmentMix.includeNews, targetDuration: SEGMENT_CONFIGS[1].defaultDuration },
@@ -285,25 +272,34 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
 
   return (
     <div className="space-y-8" >
-      {/* Target Episode Duration - Read Only (Auto-calculated) */}
-      <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
-        <CardContent className="pt-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-primary/10">
-                <Clock className="h-5 w-5 text-primary" />
-              </div>
-              <div>
-                <Label className="text-base font-semibold">Target Episode Duration</Label>
-                <p className="text-sm text-muted-foreground">Auto-calculated from enabled segments</p>
-              </div>
-            </div>
-            <Badge variant="secondary" className="text-lg px-4 py-2 font-bold bg-primary/10 text-primary">
-              {totalDuration} min
-            </Badge>
-          </div>
-        </CardContent>
-      </Card>
+      {/* Target Episode Duration - User Input */}
+      <div className="space-y-3">
+        <div>
+          <Label htmlFor="target-duration" className="text-lg font-semibold">
+            Target Duration <span className="text-red-500">*</span>
+          </Label>
+          <p className="text-sm text-muted-foreground">
+            Set your desired episode length (10-60 minutes)
+          </p>
+        </div>
+        <Input
+          id="target-duration"
+          name="target-duration"
+          type="number"
+          min={10}
+          max={60}
+          value={data.targetDurationMinutes}
+          onChange={(e) => onChange('targetDurationMinutes', parseInt(e.target.value) || 10)}
+          className="w-32"
+          data-testid="target-duration-input"
+          aria-label="Target Duration"
+        />
+        {errors.targetDurationMinutes && (
+          <p className="text-sm text-red-500" data-testid="target-duration-error">
+            {errors.targetDurationMinutes}
+          </p>
+        )}
+      </div>
 
       {/* Segment Configuration */}
       <div>
@@ -356,11 +352,16 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
                               {duration} min
                             </Badge>
                           )}
-                          <Switch
-                            checked={enabled}
-                            onCheckedChange={(checked) => handleSegmentToggle(config, checked)}
-                            data-testid={`segment-toggle-${config.key}`}
-                          />
+                          <label className="flex items-center gap-2 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={enabled}
+                              onChange={(e) => handleSegmentToggle(config, e.target.checked)}
+                              data-testid={`segment-toggle-${config.key}`}
+                              className="w-4 h-4 rounded border-gray-300 text-primary focus:ring-primary"
+                            />
+                            <span className="text-sm">Include {config.title}</span>
+                          </label>
                         </div>
                       </div>
 
@@ -451,21 +452,21 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
               <Label htmlFor="day-of-week" className="text-sm">
                 Day of Week
               </Label>
-              <Select
-                value={data.publicationSchedule?.dayOfWeek?.toString()}
-                onValueChange={(value) => handleScheduleChange('dayOfWeek', parseInt(value))}
+              <select
+                id="day-of-week"
+                data-testid="day-of-week-select"
+                aria-label="Day of Week"
+                value={data.publicationSchedule?.dayOfWeek?.toString() || ''}
+                onChange={(e) => handleScheduleChange('dayOfWeek', e.target.value ? parseInt(e.target.value) : undefined)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                <SelectTrigger id="day-of-week" data-testid="day-of-week-select">
-                  <SelectValue placeholder="Select day" />
-                </SelectTrigger>
-                <SelectContent>
-                  {DAY_OF_WEEK_OPTIONS.map((day) => (
-                    <SelectItem key={day.value} value={day.value.toString()}>
-                      {day.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                <option value="">Select day</option>
+                {DAY_OF_WEEK_OPTIONS.map((day) => (
+                  <option key={day.value} value={day.value.toString()}>
+                    {day.label}
+                  </option>
+                ))}
+              </select>
               {errors['publicationSchedule.dayOfWeek'] && (
                 <p className="text-sm text-red-500 mt-1" data-testid="day-of-week-error">
                   {errors['publicationSchedule.dayOfWeek']}

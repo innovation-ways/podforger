@@ -17,7 +17,22 @@ Usage:
 import pytest
 from httpx import AsyncClient
 
+from app.core.config import settings
 from app.services.login_attempt_service import LoginAttemptService
+
+
+@pytest.fixture(autouse=True)
+def enable_rate_limiting():
+    """
+    Enable rate limiting for these tests.
+
+    The global conftest disables rate limiting to avoid interference with other tests,
+    but these tests specifically need it enabled to test brute force protection.
+    """
+    original_value = settings.RATE_LIMIT_ENABLED
+    settings.RATE_LIMIT_ENABLED = True
+    yield
+    settings.RATE_LIMIT_ENABLED = original_value
 
 
 class TestLoginBruteForceProtection:

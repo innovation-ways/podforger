@@ -17,10 +17,12 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
-  // NEXT_PUBLIC_API_URL includes /api/v1 suffix (e.g., http://localhost:8000/api/v1)
-  // We need the base URL without the suffix for constructing the full path
-  const apiUrlWithSuffix = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-  const apiBaseUrl = apiUrlWithSuffix.replace(/\/api\/v1$/, '');
+  // SERVER-SIDE ROUTE: Use BACKEND_URL for server-to-server communication within Docker network
+  // This is critical for E2E tests where the frontend container needs to call e2e-backend:8000
+  // Falls back to NEXT_PUBLIC_API_URL for local development outside Docker
+  const backendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+  // Remove /api/v1 suffix if present
+  const apiBaseUrl = backendUrl.replace(/\/api\/v1$/, '');
 
   // FIX: Use getToken() instead of getServerSession() to directly access JWT token
   // getServerSession doesn't properly pass accessToken in all scenarios
@@ -47,8 +49,13 @@ export async function GET(
     });
 
     if (!response.ok) {
-      // Return a 404 or appropriate error
-      return new NextResponse(null, { status: response.status });
+      // Forward error details for debugging
+      const errorText = await response.text().catch(() => 'Unknown error');
+      console.error(`[Cover Proxy] Backend error ${response.status}:`, errorText);
+      return new NextResponse(errorText, {
+        status: response.status,
+        headers: { 'Content-Type': 'text/plain' }
+      });
     }
 
     // Get the image data and content type

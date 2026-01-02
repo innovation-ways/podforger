@@ -245,7 +245,8 @@ export class DashboardPage extends BasePage {
    * Wait for dashboard to fully load (for visual regression testing)
    */
   async waitForDashboardLoad(): Promise<void> {
-    await this.page.waitForLoadState('networkidle');
+    // Use 'load' instead of 'networkidle' to avoid timeout with polling/long-running requests
+    await this.page.waitForLoadState('load');
 
     // Wait for dashboard container, usage card, or empty state to be visible
     await Promise.race([

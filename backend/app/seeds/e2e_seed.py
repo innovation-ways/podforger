@@ -234,6 +234,92 @@ async def seed_demo_user(db: AsyncSession) -> None:
     print("       - e2e-test@podforger.local / password123")
 
 
+async def seed_demo_podcasts(db: AsyncSession) -> None:
+    """
+    Seed demo podcasts for E2E tests.
+
+    Creates test podcasts with cover images for testing cover image proxy
+    and other podcast-related functionality.
+    """
+    print("  - Seeding demo podcasts...")
+
+    # Get demo user ID
+    result = await db.execute(text("SELECT user_id FROM users WHERE email = 'demo@podforger.dev'"))
+    user_row = result.fetchone()
+    if not user_row:
+        print("    -> ERROR: demo@podforger.dev user not found!")
+        return
+
+    demo_user_id = user_row[0]
+
+    # Create a minimal 1x1 pixel PNG (base64 encoded)
+    # This is a valid PNG that's only 67 bytes
+    minimal_png_base64 = (
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="
+    )
+    import base64
+    cover_image_bytes = base64.b64decode(minimal_png_base64)
+
+    # Insert test podcast (or get existing)
+    # First, try to get existing podcast
+    podcast_result = await db.execute(text("""
+        SELECT podcast_id FROM podcasts
+        WHERE user_id = :user_id AND title = :title
+    """), {
+        "user_id": demo_user_id,
+        "title": "Test Podcast"
+    })
+    podcast_row = podcast_result.fetchone()
+
+    if podcast_row:
+        # Podcast already exists
+        podcast_id = podcast_row[0]
+        print(f"    -> Podcast already exists (podcast_id={podcast_id})")
+    else:
+        # Insert new podcast
+        insert_result = await db.execute(text("""
+            INSERT INTO podcasts (
+                user_id, title, description, language_code,
+                target_duration_minutes, status, is_public, is_active,
+                cover_image, cover_image_content_type,
+                created_date, updated_at
+            ) VALUES (
+                :user_id, :title, :description, 'en',
+                15, 'active', false, true,
+                :cover_image, 'image/png',
+                CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+            )
+            RETURNING podcast_id
+        """), {
+            "user_id": demo_user_id,
+            "title": "Test Podcast",
+            "description": "E2E test podcast with cover image",
+            "cover_image": cover_image_bytes
+        })
+        row = insert_result.fetchone()
+        podcast_id = row[0] if row else None
+        print(f"    -> Created new podcast (podcast_id={podcast_id})")
+
+    if podcast_id:
+        # Insert into user_podcasts junction table to establish ownership
+        await db.execute(text("""
+            INSERT INTO user_podcasts (
+                user_id, podcast_id, role, created_date
+            ) VALUES (
+                :user_id, :podcast_id, 'owner', CURRENT_TIMESTAMP
+            )
+            ON CONFLICT (user_id, podcast_id) DO NOTHING
+        """), {
+            "user_id": demo_user_id,
+            "podcast_id": podcast_id
+        })
+        print(f"    -> Established ownership in user_podcasts table")
+
+    await db.commit()
+    print("    -> Demo podcasts seeded successfully")
+    print("       - Test Podcast (demo@podforger.dev)")
+
+
 async def seed_minute_packages(db: AsyncSession) -> None:
     """
     Seed minute_packages for E2E billing tests.
@@ -256,7 +342,7 @@ async def seed_minute_packages(db: AsyncSession) -> None:
             "sort_order": 1
         },
         {
-            "name": "value",
+            "name": "standard",
             "display_name": "Value Pack",
             "minutes": 100,
             "price_cents": 4000,
@@ -265,7 +351,7 @@ async def seed_minute_packages(db: AsyncSession) -> None:
             "sort_order": 2
         },
         {
-            "name": "pro",
+            "name": "bulk",
             "display_name": "Pro Pack",
             "minutes": 250,
             "price_cents": 8750,
@@ -336,6 +422,11 @@ async def main() -> None:
             await seed_tier_configurations(db)
             await seed_minute_packages(db)
             await seed_demo_user(db)
+            await seed_demo_podcasts(db)
+
+            # Import and seed casters and content areas for wizard tests
+            from app.seeds.caster_ref_seed import seed_caster_refs
+            await seed_caster_refs(db)
 
             print("\n" + "=" * 50)
             print("E2E Seed completed successfully!")

@@ -454,4 +454,34 @@ describe('SamplePodcastsSection', () => {
       expect(screen.getAllByTestId('show-more-button')).toHaveLength(3);
     });
   });
+
+  describe('Layout Fixes - Card Border Visibility', () => {
+    beforeEach(() => {
+      mockUseLandingPagePodcasts.mockReturnValue({
+        data: mockPodcasts,
+        isLoading: false,
+        error: null,
+      });
+    });
+
+    it('carousel container has top padding to prevent card truncation', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const carousel = screen.getByTestId('podcast-carousel');
+
+      // Carousel should have pt-2 class for top padding
+      expect(carousel).toHaveClass('pt-2');
+    });
+
+    it('podcast cards maintain proper spacing and visibility', () => {
+      render(<SamplePodcastsSection />, { wrapper: createWrapper() });
+      const cards = screen.getAllByTestId('podcast-card');
+
+      // Cards should render without being cut off at the top
+      expect(cards).toHaveLength(3);
+      cards.forEach((card) => {
+        // Each card should have proper height class
+        expect(card.querySelector('[class*="h-[340px]"]')).toBeInTheDocument();
+      });
+    });
+  });
 });

@@ -388,6 +388,15 @@ export interface AdjacentEpisodesResponse {
 }
 
 /**
+ * Personality traits JSONB structure
+ * After security migration, personality_traits is stored as JSONB
+ */
+export interface PersonalityTraits {
+  description?: string;
+  [key: string]: any; // Allow additional fields in JSONB
+}
+
+/**
  * Caster information for segment display
  */
 export interface CasterInfo {
@@ -395,7 +404,7 @@ export interface CasterInfo {
   casterName: string;
   casterBio: string | null;
   role: 'host' | 'guest';
-  personalityTraits: string | null;
+  personalityTraits: PersonalityTraits | null;
   expertiseAreas: string[] | null;
   avatarUrl: string;
   languageCode: string;

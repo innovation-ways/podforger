@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/popover';
 import { Badge } from '@/components/ui/badge';
 import type { CasterInfo } from '@/lib/types/episode';
+import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
 
 interface CasterPopoverProps {
   caster: CasterInfo;
@@ -107,14 +108,14 @@ export function CasterPopover({ caster }: CasterPopoverProps) {
           )}
 
           {/* Personality Traits */}
-          {caster.personalityTraits && (
+          {getPersonalityTraitsText(caster.personalityTraits) && (
             <div>
               <div className="flex items-center gap-1 mb-2">
                 <Sparkles className="h-4 w-4 text-amber-500" />
                 <span className="text-sm font-medium">Personality</span>
               </div>
               <p className="text-sm text-muted-foreground">
-                {caster.personalityTraits}
+                {getPersonalityTraitsText(caster.personalityTraits)}
               </p>
             </div>
           )}

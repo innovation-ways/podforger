@@ -1,4 +1,5 @@
 import { test, expect } from '../fixtures';
+import { loginAsDemoUser } from '../helpers/dev-login';
 
 /**
  * Dashboard Navigation E2E Tests
@@ -15,22 +16,20 @@ test.describe('Dashboard Navigation', () => {
     // Set desktop viewport
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Login first
-    await page.goto('/login');
-    await page.getByTestId('email-input').fill('test@example.com');
-    await page.getByTestId('password-input').fill('password123');
-    await page.getByTestId('login-button').click();
+    // Login using dev helper
+    await loginAsDemoUser(page);
 
-    // Wait for redirect to dashboard
+    // Navigate to dashboard
+    await page.goto('/dashboard');
     await expect(page).toHaveURL('/dashboard', { timeout: 10000 });
   });
 
   test('should display navigation items on authenticated pages', async ({ page }) => {
-    // Verify header navigation is visible
-    const header = page.locator('header');
-    await expect(header).toBeVisible();
+    // Verify sidebar navigation is visible (dashboard uses sidebar, not header)
+    const sidebar = page.getByTestId('sidebar');
+    await expect(sidebar).toBeVisible();
 
-    // Verify navigation items are present (from AuthenticatedHeader)
+    // Verify navigation items are present in sidebar
     await expect(page.getByRole('link', { name: 'Home' })).toBeVisible();
     await expect(page.getByRole('link', { name: /My Podcasts/i })).toBeVisible();
     await expect(page.getByRole('link', { name: /Create Podcast/i })).toBeVisible();
@@ -59,20 +58,20 @@ test.describe('Dashboard Navigation', () => {
     await expect(page.getByRole('link', { name: 'Home' })).toBeVisible();
   });
 
-  test('should show user profile dropdown in header', async ({ page }) => {
-    // User dropdown should exist in header
-    const header = page.locator('header');
-    await expect(header).toBeVisible();
+  test('should show user profile dropdown in sidebar', async ({ page }) => {
+    // User dropdown should exist in sidebar
+    const sidebar = page.getByTestId('sidebar');
+    await expect(sidebar).toBeVisible();
 
-    // User avatar/profile area should be visible - use more specific selector
-    const userButton = page.getByRole('button', { name: /test/i }).first();
+    // User avatar/profile area should be visible in sidebar
+    const userButton = sidebar.getByRole('link', { name: /Demo User/i });
     await expect(userButton).toBeVisible();
   });
 
-  test('should display logo link in header', async ({ page }) => {
-    // Logo should be visible
-    const header = page.locator('header');
-    const logoLink = header.getByRole('link', { name: /podforger/i });
+  test('should display logo link in sidebar', async ({ page }) => {
+    // Logo should be visible in sidebar
+    const sidebar = page.getByTestId('sidebar');
+    const logoLink = sidebar.getByRole('link', { name: /podforger/i });
     await expect(logoLink).toBeVisible();
   });
 

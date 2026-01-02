@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-health e2e-logs e2e-stats
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-accessibility e2e-mobile e2e-quick e2e-critical e2e-health e2e-logs e2e-stats
 
 # Colors for output
 BLUE := \033[0;34m
@@ -71,8 +71,25 @@ help: ## Show this help message
 	@echo "$(YELLOW)🎯 E2E Modular Testing:$(NC)"
 	@echo "  $(GREEN)make e2e-file FILE=path$(NC)   Run single E2E test file"
 	@echo "  $(GREEN)make e2e-grep PATTERN=text$(NC) Run tests matching pattern"
-	@echo "  $(GREEN)make e2e-auth$(NC)             Run authentication tests only"
-	@echo "  $(GREEN)make e2e-wizard$(NC)           Run podcast wizard tests only"
+	@echo ""
+	@echo "$(YELLOW)🚀 E2E Quick Tests (Fast Feedback):$(NC)"
+	@echo "  $(GREEN)make e2e-smoke$(NC)            Critical smoke tests (~3 min)"
+	@echo "  $(GREEN)make e2e-quick$(NC)            Quick pre-commit suite (~5 min)"
+	@echo "  $(GREEN)make e2e-critical$(NC)         Business-critical features (~15 min)"
+	@echo ""
+	@echo "$(YELLOW)📦 E2E Feature Tests:$(NC)"
+	@echo "  $(GREEN)make e2e-auth$(NC)             Authentication & registration"
+	@echo "  $(GREEN)make e2e-billing$(NC)          Billing, packages & payments"
+	@echo "  $(GREEN)make e2e-podcasts$(NC)         Podcast management"
+	@echo "  $(GREEN)make e2e-episodes$(NC)         Episode creation & playback"
+	@echo "  $(GREEN)make e2e-library$(NC)          Library & discovery"
+	@echo "  $(GREEN)make e2e-wizard$(NC)           Podcast creation wizard"
+	@echo ""
+	@echo "$(YELLOW)🔍 E2E Quality Tests:$(NC)"
+	@echo "  $(GREEN)make e2e-accessibility$(NC)    WCAG 2.1 AA compliance"
+	@echo "  $(GREEN)make e2e-mobile$(NC)           Mobile viewport tests"
+	@echo ""
+	@echo "$(YELLOW)🛠️  E2E Diagnostics:$(NC)"
 	@echo "  $(GREEN)make e2e-health$(NC)           Check E2E environment health"
 	@echo "  $(GREEN)make e2e-logs$(NC)             Show E2E container logs"
 	@echo "  $(GREEN)make e2e-stats$(NC)            Show E2E container stats"
@@ -458,6 +475,38 @@ e2e-landing: ## Run landing page and public tests only
 e2e-smoke: ## Run critical smoke tests (fastest feedback - ~3 min)
 	@echo "$(BLUE)Running smoke tests (critical paths only)...$(NC)"
 	cd frontend && npx playwright test --project=chromium --grep "@smoke|Landing Page|should login successfully"
+
+e2e-billing: ## Run billing and payment tests
+	@echo "$(BLUE)Running billing & payment tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/billing*.spec.ts tests/e2e/specs/*package*.spec.ts tests/e2e/specs/*subscription*.spec.ts tests/e2e/specs/*pricing*.spec.ts
+
+e2e-podcasts: ## Run podcast management tests
+	@echo "$(BLUE)Running podcast tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/podcast*.spec.ts --grep-invert "wizard"
+
+e2e-episodes: ## Run episode creation and management tests
+	@echo "$(BLUE)Running episode tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/episode*.spec.ts tests/e2e/specs/content*.spec.ts
+
+e2e-library: ## Run library, discovery, and subscription tests
+	@echo "$(BLUE)Running library & discovery tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/library*.spec.ts tests/e2e/specs/*discover*.spec.ts tests/e2e/specs/*browse*.spec.ts
+
+e2e-accessibility: ## Run accessibility compliance tests (WCAG 2.1 AA)
+	@echo "$(BLUE)Running accessibility tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/accessibility*.spec.ts
+
+e2e-mobile: ## Run mobile viewport tests
+	@echo "$(BLUE)Running mobile viewport tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium --grep "mobile|Mobile|viewport|responsive"
+
+e2e-quick: ## Run quick pre-commit tests (~5 min)
+	@echo "$(BLUE)Running quick pre-commit tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth-nextauth.spec.ts tests/e2e/specs/landing*.spec.ts tests/e2e/specs/check-dashboard-ui.spec.ts
+
+e2e-critical: ## Run business-critical feature tests (~15 min)
+	@echo "$(BLUE)Running critical feature tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth*.spec.ts tests/e2e/specs/billing*.spec.ts tests/e2e/specs/podcast-wizard*.spec.ts tests/e2e/specs/episode-*.spec.ts
 
 # Diagnostic helpers
 e2e-health: ## Check E2E environment health

@@ -581,16 +581,17 @@ export const FREQUENCY_OPTIONS = [
     label: 'Weekly',
     description: 'Publish new episode once a week on selected day',
   },
-  {
-    value: 'weekly_custom',
-    label: 'Weekly (Custom)',
-    description: 'Publish on multiple days of the week',
-  },
-  {
-    value: 'monthly',
-    label: 'Monthly',
-    description: 'Publish once a month on a specific day',
-  },
+  // Commented out for initial release - enable when custom scheduling is implemented
+  // {
+  //   value: 'weekly_custom',
+  //   label: 'Weekly (Custom)',
+  //   description: 'Publish on multiple days of the week',
+  // },
+  // {
+  //   value: 'monthly',
+  //   label: 'Monthly',
+  //   description: 'Publish once a month on a specific day',
+  // },
   {
     value: 'manual',
     label: 'Manual',

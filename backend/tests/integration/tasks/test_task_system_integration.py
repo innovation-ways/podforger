@@ -54,6 +54,9 @@ async def test_end_to_end_task_execution(db_session: AsyncSession) -> None:
     # Verify execution
     assert "executed-test-1" in execution_log
 
+    # Expire session to get fresh data from database
+    db_session.expire_all()
+
     # Verify status
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.COMPLETED.value
@@ -94,6 +97,9 @@ async def test_task_retry_on_failure(db_session: AsyncSession) -> None:
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
+    # Expire session to get fresh data from database
+    db_session.expire_all()
+
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.PENDING.value  # Scheduled for retry
 
@@ -103,6 +109,9 @@ async def test_task_retry_on_failure(db_session: AsyncSession) -> None:
     # Second attempt - succeeds
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
+
+    # Expire session to get fresh data from database
+    db_session.expire_all()
 
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.COMPLETED.value
@@ -260,6 +269,9 @@ async def test_worker_recovery_from_crash(db_session: AsyncSession) -> None:
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
+    # Expire session to get fresh data from database
+    db_session.expire_all()
+
     # Verify task completed
     assert "crash-test" in executed
     status = await queue_service.get_task_status(task_id)
@@ -379,6 +391,9 @@ async def test_task_timeout_handling(db_session: AsyncSession) -> None:
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
 
+    # Expire session to get fresh data from database
+    db_session.expire_all()
+
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.PENDING.value  # Scheduled for retry
 
@@ -388,6 +403,9 @@ async def test_task_timeout_handling(db_session: AsyncSession) -> None:
     # Second attempt - succeeds
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)
+
+    # Expire session to get fresh data from database
+    db_session.expire_all()
 
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.COMPLETED.value

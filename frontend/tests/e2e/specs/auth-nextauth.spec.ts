@@ -45,8 +45,8 @@ test.describe('NextAuth.js Authentication Flow', () => {
       // Click submit without filling fields
       await page.getByRole('button', { name: /sign in|log in/i }).click();
 
-      // Expect validation errors
-      await expect(page.getByText(/required|email|password/i)).toBeVisible({ timeout: 5000 });
+      // Expect validation errors (use .first() to avoid strict mode violation)
+      await expect(page.getByText(/required|email|password/i).first()).toBeVisible({ timeout: 5000 });
     });
   });
 
@@ -188,8 +188,8 @@ test.describe('NextAuth.js Authentication Flow', () => {
     test('auth error page displays helpful message', async ({ page }) => {
       await page.goto('/auth/error?error=Configuration');
 
-      // Should show an error page with message
-      await expect(page.getByText(/error|something went wrong/i)).toBeVisible();
+      // Should show an error page with message (use .first() to avoid strict mode violation)
+      await expect(page.getByText(/error|something went wrong/i).first()).toBeVisible();
     });
   });
 });
@@ -279,6 +279,10 @@ test.describe('Security Verification', () => {
     const tokenKeys = await page.evaluate(() => {
       return Object.keys(localStorage).filter((key) => {
         const lowerKey = key.toLowerCase();
+        // Exclude benign NextAuth internal messages (nextauth.message)
+        if (lowerKey === 'nextauth.message') {
+          return false;
+        }
         return (
           lowerKey.includes('token') ||
           lowerKey.includes('jwt') ||

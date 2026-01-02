@@ -107,23 +107,39 @@ async def get_podcast_cover(podcast_id: int, request: Request, db: AsyncSession 
     """
     from app.api.dependencies import get_optional_current_user
 
-    # Get optional user (may be None for unauthenticated requests)
-    # Uses hybrid authentication supporting both NextAuth cookies AND Bearer tokens
-    # This is needed because the frontend proxy sends Bearer token (not cookies)
-    current_user = await get_optional_current_user(request, db)
+    try:
+        # Get optional user (may be None for unauthenticated requests)
+        # Uses hybrid authentication supporting both NextAuth cookies AND Bearer tokens
+        # This is needed because the frontend proxy sends Bearer token (not cookies)
+        current_user = await get_optional_current_user(request, db)
 
-    result = await db.execute(
-        select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
-    )
-    podcast = result.scalar_one_or_none()
+        result = await db.execute(
+            select(Podcast).where(Podcast.podcast_id == podcast_id, Podcast.status != "deleted")
+        )
+        podcast = result.scalar_one_or_none()
 
-    if not podcast:
-        raise HTTPException(404, "Podcast not found")
+        if not podcast:
+            raise HTTPException(404, "Podcast not found")
+    except HTTPException:
+        raise
+    except Exception as e:
+        logger.error("cover_image_error", podcast_id=podcast_id, error=str(e), exc_info=True)
+        raise HTTPException(500, f"Error retrieving cover image: {str(e)}")
 
-    # Authorization: For private podcasts, must be authenticated and be the owner
-    if not podcast.is_public:
-        if current_user is None or podcast.user_id != current_user.user_id:
-            # Return default logo instead of 403 for better UX with img tags
+    try:
+        # Authorization: For private podcasts, must be authenticated and be the owner
+        if not podcast.is_public:
+            if current_user is None or podcast.user_id != current_user.user_id:
+                # Return default logo instead of 403 for better UX with img tags
+                image_bytes, content_type = get_default_podcast_logo()
+                return StreamingResponse(
+                    BytesIO(image_bytes),
+                    media_type=content_type,
+                    headers={"Cache-Control": "public, max-age=604800"},
+                )
+
+        if not podcast.cover_image:
+            # Return default PodForger logo when no custom cover
             image_bytes, content_type = get_default_podcast_logo()
             return StreamingResponse(
                 BytesIO(image_bytes),
@@ -131,23 +147,20 @@ async def get_podcast_cover(podcast_id: int, request: Request, db: AsyncSession 
                 headers={"Cache-Control": "public, max-age=604800"},
             )
 
-    if not podcast.cover_image:
-        # Return default PodForger logo when no custom cover
-        image_bytes, content_type = get_default_podcast_logo()
-        return StreamingResponse(
-            BytesIO(image_bytes),
-            media_type=content_type,
-            headers={"Cache-Control": "public, max-age=604800"},
-        )
+        # Convert memoryview to bytes if needed (PostgreSQL BYTEA can return memoryview with asyncpg)
+        cover_data = bytes(podcast.cover_image) if isinstance(podcast.cover_image, memoryview) else podcast.cover_image
 
-    return StreamingResponse(
-        BytesIO(podcast.cover_image),
-        media_type=podcast.cover_image_content_type or "image/jpeg",
-        headers={
-            "Cache-Control": "public, max-age=86400",
-            "Content-Length": str(len(podcast.cover_image)),
-        },
-    )
+        return StreamingResponse(
+            BytesIO(cover_data),
+            media_type=podcast.cover_image_content_type or "image/jpeg",
+            headers={
+                "Cache-Control": "public, max-age=86400",
+                "Content-Length": str(len(cover_data)),
+            },
+        )
+    except Exception as e:
+        logger.error("cover_image_streaming_error", podcast_id=podcast_id, error=str(e), exc_info=True)
+        raise HTTPException(500, f"Error streaming cover image: {str(e)}")
 
 
 @router.get("/placeholder-cover")

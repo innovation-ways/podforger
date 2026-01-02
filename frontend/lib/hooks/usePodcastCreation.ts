@@ -9,7 +9,7 @@
 import { useState, useCallback } from 'react';
 import { podcastsApi } from '@/lib/api/wizard-api';
 import type { PodcastCreateRequest, PodcastResponse } from '@/lib/types/wizard';
-import { validatePodcastCreateRequest } from '@/lib/validation/wizard-validation';
+import { completePodcastSchema } from '@/lib/validation/podcast-schemas';
 
 export interface UsePodcastCreationReturn {
   // Creation state
@@ -36,9 +36,10 @@ export function usePodcastCreation(): UsePodcastCreationReturn {
 
     try {
       // Validate before sending
-      const validation = validatePodcastCreateRequest(data);
-      if (!validation.isValid) {
-        const validationError = new Error(validation.errors.join(', '));
+      const validation = completePodcastSchema.safeParse(data);
+      if (!validation.success) {
+        const errorMessages = validation.error.issues.map(e => e.message);
+        const validationError = new Error(errorMessages.join(', '));
         validationError.name = 'ValidationError';
         throw validationError;
       }
@@ -62,10 +63,10 @@ export function usePodcastCreation(): UsePodcastCreationReturn {
   }, []);
 
   const validateBeforeCreate = useCallback((data: PodcastCreateRequest) => {
-    const result = validatePodcastCreateRequest(data);
+    const result = completePodcastSchema.safeParse(data);
     return {
-      valid: result.isValid,
-      errors: result.errors,
+      valid: result.success,
+      errors: result.success ? [] : result.error.issues.map(e => e.message),
     };
   }, []);
 

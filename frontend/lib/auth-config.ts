@@ -12,8 +12,9 @@ import CredentialsProvider from 'next-auth/providers/credentials';
 import GoogleProvider from 'next-auth/providers/google';
 
 // Server-side environment variables for backend communication
-const BACKEND_AUTH_URL = process.env.NEXT_PUBLIC_AUTH_URL || process.env.AUTH_URL || 'http://localhost:8000';
-const BACKEND_API_URL = process.env.NEXT_PUBLIC_API_URL || process.env.API_URL || 'http://localhost:8000/api/v1';
+// Prioritize AUTH_URL (server-side, internal Docker address) over NEXT_PUBLIC_AUTH_URL (client-side, external address)
+const BACKEND_AUTH_URL = process.env.AUTH_URL || process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:8000';
+const BACKEND_API_URL = process.env.API_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 /**
  * NextAuth configuration options

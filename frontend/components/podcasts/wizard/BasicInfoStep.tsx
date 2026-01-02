@@ -9,11 +9,9 @@
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CoverImageUpload } from './CoverImageUpload';
 import { LANGUAGE_OPTIONS } from '@/lib/types/wizard';
 import { toast } from 'sonner';
-import { Check } from 'lucide-react';
 
 interface BasicInfoStepProps {
   data: {
@@ -26,9 +24,10 @@ interface BasicInfoStepProps {
   };
   onChange: (field: string, value: any) => void;
   errors: Record<string, string>;
+  onBlur?: (field: string) => void;
 }
 
-export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
+export function BasicInfoStep({ data, onChange, errors, onBlur }: BasicInfoStepProps) {
   const titleLength = data.title.length;
   const descriptionLength = data.description.length;
   const descriptionLlmLength = (data.descriptionLlm || '').length;
@@ -43,13 +42,14 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
       {/* Title */}
       <div>
         <Label htmlFor="title">
-          Podcast Title <span className="text-red-500">*</span>
+          Title <span className="text-red-500">*</span>
         </Label>
         <Input
           id="title"
           name="title"
           value={data.title}
           onChange={(e) => onChange('title', e.target.value)}
+          onBlur={() => onBlur?.('title')}
           placeholder="My Awesome Podcast"
           className={errors.title ? 'border-red-500' : ''}
           data-testid="title-input"
@@ -76,6 +76,7 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
           name="description"
           value={data.description}
           onChange={(e) => onChange('description', e.target.value)}
+          onBlur={() => onBlur?.('description')}
           placeholder="Describe your podcast..."
           rows={4}
           className={errors.description ? 'border-red-500' : ''}
@@ -131,9 +132,12 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
         <Label htmlFor="language">
           Language <span className="text-red-500">*</span>
         </Label>
-        <Select
+        <select
+          id="language"
+          name="language"
           value={data.language}
-          onValueChange={(value) => {
+          onChange={(e) => {
+            const value = e.target.value;
             if (value !== 'en') {
               toast.info(
                 'Currently only English is supported. Register to our newsletter to know when other languages are available.',
@@ -144,33 +148,17 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
               onChange('language', value);
             }
           }}
+          onBlur={() => onBlur?.('language')}
+          className="flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+          data-testid="language-select"
+          aria-label="Language"
         >
-          <SelectTrigger id="language" data-testid="language-select">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {LANGUAGE_OPTIONS.map((option) => {
-              const isUnavailable = option.value !== 'en';
-              return (
-                <SelectItem
-                  key={option.value}
-                  value={option.value}
-                  className={isUnavailable ? 'opacity-50' : ''}
-                >
-                  <span className="flex items-center gap-2">
-                    {option.label}
-                    {option.value === 'en' && (
-                      <Check className="h-4 w-4 text-green-500" />
-                    )}
-                    {isUnavailable && (
-                      <span className="text-xs text-muted-foreground">(coming soon)</span>
-                    )}
-                  </span>
-                </SelectItem>
-              );
-            })}
-          </SelectContent>
-        </Select>
+          {LANGUAGE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}{option.value !== 'en' ? ' (coming soon)' : ''}
+            </option>
+          ))}
+        </select>
         {errors.language && (
           <p className="text-sm text-red-500 mt-1" data-testid="language-error">
             {errors.language}

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, Play, Pause, Headphones, Users, Mic, Calendar, User } from "lucide-react";
 import { useLandingPagePodcasts } from "@/lib/hooks/usePublicPodcasts";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getPersonalityTraitsText } from "@/lib/utils/personality-traits";
 import {
   Dialog,
   DialogContent,
@@ -247,7 +248,7 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
   return (
     <section
       id="explore"
-      className={cn("py-20 overflow-hidden", className)}
+      className={cn("py-20 overflow-x-hidden", className)}
       data-testid="sample-podcasts-section"
     >
       <div className="container mx-auto px-4">
@@ -289,16 +290,13 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
           {/* Carousel container */}
           <div
             ref={carouselRef}
-            className="flex gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-4 -mx-4 px-4"
+            className="flex gap-6 overflow-x-auto snap-x snap-mandatory scrollbar-hide pb-4 pt-12 -mx-4 px-4"
             style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
           >
             {podcasts.map((podcast, index) => (
               <div
                 key={podcast.podcastId}
-                className={cn(
-                  "flex-shrink-0 w-72 md:w-80 snap-center transition-all duration-300",
-                  index === currentIndex && "scale-105"
-                )}
+                className="flex-shrink-0 w-72 md:w-80 snap-center"
               >
                 <PodcastCard
                   podcast={podcast}
@@ -527,10 +525,10 @@ function CasterAvatar({ caster }: CasterAvatarProps) {
           </div>
 
           {/* Personality Traits */}
-          {caster.personalityTraits && (
+          {getPersonalityTraitsText(caster.personalityTraits) && (
             <div>
               <p className="text-sm text-muted-foreground">
-                {caster.personalityTraits}
+                {getPersonalityTraitsText(caster.personalityTraits)}
               </p>
             </div>
           )}
@@ -562,15 +560,15 @@ function PodcastCard({ podcast, featured, isPlaying, onPlay, onShowMore }: Podca
   return (
     <Card
       className={cn(
-        "group overflow-hidden transition-all duration-300",
+        "group overflow-visible transition-all duration-300",
         "border border-border/50 hover:border-primary/30",
         "hover:shadow-xl hover:shadow-primary/5",
-        featured && "ring-2 ring-primary/50 shadow-xl shadow-primary/10",
+        featured && "ring-2 ring-primary/50 shadow-xl shadow-primary/10 mt-1",
         isPlaying && "ring-2 ring-primary shadow-lg shadow-primary/20"
       )}
       data-testid="podcast-card"
     >
-      <CardContent className="p-0 flex flex-col h-[340px]">
+      <CardContent className="p-0 flex flex-col h-[340px] overflow-hidden rounded-2xl">
         {/* Cover Image with Play Button - fixed height with proper image handling */}
         <div className="relative h-32 overflow-hidden flex-shrink-0 bg-muted">
           <Image

@@ -136,14 +136,15 @@ test.describe('Episode Audio Playback', () => {
     await page.waitForLoadState('networkidle');
 
     // Get episode data from API
-    const response = await page.request.get('http://localhost:8000/api/v1/podcasts/5/episodes/49');
+    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
+    const response = await page.request.get(`${apiUrl}/podcasts/5/episodes/49`);
     const episodeData = await response.json();
 
     console.log('Episode audio_file_path:', episodeData.audio_file_path);
     console.log('Episode status:', episodeData.status);
 
     // Get segments data
-    const segmentsResponse = await page.request.get('http://localhost:8000/api/v1/podcasts/5/episodes/49/segments');
+    const segmentsResponse = await page.request.get(`${apiUrl}/podcasts/5/episodes/49/segments`);
     const segmentsData = await segmentsResponse.json();
 
     console.log('Number of segments:', segmentsData.length);

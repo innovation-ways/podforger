@@ -651,7 +651,7 @@ class TestSegmentCasterInfo:
             caster_name="Alex",
             caster_bio="Tech journalist",
             role="host",
-            personality_traits="Analytical",
+            personality_traits={"description": "Analytical"},
             expertise_areas=["AI", "Tech"],
             avatar_url="/avatars/alex.jpg",
         )
