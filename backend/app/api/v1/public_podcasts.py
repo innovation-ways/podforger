@@ -12,7 +12,7 @@ Rate limiting applied per SECURITY_AUDIT_REPORT.md Section 2.3:
 from typing import Literal
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import get_current_user, get_optional_current_user
@@ -66,6 +66,7 @@ router = APIRouter(prefix="/api/v1/podcasts/public", tags=["public"])
 @limiter.limit(settings.RATE_LIMIT_PUBLIC)
 async def list_public_podcasts(
     request: Request,
+    response: Response,
     search: str | None = Query(
         None, max_length=200, description="Search term for title/description"
     ),

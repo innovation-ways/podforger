@@ -144,7 +144,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
 
   if (isLoading) {
     return (
-      <div className="flex flex-col items-center justify-center py-16" data-testid="wizard-step-4">
+      <div className="flex flex-col items-center justify-center py-16" >
         <Loader2 className="w-10 h-10 animate-spin text-primary mb-4" />
         <p className="text-muted-foreground">Loading casters...</p>
       </div>
@@ -153,7 +153,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
 
   if (error) {
     return (
-      <div className="text-center py-16" data-testid="wizard-step-4">
+      <div className="text-center py-16" >
         <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center mx-auto mb-4">
           <Info className="w-8 h-8 text-destructive" />
         </div>
@@ -164,7 +164,7 @@ export function CastersStep({ data, onChange, errors }: CastersStepProps) {
   }
 
   return (
-    <div className="space-y-8" data-testid="wizard-step-4">
+    <div className="space-y-8" >
       {/* Header with Search */}
       <div className="space-y-4">
         <div className="flex items-center gap-3">

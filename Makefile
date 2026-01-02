@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-health e2e-logs e2e-stats
 
 # Colors for output
 BLUE := \033[0;34m
@@ -63,8 +63,19 @@ help: ## Show this help message
 	@echo "  $(GREEN)make e2e-headed$(NC)           Run E2E tests with browser visible"
 	@echo "  $(GREEN)make e2e-debug$(NC)            Run E2E tests in debug mode"
 	@echo "  $(GREEN)make e2e-ui$(NC)               Open Playwright UI"
+	@echo "  $(GREEN)make e2e-build$(NC)            Build E2E Docker images"
+	@echo "  $(GREEN)make e2e-rebuild$(NC)          Clean and rebuild E2E from scratch"
 	@echo "  $(GREEN)make e2e-check$(NC)            Verify E2E dependencies"
 	@echo "  $(GREEN)make e2e-clean$(NC)            Clean E2E test artifacts"
+	@echo ""
+	@echo "$(YELLOW)🎯 E2E Modular Testing:$(NC)"
+	@echo "  $(GREEN)make e2e-file FILE=path$(NC)   Run single E2E test file"
+	@echo "  $(GREEN)make e2e-grep PATTERN=text$(NC) Run tests matching pattern"
+	@echo "  $(GREEN)make e2e-auth$(NC)             Run authentication tests only"
+	@echo "  $(GREEN)make e2e-wizard$(NC)           Run podcast wizard tests only"
+	@echo "  $(GREEN)make e2e-health$(NC)           Check E2E environment health"
+	@echo "  $(GREEN)make e2e-logs$(NC)             Show E2E container logs"
+	@echo "  $(GREEN)make e2e-stats$(NC)            Show E2E container stats"
 	@echo ""
 	@echo "$(YELLOW)🔍 Utilities:$(NC)"
 	@echo "  $(GREEN)make test-file FILE=path$(NC)  Run single test file"
@@ -125,6 +136,8 @@ test-check: ## Verify test dependencies (Docker, Allure CLI, testcontainers)
 
 allure-unit: ## Run unit tests with Allure reporting
 	@echo "$(BLUE)Running unit tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/unit/ \
 		--alluredir=tests/allure-results \
@@ -138,6 +151,8 @@ allure-unit: ## Run unit tests with Allure reporting
 
 allure-integration: ## Run all integration tests with Testcontainers + Allure
 	@echo "$(BLUE)Running integration tests with Testcontainers...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/ \
 		--alluredir=tests/allure-results \
@@ -147,6 +162,8 @@ allure-integration: ## Run all integration tests with Testcontainers + Allure
 
 allure-integration-models: ## Run model integration tests
 	@echo "$(BLUE)Running models tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/models/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
@@ -154,6 +171,8 @@ allure-integration-models: ## Run model integration tests
 
 allure-integration-services: ## Run service integration tests
 	@echo "$(BLUE)Running services tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/services/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
@@ -161,6 +180,8 @@ allure-integration-services: ## Run service integration tests
 
 allure-integration-api: ## Run API integration tests
 	@echo "$(BLUE)Running API tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/api/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
@@ -168,6 +189,8 @@ allure-integration-api: ## Run API integration tests
 
 allure-integration-auth: ## Run auth integration tests
 	@echo "$(BLUE)Running auth tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/auth/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
@@ -175,6 +198,8 @@ allure-integration-auth: ## Run auth integration tests
 
 allure-integration-tasks: ## Run task integration tests
 	@echo "$(BLUE)Running tasks tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/tasks/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
@@ -182,12 +207,27 @@ allure-integration-tasks: ## Run task integration tests
 
 allure-integration-workers: ## Run worker integration tests
 	@echo "$(BLUE)Running workers tests...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest tests/integration/workers/ \
 		--alluredir=tests/allure-results -v --tb=short --no-cov
 	@echo "$(GREEN)✓ Workers tests complete.$(NC)"
 
-allure-all: allure-unit allure-integration ## Run all tests (unit + integration)
+allure-all: ## Run all tests (unit + integration) with single cleanup
+	@echo "$(BLUE)Running all tests (unit + integration)...$(NC)"
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
+	@mkdir -p $(ALLURE_RESULTS)
+	@echo "$(BLUE)Running unit tests...$(NC)"
+	cd backend && .venv/bin/pytest tests/unit/ \
+		--alluredir=tests/allure-results \
+		-v --tb=short --no-cov
+	@echo "$(BLUE)Running integration tests...$(NC)"
+	cd backend && .venv/bin/pytest tests/integration/ \
+		--alluredir=tests/allure-results \
+		-v --tb=short --no-cov
+	@echo "$(GREEN)✓ All tests complete. Run 'make allure-serve' to view report.$(NC)"
 
 # =============================================================================
 # ALLURE REPORTING
@@ -197,7 +237,8 @@ allure-serve: ## Start Allure report server (interactive dashboard)
 	@echo "$(BLUE)Starting Allure dashboard...$(NC)"
 	@echo "$(YELLOW)Press Ctrl+C to stop$(NC)"
 	@echo "$(GREEN)Open in browser: http://localhost:9999$(NC)"
-	@allure serve $(ALLURE_RESULTS) --host 0.0.0.0 --port 9999
+	@echo "$(YELLOW)Note: Browser auto-open not supported on WSL - open URL manually$(NC)"
+	@allure serve $(ALLURE_RESULTS) --host 0.0.0.0 --port 9999 2>&1 | grep -v "UnsupportedOperationException" | grep -v "checkActionSupport" | grep -v "browse" | grep -v "openBrowser" | grep -v "Commands.open" | grep -v "Commands.serve" | grep -v "CommandLine.run" | grep -v "Optional.orElseGet" | grep -v "CommandLine.main" || true
 
 allure-report: ## Generate static Allure HTML report
 	@echo "$(BLUE)Generating Allure report...$(NC)"
@@ -219,6 +260,8 @@ test-file: ## Run a single test file (usage: make test-file FILE=tests/path/to/t
 		echo "$(YELLOW)Usage: make test-file FILE=tests/path/to/test_file.py$(NC)"; \
 		exit 1; \
 	fi
+	@echo "$(YELLOW)Cleaning old Allure results...$(NC)"
+	@find $(ALLURE_RESULTS) -type f -delete 2>/dev/null || true
 	@mkdir -p $(ALLURE_RESULTS)
 	cd backend && .venv/bin/pytest $(FILE) --alluredir=tests/allure-results -v --tb=short --no-cov
 
@@ -340,3 +383,120 @@ e2e-clean: ## Clean E2E test artifacts and containers
 	@# Clean test result directories
 	@rm -rf $(E2E_RESULTS) $(E2E_REPORT) $(E2E_TEMP)
 	@echo "$(GREEN)✓ E2E artifacts cleaned$(NC)"
+
+# ============================================================================
+# E2E Test Modules & Diagnostics (Added 2026-01-01)
+# ============================================================================
+
+e2e-file: ## Run a single E2E test file (Usage: make e2e-file FILE=tests/e2e/specs/auth.spec.ts)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(RED)Error: FILE parameter required$(NC)"; \
+		echo "Usage: make e2e-file FILE=tests/e2e/specs/auth-nextauth.spec.ts"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Running single test file: $(FILE)$(NC)"
+	cd frontend && npx playwright test --project=chromium $(FILE)
+
+e2e-grep: ## Run tests matching a pattern (Usage: make e2e-grep PATTERN="login")
+	@if [ -z "$(PATTERN)" ]; then \
+		echo "$(RED)Error: PATTERN parameter required$(NC)"; \
+		echo "Usage: make e2e-grep PATTERN=\"should login\""; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Running tests matching: $(PATTERN)$(NC)"
+	cd frontend && npx playwright test --project=chromium --grep "$(PATTERN)"
+
+e2e-verbose: ## Run E2E test with verbose logging (Usage: make e2e-verbose FILE=...)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(RED)Error: FILE parameter required$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Running with verbose logging: $(FILE)$(NC)"
+	cd frontend && DEBUG=pw:api npx playwright test --project=chromium $(FILE) --reporter=line
+
+e2e-single: ## Run E2E test with single worker (no concurrency - diagnose races)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(RED)Error: FILE parameter required$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Running with single worker (no concurrency): $(FILE)$(NC)"
+	cd frontend && npx playwright test --project=chromium --workers=1 $(FILE)
+
+e2e-slow: ## Run E2E test headed with slowMo for visual debugging
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(RED)Error: FILE parameter required$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(BLUE)Running headed with 500ms slowMo: $(FILE)$(NC)"
+	cd frontend && npx playwright test --project=chromium --headed --slow-mo=500 $(FILE)
+
+# Module-specific test targets
+e2e-auth: ## Run authentication tests only
+	@echo "$(BLUE)Running authentication tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth*.spec.ts tests/e2e/specs/journeys/auth.spec.ts
+
+e2e-wizard: ## Run podcast wizard tests only
+	@echo "$(BLUE)Running podcast wizard tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/podcast-wizard*.spec.ts
+
+e2e-settings: ## Run settings tests only
+	@echo "$(BLUE)Running settings tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/settings*.spec.ts
+
+e2e-journeys: ## Run user journey tests only
+	@echo "$(BLUE)Running user journey tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/journeys/
+
+e2e-admin: ## Run admin tests only
+	@echo "$(BLUE)Running admin tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/admin*.spec.ts tests/e2e/specs/task-queue*.spec.ts
+
+e2e-landing: ## Run landing page and public tests only
+	@echo "$(BLUE)Running landing & public tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/landing*.spec.ts tests/e2e/specs/public*.spec.ts tests/e2e/specs/sample*.spec.ts
+
+e2e-smoke: ## Run critical smoke tests (fastest feedback - ~3 min)
+	@echo "$(BLUE)Running smoke tests (critical paths only)...$(NC)"
+	cd frontend && npx playwright test --project=chromium --grep "@smoke|Landing Page|should login successfully"
+
+# Diagnostic helpers
+e2e-health: ## Check E2E environment health
+	@echo "$(BLUE)Checking E2E environment health...$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Frontend (http://localhost:3033):$(NC)"
+	@curl -s -o /dev/null -w "  Status: %{http_code}, Time: %{time_total}s\n" http://localhost:3033 || echo "  $(RED)Not reachable$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Backend (http://localhost:8088):$(NC)"
+	@curl -s -o /dev/null -w "  Status: %{http_code}, Time: %{time_total}s\n" http://localhost:8088/health || echo "  $(RED)Not reachable$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Backend API (http://localhost:8088/api/v1):$(NC)"
+	@curl -s -o /dev/null -w "  Status: %{http_code}, Time: %{time_total}s\n" http://localhost:8088/api/v1/pricing || echo "  $(RED)Not reachable$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Container Status:$(NC)"
+	@docker-compose -f docker-compose.e2e.yml -p podforger-e2e ps
+
+e2e-logs: ## Show E2E container logs (Usage: make e2e-logs SERVICE=frontend|backend)
+	@if [ -z "$(SERVICE)" ]; then \
+		echo "$(YELLOW)Showing all E2E container logs...$(NC)"; \
+		docker-compose -f docker-compose.e2e.yml -p podforger-e2e logs --tail=100; \
+	else \
+		echo "$(YELLOW)Showing e2e-$(SERVICE) logs...$(NC)"; \
+		docker-compose -f docker-compose.e2e.yml -p podforger-e2e logs --tail=100 e2e-$(SERVICE); \
+	fi
+
+e2e-stats: ## Show E2E container resource usage
+	@echo "$(BLUE)E2E Container Resource Usage:$(NC)"
+	@docker stats --no-stream podforger-e2e-frontend podforger-e2e-backend 2>/dev/null || echo "$(YELLOW)E2E containers not running$(NC)"
+
+
+e2e-build: ## Build E2E Docker images (run once or when code changes)
+	@echo "$(BLUE)Building E2E Docker images...$(NC)"
+	@echo "$(YELLOW)This takes ~3-5 minutes but only needs to be done when code changes$(NC)"
+	cd "$(PWD)" && E2E_DATABASE_URL="postgresql://dummy:dummy@dummy:5432/dummy" \
+		docker-compose -f docker-compose.e2e.yml -p podforger-e2e build
+	@echo "$(GREEN)✓ E2E images built!$(NC)"
+	@echo "$(YELLOW)Run 'make e2e' to execute tests (will be much faster now)$(NC)"
+
+e2e-rebuild: e2e-clean e2e-build ## Clean and rebuild E2E environment from scratch
+	@echo "$(GREEN)✓ E2E environment rebuilt from scratch$(NC)"
+

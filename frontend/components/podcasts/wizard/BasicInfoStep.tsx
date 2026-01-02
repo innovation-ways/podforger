@@ -39,7 +39,7 @@ export function BasicInfoStep({ data, onChange, errors }: BasicInfoStepProps) {
   };
 
   return (
-    <div className="space-y-6" data-testid="wizard-step-1">
+    <div className="space-y-6" >
       {/* Title */}
       <div>
         <Label htmlFor="title">

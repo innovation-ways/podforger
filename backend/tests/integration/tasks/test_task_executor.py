@@ -482,6 +482,9 @@ async def test_executor_error_recovery(session: AsyncSession) -> None:
     await executor.execute_next_task()
     await executor.wait_for_active_tasks(timeout=5.0)  # Succeeds
 
+    # Expire session cache to get fresh data from database
+    session.expire_all()
+
     # Verify first task failed but second succeeded
     status1 = await queue_service.get_task_status(task1_id)
     status2 = await queue_service.get_task_status(task2_id)

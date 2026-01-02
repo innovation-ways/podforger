@@ -508,9 +508,21 @@ class ScriptGenerationService:
             if traits:
                 traits_str = ", ".join(traits)
             elif caster.personality_traits:
-                # Fall back to plain text description if available
-                # Truncate to first 100 chars for prompt brevity
-                traits_str = caster.personality_traits[:100]
+                # Handle JSONB personality_traits (dict) vs legacy string format
+                if isinstance(caster.personality_traits, dict):
+                    # Try description field from migration format {"description": "..."}
+                    if "description" in caster.personality_traits:
+                        desc = caster.personality_traits["description"]
+                        traits_str = desc[:100] if isinstance(desc, str) else str(desc)[:100]
+                    else:
+                        # Convert entire dict to string representation
+                        traits_str = str(caster.personality_traits)[:100]
+                elif isinstance(caster.personality_traits, str):
+                    # Legacy string format - truncate to first 100 chars
+                    traits_str = caster.personality_traits[:100]
+                else:
+                    # Unexpected type, convert to string
+                    traits_str = str(caster.personality_traits)[:100]
             else:
                 traits_str = "friendly"
 

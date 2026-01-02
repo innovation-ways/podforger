@@ -284,7 +284,7 @@ export function EpisodeConfigStep({ data, onChange, errors }: EpisodeConfigStepP
   const anySegmentSelected = SEGMENT_CONFIGS.some(config => getSegmentEnabled(config));
 
   return (
-    <div className="space-y-8" data-testid="wizard-step-2">
+    <div className="space-y-8" >
       {/* Target Episode Duration - Read Only (Auto-calculated) */}
       <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
         <CardContent className="pt-6">

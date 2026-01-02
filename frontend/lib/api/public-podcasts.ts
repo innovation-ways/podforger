@@ -19,8 +19,8 @@ import type {
 } from '@/src/types/api/public-podcasts.generated';
 
 // Call backend directly for public endpoints (no auth required)
-// Hardcoded URL since env vars are inlined at build time and may be stale
-const API_BASE = 'http://localhost:8000/api/v1';
+// Use NEXT_PUBLIC_API_URL (inlined at build time) with fallback to dev URL
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 
 /**
  * List public podcasts with optional filtering

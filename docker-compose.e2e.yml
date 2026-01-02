@@ -72,6 +72,9 @@ services:
 
       # Email alerts disabled
       ENABLE_EMAIL_ALERTS: "false"
+
+      # Rate limiting disabled for E2E tests (prevents 429 errors during rapid test execution)
+      RATE_LIMIT_ENABLED: "false"
     volumes:
       - e2e_output:/output
     entrypoint: ["/bin/bash", "/app/entrypoint-e2e.sh"]

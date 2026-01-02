@@ -1,1 +1,0 @@
-postgresql+asyncpg://podforger_e2e:e2e_test_password@host.docker.internal:32813/podforger_e2e

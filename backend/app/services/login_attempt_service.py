@@ -25,6 +25,8 @@ from typing import NamedTuple
 
 import structlog
 
+from app.core.config import settings
+
 logger = structlog.get_logger(__name__)
 
 
@@ -185,6 +187,10 @@ class LoginAttemptService:
         Returns:
             LockoutInfo with (is_locked, seconds_remaining, attempt_count)
         """
+        # Bypass rate limiting if disabled (e.g., for E2E tests)
+        if not settings.RATE_LIMIT_ENABLED:
+            return LockoutInfo(is_locked=False, seconds_remaining=None, attempt_count=0)
+
         now = datetime.now(UTC)
 
         with cls._lock:

@@ -121,7 +121,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
     : null;
 
   return (
-    <div className="space-y-6" data-testid="wizard-step-5">
+    <div className="space-y-6" >
       <div>
         <h3 className="text-lg font-semibold mb-2">Review Your Podcast</h3>
         <p className="text-sm text-muted-foreground">

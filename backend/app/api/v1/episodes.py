@@ -731,8 +731,9 @@ async def get_episode_detail(
 )
 @limiter.limit(settings.RATE_LIMIT_SENSITIVE)
 async def trigger_episode_generation(
-    http_request: Request,
-    request: EpisodeGenerationRequest,
+    episode_request: EpisodeGenerationRequest,
+    request: Request,
+    response: Response,
     db: AsyncSession = Depends(get_db),
     current_user: User = Depends(require_verified_email),
     audit: AuditLogger = Depends(get_audit_logger),
@@ -745,22 +746,22 @@ async def trigger_episode_generation(
 
     F048: Enforces episode duration and monthly quota limits.
     """
-    logger.info("trigger_episode_generation_request", podcast_id=request.podcast_id)
+    logger.info("trigger_episode_generation_request", podcast_id=episode_request.podcast_id)
 
     service = EpisodeService(db)
 
     # Check access (editor required for generation)
     has_access = await service.check_podcast_access(
-        current_user.user_id, request.podcast_id, required_role="editor"
+        current_user.user_id, episode_request.podcast_id, required_role="editor"
     )
     if not has_access:
-        logger.warning("access_denied", user_id=current_user.user_id, podcast_id=request.podcast_id)
+        logger.warning("access_denied", user_id=current_user.user_id, podcast_id=episode_request.podcast_id)
         # Audit access denied
         await audit.log_access_denied(
             action_type="episode_generation",
             user_id=current_user.user_id,
             resource_type="podcast",
-            resource_id=request.podcast_id,
+            resource_id=episode_request.podcast_id,
             reason="User does not have editor access to podcast",
         )
         raise HTTPException(
@@ -775,7 +776,7 @@ async def trigger_episode_generation(
     from app.models.podcast import Podcast
 
     stmt = select(Podcast).where(
-        Podcast.podcast_id == request.podcast_id, Podcast.status != "deleted"
+        Podcast.podcast_id == episode_request.podcast_id, Podcast.status != "deleted"
     )
     result_podcast = await db.execute(stmt)
     podcast = result_podcast.scalar_one_or_none()
@@ -783,14 +784,14 @@ async def trigger_episode_generation(
     if not podcast:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
-            detail=f"Podcast {request.podcast_id} not found",
+            detail=f"Podcast {episode_request.podcast_id} not found",
         )
 
     # Check if podcast is read-only (F048: downgraded user)
     if podcast.read_only:
         logger.warning(
             "episode_generation_blocked_readonly",
-            podcast_id=request.podcast_id,
+            podcast_id=episode_request.podcast_id,
             user_id=current_user.user_id,
         )
         raise HTTPException(
@@ -798,7 +799,7 @@ async def trigger_episode_generation(
             detail={
                 "error": "PODCAST_READONLY",
                 "message": "This podcast is read-only. Upgrade to Pro to generate episodes.",
-                "podcast_id": request.podcast_id,
+                "podcast_id": episode_request.podcast_id,
                 "upgradeRequired": True,
             },
         )
@@ -813,19 +814,19 @@ async def trigger_episode_generation(
     logger.info(
         "episode_quota_check_passed",
         user_id=current_user.user_id,
-        podcast_id=request.podcast_id,
+        podcast_id=episode_request.podcast_id,
         requested_duration=requested_duration,
     )
 
     # Trigger generation (with duplicate prevention check)
     try:
-        result = await service.trigger_episode_generation(request.podcast_id)
+        result = await service.trigger_episode_generation(episode_request.podcast_id)
     except ValueError as e:
         # Episode already being generated for this podcast
         logger.warning(
             "duplicate_episode_generation_rejected",
             user_id=current_user.user_id,
-            podcast_id=request.podcast_id,
+            podcast_id=episode_request.podcast_id,
             error=str(e),
         )
         raise HTTPException(
@@ -833,7 +834,7 @@ async def trigger_episode_generation(
             detail={
                 "error": "EPISODE_GENERATION_IN_PROGRESS",
                 "message": str(e),
-                "podcast_id": request.podcast_id,
+                "podcast_id": episode_request.podcast_id,
             },
         ) from e
 
@@ -848,7 +849,7 @@ async def trigger_episode_generation(
     logger.info(
         "episode_generation_queued",
         episode_id=result["episode_id"],
-        podcast_id=request.podcast_id,
+        podcast_id=episode_request.podcast_id,
         task_id=task_id,
     )
 
@@ -859,7 +860,7 @@ async def trigger_episode_generation(
         resource_type="episode",
         resource_id=result["episode_id"],
         action_details={
-            "podcast_id": request.podcast_id,
+            "podcast_id": episode_request.podcast_id,
             "task_id": task_id,
             "status": result["status"],
         },

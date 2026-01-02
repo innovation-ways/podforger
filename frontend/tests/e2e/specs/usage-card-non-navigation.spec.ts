@@ -9,10 +9,10 @@ import { test, expect } from "../fixtures";
 test.describe("UsageCard Non-Navigation", () => {
   test.beforeEach(async ({ authenticatedPage }) => {
     // Navigate to dashboard
-    await authenticatedPage.goto("/dashboard");
+    await authenticatedPage.page.goto("/dashboard");
 
     // Wait for the usage card to be visible
-    await authenticatedPage.waitForSelector('[data-testid="usage-card"]', {
+    await authenticatedPage.page.waitForSelector('[data-testid="usage-card"]', {
       state: "visible",
       timeout: 10000,
     });
@@ -21,7 +21,7 @@ test.describe("UsageCard Non-Navigation", () => {
   test("should NOT navigate to /usage when clicking the usage card", async ({
     authenticatedPage,
   }) => {
-    const usageCard = authenticatedPage.locator('[data-testid="usage-card"]');
+    const usageCard = authenticatedPage.page.locator('[data-testid="usage-card"]');
 
     // Get current URL before clicking
     const urlBeforeClick = authenticatedPage.url();
@@ -31,7 +31,7 @@ test.describe("UsageCard Non-Navigation", () => {
     await usageCard.click();
 
     // Wait a moment for any potential navigation
-    await authenticatedPage.waitForTimeout(500);
+    await authenticatedPage.page.waitForTimeout(500);
 
     // Verify we're still on the dashboard
     const urlAfterClick = authenticatedPage.url();
@@ -42,7 +42,7 @@ test.describe("UsageCard Non-Navigation", () => {
   test("should NOT have pointer cursor on the usage card", async ({
     authenticatedPage,
   }) => {
-    const usageCard = authenticatedPage.locator('[data-testid="usage-card"]');
+    const usageCard = authenticatedPage.page.locator('[data-testid="usage-card"]');
 
     // Check that the card doesn't have cursor-pointer class
     const className = await usageCard.getAttribute("class");
@@ -52,7 +52,7 @@ test.describe("UsageCard Non-Navigation", () => {
   test("should navigate to billing when clicking Manage Plan button", async ({
     authenticatedPage,
   }) => {
-    const usageCard = authenticatedPage.locator('[data-testid="usage-card"]');
+    const usageCard = authenticatedPage.page.locator('[data-testid="usage-card"]');
 
     // Find and click the Manage Plan button
     const manageButton = usageCard.getByRole("button", { name: /manage plan/i });
@@ -62,7 +62,7 @@ test.describe("UsageCard Non-Navigation", () => {
       await manageButton.click();
 
       // Wait for navigation
-      await authenticatedPage.waitForURL("**/settings/billing**", {
+      await authenticatedPage.page.waitForURL("**/settings/billing**", {
         timeout: 5000,
       });
 
@@ -74,14 +74,14 @@ test.describe("UsageCard Non-Navigation", () => {
   test("should navigate to billing when clicking Buy Minutes button", async ({
     authenticatedPage,
   }) => {
-    const usageCard = authenticatedPage.locator('[data-testid="usage-card"]');
+    const usageCard = authenticatedPage.page.locator('[data-testid="usage-card"]');
 
     // Find and click the Buy Minutes button
     const buyButton = usageCard.getByRole("button", { name: /buy minutes/i });
     await buyButton.click();
 
     // Wait for navigation
-    await authenticatedPage.waitForURL("**/settings/billing**", {
+    await authenticatedPage.page.waitForURL("**/settings/billing**", {
       timeout: 5000,
     });
 
@@ -91,16 +91,16 @@ test.describe("UsageCard Non-Navigation", () => {
 
   test("/usage route should return 404", async ({ authenticatedPage }) => {
     // Try to navigate to /usage directly
-    const response = await authenticatedPage.goto("/usage");
+    const response = await authenticatedPage.page.goto("/usage");
 
     // The page should return 404 since it's been removed
     // Note: Next.js may still show a custom 404 page with status 200
     // so we check for 404 content or that we're redirected
     const isNotFound =
       response?.status() === 404 ||
-      (await authenticatedPage.locator("text=404").count()) > 0 ||
-      (await authenticatedPage.locator("text=not found").count()) > 0 ||
-      (await authenticatedPage.locator("text=This page could not be found").count()) > 0;
+      (await authenticatedPage.page.locator("text=404").count()) > 0 ||
+      (await authenticatedPage.page.locator("text=not found").count()) > 0 ||
+      (await authenticatedPage.page.locator("text=This page could not be found").count()) > 0;
 
     expect(isNotFound).toBe(true);
   });

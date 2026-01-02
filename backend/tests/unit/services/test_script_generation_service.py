@@ -721,6 +721,75 @@ class TestScriptGenerationService:
             in result
         )
 
+    def test_format_casters_for_prompt_with_jsonb_description(self, mock_db_session):
+        """
+        Test caster formatting with JSONB personality_traits containing 'description' key.
+
+        This tests the migration format: {"description": "text"}
+        Expected behavior:
+        - Extracts description from JSONB dict
+        - Truncates to 100 chars if needed
+        """
+        caster = Mock(spec=Caster)
+        caster.caster_id = 1
+        caster.caster_name = "Morgan"
+        caster.role = "host"
+        caster.personality_traits = {"description": "analytical, data-driven, methodical"}
+        caster.personality_traits_dict = {"traits": []}  # Empty traits list
+
+        service = ScriptGenerationService(mock_db_session)
+        result = service._format_casters_for_prompt([caster])
+
+        assert "Morgan identified as Speaker 1 has the role of host, their traits are analytical, data-driven, methodical" in result
+
+    def test_format_casters_for_prompt_with_jsonb_description_long(self, mock_db_session):
+        """
+        Test caster formatting with long JSONB description that needs truncation.
+
+        Expected behavior:
+        - Extracts description from JSONB dict
+        - Truncates to exactly 100 chars
+        """
+        long_desc = "A very detailed and comprehensive personality description that goes on and on with many characteristics and traits that should be truncated"
+        caster = Mock(spec=Caster)
+        caster.caster_id = 1
+        caster.caster_name = "Taylor"
+        caster.role = "guest"
+        caster.personality_traits = {"description": long_desc}
+        caster.personality_traits_dict = {"traits": []}
+
+        service = ScriptGenerationService(mock_db_session)
+        result = service._format_casters_for_prompt([caster])
+
+        assert "Taylor identified as Speaker 1 has the role of guest, their traits are" in result
+        traits_part = result.split("their traits are ")[1]
+        assert len(traits_part) <= 100
+        assert traits_part == long_desc[:100]
+
+    def test_format_casters_for_prompt_with_jsonb_no_description(self, mock_db_session):
+        """
+        Test caster formatting with JSONB dict but no 'description' or 'traits' keys.
+
+        Expected behavior:
+        - Converts entire dict to string
+        - Truncates to 100 chars
+        """
+        caster = Mock(spec=Caster)
+        caster.caster_id = 1
+        caster.caster_name = "Riley"
+        caster.role = "host"
+        caster.personality_traits = {"custom_field": "some value", "another": "data"}
+        caster.personality_traits_dict = {"traits": []}
+
+        service = ScriptGenerationService(mock_db_session)
+        result = service._format_casters_for_prompt([caster])
+
+        assert "Riley identified as Speaker 1 has the role of host, their traits are" in result
+        # Should contain string representation of the dict (truncated)
+        traits_part = result.split("their traits are ")[1]
+        assert len(traits_part) <= 100
+        assert "custom_field" in traits_part or "some value" in traits_part
+
     @pytest.mark.asyncio
     async def test_call_llm_for_script_success_ollama(
         self, mock_db_session, mock_casters, mock_llm_config

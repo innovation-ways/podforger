@@ -226,11 +226,14 @@ export default async function globalSetup(config: FullConfig) {
     // ================================================================
     console.log('\n🐳 Step 4: Starting E2E Docker stack (frontend + backend)...');
 
-    // Build and start the E2E stack
+    // Start the E2E stack WITHOUT rebuilding (much faster!)
+    // Images should be pre-built via `make e2e-build` or will use existing images
+    // This reduces startup time from ~4 minutes to ~10 seconds
     // Note: Docker containers use host.docker.internal to reach the host's PostgreSQL
+    console.log('ℹ️  Using existing Docker images (run `make e2e-build` to rebuild)');
     execSync(
       `cd "${projectRoot}" && E2E_DATABASE_URL="${dockerDatabaseUrl}" ` +
-      `docker-compose -f docker-compose.e2e.yml -p podforger-e2e up -d --build`,
+      `docker-compose -f docker-compose.e2e.yml -p podforger-e2e up -d`,
       { stdio: 'inherit' }
     );
     console.log('✅ Docker stack started!');
