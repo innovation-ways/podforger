@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-accessibility e2e-mobile e2e-quick e2e-critical e2e-health e2e-logs e2e-stats
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-accessibility e2e-mobile e2e-quick e2e-critical e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -93,6 +93,14 @@ help: ## Show this help message
 	@echo "  $(GREEN)make e2e-health$(NC)           Check E2E environment health"
 	@echo "  $(GREEN)make e2e-logs$(NC)             Show E2E container logs"
 	@echo "  $(GREEN)make e2e-stats$(NC)            Show E2E container stats"
+	@echo ""
+	@echo "$(YELLOW)🔒 Security Scanning (Trivy):$(NC)"
+	@echo "  $(GREEN)make security$(NC)            Quick scan (deps + secrets)"
+	@echo "  $(GREEN)make security-deps$(NC)       Scan dependencies for CVEs"
+	@echo "  $(GREEN)make security-secrets$(NC)    Scan for leaked secrets"
+	@echo "  $(GREEN)make security-iac$(NC)        Scan Dockerfiles for issues"
+	@echo "  $(GREEN)make security-all$(NC)        Run all security scans"
+	@echo "  $(GREEN)make security-report$(NC)     Generate JSON report"
 	@echo ""
 	@echo "$(YELLOW)🔍 Utilities:$(NC)"
 	@echo "  $(GREEN)make test-file FILE=path$(NC)  Run single test file"
@@ -548,4 +556,148 @@ e2e-build: ## Build E2E Docker images (run once or when code changes)
 
 e2e-rebuild: e2e-clean e2e-build ## Clean and rebuild E2E environment from scratch
 	@echo "$(GREEN)✓ E2E environment rebuilt from scratch$(NC)"
+
+# =============================================================================
+# SECURITY SCANNING (Trivy via Docker)
+# =============================================================================
+
+# Trivy Docker image and cache directory
+TRIVY_IMAGE := aquasec/trivy:latest
+TRIVY_CACHE := $(HOME)/.cache/trivy
+
+# Create cache directory for faster subsequent scans
+$(TRIVY_CACHE):
+	@mkdir -p $(TRIVY_CACHE)
+
+security: security-deps ## Quick security scan (dependencies only - fast)
+	@echo "$(GREEN)✓ Quick security scan complete$(NC)"
+
+security-deps: $(TRIVY_CACHE) ## Scan dependencies for known vulnerabilities (CVEs)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║            Trivy Dependency Vulnerability Scan             ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(YELLOW)Scanning backend (requirements.txt)...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/backend:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		--skip-dirs .venv,venv,__pycache__,tests \
+		|| true
+	@echo ""
+	@echo "$(YELLOW)Scanning frontend (package.json)...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/frontend:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		--skip-dirs node_modules,.next,tests \
+		|| true
+	@echo ""
+	@echo "$(YELLOW)Scanning TTS services...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/tts_service:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		|| true
+	@echo ""
+	@echo "$(GREEN)✓ Dependency scan complete$(NC)"
+	@echo "$(YELLOW)Note: Run 'make security-deps-all' to see MEDIUM/LOW vulnerabilities$(NC)"
+
+security-deps-all: $(TRIVY_CACHE) ## Scan dependencies including MEDIUM/LOW severity
+	@echo "$(BLUE)Running full dependency scan (all severities)...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/backend:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--skip-dirs .venv,venv,__pycache__,tests
+
+security-secrets: $(TRIVY_CACHE) ## Scan for leaked secrets in codebase (slow on WSL)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║              Trivy Secret Detection Scan                   ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(YELLOW)⚠️  Warning: This scan is slow on WSL due to filesystem access$(NC)"
+	@echo "$(YELLOW)Scanning backend for secrets...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/backend:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners secret \
+		--skip-dirs .venv,venv,__pycache__,tests \
+		|| true
+	@echo "$(GREEN)✓ Secret scan complete$(NC)"
+
+security-iac: $(TRIVY_CACHE) ## Scan Infrastructure as Code (Dockerfiles, docker-compose)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║           Trivy IaC Misconfiguration Scan                  ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(YELLOW)Scanning Dockerfiles...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/backend/Dockerfile:/project/backend-Dockerfile:ro \
+		-v $(PWD)/frontend/Dockerfile:/project/frontend-Dockerfile:ro \
+		-v $(PWD)/docker-compose.yml:/project/docker-compose.yml:ro \
+		$(TRIVY_IMAGE) config /project \
+		--severity HIGH,CRITICAL,MEDIUM \
+		|| true
+	@echo "$(GREEN)✓ IaC scan complete$(NC)"
+
+security-image-backend: $(TRIVY_CACHE) ## Scan backend Docker image for vulnerabilities
+	@echo "$(BLUE)Scanning backend Docker image...$(NC)"
+	@echo "$(YELLOW)Building image first...$(NC)"
+	@docker build -t podforger-backend:scan -f backend/Dockerfile backend/
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v /var/run/docker.sock:/var/run/docker.sock \
+		$(TRIVY_IMAGE) image \
+		podforger-backend:scan \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		|| true
+
+security-image-frontend: $(TRIVY_CACHE) ## Scan frontend Docker image for vulnerabilities
+	@echo "$(BLUE)Scanning frontend Docker image...$(NC)"
+	@echo "$(YELLOW)Building image first...$(NC)"
+	@docker build -t podforger-frontend:scan -f frontend/Dockerfile frontend/
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v /var/run/docker.sock:/var/run/docker.sock \
+		$(TRIVY_IMAGE) image \
+		podforger-frontend:scan \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		|| true
+
+security-all: security-deps security-iac ## Run all security scans (deps + IaC)
+	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(GREEN)║              ✓ All Security Scans Complete                 ║$(NC)"
+	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Additional scans available:$(NC)"
+	@echo "  make security-secrets         (slow on WSL)"
+	@echo "  make security-image-backend   (requires image build)"
+	@echo "  make security-image-frontend  (requires image build)"
+
+security-report: $(TRIVY_CACHE) ## Generate JSON security report
+	@echo "$(BLUE)Generating security report...$(NC)"
+	@mkdir -p docs/security
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/backend:/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--skip-dirs .venv,venv,__pycache__,tests \
+		--format json \
+		--output /project/trivy-report.json \
+		|| true
+	@mv backend/trivy-report.json docs/security/ 2>/dev/null || true
+	@echo "$(GREEN)✓ Report saved to docs/security/trivy-report.json$(NC)"
 

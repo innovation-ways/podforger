@@ -10,64 +10,6 @@
           "name": "Trivy",
           "rules": [
             {
-              "id": "CVE-2023-50447",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "pillow: Arbitrary Code Execution via the environment parameter"
-              },
-              "fullDescription": {
-                "text": "Pillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter)."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2023-50447",
-              "help": {
-                "text": "Vulnerability CVE-2023-50447\nSeverity: CRITICAL\nPackage: Pillow\nFixed Version: 10.2.0\nLink: [CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)\nPillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter).",
-                "markdown": "**Vulnerability CVE-2023-50447**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|Pillow|10.2.0|[CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)|\n\nPillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter)."
-              },
-              "properties": {
-                "cvssv3_baseScore": 8.1,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
-                "precision": "very-high",
-                "security-severity": "8.1",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "CRITICAL"
-                ]
-              }
-            },
-            {
-              "id": "CVE-2024-28219",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "python-pillow: buffer overflow in _imagingcms.c"
-              },
-              "fullDescription": {
-                "text": "In _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-28219",
-              "help": {
-                "text": "Vulnerability CVE-2024-28219\nSeverity: HIGH\nPackage: Pillow\nFixed Version: 10.3.0\nLink: [CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)\nIn _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy.",
-                "markdown": "**Vulnerability CVE-2024-28219**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|Pillow|10.3.0|[CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)|\n\nIn _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy."
-              },
-              "properties": {
-                "cvssv3_baseScore": 6.7,
-                "cvssv3_vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:H/A:H",
-                "precision": "very-high",
-                "security-severity": "6.7",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "HIGH"
-                ]
-              }
-            },
-            {
               "id": "CVE-2025-68481",
               "name": "LanguageSpecificPackageVulnerability",
               "shortDescription": {
@@ -93,93 +35,6 @@
                   "vulnerability",
                   "security",
                   "MEDIUM"
-                ]
-              }
-            },
-            {
-              "id": "CVE-2024-33663",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "python-jose: algorithm confusion with OpenSSH ECDSA keys and other key formats"
-              },
-              "fullDescription": {
-                "text": "python-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-33663",
-              "help": {
-                "text": "Vulnerability CVE-2024-33663\nSeverity: CRITICAL\nPackage: python-jose\nFixed Version: 3.4.0\nLink: [CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)\npython-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217.",
-                "markdown": "**Vulnerability CVE-2024-33663**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|python-jose|3.4.0|[CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)|\n\npython-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217."
-              },
-              "properties": {
-                "cvssv3_baseScore": 7.4,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
-                "precision": "very-high",
-                "security-severity": "7.4",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "CRITICAL"
-                ]
-              }
-            },
-            {
-              "id": "CVE-2024-33664",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "python-jose: allows attackers to cause a denial of service"
-              },
-              "fullDescription": {
-                "text": "python-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319."
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-33664",
-              "help": {
-                "text": "Vulnerability CVE-2024-33664\nSeverity: MEDIUM\nPackage: python-jose\nFixed Version: 3.4.0\nLink: [CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)\npython-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319.",
-                "markdown": "**Vulnerability CVE-2024-33664**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|python-jose|3.4.0|[CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)|\n\npython-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319."
-              },
-              "properties": {
-                "cvssv3_baseScore": 5.3,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
-                "precision": "very-high",
-                "security-severity": "5.3",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "MEDIUM"
-                ]
-              }
-            },
-            {
-              "id": "CVE-2024-53981",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "python-multipart: python-multipart has a DoS via deformation `multipart/form-data` boundary"
-              },
-              "fullDescription": {
-                "text": "python-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-53981",
-              "help": {
-                "text": "Vulnerability CVE-2024-53981\nSeverity: HIGH\nPackage: python-multipart\nFixed Version: 0.0.18\nLink: [CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)\npython-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18.",
-                "markdown": "**Vulnerability CVE-2024-53981**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|python-multipart|0.0.18|[CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)|\n\npython-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18."
-              },
-              "properties": {
-                "cvssv3_baseScore": 7.5,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
-                "precision": "very-high",
-                "security-severity": "7.5",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "HIGH"
                 ]
               }
             },
@@ -234,93 +89,6 @@
                   "vulnerability",
                   "security",
                   "HIGH"
-                ]
-              }
-            },
-            {
-              "id": "CVE-2025-55182",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "next: React Server Components: Pre-authentication remote code execution via unsafe deserialization"
-              },
-              "fullDescription": {
-                "text": "A pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-55182",
-              "help": {
-                "text": "Vulnerability CVE-2025-55182\nSeverity: CRITICAL\nPackage: next\nFixed Version: 15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7\nLink: [CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)\nA pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints.",
-                "markdown": "**Vulnerability CVE-2025-55182**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|next|15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7|[CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)|\n\nA pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints."
-              },
-              "properties": {
-                "cvssv3_baseScore": 10,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
-                "precision": "very-high",
-                "security-severity": "10.0",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "CRITICAL"
-                ]
-              }
-            },
-            {
-              "id": "GHSA-mwv6-3258-q52c",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "Next Vulnerable to Denial of Service with Server Components"
-              },
-              "fullDescription": {
-                "text": "A vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments."
-              },
-              "defaultConfiguration": {
-                "level": "error"
-              },
-              "helpUri": "https://github.com/advisories/GHSA-mwv6-3258-q52c",
-              "help": {
-                "text": "Vulnerability GHSA-mwv6-3258-q52c\nSeverity: HIGH\nPackage: next\nFixed Version: 14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments.",
-                "markdown": "**Vulnerability GHSA-mwv6-3258-q52c**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|next|14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17|[GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)|\n\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments."
-              },
-              "properties": {
-                "cvssv3_baseScore": 7.5,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
-                "precision": "very-high",
-                "security-severity": "7.5",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "HIGH"
-                ]
-              }
-            },
-            {
-              "id": "GHSA-w37m-7fhw-fmv9",
-              "name": "LanguageSpecificPackageVulnerability",
-              "shortDescription": {
-                "text": "Next Server Actions Source Code Exposure "
-              },
-              "fullDescription": {
-                "text": "A vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code."
-              },
-              "defaultConfiguration": {
-                "level": "warning"
-              },
-              "helpUri": "https://github.com/advisories/GHSA-w37m-7fhw-fmv9",
-              "help": {
-                "text": "Vulnerability GHSA-w37m-7fhw-fmv9\nSeverity: MEDIUM\nPackage: next\nFixed Version: 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code.",
-                "markdown": "**Vulnerability GHSA-w37m-7fhw-fmv9**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|next|15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17|[GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)|\n\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code."
-              },
-              "properties": {
-                "cvssv3_baseScore": 5.3,
-                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
-                "precision": "very-high",
-                "security-severity": "5.3",
-                "tags": [
-                  "vulnerability",
-                  "security",
-                  "MEDIUM"
                 ]
               }
             },
@@ -531,170 +299,8 @@
       },
       "results": [
         {
-          "ruleId": "CVE-2023-50447",
+          "ruleId": "CVE-2025-68481",
           "ruleIndex": 0,
-          "level": "error",
-          "message": {
-            "text": "Package: Pillow\nInstalled Version: 10.1.0\nVulnerability CVE-2023-50447\nSeverity: CRITICAL\nFixed Version: 10.2.0\nLink: [CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 56,
-                  "startColumn": 1,
-                  "endLine": 56,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: Pillow@10.1.0"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2024-28219",
-          "ruleIndex": 1,
-          "level": "error",
-          "message": {
-            "text": "Package: Pillow\nInstalled Version: 10.1.0\nVulnerability CVE-2024-28219\nSeverity: HIGH\nFixed Version: 10.3.0\nLink: [CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 56,
-                  "startColumn": 1,
-                  "endLine": 56,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: Pillow@10.1.0"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2025-68481",
-          "ruleIndex": 2,
-          "level": "warning",
-          "message": {
-            "text": "Package: fastapi-users\nInstalled Version: 13.0.0\nVulnerability CVE-2025-68481\nSeverity: MEDIUM\nFixed Version: 15.0.2\nLink: [CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 15,
-                  "startColumn": 1,
-                  "endLine": 15,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: fastapi-users@13.0.0"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2024-33663",
-          "ruleIndex": 3,
-          "level": "error",
-          "message": {
-            "text": "Package: python-jose\nInstalled Version: 3.3.0\nVulnerability CVE-2024-33663\nSeverity: CRITICAL\nFixed Version: 3.4.0\nLink: [CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 16,
-                  "startColumn": 1,
-                  "endLine": 16,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: python-jose@3.3.0"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2024-33664",
-          "ruleIndex": 4,
-          "level": "warning",
-          "message": {
-            "text": "Package: python-jose\nInstalled Version: 3.3.0\nVulnerability CVE-2024-33664\nSeverity: MEDIUM\nFixed Version: 3.4.0\nLink: [CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 16,
-                  "startColumn": 1,
-                  "endLine": 16,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: python-jose@3.3.0"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2024-53981",
-          "ruleIndex": 5,
-          "level": "error",
-          "message": {
-            "text": "Package: python-multipart\nInstalled Version: 0.0.9\nVulnerability CVE-2024-53981\nSeverity: HIGH\nFixed Version: 0.0.18\nLink: [CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "backend/requirements.txt",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 6,
-                  "startColumn": 1,
-                  "endLine": 6,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "backend/requirements.txt: python-multipart@0.0.9"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "CVE-2025-68481",
-          "ruleIndex": 2,
           "level": "warning",
           "message": {
             "text": "Package: fastapi-users\nInstalled Version: 15.0.1\nVulnerability CVE-2025-68481\nSeverity: MEDIUM\nFixed Version: 15.0.2\nLink: [CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)"
@@ -721,7 +327,7 @@
         },
         {
           "ruleId": "CVE-2025-66418",
-          "ruleIndex": 6,
+          "ruleIndex": 1,
           "level": "error",
           "message": {
             "text": "Package: urllib3\nInstalled Version: 2.5.0\nVulnerability CVE-2025-66418\nSeverity: HIGH\nFixed Version: 2.6.0\nLink: [CVE-2025-66418](https://avd.aquasec.com/nvd/cve-2025-66418)"
@@ -748,7 +354,7 @@
         },
         {
           "ruleId": "CVE-2025-66471",
-          "ruleIndex": 7,
+          "ruleIndex": 2,
           "level": "error",
           "message": {
             "text": "Package: urllib3\nInstalled Version: 2.5.0\nVulnerability CVE-2025-66471\nSeverity: HIGH\nFixed Version: 2.6.0\nLink: [CVE-2025-66471](https://avd.aquasec.com/nvd/cve-2025-66471)"
@@ -774,89 +380,8 @@
           ]
         },
         {
-          "ruleId": "CVE-2025-55182",
-          "ruleIndex": 8,
-          "level": "error",
-          "message": {
-            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability CVE-2025-55182\nSeverity: CRITICAL\nFixed Version: 15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7\nLink: [CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "frontend/package-lock.json",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 9561,
-                  "startColumn": 1,
-                  "endLine": 9612,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "frontend/package-lock.json: next@16.0.1"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "GHSA-mwv6-3258-q52c",
-          "ruleIndex": 9,
-          "level": "error",
-          "message": {
-            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability GHSA-mwv6-3258-q52c\nSeverity: HIGH\nFixed Version: 14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "frontend/package-lock.json",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 9561,
-                  "startColumn": 1,
-                  "endLine": 9612,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "frontend/package-lock.json: next@16.0.1"
-              }
-            }
-          ]
-        },
-        {
-          "ruleId": "GHSA-w37m-7fhw-fmv9",
-          "ruleIndex": 10,
-          "level": "warning",
-          "message": {
-            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability GHSA-w37m-7fhw-fmv9\nSeverity: MEDIUM\nFixed Version: 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)"
-          },
-          "locations": [
-            {
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "frontend/package-lock.json",
-                  "uriBaseId": "ROOTPATH"
-                },
-                "region": {
-                  "startLine": 9561,
-                  "startColumn": 1,
-                  "endLine": 9612,
-                  "endColumn": 1
-                }
-              },
-              "message": {
-                "text": "frontend/package-lock.json: next@16.0.1"
-              }
-            }
-          ]
-        },
-        {
           "ruleId": "CVE-2025-3933",
-          "ruleIndex": 11,
+          "ruleIndex": 3,
           "level": "warning",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-3933\nSeverity: MEDIUM\nFixed Version: 4.52.1\nLink: [CVE-2025-3933](https://avd.aquasec.com/nvd/cve-2025-3933)"
@@ -883,7 +408,7 @@
         },
         {
           "ruleId": "CVE-2025-5197",
-          "ruleIndex": 12,
+          "ruleIndex": 4,
           "level": "warning",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-5197\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-5197](https://avd.aquasec.com/nvd/cve-2025-5197)"
@@ -910,7 +435,7 @@
         },
         {
           "ruleId": "CVE-2025-6051",
-          "ruleIndex": 13,
+          "ruleIndex": 5,
           "level": "warning",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6051\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6051](https://avd.aquasec.com/nvd/cve-2025-6051)"
@@ -937,7 +462,7 @@
         },
         {
           "ruleId": "CVE-2025-6638",
-          "ruleIndex": 14,
+          "ruleIndex": 6,
           "level": "warning",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6638\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6638](https://avd.aquasec.com/nvd/cve-2025-6638)"
@@ -964,7 +489,7 @@
         },
         {
           "ruleId": "CVE-2025-6921",
-          "ruleIndex": 15,
+          "ruleIndex": 7,
           "level": "warning",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6921\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6921](https://avd.aquasec.com/nvd/cve-2025-6921)"
@@ -991,7 +516,7 @@
         },
         {
           "ruleId": "CVE-2025-3777",
-          "ruleIndex": 16,
+          "ruleIndex": 8,
           "level": "note",
           "message": {
             "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-3777\nSeverity: LOW\nFixed Version: 4.52.1\nLink: [CVE-2025-3777](https://avd.aquasec.com/nvd/cve-2025-3777)"
@@ -1018,7 +543,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1045,7 +570,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1072,7 +597,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1099,7 +624,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1126,7 +651,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574851d490\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1153,7 +678,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 705748591520\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1180,7 +705,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 705749b48fb0\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\nsource_to_update "
@@ -1207,7 +732,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574a8e7290\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1234,7 +759,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574bb5bb00\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1261,7 +786,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574bf08860\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1288,7 +813,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: igs = None\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1315,7 +840,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: igs = None\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1342,7 +867,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: le=user)\u003e\\nfree_user_token = '*************************************************************************************************************************************************'\\ntier_configs = No"
@@ -1369,7 +894,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1396,7 +921,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1423,7 +948,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1450,7 +975,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: pleted)\u003e\\nadmin_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
@@ -1477,7 +1002,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x705749b49d30\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nsource_to_update "
@@ -1504,7 +1029,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a39a270\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nregular_user = \u003cU"
@@ -1531,7 +1056,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a3cde80\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nregular_user = \u003cU"
@@ -1558,7 +1083,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a878170\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nsource_to_delete "
@@ -1585,7 +1110,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a8d0260\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nfetchable_source "
@@ -1612,7 +1137,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574bbbe570\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
@@ -1639,7 +1164,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574bc02cc0\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nf093_episode_with"
@@ -1666,7 +1191,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: api-contracts/v1/auth-api.yaml\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:           example: \"***********************************************************************************************************************************************************\""
@@ -1693,7 +1218,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: api-contracts/v1/podcasts-enhanced-api.yaml\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:           example: \"**********************************************************************************************\""
@@ -1720,7 +1245,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: frontend/src/types/api/auth.generated.ts\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:              * @example ***********************************************************************************************************************************************************"
@@ -1747,7 +1272,7 @@
         },
         {
           "ruleId": "jwt-token",
-          "ruleIndex": 17,
+          "ruleIndex": 9,
           "level": "warning",
           "message": {
             "text": "Artifact: frontend/src/types/api/podcasts-enhanced.generated.ts\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:              * @example **********************************************************************************************"
