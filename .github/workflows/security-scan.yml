@@ -15,7 +15,7 @@ on:
 
 permissions:
   contents: read
-  security-events: write  # Required for uploading SARIF results
+  security-events: write  # Required for uploading SARIF results (if available)
 
 jobs:
   # Scan filesystem for vulnerabilities in Python and Node.js dependencies
@@ -26,25 +26,7 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Run Trivy vulnerability scanner (filesystem)
-        uses: aquasecurity/trivy-action@master
-        with:
-          scan-type: 'fs'
-          scan-ref: '.'
-          format: 'sarif'
-          output: 'trivy-fs-results.sarif'
-          severity: 'CRITICAL,HIGH'
-          # Skip dev dependencies and unfixed vulns to reduce noise
-          ignore-unfixed: true
-
-      - name: Upload Trivy scan results to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: 'trivy-fs-results.sarif'
-          category: 'trivy-filesystem'
-
-      - name: Run Trivy (table output for PR comments)
+      - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@master
         with:
           scan-type: 'fs'
@@ -53,6 +35,35 @@ jobs:
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
           exit-code: '1'  # Fail on CRITICAL/HIGH
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@master
+        if: always()
+        with:
+          scan-type: 'fs'
+          scan-ref: '.'
+          format: 'sarif'
+          output: 'trivy-fs-results.sarif'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+
+      # SARIF upload only works for public repos or GitHub Advanced Security
+      # This step will be skipped if not available
+      - name: Upload to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: 'trivy-fs-results.sarif'
+          category: 'trivy-filesystem'
+
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-dependency-report
+          path: trivy-fs-results.sarif
+          retention-days: 30
 
   # Scan for secrets in code
   secret-scan:
@@ -70,24 +81,34 @@ jobs:
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'secret'
-          format: 'sarif'
-          output: 'trivy-secrets-results.sarif'
+          format: 'table'
+          exit-code: '1'  # Fail if secrets found
 
-      - name: Upload secret scan results
-        uses: github/codeql-action/upload-sarif@v3
-        if: always()
-        with:
-          sarif_file: 'trivy-secrets-results.sarif'
-          category: 'trivy-secrets'
-
-      - name: Fail on secrets found
+      - name: Generate SARIF report
         uses: aquasecurity/trivy-action@master
+        if: always()
         with:
           scan-type: 'fs'
           scan-ref: '.'
           scanners: 'secret'
-          format: 'table'
-          exit-code: '1'
+          format: 'sarif'
+          output: 'trivy-secrets-results.sarif'
+
+      - name: Upload to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        continue-on-error: true
+        with:
+          sarif_file: 'trivy-secrets-results.sarif'
+          category: 'trivy-secrets'
+
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-secrets-report
+          path: trivy-secrets-results.sarif
+          retention-days: 30
 
   # Scan Infrastructure as Code (Dockerfiles, docker-compose)
   iac-scan:
@@ -102,25 +123,35 @@ jobs:
         with:
           scan-type: 'config'
           scan-ref: '.'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          exit-code: '1'  # Fail on CRITICAL/HIGH misconfigs
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@master
+        if: always()
+        with:
+          scan-type: 'config'
+          scan-ref: '.'
           format: 'sarif'
           output: 'trivy-iac-results.sarif'
           severity: 'CRITICAL,HIGH,MEDIUM'
 
-      - name: Upload IaC scan results
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
+        continue-on-error: true
         with:
           sarif_file: 'trivy-iac-results.sarif'
           category: 'trivy-iac'
 
-      - name: Run Trivy IaC (table output)
-        uses: aquasecurity/trivy-action@master
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
         with:
-          scan-type: 'config'
-          scan-ref: '.'
-          format: 'table'
-          severity: 'CRITICAL,HIGH'
-          exit-code: '1'  # Fail on CRITICAL/HIGH misconfigs
+          name: trivy-iac-report
+          path: trivy-iac-results.sarif
+          retention-days: 30
 
   # Scan Docker images (only on main branch to save CI time)
   image-scan-backend:
@@ -138,17 +169,36 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           image-ref: 'podforger-backend:scan'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@master
+        if: always()
+        with:
+          image-ref: 'podforger-backend:scan'
           format: 'sarif'
           output: 'trivy-backend-image.sarif'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
 
-      - name: Upload backend image scan results
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
+        continue-on-error: true
         with:
           sarif_file: 'trivy-backend-image.sarif'
           category: 'trivy-backend-image'
+
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-backend-image-report
+          path: trivy-backend-image.sarif
+          retention-days: 30
 
   image-scan-frontend:
     name: Frontend Docker Image
@@ -165,17 +215,36 @@ jobs:
         uses: aquasecurity/trivy-action@master
         with:
           image-ref: 'podforger-frontend:scan'
+          format: 'table'
+          severity: 'CRITICAL,HIGH'
+          ignore-unfixed: true
+          exit-code: '1'
+
+      - name: Generate SARIF report
+        uses: aquasecurity/trivy-action@master
+        if: always()
+        with:
+          image-ref: 'podforger-frontend:scan'
           format: 'sarif'
           output: 'trivy-frontend-image.sarif'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
 
-      - name: Upload frontend image scan results
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4
         if: always()
+        continue-on-error: true
         with:
           sarif_file: 'trivy-frontend-image.sarif'
           category: 'trivy-frontend-image'
+
+      - name: Upload SARIF as artifact
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trivy-frontend-image-report
+          path: trivy-frontend-image.sarif
+          retention-days: 30
 
   # Summary job that requires all scans to pass
   security-gate:
@@ -186,10 +255,34 @@ jobs:
     steps:
       - name: Check scan results
         run: |
+          echo "## Security Scan Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          if [ "${{ needs.dependency-scan.result }}" == "success" ]; then
+            echo "- ✅ Dependency scan passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ❌ Dependency scan failed" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ "${{ needs.secret-scan.result }}" == "success" ]; then
+            echo "- ✅ Secret scan passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ❌ Secret scan failed" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          if [ "${{ needs.iac-scan.result }}" == "success" ]; then
+            echo "- ✅ IaC scan passed" >> $GITHUB_STEP_SUMMARY
+          else
+            echo "- ❌ IaC scan failed" >> $GITHUB_STEP_SUMMARY
+          fi
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "📥 Download SARIF reports from the Artifacts section for detailed findings." >> $GITHUB_STEP_SUMMARY
+
           if [ "${{ needs.dependency-scan.result }}" != "success" ] || \
              [ "${{ needs.secret-scan.result }}" != "success" ] || \
              [ "${{ needs.iac-scan.result }}" != "success" ]; then
-            echo "::error::Security scans failed - check the Security tab for details"
+            echo "::error::Security scans failed - check workflow logs and artifacts for details"
             exit 1
           fi
           echo "All security scans passed"

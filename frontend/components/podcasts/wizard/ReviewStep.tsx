@@ -130,7 +130,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       </div>
 
       {/* Section 1: Basic Info */}
-      <Card className="p-6">
+      <Card className="p-6" data-testid="review-section-basic-info">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Basic Information</h4>
           <Button
@@ -179,7 +179,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       </Card>
 
       {/* Section 2: Episode Configuration */}
-      <Card className="p-6">
+      <Card className="p-6" data-testid="review-section-episode-config">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Episode Configuration</h4>
           <Button
@@ -223,7 +223,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       </Card>
 
       {/* Section 3: Content Areas */}
-      <Card className="p-6">
+      <Card className="p-6" data-testid="review-section-content-areas">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Content Areas</h4>
           <Button
@@ -249,7 +249,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       </Card>
 
       {/* Section 4: Casters */}
-      <Card className="p-6">
+      <Card className="p-6" data-testid="review-section-casters">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Casters</h4>
           <Button
