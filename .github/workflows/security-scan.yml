@@ -83,6 +83,10 @@ jobs:
           scanners: 'secret'
           format: 'table'
           exit-code: '1'  # Fail if secrets found
+          # Skip directories with test fixtures, generated types, and API contracts
+          # These contain example JWT tokens for testing/documentation, not real secrets
+          skip-dirs: 'backend/tests,frontend/tests,frontend/src/types,docs/security'
+          skip-files: '*.report.json'
 
       - name: Generate SARIF report
         uses: aquasecurity/trivy-action@master
@@ -93,6 +97,8 @@ jobs:
           scanners: 'secret'
           format: 'sarif'
           output: 'trivy-secrets-results.sarif'
+          skip-dirs: 'backend/tests,frontend/tests,frontend/src/types,docs/security'
+          skip-files: '*.report.json'
 
       - name: Upload to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4

@@ -1,0 +1,1784 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "fullName": "Trivy Vulnerability Scanner",
+          "informationUri": "https://github.com/aquasecurity/trivy",
+          "name": "Trivy",
+          "rules": [
+            {
+              "id": "CVE-2023-50447",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "pillow: Arbitrary Code Execution via the environment parameter"
+              },
+              "fullDescription": {
+                "text": "Pillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter)."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2023-50447",
+              "help": {
+                "text": "Vulnerability CVE-2023-50447\nSeverity: CRITICAL\nPackage: Pillow\nFixed Version: 10.2.0\nLink: [CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)\nPillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter).",
+                "markdown": "**Vulnerability CVE-2023-50447**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|Pillow|10.2.0|[CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)|\n\nPillow through 10.1.0 allows PIL.ImageMath.eval Arbitrary Code Execution via the environment parameter, a different vulnerability than CVE-2022-22817 (which was about the expression parameter)."
+              },
+              "properties": {
+                "cvssv3_baseScore": 8.1,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+                "precision": "very-high",
+                "security-severity": "8.1",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "CRITICAL"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2024-28219",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "python-pillow: buffer overflow in _imagingcms.c"
+              },
+              "fullDescription": {
+                "text": "In _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-28219",
+              "help": {
+                "text": "Vulnerability CVE-2024-28219\nSeverity: HIGH\nPackage: Pillow\nFixed Version: 10.3.0\nLink: [CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)\nIn _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy.",
+                "markdown": "**Vulnerability CVE-2024-28219**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|Pillow|10.3.0|[CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)|\n\nIn _imagingcms.c in Pillow before 10.3.0, a buffer overflow exists because strcpy is used instead of strncpy."
+              },
+              "properties": {
+                "cvssv3_baseScore": 6.7,
+                "cvssv3_vector": "CVSS:3.1/AV:L/AC:H/PR:L/UI:R/S:U/C:H/I:H/A:H",
+                "precision": "very-high",
+                "security-severity": "6.7",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-68481",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "FastAPI Users Vulnerable to 1-click Account Takeover in Apps Using FastAPI SSO"
+              },
+              "fullDescription": {
+                "text": "FastAPI Users allows users to quickly add a registration and authentication system to their FastAPI project. Prior to version 15.0.2, the OAuth login state tokens are completely stateless and carry no per-request entropy or any data that could link them to the session that initiated the OAuth flow. `generate_state_token()` is always called with an empty `state_data` dict, so the resulting JWT only contains the fixed audience claim plus an expiration timestamp. On callback, the library merely checks that the JWT verifies under `state_secret` and is unexpired; there is no attempt to match the state value to the browser that initiated the OAuth request, no correlation cookie, and no server-side cache. Any attacker can hit `/authorize`, capture the server-generated state, finish the upstream OAuth flow with their own provider account, and then trick a victim into loading `.../callback?code=\u003cattacker_code\u003e\u0026state=\u003cattacker_state\u003e`. Because the state JWT is valid for any client for \\~1 hour, the victim’s browser will complete the flow. This leads to login CSRF. Depending on the app’s logic, the login CSRF can lead to an account takeover of the victim account or to the victim user getting logged in to the attacker's account. Version 15.0.2 contains a patch for the issue."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-68481",
+              "help": {
+                "text": "Vulnerability CVE-2025-68481\nSeverity: MEDIUM\nPackage: fastapi-users\nFixed Version: 15.0.2\nLink: [CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)\nFastAPI Users allows users to quickly add a registration and authentication system to their FastAPI project. Prior to version 15.0.2, the OAuth login state tokens are completely stateless and carry no per-request entropy or any data that could link them to the session that initiated the OAuth flow. `generate_state_token()` is always called with an empty `state_data` dict, so the resulting JWT only contains the fixed audience claim plus an expiration timestamp. On callback, the library merely checks that the JWT verifies under `state_secret` and is unexpired; there is no attempt to match the state value to the browser that initiated the OAuth request, no correlation cookie, and no server-side cache. Any attacker can hit `/authorize`, capture the server-generated state, finish the upstream OAuth flow with their own provider account, and then trick a victim into loading `.../callback?code=\u003cattacker_code\u003e\u0026state=\u003cattacker_state\u003e`. Because the state JWT is valid for any client for \\~1 hour, the victim’s browser will complete the flow. This leads to login CSRF. Depending on the app’s logic, the login CSRF can lead to an account takeover of the victim account or to the victim user getting logged in to the attacker's account. Version 15.0.2 contains a patch for the issue.",
+                "markdown": "**Vulnerability CVE-2025-68481**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|fastapi-users|15.0.2|[CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)|\n\nFastAPI Users allows users to quickly add a registration and authentication system to their FastAPI project. Prior to version 15.0.2, the OAuth login state tokens are completely stateless and carry no per-request entropy or any data that could link them to the session that initiated the OAuth flow. `generate_state_token()` is always called with an empty `state_data` dict, so the resulting JWT only contains the fixed audience claim plus an expiration timestamp. On callback, the library merely checks that the JWT verifies under `state_secret` and is unexpired; there is no attempt to match the state value to the browser that initiated the OAuth request, no correlation cookie, and no server-side cache. Any attacker can hit `/authorize`, capture the server-generated state, finish the upstream OAuth flow with their own provider account, and then trick a victim into loading `.../callback?code=\u003cattacker_code\u003e\u0026state=\u003cattacker_state\u003e`. Because the state JWT is valid for any client for \\~1 hour, the victim’s browser will complete the flow. This leads to login CSRF. Depending on the app’s logic, the login CSRF can lead to an account takeover of the victim account or to the victim user getting logged in to the attacker's account. Version 15.0.2 contains a patch for the issue."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.9,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:R/S:U/C:H/I:L/A:N",
+                "precision": "very-high",
+                "security-severity": "5.9",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2024-33663",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "python-jose: algorithm confusion with OpenSSH ECDSA keys and other key formats"
+              },
+              "fullDescription": {
+                "text": "python-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-33663",
+              "help": {
+                "text": "Vulnerability CVE-2024-33663\nSeverity: CRITICAL\nPackage: python-jose\nFixed Version: 3.4.0\nLink: [CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)\npython-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217.",
+                "markdown": "**Vulnerability CVE-2024-33663**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|python-jose|3.4.0|[CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)|\n\npython-jose through 3.3.0 has algorithm confusion with OpenSSH ECDSA keys and other key formats. This is similar to CVE-2022-29217."
+              },
+              "properties": {
+                "cvssv3_baseScore": 7.4,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:N",
+                "precision": "very-high",
+                "security-severity": "7.4",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "CRITICAL"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2024-33664",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "python-jose: allows attackers to cause a denial of service"
+              },
+              "fullDescription": {
+                "text": "python-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-33664",
+              "help": {
+                "text": "Vulnerability CVE-2024-33664\nSeverity: MEDIUM\nPackage: python-jose\nFixed Version: 3.4.0\nLink: [CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)\npython-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319.",
+                "markdown": "**Vulnerability CVE-2024-33664**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|python-jose|3.4.0|[CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)|\n\npython-jose through 3.3.0 allows attackers to cause a denial of service (resource consumption) during a decode via a crafted JSON Web Encryption (JWE) token with a high compression ratio, aka a \"JWT bomb.\" This is similar to CVE-2024-21319."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2024-53981",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "python-multipart: python-multipart has a DoS via deformation `multipart/form-data` boundary"
+              },
+              "fullDescription": {
+                "text": "python-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2024-53981",
+              "help": {
+                "text": "Vulnerability CVE-2024-53981\nSeverity: HIGH\nPackage: python-multipart\nFixed Version: 0.0.18\nLink: [CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)\npython-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18.",
+                "markdown": "**Vulnerability CVE-2024-53981**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|python-multipart|0.0.18|[CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)|\n\npython-multipart is a streaming multipart parser for Python. When parsing form data, python-multipart skips line breaks (CR \\r or LF \\n) in front of the first boundary and any tailing bytes after the last boundary. This happens one byte at a time and emits a log event each time, which may cause excessive logging for certain inputs. An attacker could abuse this by sending a malicious request with lots of data before the first or after the last boundary, causing high CPU load and stalling the processing thread for a significant amount of time. In case of ASGI application, this could stall the event loop and prevent other requests from being processed, resulting in a denial of service (DoS). This vulnerability is fixed in 0.0.18."
+              },
+              "properties": {
+                "cvssv3_baseScore": 7.5,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+                "precision": "very-high",
+                "security-severity": "7.5",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-66418",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "urllib3: urllib3: Unbounded decompression chain leads to resource exhaustion"
+              },
+              "fullDescription": {
+                "text": "urllib3 is a user-friendly HTTP client library for Python. Starting in version 1.24 and prior to 2.6.0, the number of links in the decompression chain was unbounded allowing a malicious server to insert a virtually unlimited number of compression steps leading to high CPU usage and massive memory allocation for the decompressed data. This vulnerability is fixed in 2.6.0."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-66418",
+              "help": {
+                "text": "Vulnerability CVE-2025-66418\nSeverity: HIGH\nPackage: urllib3\nFixed Version: 2.6.0\nLink: [CVE-2025-66418](https://avd.aquasec.com/nvd/cve-2025-66418)\nurllib3 is a user-friendly HTTP client library for Python. Starting in version 1.24 and prior to 2.6.0, the number of links in the decompression chain was unbounded allowing a malicious server to insert a virtually unlimited number of compression steps leading to high CPU usage and massive memory allocation for the decompressed data. This vulnerability is fixed in 2.6.0.",
+                "markdown": "**Vulnerability CVE-2025-66418**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|urllib3|2.6.0|[CVE-2025-66418](https://avd.aquasec.com/nvd/cve-2025-66418)|\n\nurllib3 is a user-friendly HTTP client library for Python. Starting in version 1.24 and prior to 2.6.0, the number of links in the decompression chain was unbounded allowing a malicious server to insert a virtually unlimited number of compression steps leading to high CPU usage and massive memory allocation for the decompressed data. This vulnerability is fixed in 2.6.0."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "8.0",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-66471",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "urllib3 is a user-friendly HTTP client library for Python. Starting in ..."
+              },
+              "fullDescription": {
+                "text": "urllib3 is a user-friendly HTTP client library for Python. Starting in version 1.0 and prior to 2.6.0, the Streaming API improperly handles highly compressed data. urllib3's streaming API is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once. When streaming a compressed response, urllib3 can perform decoding or decompression based on the HTTP Content-Encoding header (e.g., gzip, deflate, br, or zstd). The library must read compressed data from the network and decompress it until the requested chunk size is met. Any resulting decompressed data that exceeds the requested amount is held in an internal buffer for the next read operation. The decompression logic could cause urllib3 to fully decode a small amount of highly compressed data in a single operation. This can result in excessive resource consumption (high CPU usage and massive memory allocation for the decompressed data."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-66471",
+              "help": {
+                "text": "Vulnerability CVE-2025-66471\nSeverity: HIGH\nPackage: urllib3\nFixed Version: 2.6.0\nLink: [CVE-2025-66471](https://avd.aquasec.com/nvd/cve-2025-66471)\nurllib3 is a user-friendly HTTP client library for Python. Starting in version 1.0 and prior to 2.6.0, the Streaming API improperly handles highly compressed data. urllib3's streaming API is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once. When streaming a compressed response, urllib3 can perform decoding or decompression based on the HTTP Content-Encoding header (e.g., gzip, deflate, br, or zstd). The library must read compressed data from the network and decompress it until the requested chunk size is met. Any resulting decompressed data that exceeds the requested amount is held in an internal buffer for the next read operation. The decompression logic could cause urllib3 to fully decode a small amount of highly compressed data in a single operation. This can result in excessive resource consumption (high CPU usage and massive memory allocation for the decompressed data.",
+                "markdown": "**Vulnerability CVE-2025-66471**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|urllib3|2.6.0|[CVE-2025-66471](https://avd.aquasec.com/nvd/cve-2025-66471)|\n\nurllib3 is a user-friendly HTTP client library for Python. Starting in version 1.0 and prior to 2.6.0, the Streaming API improperly handles highly compressed data. urllib3's streaming API is designed for the efficient handling of large HTTP responses by reading the content in chunks, rather than loading the entire response body into memory at once. When streaming a compressed response, urllib3 can perform decoding or decompression based on the HTTP Content-Encoding header (e.g., gzip, deflate, br, or zstd). The library must read compressed data from the network and decompress it until the requested chunk size is met. Any resulting decompressed data that exceeds the requested amount is held in an internal buffer for the next read operation. The decompression logic could cause urllib3 to fully decode a small amount of highly compressed data in a single operation. This can result in excessive resource consumption (high CPU usage and massive memory allocation for the decompressed data."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "8.0",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-55182",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "next: React Server Components: Pre-authentication remote code execution via unsafe deserialization"
+              },
+              "fullDescription": {
+                "text": "A pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-55182",
+              "help": {
+                "text": "Vulnerability CVE-2025-55182\nSeverity: CRITICAL\nPackage: next\nFixed Version: 15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7\nLink: [CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)\nA pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints.",
+                "markdown": "**Vulnerability CVE-2025-55182**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|CRITICAL|next|15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7|[CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)|\n\nA pre-authentication remote code execution vulnerability exists in React Server Components versions 19.0.0, 19.1.0, 19.1.1, and 19.2.0 including the following packages: react-server-dom-parcel, react-server-dom-turbopack, and react-server-dom-webpack. The vulnerable code unsafely deserializes payloads from HTTP requests to Server Function endpoints."
+              },
+              "properties": {
+                "cvssv3_baseScore": 10,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:C/C:H/I:H/A:H",
+                "precision": "very-high",
+                "security-severity": "10.0",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "CRITICAL"
+                ]
+              }
+            },
+            {
+              "id": "GHSA-mwv6-3258-q52c",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "Next Vulnerable to Denial of Service with Server Components"
+              },
+              "fullDescription": {
+                "text": "A vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://github.com/advisories/GHSA-mwv6-3258-q52c",
+              "help": {
+                "text": "Vulnerability GHSA-mwv6-3258-q52c\nSeverity: HIGH\nPackage: next\nFixed Version: 14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments.",
+                "markdown": "**Vulnerability GHSA-mwv6-3258-q52c**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|HIGH|next|14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17|[GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)|\n\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55184](https://www.cve.org/CVERecord?id=CVE-2025-55184).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that, when deserialized, can cause the server process to hang and consume CPU. This can result in denial of service in unpatched environments."
+              },
+              "properties": {
+                "cvssv3_baseScore": 7.5,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+                "precision": "very-high",
+                "security-severity": "7.5",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "GHSA-w37m-7fhw-fmv9",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "Next Server Actions Source Code Exposure "
+              },
+              "fullDescription": {
+                "text": "A vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://github.com/advisories/GHSA-w37m-7fhw-fmv9",
+              "help": {
+                "text": "Vulnerability GHSA-w37m-7fhw-fmv9\nSeverity: MEDIUM\nPackage: next\nFixed Version: 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code.",
+                "markdown": "**Vulnerability GHSA-w37m-7fhw-fmv9**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|next|15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17|[GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)|\n\nA vulnerability affects certain React packages for versions 19.0.0, 19.0.1, 19.1.0, 19.1.1, 19.1.2, 19.2.0, and 19.2.1 and frameworks that use the affected packages, including Next.js 15.x and 16.x using the App Router. The issue is tracked upstream as [CVE-2025-55183](https://www.cve.org/CVERecord?id=CVE-2025-55183).\n\nA malicious HTTP request can be crafted and sent to any App Router endpoint that can return the compiled source code of [Server Functions](https://react.dev/reference/rsc/server-functions). This could reveal business logic, but would not expose secrets unless they were hardcoded directly into [Server Function](https://react.dev/reference/rsc/server-functions) code."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:L/I:N/A:N",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-3933",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Regular Expression Denial of Service (ReDoS) in huggingface/transformers"
+              },
+              "fullDescription": {
+                "text": "A Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the DonutProcessor class's `token2json()` method. This vulnerability affects versions 4.50.3 and earlier, and is fixed in version 4.52.1. The issue arises from the regex pattern `\u003cs_(.*?)\u003e` which can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. This vulnerability can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting document processing tasks using the Donut model."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-3933",
+              "help": {
+                "text": "Vulnerability CVE-2025-3933\nSeverity: MEDIUM\nPackage: transformers\nFixed Version: 4.52.1\nLink: [CVE-2025-3933](https://avd.aquasec.com/nvd/cve-2025-3933)\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the DonutProcessor class's `token2json()` method. This vulnerability affects versions 4.50.3 and earlier, and is fixed in version 4.52.1. The issue arises from the regex pattern `\u003cs_(.*?)\u003e` which can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. This vulnerability can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting document processing tasks using the Donut model.",
+                "markdown": "**Vulnerability CVE-2025-3933**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|transformers|4.52.1|[CVE-2025-3933](https://avd.aquasec.com/nvd/cve-2025-3933)|\n\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the DonutProcessor class's `token2json()` method. This vulnerability affects versions 4.50.3 and earlier, and is fixed in version 4.52.1. The issue arises from the regex pattern `\u003cs_(.*?)\u003e` which can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. This vulnerability can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting document processing tasks using the Donut model."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-5197",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Transformers ReDoS Vulnerability"
+              },
+              "fullDescription": {
+                "text": "A Regular Expression Denial of Service (ReDoS) vulnerability exists in the Hugging Face Transformers library, specifically in the `convert_tf_weight_name_to_pt_weight_name()` function. This function, responsible for converting TensorFlow weight names to PyTorch format, uses a regex pattern `/[^/]*___([^/]*)/` that can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. The vulnerability affects versions up to 4.51.3 and is fixed in version 4.53.0. This issue can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting model conversion processes between TensorFlow and PyTorch formats."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-5197",
+              "help": {
+                "text": "Vulnerability CVE-2025-5197\nSeverity: MEDIUM\nPackage: transformers\nFixed Version: 4.53.0\nLink: [CVE-2025-5197](https://avd.aquasec.com/nvd/cve-2025-5197)\nA Regular Expression Denial of Service (ReDoS) vulnerability exists in the Hugging Face Transformers library, specifically in the `convert_tf_weight_name_to_pt_weight_name()` function. This function, responsible for converting TensorFlow weight names to PyTorch format, uses a regex pattern `/[^/]*___([^/]*)/` that can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. The vulnerability affects versions up to 4.51.3 and is fixed in version 4.53.0. This issue can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting model conversion processes between TensorFlow and PyTorch formats.",
+                "markdown": "**Vulnerability CVE-2025-5197**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|transformers|4.53.0|[CVE-2025-5197](https://avd.aquasec.com/nvd/cve-2025-5197)|\n\nA Regular Expression Denial of Service (ReDoS) vulnerability exists in the Hugging Face Transformers library, specifically in the `convert_tf_weight_name_to_pt_weight_name()` function. This function, responsible for converting TensorFlow weight names to PyTorch format, uses a regex pattern `/[^/]*___([^/]*)/` that can be exploited to cause excessive CPU consumption through crafted input strings due to catastrophic backtracking. The vulnerability affects versions up to 4.51.3 and is fixed in version 4.53.0. This issue can lead to service disruption, resource exhaustion, and potential API service vulnerabilities, impacting model conversion processes between TensorFlow and PyTorch formats."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-6051",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Regular Expression Denial of Service (ReDoS) in huggingface/transformers"
+              },
+              "fullDescription": {
+                "text": "A Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the `normalize_numbers()` method of the `EnglishNormalizer` class. This vulnerability affects versions up to 4.52.4 and is fixed in version 4.53.0. The issue arises from the method's handling of numeric strings, which can be exploited using crafted input strings containing long sequences of digits, leading to excessive CPU consumption. This vulnerability impacts text-to-speech and number normalization tasks, potentially causing service disruption, resource exhaustion, and API vulnerabilities."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-6051",
+              "help": {
+                "text": "Vulnerability CVE-2025-6051\nSeverity: MEDIUM\nPackage: transformers\nFixed Version: 4.53.0\nLink: [CVE-2025-6051](https://avd.aquasec.com/nvd/cve-2025-6051)\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the `normalize_numbers()` method of the `EnglishNormalizer` class. This vulnerability affects versions up to 4.52.4 and is fixed in version 4.53.0. The issue arises from the method's handling of numeric strings, which can be exploited using crafted input strings containing long sequences of digits, leading to excessive CPU consumption. This vulnerability impacts text-to-speech and number normalization tasks, potentially causing service disruption, resource exhaustion, and API vulnerabilities.",
+                "markdown": "**Vulnerability CVE-2025-6051**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|transformers|4.53.0|[CVE-2025-6051](https://avd.aquasec.com/nvd/cve-2025-6051)|\n\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically within the `normalize_numbers()` method of the `EnglishNormalizer` class. This vulnerability affects versions up to 4.52.4 and is fixed in version 4.53.0. The issue arises from the method's handling of numeric strings, which can be exploited using crafted input strings containing long sequences of digits, leading to excessive CPU consumption. This vulnerability impacts text-to-speech and number normalization tasks, potentially causing service disruption, resource exhaustion, and API vulnerabilities."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-6638",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Regular Expression Denial of Service (ReDoS) in huggingface/transformers"
+              },
+              "fullDescription": {
+                "text": "A Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically affecting the MarianTokenizer's `remove_language_code()` method. This vulnerability is present in version 4.52.4 and has been fixed in version 4.53.0. The issue arises from inefficient regex processing, which can be exploited by crafted input strings containing malformed language code patterns, leading to excessive CPU consumption and potential denial of service."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-6638",
+              "help": {
+                "text": "Vulnerability CVE-2025-6638\nSeverity: MEDIUM\nPackage: transformers\nFixed Version: 4.53.0\nLink: [CVE-2025-6638](https://avd.aquasec.com/nvd/cve-2025-6638)\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically affecting the MarianTokenizer's `remove_language_code()` method. This vulnerability is present in version 4.52.4 and has been fixed in version 4.53.0. The issue arises from inefficient regex processing, which can be exploited by crafted input strings containing malformed language code patterns, leading to excessive CPU consumption and potential denial of service.",
+                "markdown": "**Vulnerability CVE-2025-6638**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|transformers|4.53.0|[CVE-2025-6638](https://avd.aquasec.com/nvd/cve-2025-6638)|\n\nA Regular Expression Denial of Service (ReDoS) vulnerability was discovered in the Hugging Face Transformers library, specifically affecting the MarianTokenizer's `remove_language_code()` method. This vulnerability is present in version 4.52.4 and has been fixed in version 4.53.0. The issue arises from inefficient regex processing, which can be exploited by crafted input strings containing malformed language code patterns, leading to excessive CPU consumption and potential denial of service."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-6921",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Regular Expression Denial of Service (ReDoS) in huggingface/transformers"
+              },
+              "fullDescription": {
+                "text": "The huggingface/transformers library, versions prior to 4.53.0, is vulnerable to Regular Expression Denial of Service (ReDoS) in the AdamWeightDecay optimizer. The vulnerability arises from the _do_use_weight_decay method, which processes user-controlled regular expressions in the include_in_weight_decay and exclude_from_weight_decay lists. Malicious regular expressions can cause catastrophic backtracking during the re.search call, leading to 100% CPU utilization and a denial of service. This issue can be exploited by attackers who can control the patterns in these lists, potentially causing the machine learning task to hang and rendering services unresponsive."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-6921",
+              "help": {
+                "text": "Vulnerability CVE-2025-6921\nSeverity: MEDIUM\nPackage: transformers\nFixed Version: 4.53.0\nLink: [CVE-2025-6921](https://avd.aquasec.com/nvd/cve-2025-6921)\nThe huggingface/transformers library, versions prior to 4.53.0, is vulnerable to Regular Expression Denial of Service (ReDoS) in the AdamWeightDecay optimizer. The vulnerability arises from the _do_use_weight_decay method, which processes user-controlled regular expressions in the include_in_weight_decay and exclude_from_weight_decay lists. Malicious regular expressions can cause catastrophic backtracking during the re.search call, leading to 100% CPU utilization and a denial of service. This issue can be exploited by attackers who can control the patterns in these lists, potentially causing the machine learning task to hang and rendering services unresponsive.",
+                "markdown": "**Vulnerability CVE-2025-6921**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|MEDIUM|transformers|4.53.0|[CVE-2025-6921](https://avd.aquasec.com/nvd/cve-2025-6921)|\n\nThe huggingface/transformers library, versions prior to 4.53.0, is vulnerable to Regular Expression Denial of Service (ReDoS) in the AdamWeightDecay optimizer. The vulnerability arises from the _do_use_weight_decay method, which processes user-controlled regular expressions in the include_in_weight_decay and exclude_from_weight_decay lists. Malicious regular expressions can cause catastrophic backtracking during the re.search call, leading to 100% CPU utilization and a denial of service. This issue can be exploited by attackers who can control the patterns in these lists, potentially causing the machine learning task to hang and rendering services unresponsive."
+              },
+              "properties": {
+                "cvssv3_baseScore": 5.3,
+                "cvssv3_vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+                "precision": "very-high",
+                "security-severity": "5.3",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "CVE-2025-3777",
+              "name": "LanguageSpecificPackageVulnerability",
+              "shortDescription": {
+                "text": "transformers: Improper Input Validation in huggingface/transformers"
+              },
+              "fullDescription": {
+                "text": "Hugging Face Transformers versions up to 4.49.0 are affected by an improper input validation vulnerability in the `image_utils.py` file. The vulnerability arises from insecure URL validation using the `startswith()` method, which can be bypassed through URL username injection. This allows attackers to craft URLs that appear to be from YouTube but resolve to malicious domains, potentially leading to phishing attacks, malware distribution, or data exfiltration. The issue is fixed in version 4.52.1."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2025-3777",
+              "help": {
+                "text": "Vulnerability CVE-2025-3777\nSeverity: LOW\nPackage: transformers\nFixed Version: 4.52.1\nLink: [CVE-2025-3777](https://avd.aquasec.com/nvd/cve-2025-3777)\nHugging Face Transformers versions up to 4.49.0 are affected by an improper input validation vulnerability in the `image_utils.py` file. The vulnerability arises from insecure URL validation using the `startswith()` method, which can be bypassed through URL username injection. This allows attackers to craft URLs that appear to be from YouTube but resolve to malicious domains, potentially leading to phishing attacks, malware distribution, or data exfiltration. The issue is fixed in version 4.52.1.",
+                "markdown": "**Vulnerability CVE-2025-3777**\n| Severity | Package | Fixed Version | Link |\n| --- | --- | --- | --- |\n|LOW|transformers|4.52.1|[CVE-2025-3777](https://avd.aquasec.com/nvd/cve-2025-3777)|\n\nHugging Face Transformers versions up to 4.49.0 are affected by an improper input validation vulnerability in the `image_utils.py` file. The vulnerability arises from insecure URL validation using the `startswith()` method, which can be bypassed through URL username injection. This allows attackers to craft URLs that appear to be from YouTube but resolve to malicious domains, potentially leading to phishing attacks, malware distribution, or data exfiltration. The issue is fixed in version 4.52.1."
+              },
+              "properties": {
+                "cvssv3_baseScore": 3.5,
+                "cvssv3_vector": "CVSS:3.0/AV:N/AC:L/PR:L/UI:R/S:U/C:L/I:N/A:N",
+                "precision": "very-high",
+                "security-severity": "3.5",
+                "tags": [
+                  "vulnerability",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "jwt-token",
+              "name": "Secret",
+              "shortDescription": {
+                "text": "JWT token"
+              },
+              "fullDescription": {
+                "text": "             * @example **********************************************************************************************"
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://github.com/aquasecurity/trivy/blob/main/pkg/fanal/secret/builtin-rules.go",
+              "help": {
+                "text": "Secret JWT token\nSeverity: MEDIUM\nMatch:              * @example **********************************************************************************************",
+                "markdown": "**Secret JWT token**\n| Severity | Match |\n| --- | --- |\n|MEDIUM|             * @example **********************************************************************************************|"
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "secret",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            }
+          ],
+          "version": "0.68.1"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "CVE-2023-50447",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "Package: Pillow\nInstalled Version: 10.1.0\nVulnerability CVE-2023-50447\nSeverity: CRITICAL\nFixed Version: 10.2.0\nLink: [CVE-2023-50447](https://avd.aquasec.com/nvd/cve-2023-50447)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 56,
+                  "startColumn": 1,
+                  "endLine": 56,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: Pillow@10.1.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-28219",
+          "ruleIndex": 1,
+          "level": "error",
+          "message": {
+            "text": "Package: Pillow\nInstalled Version: 10.1.0\nVulnerability CVE-2024-28219\nSeverity: HIGH\nFixed Version: 10.3.0\nLink: [CVE-2024-28219](https://avd.aquasec.com/nvd/cve-2024-28219)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 56,
+                  "startColumn": 1,
+                  "endLine": 56,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: Pillow@10.1.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-68481",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "Package: fastapi-users\nInstalled Version: 13.0.0\nVulnerability CVE-2025-68481\nSeverity: MEDIUM\nFixed Version: 15.0.2\nLink: [CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 15,
+                  "startColumn": 1,
+                  "endLine": 15,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: fastapi-users@13.0.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-33663",
+          "ruleIndex": 3,
+          "level": "error",
+          "message": {
+            "text": "Package: python-jose\nInstalled Version: 3.3.0\nVulnerability CVE-2024-33663\nSeverity: CRITICAL\nFixed Version: 3.4.0\nLink: [CVE-2024-33663](https://avd.aquasec.com/nvd/cve-2024-33663)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 16,
+                  "startColumn": 1,
+                  "endLine": 16,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: python-jose@3.3.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-33664",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Package: python-jose\nInstalled Version: 3.3.0\nVulnerability CVE-2024-33664\nSeverity: MEDIUM\nFixed Version: 3.4.0\nLink: [CVE-2024-33664](https://avd.aquasec.com/nvd/cve-2024-33664)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 16,
+                  "startColumn": 1,
+                  "endLine": 16,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: python-jose@3.3.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2024-53981",
+          "ruleIndex": 5,
+          "level": "error",
+          "message": {
+            "text": "Package: python-multipart\nInstalled Version: 0.0.9\nVulnerability CVE-2024-53981\nSeverity: HIGH\nFixed Version: 0.0.18\nLink: [CVE-2024-53981](https://avd.aquasec.com/nvd/cve-2024-53981)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 6,
+                  "startColumn": 1,
+                  "endLine": 6,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/requirements.txt: python-multipart@0.0.9"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-68481",
+          "ruleIndex": 2,
+          "level": "warning",
+          "message": {
+            "text": "Package: fastapi-users\nInstalled Version: 15.0.1\nVulnerability CVE-2025-68481\nSeverity: MEDIUM\nFixed Version: 15.0.2\nLink: [CVE-2025-68481](https://avd.aquasec.com/nvd/cve-2025-68481)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/uv.lock",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/uv.lock: fastapi-users@15.0.1"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-66418",
+          "ruleIndex": 6,
+          "level": "error",
+          "message": {
+            "text": "Package: urllib3\nInstalled Version: 2.5.0\nVulnerability CVE-2025-66418\nSeverity: HIGH\nFixed Version: 2.6.0\nLink: [CVE-2025-66418](https://avd.aquasec.com/nvd/cve-2025-66418)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/uv.lock",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/uv.lock: urllib3@2.5.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-66471",
+          "ruleIndex": 7,
+          "level": "error",
+          "message": {
+            "text": "Package: urllib3\nInstalled Version: 2.5.0\nVulnerability CVE-2025-66471\nSeverity: HIGH\nFixed Version: 2.6.0\nLink: [CVE-2025-66471](https://avd.aquasec.com/nvd/cve-2025-66471)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "backend/uv.lock",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "backend/uv.lock: urllib3@2.5.0"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-55182",
+          "ruleIndex": 8,
+          "level": "error",
+          "message": {
+            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability CVE-2025-55182\nSeverity: CRITICAL\nFixed Version: 15.0.5, 15.1.9, 15.2.6, 15.3.6, 15.4.8, 15.5.7, 16.0.7\nLink: [CVE-2025-55182](https://avd.aquasec.com/nvd/cve-2025-55182)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/package-lock.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 9561,
+                  "startColumn": 1,
+                  "endLine": 9612,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "frontend/package-lock.json: next@16.0.1"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-mwv6-3258-q52c",
+          "ruleIndex": 9,
+          "level": "error",
+          "message": {
+            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability GHSA-mwv6-3258-q52c\nSeverity: HIGH\nFixed Version: 14.2.34, 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-mwv6-3258-q52c](https://github.com/advisories/GHSA-mwv6-3258-q52c)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/package-lock.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 9561,
+                  "startColumn": 1,
+                  "endLine": 9612,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "frontend/package-lock.json: next@16.0.1"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "GHSA-w37m-7fhw-fmv9",
+          "ruleIndex": 10,
+          "level": "warning",
+          "message": {
+            "text": "Package: next\nInstalled Version: 16.0.1\nVulnerability GHSA-w37m-7fhw-fmv9\nSeverity: MEDIUM\nFixed Version: 15.0.6, 15.1.10, 15.2.7, 15.3.7, 15.4.9, 15.5.8, 15.6.0-canary.59, 16.0.9, 16.1.0-canary.17\nLink: [GHSA-w37m-7fhw-fmv9](https://github.com/advisories/GHSA-w37m-7fhw-fmv9)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/package-lock.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 9561,
+                  "startColumn": 1,
+                  "endLine": 9612,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "frontend/package-lock.json: next@16.0.1"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-3933",
+          "ruleIndex": 11,
+          "level": "warning",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-3933\nSeverity: MEDIUM\nFixed Version: 4.52.1\nLink: [CVE-2025-3933](https://avd.aquasec.com/nvd/cve-2025-3933)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-5197",
+          "ruleIndex": 12,
+          "level": "warning",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-5197\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-5197](https://avd.aquasec.com/nvd/cve-2025-5197)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-6051",
+          "ruleIndex": 13,
+          "level": "warning",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6051\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6051](https://avd.aquasec.com/nvd/cve-2025-6051)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-6638",
+          "ruleIndex": 14,
+          "level": "warning",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6638\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6638](https://avd.aquasec.com/nvd/cve-2025-6638)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-6921",
+          "ruleIndex": 15,
+          "level": "warning",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-6921\nSeverity: MEDIUM\nFixed Version: 4.53.0\nLink: [CVE-2025-6921](https://avd.aquasec.com/nvd/cve-2025-6921)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "CVE-2025-3777",
+          "ruleIndex": 16,
+          "level": "note",
+          "message": {
+            "text": "Package: transformers\nInstalled Version: 4.51.3\nVulnerability CVE-2025-3777\nSeverity: LOW\nFixed Version: 4.52.1\nLink: [CVE-2025-3777](https://avd.aquasec.com/nvd/cve-2025-3777)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "tts_service/requirements.txt",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 14,
+                  "startColumn": 1,
+                  "endLine": 14,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "tts_service/requirements.txt: transformers@4.51.3"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ', role=user)\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574851d490\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 705748591520\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 705749b48fb0\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\nsource_to_update "
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574a8e7290\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574bb5bb00\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: 70574bf08860\u003e\\nadmin_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: igs = None\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: igs = None\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: le=user)\u003e\\nfree_user_token = '*************************************************************************************************************************************************'\\ntier_configs = No"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: ompleted)\u003e\\npro_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: pleted)\u003e\\nadmin_user_token = '*************************************************************************************************************************************************'\\n\\n    @pytest.mar"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x705749b49d30\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nsource_to_update "
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a39a270\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nregular_user = \u003cU"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a3cde80\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nregular_user = \u003cU"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a878170\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nsource_to_delete "
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574a8d0260\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nfetchable_source "
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574bbbe570\u003e\\nuser_token = '*************************************************************************************************************************************************'\\n\\n    async def t"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: .report.json\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch: x70574bc02cc0\u003e\\nuser_token = '*************************************************************************************************************************************************'\\nf093_episode_with"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".report.json",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 1,
+                  "endLine": 1,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": ".report.json"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: api-contracts/v1/auth-api.yaml\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:           example: \"***********************************************************************************************************************************************************\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "api-contracts/v1/auth-api.yaml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 329,
+                  "startColumn": 1,
+                  "endLine": 329,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "api-contracts/v1/auth-api.yaml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: api-contracts/v1/podcasts-enhanced-api.yaml\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:           example: \"**********************************************************************************************\""
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "api-contracts/v1/podcasts-enhanced-api.yaml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 953,
+                  "startColumn": 1,
+                  "endLine": 953,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "api-contracts/v1/podcasts-enhanced-api.yaml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: frontend/src/types/api/auth.generated.ts\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:              * @example ***********************************************************************************************************************************************************"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/types/api/auth.generated.ts",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 166,
+                  "startColumn": 1,
+                  "endLine": 166,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "frontend/src/types/api/auth.generated.ts"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "jwt-token",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: frontend/src/types/api/podcasts-enhanced.generated.ts\nType: \nSecret JWT token\nSeverity: MEDIUM\nMatch:              * @example **********************************************************************************************"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "frontend/src/types/api/podcasts-enhanced.generated.ts",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 351,
+                  "startColumn": 1,
+                  "endLine": 351,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "frontend/src/types/api/podcasts-enhanced.generated.ts"
+              }
+            }
+          ]
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "originalUriBaseIds": {
+        "ROOTPATH": {
+          "uri": "file:///"
+        }
+      }
+    }
+  ]
+}

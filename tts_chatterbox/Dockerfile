@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV PYTHONUNBUFFERED=1
 
 # Python and system dependencies (excluding ffmpeg - installed separately)
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     python3.10 \
     python3.10-venv \
     python3-pip \
@@ -53,8 +53,12 @@ COPY tts_chatterbox /app/tts_chatterbox
 WORKDIR /app/tts_chatterbox
 RUN pip install --no-cache-dir -e .
 
-# Create directories for voices and output
-RUN mkdir -p /voices /output
+# Create non-root user for security
+RUN useradd -m -u 1000 ttsuser
+
+# Create directories for voices and output with correct ownership
+RUN mkdir -p /voices /output && \
+    chown -R ttsuser:ttsuser /app /voices /output
 
 # Environment variables
 ENV PYTHONPATH=/app/src
@@ -71,6 +75,9 @@ EXPOSE 8000
 # Health check with 120s start period for model loading
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
     CMD curl -f http://localhost:8000/api/health || exit 1
+
+# Switch to non-root user for runtime security
+USER ttsuser
 
 # Run the service
 CMD ["python", "-m", "chatterbox_service.main"]

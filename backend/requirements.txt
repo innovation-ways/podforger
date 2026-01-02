@@ -3,7 +3,8 @@ fastapi==0.115.0
 uvicorn[standard]==0.30.0
 pydantic==2.9.0
 pydantic-settings==2.5.0
-python-multipart==0.0.9
+python-multipart==0.0.20  # Security: CVE-2024-53981 (DoS)
+starlette>=0.48.0  # Security: CVE-2024-47874, CVE-2025-54121 (DoS)
 
 # Database
 sqlalchemy[asyncio]==2.0.35
@@ -12,8 +13,8 @@ alembic==1.14.0
 psycopg2-binary==2.9.9
 
 # Security & Authentication
-fastapi-users[sqlalchemy]==13.0.0
-python-jose[cryptography]==3.3.0
+fastapi-users[sqlalchemy]==15.0.3  # Security: CVE-2025-68481 (OAuth CSRF)
+python-jose[cryptography]==3.5.0  # Security: CVE-2024-33663, CVE-2024-33664
 slowapi==0.1.9  # Rate limiting for FastAPI
 
 # Payment Processing (F047)
@@ -53,7 +54,10 @@ ffmpeg-python==0.2.0
 mutagen==1.47.0  # For MP3 metadata/duration extraction
 
 # Image Processing
-Pillow==10.1.0  # For avatar image processing
+Pillow==11.0.0  # Security: CVE-2023-50447 (RCE), CVE-2024-28219 (Buffer overflow)
+
+# HTTP Client (transitive dependency - pinned for security)
+urllib3>=2.6.0  # Security: CVE-2025-66418, CVE-2025-66471 (DoS)
 
 # Testing
 pytest==8.3.0

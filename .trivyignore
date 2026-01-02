@@ -16,6 +16,31 @@
 # Example: CVE-YYYY-YYYYY  # False positive: We don't use the affected function
 
 # ============================================
+# SECRET SCAN FALSE POSITIVES
+# ============================================
+# These are example/test JWT tokens, not real secrets
+
+# Test report files contain example JWT tokens from test runs
+# Pattern: **/*.report.json
+# Reason: Generated test artifacts with example authentication tokens
+
+# API contract/OpenAPI files contain example JWT values for documentation
+# Pattern: **/api-contracts/*.yaml, **/api-contracts/*.json
+# Reason: Example values in OpenAPI specs for API documentation
+
+# Generated TypeScript types may contain example values from OpenAPI
+# Pattern: **/frontend/src/types/**/*.ts
+# Reason: Auto-generated types from API contracts with example data
+
+# Backend test fixtures and mocks
+# Pattern: **/backend/tests/**/*.py
+# Reason: Test fixtures with mock JWT tokens for authentication testing
+
+# E2E test files
+# Pattern: **/frontend/tests/**/*.ts
+# Reason: E2E tests with mock authentication tokens
+
+# ============================================
 # DEV-ONLY DEPENDENCIES (not in production)
 # ============================================
 

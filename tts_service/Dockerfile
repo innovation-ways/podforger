@@ -19,7 +19,7 @@ ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=FALSE
 ENV INSTALL_FLASH_ATTN=${INSTALL_FLASH_ATTN}
 
 # Install system dependencies (including build tools for flash-attn)
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     python3.11 \
     python3.11-dev \
     python3-pip \

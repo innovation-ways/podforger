@@ -15,7 +15,7 @@ ENV FLASH_ATTENTION_SKIP_CUDA_BUILD=FALSE
 ENV INSTALL_FLASH_ATTN=${INSTALL_FLASH_ATTN}
 
 # Install system dependencies (including build tools for flash-attn)
-RUN apt-get update && apt-get install -y \
+RUN apt-get update && apt-get install -y --no-install-recommends \
     python3.11 \
     python3.11-dev \
     python3-pip \
@@ -87,8 +87,12 @@ COPY tts_vibevoice/src /app/src
 # Install vibevoice service
 RUN pip3 install --no-cache-dir .
 
-# Create directories for models, voices, and output
-RUN mkdir -p /models /voices /output
+# Create non-root user for security
+RUN useradd -m -u 1000 ttsuser
+
+# Create directories for models, voices, and output with correct ownership
+RUN mkdir -p /models /voices /output && \
+    chown -R ttsuser:ttsuser /app /models /voices /output
 
 # Health check
 HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
@@ -96,6 +100,9 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=120s --retries=3 \
 
 # Expose API port
 EXPOSE 8000
+
+# Switch to non-root user for runtime security
+USER ttsuser
 
 # Run the service
 CMD ["python3", "-m", "vibevoice_service.main"]
