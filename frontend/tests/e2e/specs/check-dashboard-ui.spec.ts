@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Check dashboard displays correctly', async ({ page }) => {
+test('Check dashboard displays correctly', async ({ page, login, db }) => {
   const consoleMessages: string[] = [];
 
   // Capture all console messages
@@ -11,12 +11,12 @@ test('Check dashboard displays correctly', async ({ page }) => {
     }
   });
 
-  // Login
-  await page.goto('http://localhost:3000/auth/signin');
-  await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[id="password"]', 'Jobe.4ever.123');
-  await page.click('button[type="submit"]');
-  await page.waitForURL('**/dashboard', { timeout: 10000 });
+  // Login with fixtures
+  const email = `dashboard-check-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro' });
+  await login(email, password);
+  await page.goto('/dashboard');
 
   // Wait for page to fully load
   await page.waitForTimeout(3000);

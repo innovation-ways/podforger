@@ -12,8 +12,7 @@
  * - Mobile responsive layout
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 // Mock usage history response (API returns camelCase due to Pydantic to_camel alias)
 const mockUsageHistoryResponse = {
@@ -69,9 +68,12 @@ const mockUsageHistoryResponse = {
 };
 
 test.describe('Usage History Page', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login as demo user
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user
+    const email = `usage-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('should navigate to Usage tab from Settings', async ({ page }) => {

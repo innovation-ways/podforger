@@ -5,12 +5,14 @@
  * notifications page, and mark as read functionality.
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 test.describe('Notifications', () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `notifications-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test.describe('Notification Bell', () => {

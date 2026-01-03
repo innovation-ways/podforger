@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Admin Dashboard - Check all views', async ({ page }) => {
+test('Admin Dashboard - Check all views', async ({ page, login, db }) => {
   console.log('=== ADMIN DASHBOARD COMPREHENSIVE CHECK ===\n');
 
   const errors: Array<{ view: string; error: string; status?: number }> = [];
@@ -32,22 +32,15 @@ test('Admin Dashboard - Check all views', async ({ page }) => {
     }
   });
 
-  // Login
+  // Login as admin
   console.log('1. Logging in to admin dashboard...');
-  await page.goto('http://localhost:3000/admin');
+  const email = `admin-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+  await login(email, password);
 
-  // Wait for redirect to signin if needed
+  await page.goto('/admin');
   await page.waitForTimeout(2000);
-
-  // Check if we're on signin page
-  const currentUrl = page.url();
-  if (currentUrl.includes('/auth/signin')) {
-    console.log('   → Redirected to signin, logging in...');
-    await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[id="password"]', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-    await page.waitForTimeout(3000);
-  }
 
   // Should now be on admin dashboard
   const finalUrl = page.url();

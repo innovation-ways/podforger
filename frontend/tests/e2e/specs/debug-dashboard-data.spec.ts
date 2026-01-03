@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Debug: Dashboard and My Podcasts data loading', async ({ page }) => {
+test('Debug: Dashboard and My Podcasts data loading', async ({ page, login, db }) => {
   console.log('=== DEBUGGING DASHBOARD DATA ===');
 
   // Track all network requests
@@ -33,13 +33,11 @@ test('Debug: Dashboard and My Podcasts data loading', async ({ page }) => {
 
   // 1. Login first
   console.log('\n1. Logging in...');
-  await page.goto('http://localhost:3000/auth/signin');
-  await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[id="password"]', 'Jobe.4ever.123');
-  await page.click('button[type="submit"]');
-
-  // Wait for dashboard to load
-  await page.waitForURL('**/dashboard', { timeout: 10000 });
+  const email = `debug-dashboard-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro' });
+  await login(email, password);
+  await page.goto('/dashboard');
   console.log('   ✅ Logged in, on dashboard');
 
   // Wait for any loading to complete

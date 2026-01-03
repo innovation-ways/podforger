@@ -13,15 +13,19 @@
  * as a Bearer token in the Authorization header.
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 test.describe('Cover Image Proxy Authentication', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `cover-proxy-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+  });
+
   test('should load cover images through proxy with Bearer token authentication', async ({
     page,
   }) => {
-    // Login first
-    await loginAsDemoUser(page);
     // Navigate to podcasts page
     await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');
@@ -64,9 +68,6 @@ test.describe('Cover Image Proxy Authentication', () => {
   test('should proxy cover image requests with correct headers', async ({
     page,
   }) => {
-    // Login first
-    await loginAsDemoUser(page);
-
     // Intercept the proxy route requests
     const proxyRequests: { url: string; status: number; contentType: string }[] = [];
 
@@ -102,9 +103,6 @@ test.describe('Cover Image Proxy Authentication', () => {
   test('should fetch cover image with correct content through proxy', async ({
     page,
   }) => {
-    // Login first
-    await loginAsDemoUser(page);
-
     // Navigate to get an authenticated session
     await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');

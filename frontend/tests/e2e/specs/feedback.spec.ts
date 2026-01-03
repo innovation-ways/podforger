@@ -4,8 +4,7 @@
  * Tests the feedback submission flow for both anonymous and authenticated users.
  */
 
-import { test, expect, Page } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect, Page } from '../fixtures';
 
 test.describe('Feedback System', () => {
   test.describe('Anonymous User', () => {
@@ -20,8 +19,11 @@ test.describe('Feedback System', () => {
   });
 
   test.describe('Authenticated User', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `feedback-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test('should show feedback button in sidebar', async ({ page }) => {
@@ -153,8 +155,11 @@ test.describe('Feedback System', () => {
   });
 
   test.describe('Feedback Form Types', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `feedback-types-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test('should show correct fields for feedback type', async ({ page }) => {
@@ -177,8 +182,11 @@ test.describe('Feedback System', () => {
   });
 
   test.describe('Rate Limiting', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `feedback-ratelimit-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test.skip('should show rate limit error after too many submissions', async ({ page }) => {

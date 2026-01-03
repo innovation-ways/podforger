@@ -9,7 +9,7 @@
  * Fix: Removed unused imports (SelectInput, TextInput, DateInput)
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Task Queue Page Rendering', () => {
   test('should load Task Queue page without form context errors', async ({ page }) => {

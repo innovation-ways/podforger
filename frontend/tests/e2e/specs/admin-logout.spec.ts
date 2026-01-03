@@ -8,22 +8,19 @@
  * - Cancel logout flow
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Admin Panel Logout', () => {
-  test.beforeEach(async ({ page }) => {
-    // Navigate to admin and ensure logged in
-    await page.goto('http://localhost:3000/admin');
-    await page.waitForTimeout(3000);
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as admin user
+    const email = `admin-logout-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+    await login(email, password);
 
-    // Handle login if redirected
-    const currentUrl = page.url();
-    if (currentUrl.includes('/auth/signin')) {
-      await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-      await page.fill('input[id="password"]', 'Jobe.4ever.123');
-      await page.click('button[type="submit"]');
-      await page.waitForTimeout(5000);
-    }
+    // Navigate to admin and ensure logged in
+    await page.goto('/admin');
+    await page.waitForTimeout(3000);
 
     // Wait for page to be ready
     await page.waitForLoadState('networkidle');
@@ -145,7 +142,7 @@ test.describe('Admin Panel Logout', () => {
 
     // Should redirect to home or signin page
     const url = page.url();
-    const isLoggedOut = url === 'http://localhost:3000/' ||
+    const isLoggedOut = url.endsWith('/') ||
                         url.includes('/auth/signin') ||
                         !url.includes('/admin');
 
@@ -219,21 +216,19 @@ test.describe('Admin Panel Logout', () => {
 });
 
 test.describe('Admin Logout - Edge Cases', () => {
-  test('should handle direct navigation to signout page', async ({ page }) => {
-    // First login
-    await page.goto('http://localhost:3000/admin');
+  test('should handle direct navigation to signout page', async ({ page, login, db }) => {
+    // Create and login as admin user
+    const email = `admin-edge-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+    await login(email, password);
+
+    // First navigate to admin
+    await page.goto('/admin');
     await page.waitForTimeout(2000);
 
-    const currentUrl = page.url();
-    if (currentUrl.includes('/auth/signin')) {
-      await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-      await page.fill('input[id="password"]', 'Jobe.4ever.123');
-      await page.click('button[type="submit"]');
-      await page.waitForTimeout(3000);
-    }
-
     // Now directly navigate to signout
-    await page.goto('http://localhost:3000/auth/signout');
+    await page.goto('/auth/signout');
 
     await page.waitForTimeout(2000);
 
@@ -241,23 +236,21 @@ test.describe('Admin Logout - Edge Cases', () => {
     await expect(page.locator('text="Sign out"').first()).toBeVisible();
   });
 
-  test('should handle signout when already on signout page', async ({ page }) => {
-    // First login
-    await page.goto('http://localhost:3000/admin');
+  test('should handle signout when already on signout page', async ({ page, login, db }) => {
+    // Create and login as admin user
+    const email = `admin-double-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+    await login(email, password);
+
+    // First navigate to admin
+    await page.goto('/admin');
     await page.waitForTimeout(2000);
 
-    const currentUrl = page.url();
-    if (currentUrl.includes('/auth/signin')) {
-      await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-      await page.fill('input[id="password"]', 'Jobe.4ever.123');
-      await page.click('button[type="submit"]');
-      await page.waitForTimeout(3000);
-    }
-
     // Navigate to signout twice (edge case)
-    await page.goto('http://localhost:3000/auth/signout');
+    await page.goto('/auth/signout');
     await page.waitForTimeout(1000);
-    await page.goto('http://localhost:3000/auth/signout');
+    await page.goto('/auth/signout');
     await page.waitForTimeout(1000);
 
     // Should still show confirmation page

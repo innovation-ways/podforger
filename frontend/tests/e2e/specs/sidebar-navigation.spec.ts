@@ -1,5 +1,4 @@
 import { test, expect } from '../fixtures';
-import { loginAsDemoUser } from '../helpers/dev-login';
 
 /**
  * Dashboard Navigation E2E Tests
@@ -12,12 +11,15 @@ test.describe('Dashboard Navigation', () => {
   /**
    * Setup: Login for all tests - Navigation only appears on authenticated pages
    */
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, login, db }) => {
     // Set desktop viewport
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Login using dev helper
-    await loginAsDemoUser(page);
+    // Login using fixtures
+    const email = `sidebar-nav-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
 
     // Navigate to dashboard
     await page.goto('/dashboard');

@@ -4,13 +4,15 @@
  * Tests for the A La Carte minute package purchase flow
  */
 
-import { test, expect } from "@playwright/test";
-import { loginAsDemoUser } from "../helpers/dev-login";
+import { test, expect } from "../fixtures";
 
 test.describe("Minute Packages - F084", () => {
   test.describe("Authenticated User", () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `billing-pkg-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test("should display package cards on billing page", async ({ page }) => {
@@ -127,8 +129,11 @@ test.describe("Minute Packages - F084", () => {
   });
 
   test.describe("Success/Cancel Redirects", () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `billing-redirect-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test("should show success toast on successful return", async ({ page }) => {
@@ -157,8 +162,11 @@ test.describe("Minute Packages - F084", () => {
   });
 
   test.describe("Accessibility", () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `billing-a11y-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
     });
 
     test("should have accessible buy buttons", async ({ page }) => {

@@ -5,13 +5,14 @@
  * Tests card styling, hover states, and visual consistency across the application.
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 test.describe('Design Consistency Verification', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login using demo user
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `design-verify-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('Dashboard page has consistent card styling', async ({ page }) => {
@@ -179,9 +180,11 @@ test.describe('Login Page Design', () => {
 });
 
 test.describe('Visual Regression Tests', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login using demo user
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `visual-regression-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('Compare all pages for design consistency', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 /**
  * E2E tests for UI styling fixes
@@ -12,16 +12,12 @@ import { test, expect } from '@playwright/test';
  */
 
 test.describe('UI Styling Fixes', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto('http://localhost:3000/login');
-    await page.waitForLoadState('networkidle');
-
-    await page.fill('input[type="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[type="password"]', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-
-    await page.waitForURL(/\/(dashboard|podcasts)/, { timeout: 15000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    // Login using fixtures
+    const email = `ui-styling-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test.describe('Settings Page - Theme Toggle Visibility', () => {

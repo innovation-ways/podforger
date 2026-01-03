@@ -1,19 +1,11 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Cover image proxy auth test', async ({ page }) => {
-  // Go to signin
-  await page.goto('/auth/signin');
-  await page.waitForLoadState('networkidle');
-
-  // Fill credentials
-  await page.fill('input[name="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[name="password"]', 'Dg$3SergioGaspar');
-  
-  // Click sign in
-  await page.click('button[type="submit"]');
-  
-  // Wait for redirect to dashboard
-  await page.waitForURL('**/dashboard**', { timeout: 30000 });
+test('Cover image proxy auth test', async ({ page, login, db }) => {
+  // Login with fixtures
+  const email = `cover-auth-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro' });
+  await login(email, password);
   console.log('Logged in, current URL:', page.url());
 
   // Navigate to schedules page

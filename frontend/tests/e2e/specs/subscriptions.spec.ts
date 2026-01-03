@@ -5,8 +5,7 @@
  * Tests for podcast subscriptions, feed, and analytics
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 test.describe('Public Library Subscriptions', () => {
   test.describe('Unauthenticated User', () => {
@@ -43,9 +42,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Authenticated Free User', () => {
-    test.beforeEach(async ({ page }) => {
-      // Login as demo user
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `subscriptions-free-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should navigate to library page', async ({ page }) => {
@@ -170,8 +171,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Subscription Flow', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `sub-flow-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should subscribe to a podcast', async ({ page }) => {
@@ -213,8 +217,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Subscription Feed', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `sub-feed-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should load subscribed feed', async ({ page }) => {
@@ -245,8 +252,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Search and Filter', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `sub-search-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should have search input in discover tab', async ({ page }) => {
@@ -274,8 +284,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Red Dot Notification', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `sub-reddot-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should show red dot on Library nav when there are unread episodes', async ({
@@ -309,8 +322,11 @@ test.describe('Public Library Subscriptions', () => {
   });
 
   test.describe('Accessibility', () => {
-    test.beforeEach(async ({ page }) => {
-      await loginAsDemoUser(page);
+    test.beforeEach(async ({ page, login, db }) => {
+      const email = `sub-a11y-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
     });
 
     test('should have accessible tab navigation', async ({ page }) => {

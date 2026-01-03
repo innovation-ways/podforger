@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Debug: Test actual login flow', async ({ page }) => {
+test('Debug: Test actual login flow', async ({ page, login, db }) => {
   console.log('=== DEBUGGING LOGIN FLOW ===');
 
   // Capture console logs from the page
@@ -11,24 +11,18 @@ test('Debug: Test actual login flow', async ({ page }) => {
     console.log('  PAGE:', log);
   });
 
-  // Navigate to signin page
-  console.log('1. Going to signin page...');
-  await page.goto('http://localhost:3000/auth/signin');
-  await page.waitForLoadState('networkidle');
-  console.log('   URL:', page.url());
+  // Create user and login using fixtures
+  console.log('1. Creating test user and logging in...');
+  const email = `debug-login-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro' });
+  await login(email, password);
 
-  // Fill credentials
-  console.log('2. Filling credentials...');
-  await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[id="password"]', 'Jobe.4ever.123');
-
-  // Click signin button
-  console.log('3. Clicking Sign in...');
-  await page.click('button[type="submit"]');
+  console.log('   URL after login:', page.url());
 
   // Wait and check URL
-  console.log('4. Waiting for response...');
-  await page.waitForTimeout(5000);
+  console.log('2. Checking final state...');
+  await page.waitForTimeout(2000);
   const finalUrl = page.url();
   console.log('   Final URL:', finalUrl);
 

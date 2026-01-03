@@ -12,16 +12,18 @@
  * @see DD-17 User Profile Management
  */
 
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 // Test configuration
 const SETTINGS_URL = '/dashboard/settings';
 
 test.describe('Settings Persistence', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    // Login using fixtures
+    const email = `settings-persist-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
 
     // Navigate to settings
     await page.goto(SETTINGS_URL);

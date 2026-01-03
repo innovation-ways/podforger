@@ -3,21 +3,14 @@
  * Issue: "Cannot read properties of undefined (reading 'forEach')"
  * at episode.podcast.content_areas.forEach
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Library Browse Tab Fix', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto('/auth/signin');
-    await page.waitForLoadState('networkidle');
-
-    // Use correct selectors matching the sign-in form
-    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('#password', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-
-    // Wait for redirect after login - may redirect to dashboard or via callbackUrl
-    await page.waitForURL(/dashboard|library/, { timeout: 20000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `library-browse-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('should not throw error when navigating to Browse tab', async ({ page }) => {

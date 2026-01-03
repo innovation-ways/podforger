@@ -8,7 +8,7 @@
  * XSS token theft vulnerabilities.
  */
 
-import { test, expect, type Page, type BrowserContext } from '@playwright/test';
+import { test, expect, type Page, type BrowserContext } from '../fixtures';
 
 // Test constants
 const TEST_EMAIL = 'test@example.com';

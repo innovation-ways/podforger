@@ -12,7 +12,7 @@
  * in the standard E2E test environment which uses mock APIs.
  * Run manually with: npx playwright test stripe-checkout-complete.spec.ts
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 // Skip these tests by default - they require real Stripe integration
 // To run: STRIPE_ENABLED=true npx playwright test stripe-checkout-complete.spec.ts
@@ -27,20 +27,16 @@ test.describe('Stripe Checkout Complete Flow', () => {
 
   test('complete Pro upgrade via Stripe Checkout creates subscription', async ({
     page,
+    login,
+    db,
   }) => {
-    // Step 1: Login
+    // Step 1: Login using fixtures
     console.log('Step 1: Logging in...');
-    await page.goto('/auth/signin');
-    await page.waitForLoadState('networkidle');
-
-    // Fill login form (using id selectors)
-    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('#password', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-
-    // Wait for redirect to dashboard
-    await page.waitForURL(/dashboard/, { timeout: 30000 });
-    console.log('Login successful, on dashboard');
+    const email = `stripe-checkout-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'free' });
+    await login(email, password);
+    console.log('Login successful');
 
     // Step 2: Navigate to upgrade page
     console.log('Step 2: Navigating to upgrade page...');
@@ -133,14 +129,12 @@ test.describe('Stripe Checkout Complete Flow', () => {
     console.log('✅ Test passed: Subscription created successfully!');
   });
 
-  test('cancelled checkout returns to upgrade page', async ({ page }) => {
-    // Login
-    await page.goto('/auth/signin');
-    await page.waitForLoadState('networkidle');
-    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('#password', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-    await page.waitForURL(/dashboard/, { timeout: 30000 });
+  test('cancelled checkout returns to upgrade page', async ({ page, login, db }) => {
+    // Login using fixtures
+    const email = `stripe-cancel-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'free' });
+    await login(email, password);
 
     // Go to upgrade page
     await page.goto('/dashboard/upgrade');

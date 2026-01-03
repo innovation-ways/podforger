@@ -1,5 +1,5 @@
 import { test, expect } from "../fixtures";
-import type { Page } from '@playwright/test';
+import type { Page } from '../fixtures';
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
 

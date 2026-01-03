@@ -1,6 +1,6 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
-test('Quick check: Dashboard console errors', async ({ page }) => {
+test('Quick check: Dashboard console errors', async ({ page, login, db }) => {
   const consoleErrors: string[] = [];
   const apiErrors: Array<{ url: string; status: number }> = [];
 
@@ -20,14 +20,15 @@ test('Quick check: Dashboard console errors', async ({ page }) => {
     }
   });
 
-  // Login
-  await page.goto('http://localhost:3000/auth/signin');
-  await page.fill('input[id="email"]', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('input[id="password"]', 'Jobe.4ever.123');
-  await page.click('button[type="submit"]');
+  // Login using fixtures
+  const email = `quick-check-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+  const password = 'password123';
+  await db.createVerifiedUser(email, password, { tier: 'pro' });
+  await login(email, password);
 
-  // Wait for dashboard
-  await page.waitForURL('**/dashboard', { timeout: 10000 });
+  // Navigate to dashboard
+  await page.goto('/dashboard');
+  await page.waitForLoadState('networkidle');
 
   // Wait a bit for all API calls to complete
   await page.waitForTimeout(5000);

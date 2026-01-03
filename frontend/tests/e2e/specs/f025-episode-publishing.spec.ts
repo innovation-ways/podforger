@@ -3,7 +3,7 @@
  * Comprehensive test suite for episode publishing feature with tier-based access control
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 // Helper to mock Pro tier user
 async function mockProUser(page: any) {

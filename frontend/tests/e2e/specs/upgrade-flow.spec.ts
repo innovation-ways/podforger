@@ -3,12 +3,14 @@
  *
  * Tests the unified upgrade page and all upgrade CTA routings
  */
-import { test, expect } from '@playwright/test';
-import { loginAsDemoUser } from '../helpers/dev-login';
+import { test, expect } from '../fixtures';
 
 test.describe('Upgrade Flow (F089)', () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `upgrade-flow-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'free' });
+    await login(email, password);
   });
 
   test('upgrade page shows current plan and upgrade options', async ({ page }) => {
@@ -151,8 +153,11 @@ test.describe('Upgrade Flow (F089)', () => {
 });
 
 test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
-  test.beforeEach(async ({ page }) => {
-    await loginAsDemoUser(page);
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `upgrade-expired-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'free' });
+    await login(email, password);
   });
 
   test('user with expired subscription sees upgrade options', async ({ page }) => {

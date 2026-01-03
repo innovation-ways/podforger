@@ -4,7 +4,7 @@
  * Tests complete user flows for Free vs Pro tier access
  * Note: These tests mock the tier API to simulate different user tiers
  */
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Pricing Page', () => {
   test('displays pricing page with tiers', async ({ page }) => {
