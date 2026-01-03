@@ -11,21 +11,38 @@
 import { test, expect } from '../fixtures';
 
 test.describe('F093 - Episode Segment Enhancement', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login as test user
-    await page.goto('/auth/signin');
-    await page.waitForSelector('#email', { timeout: 10000 });
-    await page.locator('#email').fill('sergio.gaspar@innovation-ways.com');
-    await page.locator('#password').fill('Jobe.4ever.123');
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/dashboard/, { timeout: 15000 });
+  let podcastId: number;
+  let episodeId: number;
+
+  test.beforeEach(async ({ page, db, login }) => {
+    // Create test user
+    const email = `segment-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const password = 'password123';
+
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+
+    // Create test podcast and episode
+    const podcast = await db.createPodcast(email, {
+      title: 'Segment Enhancement Test Podcast',
+      description: 'Test podcast for segment enhancement',
+    });
+    podcastId = podcast.podcast_id;
+
+    const episode = await db.createEpisode(podcast.podcast_id, {
+      title: 'Segment Test Episode',
+      status: 'completed',
+    });
+    episodeId = episode.episode_id;
+
+    // Login
+    await login(email, password);
   });
 
   test.describe('Segment Detail Panel Display', () => {
     test('should show segment detail panel on segment click', async ({ page }) => {
       // Navigate to an episode detail page
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       // Find and click a segment in the timeline
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
@@ -43,8 +60,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('should show segment type badge', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
 
@@ -65,8 +82,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
 
   test.describe('Topic Segment Enhancements', () => {
     test('topic segment should display topic title', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       // Find and click a topic segment (look for amber/yellow colored segment)
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
@@ -92,8 +109,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('topic segment should show About This Topic section when description exists', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
 
@@ -115,8 +132,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('topic segment should show references section when references exist', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
 
@@ -137,8 +154,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('reference popover should open on click', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
 
@@ -165,8 +182,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
 
   test.describe('News Segment Enhancements', () => {
     test('news segment should display News Headlines title', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       // Find and click a news segment
       const newsSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="news"]').first();
@@ -188,8 +205,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('news segment should show sources section when articles exist', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const newsSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="news"]').first();
 
@@ -210,8 +227,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('news article popover should open on click', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const newsSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="news"]').first();
 
@@ -238,8 +255,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
 
   test.describe('Script Display Enhancement', () => {
     test('should show script display component', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
 
@@ -259,8 +276,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('should display caster names in script (not Speaker X)', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
 
@@ -295,8 +312,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
 
   test.describe('Non-Topic Segment Labels', () => {
     test('intro segment should show Introduction label', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const introSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="intro"]').first();
 
@@ -312,8 +329,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('outro segment should show Closing label', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const outroSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="outro"]').first();
 
@@ -329,8 +346,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('transition segment should show Transition label', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const transitionSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="main_transition"], [data-testid^="segment-block-"][data-segment-type="quick_transition"]').first();
 
@@ -348,8 +365,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
 
   test.describe('Accessibility', () => {
     test('reference popover should be keyboard accessible', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
 
@@ -379,8 +396,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
     });
 
     test('reference items should have aria-labels', async ({ page }) => {
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const topicSegment = page.locator('[data-testid^="segment-block-"][data-segment-type="topic"]').first();
 
@@ -405,8 +422,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
       // Set mobile viewport
       await page.setViewportSize({ width: 375, height: 667 });
 
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
 
@@ -431,8 +448,8 @@ test.describe('F093 - Episode Segment Enhancement', () => {
       // Set tablet viewport
       await page.setViewportSize({ width: 768, height: 1024 });
 
-      await page.goto('/dashboard/library/podcasts/5/episodes/49');
-      await page.waitForLoadState('networkidle');
+      await page.goto(`/podcasts/${podcastId}/episodes/${episodeId}`);
+      await page.waitForLoadState('networkidle', { timeout: 10000 }).catch(() => page.waitForLoadState('load'));
 
       const segmentBlock = page.locator('[data-testid^="segment-block-"]').first();
 

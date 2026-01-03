@@ -3,24 +3,24 @@
  */
 import { test, expect } from '../fixtures';
 
-test('podcast logo is visible on podcast detail page', async ({ page }) => {
-  // Navigate to login page
-  await page.goto('/auth/signin');
-  await page.waitForSelector('#email', { timeout: 10000 });
+test('podcast logo is visible on podcast detail page', async ({ page, db, login }) => {
+  // Create test user and podcast
+  const email = `detail-logo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+  const password = 'password123';
 
-  // Fill in login credentials
-  await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
-  await page.fill('#password', 'Jobe.4ever.123');
-  await page.getByRole('button', { name: /sign in/i }).click();
+  const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+  const podcast = await db.createPodcast(email, {
+    title: 'Logo Test Podcast',
+    description: 'Test podcast for logo visibility',
+  });
 
-  // Wait for navigation to dashboard
-  await page.waitForURL('**/dashboard**', { timeout: 15000 });
-  await page.waitForLoadState('networkidle');
+  // Login
+  await login(email, password);
 
   // Navigate to podcast detail page
-  await page.goto('/dashboard/podcasts/5');
+  await page.goto(`/dashboard/library/podcasts/${podcast.podcast_id}`);
   await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(2000);
 
   // Take screenshot of podcast detail page
   await page.screenshot({ path: 'test-results/podcast-detail-logo.png', fullPage: false });
@@ -51,7 +51,7 @@ test('podcast logo is visible on podcast detail page', async ({ page }) => {
   // Fail if any relative API URLs found (they won't load from localhost:3000)
   expect(hasRelativeApiUrl).toBe(false);
 
-  // Verify at least one cover image is visible and loaded
+  // Verify at least one cover image is visible and loaded if present
   if (coverImageCount > 0) {
     const firstCoverImage = coverImages.first();
     await expect(firstCoverImage).toBeVisible();

@@ -65,8 +65,8 @@ test.describe('Podcast Wizard - Complete Flow', () => {
 
     await page.getByTestId('create-podcast-button').click();
 
-    // Should redirect to list
-    await expect(page).toHaveURL('/podcasts');
+    // Should redirect to the new podcast's detail page
+    await expect(page).toHaveURL(/\/podcasts\/\d+/);
   });
 
   test('should display progress indicator showing current step', async ({ page }) => {
@@ -95,20 +95,22 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     await expect(progress).toContainText('Casters');
   });
 
-  test('should disable Back button on Step 1', async ({ page }) => {
-    await expect(page.getByTestId('wizard-back-button')).toBeDisabled();
+  test('should not show Back button on Step 1', async ({ page }) => {
+    // Back button is not rendered on Step 1, not just disabled
+    await expect(page.getByTestId('wizard-back-button')).not.toBeVisible();
   });
 
-  test('should enable Back button on Steps 2-5', async ({ page }) => {
-    // Step 1
-    await expect(page.getByTestId('wizard-back-button')).toBeDisabled();
+  test('should show Back button on Steps 2-5', async ({ page }) => {
+    // Step 1 - Back button not rendered
+    await expect(page.getByTestId('wizard-back-button')).not.toBeVisible();
 
     // Navigate to Step 2
     await page.getByLabel('Title').fill('Test');
     await page.getByLabel('Description').fill('Test description');
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 2 - Back should be enabled
+    // Step 2 - Back should be visible and enabled
+    await expect(page.getByTestId('wizard-back-button')).toBeVisible();
     await expect(page.getByTestId('wizard-back-button')).toBeEnabled();
   });
 
@@ -267,33 +269,36 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should support keyboard navigation', async ({ page }) => {
-    // Tab through form fields
+    // Tab through form fields (first tab goes to title input)
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Title')).toBeFocused();
+    await page.keyboard.press('Tab'); // Skip any wrapper elements
+    await expect(page.getByTestId('title-input')).toBeFocused();
 
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Description')).toBeFocused();
+    await expect(page.getByTestId('description-input')).toBeFocused();
 
     await page.keyboard.press('Tab');
-    await expect(page.getByLabel('Language')).toBeFocused();
+    await page.keyboard.press('Tab'); // May need to skip descriptionLlm
+    await expect(page.getByTestId('language-select')).toBeFocused();
   });
 
   test('should show validation errors in real-time', async ({ page }) => {
-    const titleInput = page.getByLabel('Title');
+    const titleInput = page.getByTestId('title-input');
 
     // Type too short title
     await titleInput.fill('AB');
     await titleInput.blur();
 
-    // Should show error immediately
-    await expect(page.getByText(/title must be at least 3 characters/i)).toBeVisible();
+    // Should show error immediately (exact error from validation schema)
+    await expect(page.getByTestId('title-error')).toBeVisible();
+    await expect(page.getByTestId('title-error')).toHaveText('Title must be at least 3 characters');
 
     // Fix it
     await titleInput.fill('ABC');
     await titleInput.blur();
 
     // Error should disappear
-    await expect(page.getByText(/title must be at least 3 characters/i)).not.toBeVisible();
+    await expect(page.getByTestId('title-error')).not.toBeVisible();
   });
 
   test('should handle browser refresh by staying on same page', async ({ page }) => {

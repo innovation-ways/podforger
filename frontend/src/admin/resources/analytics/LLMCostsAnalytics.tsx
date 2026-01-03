@@ -275,8 +275,10 @@ export const LLMCostsAnalytics: React.FC = () => {
               <XAxis dataKey="name" />
               <YAxis label={{ value: 'Cost (USD)', angle: -90, position: 'insideLeft' }} />
               <Tooltip
-                formatter={(value: number, name: string) =>
-                  name === 'cost' ? `$${value.toFixed(4)}` : value.toLocaleString()
+                formatter={(value, name) =>
+                  typeof value === 'number'
+                    ? (name === 'cost' ? `$${value.toFixed(4)}` : value.toLocaleString())
+                    : value
                 }
               />
               <Legend />

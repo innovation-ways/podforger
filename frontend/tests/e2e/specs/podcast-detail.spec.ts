@@ -1,35 +1,24 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Podcast detail page design', () => {
-  test('podcast detail page has correct design', async ({ page }) => {
+  test('podcast detail page has correct design', async ({ page, db, login }) => {
+    // Create test user and podcast
+    const email = `detail-design-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const password = 'password123';
+
+    const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+    const podcast = await db.createPodcast(email, {
+      title: 'Design Test Podcast',
+      description: 'Test podcast for design verification',
+    });
+
     // Login
-    await page.goto('/auth/signin');
-    await page.waitForSelector('#email', { timeout: 10000 });
-    await page.fill('#email', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('#password', 'Jobe.4ever.123');
-    await page.getByRole('button', { name: /sign in/i }).click();
+    await login(email, password);
 
-    // Wait for dashboard
-    await page.waitForURL(/\/dashboard/, { timeout: 15000 });
-
-    // Navigate to My Podcasts
-    await page.click('aside nav a[href="/dashboard/podcasts"]');
-    await page.waitForURL(/\/dashboard\/podcasts/, { timeout: 10000 });
-
-    // Wait for podcasts to load
+    // Navigate directly to podcast detail page
+    await page.goto(`/dashboard/library/podcasts/${podcast.podcast_id}`);
+    await page.waitForLoadState('networkidle');
     await page.waitForTimeout(2000);
-
-    // Click the second podcast (Innovation Ways)
-    const podcast = page.locator('a[href^="/dashboard/podcasts/"]:has-text("Innovation")').first();
-    if (await podcast.isVisible()) {
-      await podcast.click();
-    } else {
-      // Fallback to first podcast
-      await page.locator('aside a[href^="/dashboard/podcasts/"]').first().click();
-    }
-
-    // Wait for the detail view to load
-    await page.waitForTimeout(3000);
 
     // Take screenshot
     await page.screenshot({ path: 'tests/e2e/podcast-detail-after.png', fullPage: true });
