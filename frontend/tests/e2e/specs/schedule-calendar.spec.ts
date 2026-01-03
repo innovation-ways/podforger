@@ -13,16 +13,12 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Schedule Calendar View (F099)', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first using NextAuth signin page
-    await page.goto('/auth/signin');
-    await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
-    await page.locator('#email').fill('test@example.com');
-    await page.locator('#password').fill('password123');
-    await page.getByRole('button', { name: /sign in/i }).click();
-
-    // Wait for redirect to dashboard
-    await page.waitForURL(/dashboard|\//, { timeout: 15000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user using fixture
+    const email = `schedule-cal-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test.describe('Calendar Container', () => {

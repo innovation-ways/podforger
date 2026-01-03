@@ -8,7 +8,7 @@
  * - Layout consistency (fixed card heights)
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Sample Podcasts Section', () => {
   test.beforeEach(async ({ page }) => {

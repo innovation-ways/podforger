@@ -1,21 +1,17 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Settings page with tabs', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto('http://localhost:3000/login');
-    await page.waitForLoadState('networkidle');
-
-    await page.fill('input[type="email"]', 'sergio.gaspar@innovation-ways.com');
-    await page.fill('input[type="password"]', 'Jobe.4ever.123');
-    await page.click('button[type="submit"]');
-
-    await page.waitForURL(/\/(dashboard|podcasts)/, { timeout: 15000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user using fixture
+    const email = `settings-tabs-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('Settings link removed from sidebar', async ({ page }) => {
     // Navigate to podcasts page
-    await page.goto('http://localhost:3000/dashboard/podcasts');
+    await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
@@ -35,7 +31,7 @@ test.describe('Settings page with tabs', () => {
 
   test('User avatar click navigates to settings', async ({ page }) => {
     // Navigate to podcasts page
-    await page.goto('http://localhost:3000/dashboard/podcasts');
+    await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
@@ -53,7 +49,7 @@ test.describe('Settings page with tabs', () => {
 
   test('Settings page has Account and Billing tabs', async ({ page }) => {
     // Navigate directly to settings
-    await page.goto('http://localhost:3000/dashboard/settings');
+    await page.goto('/dashboard/settings');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
@@ -82,7 +78,7 @@ test.describe('Settings page with tabs', () => {
 
   test('Switching between tabs works', async ({ page }) => {
     // Navigate to settings
-    await page.goto('http://localhost:3000/dashboard/settings');
+    await page.goto('/dashboard/settings');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
@@ -119,7 +115,7 @@ test.describe('Settings page with tabs', () => {
 
   test('Logout button is visible in sidebar', async ({ page }) => {
     // Navigate to podcasts page
-    await page.goto('http://localhost:3000/dashboard/podcasts');
+    await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
@@ -142,7 +138,7 @@ test.describe('Settings page with tabs', () => {
 
   test('Back to Podcasts link works', async ({ page }) => {
     // Navigate to settings
-    await page.goto('http://localhost:3000/dashboard/settings');
+    await page.goto('/dashboard/settings');
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 

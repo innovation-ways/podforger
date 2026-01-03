@@ -14,19 +14,12 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Schedules Page - Podcast Logo Display', () => {
-  test.beforeEach(async ({ page }) => {
-    // Use the test credentials from the environment
-    await page.goto('/auth/signin');
-
-    // Fill in the sign-in form
-    await page.getByLabel(/email/i).fill('sergio.gaspar@innovation-ways.com');
-    await page.getByLabel(/password/i).fill('Jobe.4ever.123');
-
-    // Click sign in button
-    await page.getByRole('button', { name: /sign in/i }).click();
-
-    // Wait for redirect to dashboard
-    await expect(page).toHaveURL(/\/dashboard/, { timeout: 10000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user using fixture
+    const email = `schedule-logo-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('should display podcast logos correctly in grid view', async ({ page }) => {

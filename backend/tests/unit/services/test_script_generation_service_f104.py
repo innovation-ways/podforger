@@ -42,7 +42,7 @@ def mock_podcast():
     """Create a mock podcast."""
     podcast = Podcast(
         podcast_id=1,
-        podcast_name="Test Podcast",
+        title="Test Podcast",
         description_llm="Keep it professional and engaging.",
     )
     return podcast
@@ -82,7 +82,7 @@ def mock_casters():
 @pytest.fixture
 def mock_articles():
     """Create mock articles with classifications."""
-    source = RSSSource(source_id=1, rss_name="Tech News")
+    source = RSSSource(rss_id=1, rss_name="Tech News", feed_url="https://example.com/rss")
 
     articles = []
     for i in range(10):
@@ -144,16 +144,15 @@ async def test_calculate_article_count(segment_duration, intro, outro, article_d
 async def test_generate_news_intro(script_service, mock_episode, mock_casters, mock_articles):
     """Test news intro generation with article previews."""
     # Arrange
-    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
-        user_prompt_template="Generate intro with {preview_articles}",
-        system_prompt_template="You are a scriptwriter"
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generate intro with preview articles"
     )):
-        with patch.object(script_service, '_call_llm_for_script', return_value={
+        with patch.object(script_service, '_call_llm_for_script', new=AsyncMock(return_value={
             "script": "Speaker 1: Welcome! Speaker 2: Thanks!",
             "casters_used": 2,
             "llm_config_id": 1,
             "cost": 0.01
-        }):
+        })):
             # Act
             intro_script = await script_service._generate_news_intro(
                 preview_articles=mock_articles[:5],
@@ -183,18 +182,17 @@ async def test_generate_news_article_with_transitions(
     article, classification = mock_articles[0]
     previous_titles = ["Previous Story Title"]
 
-    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
-        user_prompt_template="Generate article {article_title} with {transition_style_hint}",
-        system_prompt_template="You are a scriptwriter"
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generate article with transition"
     )):
-        with patch.object(script_service, '_call_llm_for_script', return_value={
+        with patch.object(script_service, '_call_llm_for_script', new=AsyncMock(return_value={
             "script": f"Speaker 1: {transition_style} transition. Speaker 2: Interesting!",
             "casters_used": 2,
             "llm_config_id": 1,
             "cost": 0.01
-        }):
+        })):
             # Act
-            script = await script_service._generate_news_article_script(
+            script, cost = await script_service._generate_news_article_script(
                 article=article,
                 classification=classification,
                 caster_info="Alex identified as Speaker 1",
@@ -221,16 +219,15 @@ async def test_generate_news_outro(script_service, mock_casters):
     # Arrange
     covered_titles = ["Story 1", "Story 2", "Story 3"]
 
-    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
-        user_prompt_template="Generate outro with {covered_articles}",
-        system_prompt_template="You are a scriptwriter"
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generate outro with covered articles"
     )):
-        with patch.object(script_service, '_call_llm_for_script', return_value={
+        with patch.object(script_service, '_call_llm_for_script', new=AsyncMock(return_value={
             "script": "Speaker 1: That wraps up our news. Speaker 2: Great stories today!",
             "casters_used": 2,
             "llm_config_id": 1,
             "cost": 0.01
-        }):
+        })):
             # Act
             outro_script = await script_service._generate_news_outro(
                 covered_articles=covered_titles,
@@ -459,7 +456,7 @@ async def test_article_llm_failure_retry_and_skip(
 async def test_load_news_config_from_database(script_service, mock_db_session):
     """Test that news configuration is loaded from podforger_config."""
     # Arrange
-    from app.models.config import PodforgerConfig
+    from app.models.podforger_config import PodforgerConfig
 
     configs = [
         PodforgerConfig(module="news", config_key="news_article_duration", config_value="90", value_type="integer"),

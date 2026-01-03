@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
-from app.models.config import PodforgerConfig
+from app.models.podforger_config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.llm import LLMConfiguration
 from app.models.rss import RSSArticle

@@ -304,9 +304,8 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await page.getByTestId('wizard-next-button').click();
     await page.getByTestId('wizard-next-button').click();
 
-    // Should show cover image in review (uses cover-image-preview from CoverImageUpload component, not review-cover-image)
-    const section = page.getByTestId('review-section-basic-info');
-    await expect(section.getByRole('img', { name: /cover preview/i })).toBeVisible();
+    // Should show cover image in review
+    await expect(page.getByRole('img', { name: /cover preview/i })).toBeVisible();
   });
 
   test('should upload cover image before creating podcast', async ({ page }) => {

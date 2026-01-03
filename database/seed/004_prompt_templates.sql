@@ -115,8 +115,8 @@ STRICT REQUIREMENTS:
     1
 ) ON CONFLICT (template_name) DO NOTHING;
 
--- 4. Script News
-INSERT INTO prompt_templates (
+-- 4. Script News -- DEPRICATED
+/*INSERT INTO prompt_templates (
     template_name, template_type, description, system_prompt,
     user_prompt_template, variables, version, is_active
 ) VALUES (
@@ -152,7 +152,7 @@ STRICT REQUIREMENTS:
     '{"target_duration": "int", "target_words": "int", "caster_info": "string", "articles_text": "string"}'::json,
     1,
     1
-) ON CONFLICT (template_name) DO NOTHING;
+) ON CONFLICT (template_name) DO NOTHING;*/
 
 -- 5. Script Topic
 INSERT INTO prompt_templates (
@@ -297,14 +297,198 @@ STRICT REQUIREMENTS:
     1
 ) ON CONFLICT (template_name) DO NOTHING;
 
--- ============================================================================
--- Verification Query
--- ============================================================================
-SELECT
-    template_name,
-    template_type,
-    description,
-    version,
-    is_active
-FROM prompt_templates
-ORDER BY template_name;
+
+
+INSERT INTO prompt_templates (
+            template_name,
+            template_type,
+            description,
+            system_prompt,
+            user_prompt_template,
+            version,
+            is_active
+        )
+        VALUES (
+            'script_news_intro','script',
+            'News segment intro - welcome, guest introduction, preview top stories',
+            'You are a skilled podcast scriptwriter. Generate engaging intro dialogue for a news segment.',
+            'Generate a news segment intro (~{target_duration} seconds, ~{target_words} words).
+
+Available speakers: {caster_info}
+
+Top Stories Preview (brief titles only):
+{preview_articles}
+
+Production Guidelines:
+{podcast_llm_instructions}
+
+Create dialogue where hosts:
+- Welcome listeners warmly
+- Briefly introduce themselves (if this is the start of a show)
+- Tease the upcoming stories with enthusiasm
+- Build anticipation for the news coverage
+
+OUTPUT FORMAT:
+Speaker 1: [Welcome and intro]
+Speaker 2: [Response or co-host intro]
+Speaker 1: [Story preview teaser]
+Speaker 2: [Additional story teaser or excitement]
+
+REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
+- NEVER include caster names in labels
+- Pure dialogue only - no stage directions or sound effects
+- Keep energy high and engaging
+- This is just the intro - do NOT discuss article details yet
+- Keep it brief and punchy', 
+            1,1
+ )  ON CONFLICT (template_name) DO NOTHING;
+
+
+INSERT INTO prompt_templates (
+            template_name,
+            template_type,
+            description,
+            system_prompt,
+            user_prompt_template,
+            version,
+            is_active
+        )
+        VALUES (
+            'script_news_article','script',
+            'Individual news article discussion - one article at a time with transitions',
+            'You are a skilled podcast scriptwriter. Generate focused discussion for a single news story with natural transitions.',
+            E'Generate news coverage for ONE article (~{target_duration} seconds, ~{target_words} words).
+
+Available speakers: {caster_info}
+
+TRANSITION CONTEXT:
+{transition_instruction}
+
+ARTICLE TO DISCUSS:
+Title: {article_title}
+Source: {article_source}
+Summary:
+{article_summary}
+
+Previously covered stories (for context only - do NOT repeat these):
+{previous_articles}
+
+Production Guidelines:
+{podcast_llm_instructions}
+
+Create dialogue where hosts:
+- Start with a smooth transition from the previous topic
+- Present the key facts from the article clearly
+- Provide context, analysis, or interesting angles
+- Have natural back-and-forth conversation
+- Stay focused on THIS article only
+
+OUTPUT FORMAT:
+Speaker 1: [{transition_style_hint} transition and story introduction]
+Speaker 2: [Initial reaction, question, or insight]
+Speaker 1: [Key details and facts from article]
+Speaker 2: [Analysis, perspective, or follow-up]
+Speaker 1: [Additional context or wrap-up of this story]
+
+REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
+- NEVER include caster names in labels
+- Pure dialogue only - no stage directions
+- Stay factual to the article content
+- Match personality traits of speakers
+- Do NOT introduce the podcast (already done in intro)
+- Do NOT wrap up the entire segment (handled in outro)
+- Keep the conversation natural and engaging', 
+            1,1
+        )  ON CONFLICT (template_name) DO NOTHING;
+
+
+INSERT INTO prompt_templates (
+            template_name,
+            template_type,
+            description,
+            system_prompt,
+            user_prompt_template,
+            version,
+            is_active
+        ) 
+VALUES (
+            'script_news_outro','script',
+            'News segment outro - wrap up covered stories and transition',
+            'You are a skilled podcast scriptwriter. Generate a brief outro wrapping up the news segment.',
+            'Generate a news segment outro (~{target_duration} seconds, ~{target_words} words).
+
+Available speakers: {caster_info}
+
+Stories Covered (titles only):
+{covered_articles}
+
+Production Guidelines:
+{podcast_llm_instructions}
+
+Create dialogue where hosts:
+- Briefly acknowledge the stories covered (do NOT repeat details)
+- Provide a closing thought, reflection, or takeaway
+- Transition smoothly to what comes next
+
+OUTPUT FORMAT:
+Speaker 1: [Brief recap acknowledgment]
+Speaker 2: [Closing thought or reflection]
+Speaker 1: [Smooth transition or sign-off for news segment]
+
+REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
+- NEVER include caster names in labels
+- Keep it brief - this is just a wrap-up
+- Do NOT repeat story details extensively (listeners just heard them)
+- Create smooth transition to the next segment
+- End on a positive or thoughtful note', 
+            1,1
+        ) ON CONFLICT (template_name) DO NOTHING;
+
+
+INSERT INTO prompt_templates (
+            template_name,
+            template_type,
+            description,
+            system_prompt,
+            user_prompt_template,
+            version,
+            is_active
+        ) 
+VALUES (
+            'script_news_headlines','script',
+            'Headlines-only micro-segment when duration is too short for full coverage',
+            'You are a skilled podcast scriptwriter. Generate a quick headlines-style news summary.',
+            E'Generate a headlines-only news segment (~{target_duration} seconds, ~{target_words} words).
+
+Available speakers: {caster_info}
+
+Headlines to Cover:
+{headlines}
+
+Production Guidelines:
+{podcast_llm_instructions}
+
+Create BRIEF dialogue where hosts:
+- Quickly run through the headlines
+- Give ONE sentence per story maximum
+- Keep energy high and pace fast
+- This is a quick news update, not detailed coverage
+
+OUTPUT FORMAT:
+Speaker 1: [Intro and first headline]
+Speaker 2: [Quick reaction]
+Speaker 1: [Next headline]
+Speaker 2: [Quick reaction]
+...continue for all headlines...
+
+REQUIREMENTS:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
+- Maximum ONE sentence per headline
+- Keep pace fast - these are just headlines
+- No detailed discussion or analysis',
+            1,1
+        ) ON CONFLICT (template_name) DO NOTHING;
+

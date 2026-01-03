@@ -8,22 +8,16 @@
  * - Verification that public views don't show descriptionLlm
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('F095 - LLM Description / AI Generation Instructions', () => {
   test.describe('Wizard Step 1 - Advanced Settings', () => {
-    test.beforeEach(async ({ page }) => {
-      // Mock authentication
-      await page.route('**/api/auth/session', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: '1', email: 'test@example.com', name: 'Test User' },
-            expires: new Date(Date.now() + 86400000).toISOString(),
-          }),
-        });
-      });
+    test.beforeEach(async ({ page, login, db }) => {
+      // Create and login as test user using fixture
+      const email = `llm-desc-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
 
       // Navigate to create podcast wizard
       await page.goto('/podcasts/new');
@@ -97,47 +91,22 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
   });
 
   test.describe('Podcast Edit Form - Advanced Settings', () => {
-    test.beforeEach(async ({ page }) => {
-      // Mock authentication
-      await page.route('**/api/auth/session', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: '1', email: 'test@example.com', name: 'Test User' },
-            expires: new Date(Date.now() + 86400000).toISOString(),
-          }),
-        });
-      });
+    test.beforeEach(async ({ page, login, db }) => {
+      // Create and login as test user using fixture
+      const email = `llm-edit-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
 
-      // Mock podcast data
-      await page.route('**/api/v1/podcasts/*', async (route) => {
-        if (route.request().method() === 'GET') {
-          await route.fulfill({
-            status: 200,
-            contentType: 'application/json',
-            body: JSON.stringify({
-              podcastId: 1,
-              title: 'Test Podcast',
-              description: 'A test podcast description',
-              descriptionLlm: 'Custom AI instructions for this podcast',
-              language: 'en',
-              status: 'active',
-              isActive: true,
-              contentAreaIds: [1],
-              hostCasterId: 1,
-              guestCasterIds: [],
-              targetDurationMinutes: 30,
-              episodeFrequency: 'weekly',
-            }),
-          });
-        } else {
-          await route.continue();
-        }
+      // Create a test podcast with descriptionLlm
+      const podcast = await db.createPodcast(user.id, {
+        title: 'Test Podcast',
+        description: 'A test podcast description',
+        description_llm: 'Custom AI instructions for this podcast',
       });
 
       // Navigate to podcast edit page
-      await page.goto('/podcasts/1/settings');
+      await page.goto(`/podcasts/${podcast.podcast_id}/settings`);
     });
 
     test('should display Advanced Settings section collapsed by default', async ({ page }) => {
@@ -169,88 +138,55 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
   });
 
   test.describe('Podcast Detail View - Owner Only Display', () => {
-    test.beforeEach(async ({ page }) => {
-      // Mock authentication
-      await page.route('**/api/auth/session', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: '1', email: 'test@example.com', name: 'Test User' },
-            expires: new Date(Date.now() + 86400000).toISOString(),
-          }),
-        });
-      });
+    let userId: number;
+
+    test.beforeEach(async ({ page, login, db }) => {
+      // Create and login as test user using fixture
+      const email = `llm-detail-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+      userId = user.id;
+      await login(email, password);
     });
 
-    test('should show AI instructions link when descriptionLlm exists', async ({ page }) => {
-      // Mock podcast with descriptionLlm
-      await page.route('**/api/v1/podcasts/*', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            podcastId: 1,
-            title: 'Test Podcast',
-            description: 'A test podcast description',
-            descriptionLlm: 'Custom AI generation instructions',
-            language: 'en',
-            status: 'active',
-            isActive: true,
-          }),
-        });
+    test('should show AI instructions link when descriptionLlm exists', async ({ page, db }) => {
+      // Create podcast with descriptionLlm
+      const podcast = await db.createPodcast(userId, {
+        title: 'Test Podcast',
+        description: 'A test podcast description',
+        description_llm: 'Custom AI generation instructions',
       });
 
-      await page.goto('/podcasts/1');
+      await page.goto(`/podcasts/${podcast.podcast_id}`);
 
       // Should show the AI instructions toggle/link
       await expect(page.getByTestId('ai-instructions-section')).toBeVisible();
       await expect(page.getByText(/ai generation instructions/i)).toBeVisible();
     });
 
-    test('should NOT show AI instructions link when descriptionLlm is empty', async ({ page }) => {
-      // Mock podcast without descriptionLlm
-      await page.route('**/api/v1/podcasts/*', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            podcastId: 1,
-            title: 'Test Podcast',
-            description: 'A test podcast description',
-            descriptionLlm: null,
-            language: 'en',
-            status: 'active',
-            isActive: true,
-          }),
-        });
+    test('should NOT show AI instructions link when descriptionLlm is empty', async ({ page, db }) => {
+      // Create podcast without descriptionLlm
+      const podcast = await db.createPodcast(userId, {
+        title: 'Test Podcast',
+        description: 'A test podcast description',
+        description_llm: null,
       });
 
-      await page.goto('/podcasts/1');
+      await page.goto(`/podcasts/${podcast.podcast_id}`);
 
       // Should NOT show AI instructions section
       await expect(page.getByTestId('ai-instructions-section')).not.toBeVisible();
     });
 
-    test('should expand to show AI instructions content when clicked', async ({ page }) => {
-      // Mock podcast with descriptionLlm
-      await page.route('**/api/v1/podcasts/*', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            podcastId: 1,
-            title: 'Test Podcast',
-            description: 'A test podcast description',
-            descriptionLlm: 'Use a professional but friendly tone. Avoid jargon.',
-            language: 'en',
-            status: 'active',
-            isActive: true,
-          }),
-        });
+    test('should expand to show AI instructions content when clicked', async ({ page, db }) => {
+      // Create podcast with descriptionLlm
+      const podcast = await db.createPodcast(userId, {
+        title: 'Test Podcast',
+        description: 'A test podcast description',
+        description_llm: 'Use a professional but friendly tone. Avoid jargon.',
       });
 
-      await page.goto('/podcasts/1');
+      await page.goto(`/podcasts/${podcast.podcast_id}`);
 
       // Click the AI instructions toggle
       await page.getByText(/ai generation instructions/i).click();
@@ -261,32 +197,20 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
   });
 
   test.describe('Public Views - Field Exclusion', () => {
-    test('should NOT show descriptionLlm in public library browse', async ({ page }) => {
-      // Mock public podcasts list
-      await page.route('**/api/v1/public/podcasts*', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            podcasts: [
-              {
-                id: 1,
-                title: 'Public Podcast',
-                description: 'A publicly visible podcast',
-                // Note: descriptionLlm should NOT be in public API response
-                coverImageUrl: null,
-                subscriberCount: 10,
-                episodeCount: 5,
-                targetDurationMinutes: 30,
-              },
-            ],
-            total: 1,
-            limit: 20,
-            offset: 0,
-          }),
-        });
+    test('should NOT show descriptionLlm in public library browse', async ({ page, login, db }) => {
+      // Create user and podcast with descriptionLlm
+      const email = `public-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+
+      const podcast = await db.createPodcast(user.id, {
+        title: 'Public Podcast',
+        description: 'A publicly visible podcast',
+        description_llm: 'Private AI instructions that should not be public',
+        landing_page_eligible: true,
       });
 
+      // Visit public library without login
       await page.goto('/library');
 
       // Should show public podcast
@@ -297,24 +221,21 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
       await expect(page.getByTestId('ai-instructions-section')).not.toBeVisible();
     });
 
-    test('should NOT show descriptionLlm in public podcast detail', async ({ page }) => {
-      // Mock public podcast detail
-      await page.route('**/api/v1/public/podcasts/*', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            id: 1,
-            title: 'Public Podcast',
-            description: 'A publicly visible podcast',
-            // Note: descriptionLlm should NOT be in public API response
-            subscriberCount: 10,
-            episodeCount: 5,
-          }),
-        });
+    test('should NOT show descriptionLlm in public podcast detail', async ({ page, db }) => {
+      // Create user and public podcast with descriptionLlm
+      const email = `public-detail-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+
+      const podcast = await db.createPodcast(user.id, {
+        title: 'Public Podcast',
+        description: 'A publicly visible podcast',
+        description_llm: 'Private AI instructions',
+        landing_page_eligible: true,
       });
 
-      await page.goto('/library/podcasts/1');
+      // Visit public podcast detail without login
+      await page.goto(`/library/podcasts/${podcast.podcast_id}`);
 
       // Should show podcast info
       await expect(page.getByText('Public Podcast')).toBeVisible();
@@ -325,18 +246,12 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
   });
 
   test.describe('Dark Mode Compatibility', () => {
-    test('should have proper contrast in dark mode', async ({ page }) => {
-      // Mock authentication
-      await page.route('**/api/auth/session', async (route) => {
-        await route.fulfill({
-          status: 200,
-          contentType: 'application/json',
-          body: JSON.stringify({
-            user: { id: '1', email: 'test@example.com', name: 'Test User' },
-            expires: new Date(Date.now() + 86400000).toISOString(),
-          }),
-        });
-      });
+    test('should have proper contrast in dark mode', async ({ page, login, db }) => {
+      // Create and login as test user
+      const email = `dark-mode-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
 
       await page.goto('/podcasts/new');
 

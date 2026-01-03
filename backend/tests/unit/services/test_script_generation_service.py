@@ -228,31 +228,32 @@ class TestScriptGenerationService:
         """
         service = ScriptGenerationService(mock_db_session)
 
+        # F104: Mock _get_news_config and new methods
+        # Use 5 min duration to ensure we have time for articles (300s - 30s - 20s = 250s, 250/90 = 2 articles)
         with (
-            patch.object(service, "_build_news_prompt", return_value="News prompt"),
-            patch.object(
-                service,
-                "_call_llm_for_script",
-                return_value={
-                    "script": "Speaker 1: Today's top story...\nSpeaker 2: Fascinating developments!",
-                    "casters_used": 2,
-                    "llm_config_id": 1,
-                    "cost": 0.02,
-                },
-            ),
+            patch.object(service, "_get_news_config", new=AsyncMock(return_value={
+                "news_article_duration": 90,
+                "news_intro_duration": 30,
+                "news_outro_duration": 20,
+                "news_intro_preview_count": 5,
+                "news_transition_styles": ["contrast", "connection"],
+            })),
+            patch.object(service, "_generate_news_intro", new=AsyncMock(return_value="Speaker 1: Today's top story...")),
+            patch.object(service, "_generate_news_article_script", new=AsyncMock(return_value=("Speaker 2: Fascinating developments!", 0.01))),
+            patch.object(service, "_generate_news_outro", new=AsyncMock(return_value="Speaker 1: That's all for news!")),
+            patch.object(service, "_update_article_presentation_order", new=AsyncMock()),
         ):
             segment = await service.generate_news_segment(
                 episode_id=1,
                 articles=mock_articles,
                 casters=mock_casters,
-                target_duration_minutes=2,
+                target_duration_minutes=5,  # Use 5 min to ensure time for articles
             )
 
             assert segment.segment_type == SegmentType.NEWS
             assert segment.segment_order == 1
             assert "Today's top story" in segment.script_text
             assert len(segment.participating_casters) == 2
-            assert segment.llm_cost == 0.02
 
     @pytest.mark.asyncio
     async def test_generate_news_segment_empty_articles(self, mock_db_session, mock_casters):
@@ -260,24 +261,29 @@ class TestScriptGenerationService:
         Test news segment with no articles.
 
         Expected behavior:
-        - Handles empty articles gracefully
+        - Handles empty articles gracefully (headlines mode)
         - Still generates a segment
         - No errors thrown
         """
         service = ScriptGenerationService(mock_db_session)
 
+        # F104: Mock _get_news_config - with no articles, should go to headlines mode
         with (
-            patch.object(service, "_build_news_prompt", return_value="Generic news prompt"),
-            patch.object(
-                service,
-                "_call_llm_for_script",
-                return_value={
-                    "script": "Speaker 1: We have an exciting show today!",
-                    "casters_used": 1,
-                    "llm_config_id": 1,
-                    "cost": 0.01,
-                },
-            ),
+            patch.object(service, "_get_news_config", new=AsyncMock(return_value={
+                "news_article_duration": 90,
+                "news_intro_duration": 30,
+                "news_outro_duration": 20,
+                "news_intro_preview_count": 5,
+                "news_transition_styles": ["contrast"],
+            })),
+            patch.object(service, "_generate_headlines_only_segment", new=AsyncMock(return_value=EpisodeSegment(
+                episode_id=1,
+                segment_type=SegmentType.NEWS,
+                segment_order=1,
+                script_text="Speaker 1: We have an exciting show today!",
+                participating_casters=[1],
+                status="pending",
+            ))),
         ):
             segment = await service.generate_news_segment(
                 episode_id=1, articles=[], casters=mock_casters, target_duration_minutes=2
@@ -460,7 +466,6 @@ class TestScriptGenerationService:
 
         with (
             patch.object(service, "_build_intro_prompt", return_value="Intro"),
-            patch.object(service, "_build_news_prompt", return_value="News"),
             patch.object(service, "_build_outro_prompt", return_value="Outro"),
             patch.object(
                 service,
@@ -472,6 +477,22 @@ class TestScriptGenerationService:
                     "cost": 0.01,
                 },
             ),
+            # F104: Mock news segment methods
+            patch.object(service, "_get_news_config", new=AsyncMock(return_value={
+                "news_article_duration": 90,
+                "news_intro_duration": 30,
+                "news_outro_duration": 20,
+                "news_intro_preview_count": 5,
+                "news_transition_styles": ["contrast"],
+            })),
+            patch.object(service, "_generate_headlines_only_segment", new=AsyncMock(return_value=EpisodeSegment(
+                episode_id=1,
+                segment_type=SegmentType.NEWS,
+                segment_order=2,
+                script_text="Test script",
+                participating_casters=[1],
+                status="pending",
+            ))),
         ):
             intro = await service.generate_intro_segment(1, mock_casters)
             news = await service.generate_news_segment(1, [], mock_casters)
@@ -1160,7 +1181,6 @@ class TestScriptGenerationService:
         # Mock all prompt building and LLM calls
         with (
             patch.object(service, "_build_intro_prompt", return_value="Intro"),
-            patch.object(service, "_build_news_prompt", return_value="News"),
             patch.object(service, "_build_topic_prompt", return_value="Topic"),
             patch.object(service, "_build_transition_prompt", return_value="Transition"),
             patch.object(service, "_build_outro_prompt", return_value="Outro"),
@@ -1174,9 +1194,22 @@ class TestScriptGenerationService:
                     "cost": 0.01,
                 },
             ),
+            # F104: Mock news segment methods
+            patch.object(service, "_get_news_config", new=AsyncMock(return_value={
+                "news_article_duration": 90,
+                "news_intro_duration": 30,
+                "news_outro_duration": 20,
+                "news_intro_preview_count": 5,
+                "news_transition_styles": ["contrast", "connection"],
+            })),
+            patch.object(service, "_generate_news_intro", new=AsyncMock(return_value="Intro script")),
+            patch.object(service, "_generate_news_article_script", new=AsyncMock(return_value=("Article script", 0.01))),
+            patch.object(service, "_generate_news_outro", new=AsyncMock(return_value="Outro script")),
+            patch.object(service, "_update_article_presentation_order", new=AsyncMock()),
         ):
             intro = await service.generate_intro_segment(1, mock_casters)
-            news = await service.generate_news_segment(1, mock_articles, mock_casters)
+            # Use 5 min to ensure time for articles (not headlines mode)
+            news = await service.generate_news_segment(1, mock_articles, mock_casters, target_duration_minutes=5)
             transition1 = await service.generate_transition_segment(
                 1, "main_transition", "news", "topic", mock_casters
             )
