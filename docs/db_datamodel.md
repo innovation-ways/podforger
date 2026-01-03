@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-31
-**Status**: ✅ Aligned with Alembic migrations (Security: personality_traits to JSONB)
+**Last Updated**: 2026-01-03
+**Status**: ✅ Aligned with Alembic migrations (F104: News segment LLM refactor)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)

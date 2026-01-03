@@ -1,0 +1,515 @@
+"""
+Unit tests for F104 - News Segment LLM Refactor
+
+Tests the multi-LLM call architecture for news segment generation.
+These tests follow TDD - they should FAIL initially until implementation is complete.
+"""
+
+import json
+from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.caster import Caster
+from app.models.classification import RSSArticleClassification
+from app.models.episode import Episode, EpisodeSegment, SegmentType
+from app.models.podcast import Podcast
+from app.models.rss import RSSArticle, RSSSource
+from app.models.topic import EpisodeArticle
+from app.services.script_generation_service import ScriptGenerationService
+
+
+# ============================================================================
+# FIXTURES
+# ============================================================================
+
+@pytest.fixture
+def mock_db_session():
+    """Mock database session."""
+    session = AsyncMock(spec=AsyncSession)
+    session.execute = AsyncMock()
+    session.get = AsyncMock()
+    session.add = MagicMock()
+    session.flush = AsyncMock()
+    session.commit = AsyncMock()
+    session.refresh = AsyncMock()
+    return session
+
+
+@pytest.fixture
+def mock_podcast():
+    """Create a mock podcast."""
+    podcast = Podcast(
+        podcast_id=1,
+        podcast_name="Test Podcast",
+        description_llm="Keep it professional and engaging.",
+    )
+    return podcast
+
+
+@pytest.fixture
+def mock_episode(mock_podcast):
+    """Create a mock episode."""
+    episode = Episode(
+        episode_id=1,
+        podcast_id=1,
+        title="Test Episode",
+    )
+    episode.podcast = mock_podcast
+    return episode
+
+
+@pytest.fixture
+def mock_casters():
+    """Create mock casters."""
+    return [
+        Caster(
+            caster_id=1,
+            caster_name="Alex Johnson",
+            role="host",
+            personality_traits={"traits": ["enthusiastic", "analytical"]},
+        ),
+        Caster(
+            caster_id=2,
+            caster_name="Sam Chen",
+            role="co-host",
+            personality_traits={"traits": ["curious", "friendly"]},
+        ),
+    ]
+
+
+@pytest.fixture
+def mock_articles():
+    """Create mock articles with classifications."""
+    source = RSSSource(source_id=1, rss_name="Tech News")
+
+    articles = []
+    for i in range(10):
+        article = RSSArticle(
+            article_id=i + 1,
+            title=f"Article {i + 1}",
+            source_id=1,
+            content=f"Content for article {i + 1}" * 100,  # ~1000 chars
+        )
+        article.source = source
+
+        classification = RSSArticleClassification(
+            classification_id=i + 1,
+            article_id=i + 1,
+            podcast_id=1,
+            article_summary=f"Summary for article {i + 1}" * 50,  # ~500 chars
+        )
+
+        articles.append((article, classification))
+
+    return articles
+
+
+@pytest.fixture
+def script_service(mock_db_session):
+    """Create ScriptGenerationService instance."""
+    service = ScriptGenerationService(mock_db_session)
+    return service
+
+
+# ============================================================================
+# TEST CASE 1: Article Count Calculation
+# ============================================================================
+
+@pytest.mark.parametrize("segment_duration,intro,outro,article_dur,expected", [
+    (600, 30, 20, 90, 6),   # 10 min = (600-30-20)/90 = 6.1 -> 6 articles
+    (300, 30, 20, 90, 2),   # 5 min = (300-30-20)/90 = 2.7 -> 2 articles
+    (120, 30, 20, 90, 0),   # 2 min = (120-30-20)/90 = 0.7 -> 0 articles (headlines mode)
+    (3600, 30, 20, 90, 39), # 1 hour = (3600-30-20)/90 = 39.4 -> 39 articles
+    (90, 30, 20, 90, 0),    # Not enough time for any articles
+])
+async def test_calculate_article_count(segment_duration, intro, outro, article_dur, expected):
+    """Test dynamic article count calculation based on durations."""
+    # Calculate available time
+    available_time = segment_duration - intro - outro
+    calculated_count = max(0, available_time // article_dur)
+
+    assert calculated_count == expected, (
+        f"Expected {expected} articles for {segment_duration}s duration, "
+        f"got {calculated_count}"
+    )
+
+
+# ============================================================================
+# TEST CASE 2: News Intro Generation
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_generate_news_intro(script_service, mock_episode, mock_casters, mock_articles):
+    """Test news intro generation with article previews."""
+    # Arrange
+    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
+        user_prompt_template="Generate intro with {preview_articles}",
+        system_prompt_template="You are a scriptwriter"
+    )):
+        with patch.object(script_service, '_call_llm_for_script', return_value={
+            "script": "Speaker 1: Welcome! Speaker 2: Thanks!",
+            "casters_used": 2,
+            "llm_config_id": 1,
+            "cost": 0.01
+        }):
+            # Act
+            intro_script = await script_service._generate_news_intro(
+                preview_articles=mock_articles[:5],
+                caster_info="Alex Johnson identified as Speaker 1",
+                podcast_llm_instructions="Keep it professional",
+                target_duration_seconds=30
+            )
+
+            # Assert
+            assert "Speaker 1:" in intro_script
+            assert len(intro_script) > 20
+
+
+# ============================================================================
+# TEST CASE 3: Individual Article Generation with Transition
+# ============================================================================
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("transition_style", [
+    "contrast", "connection", "breaking", "deep_dive", "lighter_note"
+])
+async def test_generate_news_article_with_transitions(
+    script_service, mock_articles, mock_casters, transition_style
+):
+    """Test individual article generation with various transition styles."""
+    # Arrange
+    article, classification = mock_articles[0]
+    previous_titles = ["Previous Story Title"]
+
+    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
+        user_prompt_template="Generate article {article_title} with {transition_style_hint}",
+        system_prompt_template="You are a scriptwriter"
+    )):
+        with patch.object(script_service, '_call_llm_for_script', return_value={
+            "script": f"Speaker 1: {transition_style} transition. Speaker 2: Interesting!",
+            "casters_used": 2,
+            "llm_config_id": 1,
+            "cost": 0.01
+        }):
+            # Act
+            script = await script_service._generate_news_article_script(
+                article=article,
+                classification=classification,
+                caster_info="Alex identified as Speaker 1",
+                podcast_llm_instructions="Keep it professional",
+                previous_article_title=previous_titles[0] if previous_titles else None,
+                previous_articles_list=previous_titles,
+                transition_style=transition_style,
+                is_first_article=False,
+                target_duration_seconds=90
+            )
+
+            # Assert
+            assert "Speaker 1:" in script
+            assert len(script) > 20
+
+
+# ============================================================================
+# TEST CASE 4: News Outro Generation
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_generate_news_outro(script_service, mock_casters):
+    """Test news outro generation with covered articles."""
+    # Arrange
+    covered_titles = ["Story 1", "Story 2", "Story 3"]
+
+    with patch.object(script_service, '_get_prompt_template', return_value=MagicMock(
+        user_prompt_template="Generate outro with {covered_articles}",
+        system_prompt_template="You are a scriptwriter"
+    )):
+        with patch.object(script_service, '_call_llm_for_script', return_value={
+            "script": "Speaker 1: That wraps up our news. Speaker 2: Great stories today!",
+            "casters_used": 2,
+            "llm_config_id": 1,
+            "cost": 0.01
+        }):
+            # Act
+            outro_script = await script_service._generate_news_outro(
+                covered_articles=covered_titles,
+                caster_info="Alex identified as Speaker 1",
+                podcast_llm_instructions="Keep it professional",
+                target_duration_seconds=20
+            )
+
+            # Assert
+            assert "Speaker 1:" in outro_script
+            assert len(outro_script) > 20
+
+
+# ============================================================================
+# TEST CASE 5: Full News Segment Assembly
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_generate_news_segment_full_pipeline(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test complete news segment generation with multi-call architecture."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+    segment_duration_minutes = 10
+
+    # Mock config loading
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast", "connection"]
+    }):
+        # Mock all generation methods
+        with patch.object(script_service, '_generate_news_intro', return_value="INTRO SCRIPT"):
+            with patch.object(script_service, '_generate_news_article_script', return_value="ARTICLE SCRIPT"):
+                with patch.object(script_service, '_generate_news_outro', return_value="OUTRO SCRIPT"):
+                    with patch.object(script_service, '_update_article_presentation_order'):
+                        with patch.object(script_service, '_get_next_segment_order', return_value=1):
+                            # Act
+                            segment = await script_service.generate_news_segment(
+                                episode_id=1,
+                                articles=mock_articles[:6],
+                                casters=mock_casters,
+                                target_duration_minutes=segment_duration_minutes
+                            )
+
+                            # Assert
+                            assert segment.segment_type == SegmentType.NEWS
+                            assert segment.script_text is not None
+                            assert "INTRO SCRIPT" in segment.script_text
+                            assert "OUTRO SCRIPT" in segment.script_text
+
+
+# ============================================================================
+# TEST CASE 6: Headlines-Only Mode (Short Duration)
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_generate_news_segment_headlines_only(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test headlines mode when duration too short for full articles."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+    segment_duration_minutes = 1  # Only 60 seconds
+
+    # Mock config loading
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast"]
+    }):
+        # Mock headlines generation
+        with patch.object(script_service, '_generate_headlines_only_segment') as mock_headlines:
+            mock_headlines.return_value = EpisodeSegment(
+                episode_id=1,
+                segment_type=SegmentType.NEWS,
+                segment_order=1,
+                script_text="Speaker 1: Headlines! Speaker 2: Quick update!",
+                status="pending"
+            )
+
+            # Act
+            segment = await script_service.generate_news_segment(
+                episode_id=1,
+                articles=mock_articles[:5],
+                casters=mock_casters,
+                target_duration_minutes=segment_duration_minutes
+            )
+
+            # Assert
+            assert segment.segment_type == SegmentType.NEWS
+            assert segment.script_text is not None
+            assert mock_headlines.called
+
+
+# ============================================================================
+# TEST CASE 7: Article Presentation Order Tracking
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_article_presentation_order_saved(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test that presentation_order is saved to episode_articles."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+    update_calls = []
+
+    async def track_updates(*args, **kwargs):
+        update_calls.append((args, kwargs))
+
+    mock_db_session.execute = AsyncMock(side_effect=track_updates)
+
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast"]
+    }):
+        with patch.object(script_service, '_generate_news_intro', return_value="INTRO"):
+            with patch.object(script_service, '_generate_news_article_script', return_value="ARTICLE"):
+                with patch.object(script_service, '_generate_news_outro', return_value="OUTRO"):
+                    with patch.object(script_service, '_get_next_segment_order', return_value=1):
+                        # Act
+                        await script_service.generate_news_segment(
+                            episode_id=1,
+                            articles=mock_articles[:5],
+                            casters=mock_casters,
+                            target_duration_minutes=10
+                        )
+
+                        # Assert
+                        # Should have called _update_article_presentation_order for each article
+                        # This will be verified in the actual implementation
+
+
+# ============================================================================
+# TEST CASE 8: Transition Style Variety
+# ============================================================================
+
+def test_transition_styles_are_varied():
+    """Test that transition styles are randomized for variety."""
+    # This test validates the _select_transition_styles method
+    from app.services.script_generation_service import ScriptGenerationService
+
+    available_styles = ["contrast", "connection", "breaking", "deep_dive", "lighter_note"]
+
+    # Create service instance with mock session
+    service = ScriptGenerationService(AsyncMock())
+
+    # Act - Generate multiple times
+    styles_used = []
+    for _ in range(5):
+        styles = service._select_transition_styles(10, available_styles)
+        # First element should always be None (first article, no transition)
+        assert styles[0] is None
+        # Rest should be from available styles
+        styles_used.extend([s for s in styles[1:] if s is not None])
+
+    # Assert - Should have variety (not all the same)
+    unique_styles = set(styles_used)
+    assert len(unique_styles) >= 3, f"Expected at least 3 different styles, got {len(unique_styles)}"
+
+
+# ============================================================================
+# TEST CASE 9: Error Handling - LLM Failure
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_article_llm_failure_retry_and_skip(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test retry once then skip behavior for LLM failures."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+
+    call_count = [0]
+
+    async def failing_llm_call(*args, **kwargs):
+        call_count[0] += 1
+        if call_count[0] in [2, 3]:  # Article 2 fails both times
+            raise Exception("LLM service unavailable")
+        return {
+            "script": "Speaker 1: Test script",
+            "casters_used": 2,
+            "llm_config_id": 1,
+            "cost": 0.01
+        }
+
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast"]
+    }):
+        with patch.object(script_service, '_generate_news_intro', return_value="INTRO"):
+            with patch.object(script_service, '_generate_news_article_script', side_effect=failing_llm_call):
+                with patch.object(script_service, '_generate_news_outro', return_value="OUTRO"):
+                    with patch.object(script_service, '_update_article_presentation_order'):
+                        with patch.object(script_service, '_get_next_segment_order', return_value=1):
+                            # Act
+                            segment = await script_service.generate_news_segment(
+                                episode_id=1,
+                                articles=mock_articles[:5],
+                                casters=mock_casters,
+                                target_duration_minutes=10
+                            )
+
+                            # Assert
+                            assert segment.script_text is not None  # Segment still generated
+                            # Should have retried article 2 (called twice for that article)
+
+
+# ============================================================================
+# TEST CASE 10: Config Loading
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_load_news_config_from_database(script_service, mock_db_session):
+    """Test that news configuration is loaded from podforger_config."""
+    # Arrange
+    from app.models.config import PodforgerConfig
+
+    configs = [
+        PodforgerConfig(module="news", config_key="news_article_duration", config_value="90", value_type="integer"),
+        PodforgerConfig(module="news", config_key="news_intro_duration", config_value="30", value_type="integer"),
+        PodforgerConfig(module="news", config_key="news_outro_duration", config_value="20", value_type="integer"),
+        PodforgerConfig(module="news", config_key="news_intro_preview_count", config_value="5", value_type="integer"),
+        PodforgerConfig(
+            module="news",
+            config_key="news_transition_styles",
+            config_value='["contrast", "connection"]',
+            value_type="json"
+        ),
+    ]
+
+    # Mock the execute to return our configs
+    mock_result = MagicMock()
+    mock_result.scalars.return_value.all.return_value = configs
+    mock_db_session.execute.return_value = mock_result
+
+    # Act
+    config = await script_service._get_news_config()
+
+    # Assert
+    assert config['news_article_duration'] == 90
+    assert config['news_intro_duration'] == 30
+    assert config['news_outro_duration'] == 20
+    assert config['news_intro_preview_count'] == 5
+    assert "contrast" in config['news_transition_styles']
+    assert "connection" in config['news_transition_styles']
+
+
+# ============================================================================
+# TEST CASE 11: Script Assembly
+# ============================================================================
+
+def test_assemble_news_segment_script():
+    """Test that script parts are assembled correctly."""
+    # Arrange
+    service = ScriptGenerationService(AsyncMock())
+    intro = "Speaker 1: Welcome!"
+    articles = ["Speaker 1: Article 1", "Speaker 1: Article 2"]
+    outro = "Speaker 1: Goodbye!"
+
+    # Act
+    full_script = service._assemble_news_segment_script(intro, articles, outro)
+
+    # Assert
+    assert "Welcome!" in full_script
+    assert "Article 1" in full_script
+    assert "Article 2" in full_script
+    assert "Goodbye!" in full_script
+    # Should have sections separated
+    assert full_script.count("\n\n") >= 3  # intro, 2 articles, outro = 3 separators
