@@ -145,9 +145,9 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
   });
 
   test('should navigate to Step 3 when Edit Casters is clicked', async ({ page }) => {
-    // Click the fourth Edit button (Casters section - after Basic, Episode, Content Areas)
+    // Click the Casters Edit button (index may vary by section order)
     const editButtons = page.getByRole('button', { name: 'Edit' });
-    await editButtons.nth(3).click();
+    await editButtons.nth(2).click(); // Casters section button
 
     // Should navigate to Step 3
     await expect(page.getByTestId('wizard-step-3')).toBeVisible();
@@ -159,9 +159,9 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
   });
 
   test('should navigate to Step 4 when Edit Content Areas is clicked', async ({ page }) => {
-    // Click the third Edit button (Content Areas section)
+    // Click the Content Areas Edit button
     const editButtons = page.getByRole('button', { name: 'Edit' });
-    await editButtons.nth(2).click();
+    await editButtons.nth(3).click(); // Content Areas section button
 
     // Should navigate to Step 4
     await expect(page.getByTestId('wizard-step-4')).toBeVisible();
