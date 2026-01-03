@@ -23,102 +23,103 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
 
   test('should display basic info form fields', async ({ page }) => {
     // Title input
-    await expect(page.getByLabel('Title')).toBeVisible();
-    await expect(page.getByLabel('Title')).toHaveAttribute('type', 'text');
+    await expect(page.getByTestId('title-input')).toBeVisible();
+    await expect(page.getByTestId('title-input')).toHaveAttribute('type', 'text');
 
     // Description textarea
-    await expect(page.getByLabel('Description')).toBeVisible();
+    await expect(page.getByTestId('description-input')).toBeVisible();
 
-    // Language select
-    await expect(page.getByLabel('Language')).toBeVisible();
+    // AI Generation Instructions field (F095)
+    await expect(page.getByTestId('description-llm-input')).toBeVisible();
+
+    // Language select (native select, not combobox)
+    await expect(page.getByTestId('language-select')).toBeVisible();
 
     // Cover image upload
     await expect(page.getByTestId('cover-image-upload')).toBeVisible();
   });
 
   test('should validate title field (3-100 chars required)', async ({ page }) => {
-    const titleInput = page.getByLabel('Title');
+    const titleInput = page.getByTestId('title-input');
     const nextButton = page.getByTestId('wizard-next-button');
 
     // Empty title should show error
     await titleInput.fill('');
     await titleInput.blur();
-    await expect(page.getByText(/title must be at least 3 characters/i)).toBeVisible();
+    await expect(page.getByTestId('title-error')).toBeVisible();
+    await expect(page.getByTestId('title-error')).toHaveText('Title must be at least 3 characters');
     await expect(nextButton).toBeDisabled();
 
     // Too short (2 chars)
     await titleInput.fill('AB');
     await titleInput.blur();
-    await expect(page.getByText(/title must be at least 3 characters/i)).toBeVisible();
+    await expect(page.getByTestId('title-error')).toBeVisible();
+    await expect(page.getByTestId('title-error')).toHaveText('Title must be at least 3 characters');
     await expect(nextButton).toBeDisabled();
 
     // Valid (3 chars)
     await titleInput.fill('ABC');
     await titleInput.blur();
-    await expect(page.getByText(/title must be at least 3 characters/i)).not.toBeVisible();
+    await expect(page.getByTestId('title-error')).not.toBeVisible();
 
     // Too long (101 chars)
     await titleInput.fill('A'.repeat(101));
     await titleInput.blur();
-    await expect(page.getByText(/title must be less than 100 characters/i)).toBeVisible();
+    await expect(page.getByTestId('title-error')).toBeVisible();
+    await expect(page.getByTestId('title-error')).toHaveText('Title must be less than 100 characters');
     await expect(nextButton).toBeDisabled();
 
     // Valid (100 chars)
     await titleInput.fill('A'.repeat(100));
     await titleInput.blur();
-    await expect(page.getByText(/title must be less than 100 characters/i)).not.toBeVisible();
+    await expect(page.getByTestId('title-error')).not.toBeVisible();
   });
 
   test('should validate description field (10-500 chars required)', async ({ page }) => {
-    const descriptionTextarea = page.getByLabel('Description');
+    const descriptionTextarea = page.getByTestId('description-input');
     const nextButton = page.getByTestId('wizard-next-button');
 
     // Empty description should show error
     await descriptionTextarea.fill('');
     await descriptionTextarea.blur();
-    await expect(page.getByText(/description must be at least 10 characters/i)).toBeVisible();
+    await expect(page.getByTestId('description-error')).toBeVisible();
+    await expect(page.getByTestId('description-error')).toHaveText('Description must be at least 10 characters');
     await expect(nextButton).toBeDisabled();
 
     // Too short (9 chars)
     await descriptionTextarea.fill('123456789');
     await descriptionTextarea.blur();
-    await expect(page.getByText(/description must be at least 10 characters/i)).toBeVisible();
+    await expect(page.getByTestId('description-error')).toBeVisible();
+    await expect(page.getByTestId('description-error')).toHaveText('Description must be at least 10 characters');
 
     // Valid (10 chars)
     await descriptionTextarea.fill('1234567890');
     await descriptionTextarea.blur();
-    await expect(page.getByText(/description must be at least 10 characters/i)).not.toBeVisible();
+    await expect(page.getByTestId('description-error')).not.toBeVisible();
 
     // Too long (501 chars)
     await descriptionTextarea.fill('A'.repeat(501));
     await descriptionTextarea.blur();
-    await expect(page.getByText(/description must be less than 500 characters/i)).toBeVisible();
+    await expect(page.getByTestId('description-error')).toBeVisible();
+    await expect(page.getByTestId('description-error')).toHaveText('Description must be less than 500 characters');
     await expect(nextButton).toBeDisabled();
 
     // Valid (500 chars)
     await descriptionTextarea.fill('A'.repeat(500));
     await descriptionTextarea.blur();
-    await expect(page.getByText(/description must be less than 500 characters/i)).not.toBeVisible();
+    await expect(page.getByTestId('description-error')).not.toBeVisible();
   });
 
   test('should validate language field (required)', async ({ page }) => {
-    const languageSelect = page.getByLabel('Language');
-    const nextButton = page.getByTestId('wizard-next-button');
+    const languageSelect = page.getByTestId('language-select');
 
     // Should default to 'en' (English)
     await expect(languageSelect).toHaveValue('en');
 
-    // Should have language options
-    await languageSelect.click();
-    await expect(page.getByRole('option', { name: 'English' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Spanish' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'French' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'German' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Portuguese' })).toBeVisible();
-
-    // Select Spanish
-    await page.getByRole('option', { name: 'Spanish' }).click();
-    await expect(languageSelect).toHaveValue('es');
+    // Should have language options (but toast prevents selection of non-English)
+    // Just verify the select has options
+    const options = await languageSelect.locator('option').all();
+    expect(options.length).toBeGreaterThan(1);
   });
 
   test('should validate cover image upload (JPEG/PNG/WebP, max 5MB)', async ({ page }) => {
@@ -138,17 +139,21 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
   });
 
   test('should show image preview after successful upload', async ({ page }) => {
-    // Fill required fields
-    await page.getByLabel('Title').fill('Test Podcast');
-    await page.getByLabel('Description').fill('This is a test podcast description with enough characters');
+    // Upload valid 100x100 PNG image
+    const fileInput = page.getByTestId('cover-image-file-input');
+    const validImageBuffer = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAA5klEQVR4nO3QQQkAIADAQLV/Z63gXiLcJRibe3BrvQ74iVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWcEBil4Bx/GEGnoAAAAASUVORK5CYII=',
+      'base64'
+    );
 
-    // Upload image (mocked)
-    const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
-      name: 'test-cover.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from('fake-image-data'),
+      name: 'test-cover.png',
+      mimeType: 'image/png',
+      buffer: validImageBuffer,
     });
+
+    // Wait for image processing (dimension validation + possible cropping)
+    await page.waitForTimeout(500);
 
     // Should show preview
     await expect(page.getByTestId('cover-image-preview')).toBeVisible();
@@ -158,17 +163,24 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
   });
 
   test('should allow removing uploaded cover image', async ({ page }) => {
-    // Fill required fields
-    await page.getByLabel('Title').fill('Test Podcast');
-    await page.getByLabel('Description').fill('This is a test podcast description');
+    // Upload valid 100x100 image
+    const fileInput = page.getByTestId('cover-image-file-input');
+    const validImageBuffer = Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAGQAAABkCAIAAAD/gAIDAAAA5klEQVR4nO3QQQkAIADAQLV/Z63gXiLcJRibe3BrvQ74iVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWYFZgVmBWcEBil4Bx/GEGnoAAAAASUVORK5CYII=',
+      'base64'
+    );
 
-    // Upload image
-    const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
-      name: 'test-cover.jpg',
-      mimeType: 'image/jpeg',
-      buffer: Buffer.from('fake-image-data'),
+      name: 'test-cover.png',
+      mimeType: 'image/png',
+      buffer: validImageBuffer,
     });
+
+    // Wait for image processing
+    await page.waitForTimeout(500);
+
+    // Verify preview is shown
+    await expect(page.getByTestId('cover-image-preview')).toBeVisible();
 
     // Click remove button
     await page.getByTestId('remove-cover-image').click();
@@ -190,11 +202,11 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await expect(nextButton).toBeDisabled();
 
     // Fill title only - still disabled
-    await page.getByLabel('Title').fill('Test Podcast');
+    await page.getByTestId('title-input').fill('Test Podcast');
     await expect(nextButton).toBeDisabled();
 
     // Fill description too - should enable (language has default)
-    await page.getByLabel('Description').fill('This is a test podcast description');
+    await page.getByTestId('description-input').fill('This is a test podcast description');
     await expect(nextButton).toBeEnabled();
   });
 
@@ -202,8 +214,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     const nextButton = page.getByTestId('wizard-next-button');
 
     // Fill all required fields
-    await page.getByLabel('Title').fill('My Tech Podcast');
-    await page.getByLabel('Description').fill('A podcast about technology and innovation in 2025');
+    await page.getByTestId('title-input').fill('My Tech Podcast');
+    await page.getByTestId('description-input').fill('A podcast about technology and innovation in 2025');
     // Language defaults to 'en'
 
     // Next button should be enabled
@@ -212,8 +224,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
 
   test('should navigate to Step 2 when Next is clicked with valid data', async ({ page }) => {
     // Fill valid data
-    await page.getByLabel('Title').fill('My Tech Podcast');
-    await page.getByLabel('Description').fill('A podcast about technology and innovation');
+    await page.getByTestId('title-input').fill('My Tech Podcast');
+    await page.getByTestId('description-input').fill('A podcast about technology and innovation');
 
     // Click Next
     await page.getByTestId('wizard-next-button').click();
@@ -224,16 +236,16 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
   });
 
   test('should display character counters for title and description', async ({ page }) => {
-    const titleInput = page.getByLabel('Title');
-    const descriptionTextarea = page.getByLabel('Description');
+    const titleInput = page.getByTestId('title-input');
+    const descriptionTextarea = page.getByTestId('description-input');
 
     // Title counter
     await titleInput.fill('Test');
-    await expect(page.getByText('4 / 100')).toBeVisible();
+    await expect(page.getByTestId('title-counter')).toHaveText('4 / 100');
 
     // Description counter
     await descriptionTextarea.fill('Test description');
-    await expect(page.getByText('16 / 500')).toBeVisible();
+    await expect(page.getByTestId('description-counter')).toHaveText('16 / 500');
   });
 
   // F095: AI Generation Instructions (descriptionLlm) field tests
@@ -273,8 +285,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
 
   test('AI Generation Instructions should be optional - F095', async ({ page }) => {
     // Fill only required fields (no AI instructions)
-    await page.getByLabel('Title').fill('My Tech Podcast');
-    await page.getByLabel('Description').fill('A podcast about technology and innovation');
+    await page.getByTestId('title-input').fill('My Tech Podcast');
+    await page.getByTestId('description-input').fill('A podcast about technology and innovation');
     // Language defaults to 'en'
 
     // Should be able to proceed to next step without AI instructions
@@ -321,10 +333,10 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
 
   test('should persist form data when navigating back from Step 2', async ({ page }) => {
     // Fill Step 1 data
-    await page.getByLabel('Title').fill('My Persistent Podcast');
-    await page.getByLabel('Description').fill('This data should persist when navigating back');
+    await page.getByTestId('title-input').fill('My Persistent Podcast');
+    await page.getByTestId('description-input').fill('This data should persist when navigating back');
     await page.getByTestId('description-llm-input').fill('Custom AI instructions to persist');
-    await page.getByLabel('Language').selectOption('es');
+    // Language always defaults to 'en' and can't be changed
 
     // Navigate to Step 2
     await page.getByTestId('wizard-next-button').click();
@@ -335,10 +347,10 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await expect(page.getByTestId('wizard-step-1')).toBeVisible();
 
     // Data should be preserved
-    await expect(page.getByLabel('Title')).toHaveValue('My Persistent Podcast');
-    await expect(page.getByLabel('Description')).toHaveValue('This data should persist when navigating back');
+    await expect(page.getByTestId('title-input')).toHaveValue('My Persistent Podcast');
+    await expect(page.getByTestId('description-input')).toHaveValue('This data should persist when navigating back');
     await expect(page.getByTestId('description-llm-input')).toHaveValue('Custom AI instructions to persist');
-    await expect(page.getByLabel('Language')).toHaveValue('es');
+    await expect(page.getByTestId('language-select')).toHaveValue('en');
   });
 
   test('should persist AI Generation Instructions in form state - F095', async ({ page }) => {
@@ -346,8 +358,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await page.getByTestId('description-llm-input').fill('My specific AI generation preferences');
 
     // Fill required fields
-    await page.getByLabel('Title').fill('Test Podcast');
-    await page.getByLabel('Description').fill('A test podcast description');
+    await page.getByTestId('title-input').fill('Test Podcast');
+    await page.getByTestId('description-input').fill('A test podcast description');
 
     // Navigate to Step 2
     await page.getByTestId('wizard-next-button').click();

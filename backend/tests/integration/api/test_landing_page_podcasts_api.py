@@ -3,11 +3,9 @@ Integration tests for landing page podcasts API (F091).
 
 Tests the /api/v1/podcasts/public/landing-page endpoint to ensure:
 - Endpoint returns expected response format
-- personality_traits JSONB is correctly serialized as JSON string
+- personality_traits JSONB is correctly returned as a dict
 - Response matches Pydantic schema expectations
 """
-
-import json
 
 import pytest
 from httpx import AsyncClient
@@ -140,15 +138,18 @@ async def test_landing_page_podcasts_endpoint(
     assert caster_with_traits is not None
     assert caster_with_null_traits is not None
 
-    # CRITICAL: Verify personality_traits is a JSON string, not a dict
-    assert isinstance(caster_with_traits["personalityTraits"], str), \
-        f"personalityTraits must be a JSON string, got {type(caster_with_traits['personalityTraits'])}"
+    # CRITICAL: Verify personality_traits is a dict (JSONB deserialized)
+    # After the security migration (2025_12_31_1506_security_personality_traits_jsonb.py),
+    # personality_traits is stored as JSONB and returned as a dict, not a JSON string.
+    # The frontend utility getPersonalityTraitsText() handles both formats.
+    assert isinstance(caster_with_traits["personalityTraits"], dict), \
+        f"personalityTraits must be a dict (JSONB), got {type(caster_with_traits['personalityTraits'])}"
 
-    # Verify the JSON string can be parsed
-    parsed_traits = json.loads(caster_with_traits["personalityTraits"])
-    assert parsed_traits["description"] == "Enthusiastic and curious"
-    assert parsed_traits["tone"] == "conversational"
-    assert "quirks" in parsed_traits
+    # Verify the dict structure directly
+    traits = caster_with_traits["personalityTraits"]
+    assert traits["description"] == "Enthusiastic and curious"
+    assert traits["tone"] == "conversational"
+    assert "quirks" in traits
 
     # Verify NULL personality_traits
     assert caster_with_null_traits["personalityTraits"] is None

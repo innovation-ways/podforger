@@ -229,7 +229,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(3)}
+            onClick={() => onEditStep(4)}
             data-testid="edit-content-areas"
           >
             <Edit className="w-4 h-4 mr-1" />
@@ -255,7 +255,7 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(4)}
+            onClick={() => onEditStep(3)}
             data-testid="edit-casters"
           >
             <Edit className="w-4 h-4 mr-1" />

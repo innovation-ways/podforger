@@ -5,23 +5,21 @@
  * and enabled for pro users with appropriate visual indicators.
  */
 
-import { test, expect } from '@playwright/test';
+import { test, expect } from '../fixtures';
 
 test.describe('Episode Notification Settings', () => {
   test.describe('Free User', () => {
-    test.beforeEach(async ({ page }) => {
-      // Login as free user
-      await page.goto('/auth/signin');
-      await page.fill('input[name="email"]', 'demo@podforger.com');
-      await page.fill('input[name="password"]', 'demo123');
-      await page.click('button[type="submit"]');
+    test.beforeEach(async ({ page, db, login }) => {
+      // Create free tier user
+      const email = `free-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const password = 'password123';
 
-      // Wait for redirect to dashboard
-      await page.waitForURL('/dashboard');
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
 
       // Navigate to settings page
       await page.goto('/dashboard/settings');
-      await page.waitForSelector('[data-testid="settings-page"]');
+      await page.waitForSelector('[data-testid="settings-page"]').catch(() => page.waitForTimeout(2000));
     });
 
     test('email notification toggle is disabled for free users', async ({ page }) => {
@@ -35,14 +33,14 @@ test.describe('Episode Notification Settings', () => {
     test('PRO badge appears next to email toggles for free users', async ({ page }) => {
       // Find PRO badge near the episode complete toggle
       const notificationRow = page.locator('[data-testid="notification-episode-complete"]');
-      const proBadge = notificationRow.locator('text=PRO');
+      const proBadge = notificationRow.getByText('PRO', { exact: true });
 
-      await expect(proBadge).toBeVisible();
+      await expect(proBadge.first()).toBeVisible();
     });
 
     test('shows upgrade message for free users', async ({ page }) => {
       // Check description text for upgrade message
-      await expect(page.getByText('Upgrade to Pro to receive email notifications')).toBeVisible();
+      await expect(page.getByText('Upgrade to Pro to receive email notifications').first()).toBeVisible();
     });
 
     test('all email notification toggles are disabled for free users', async ({ page }) => {
@@ -96,28 +94,33 @@ test.describe('Episode Notification Settings', () => {
     });
   });
 
-  test.describe('Pro User (Simulated)', () => {
-    // Note: These tests would require a pro user account or API mocking
-    // For now, we'll skip them or implement with admin user
+  test.describe('Pro User', () => {
+    test.beforeEach(async ({ page, db, login }) => {
+      // Create and login as pro user
+      const email = `pro-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro' });
+      await login(email, password);
+    });
 
-    test.skip('email notification toggle is enabled for pro users', async ({ page }) => {
-      // This test requires a pro user account
-      // Implementation would be similar to free user tests but with pro credentials
-
+    test('email notification toggle is enabled for pro users', async ({ page }) => {
       await page.goto('/dashboard/settings');
+      await page.waitForLoadState('networkidle');
       const toggle = page.locator('[data-testid="notification-episode-complete-switch"]');
       await expect(toggle).toBeEnabled();
     });
 
-    test.skip('PRO badge does not appear for pro users', async ({ page }) => {
+    test('PRO badge does not appear for pro users', async ({ page }) => {
       await page.goto('/dashboard/settings');
+      await page.waitForLoadState('networkidle');
       const notificationRow = page.locator('[data-testid="notification-episode-complete"]');
       const proBadge = notificationRow.locator('text=PRO');
       await expect(proBadge).not.toBeVisible();
     });
 
-    test.skip('pro user can toggle email notification setting', async ({ page }) => {
+    test('pro user can toggle email notification setting', async ({ page }) => {
       await page.goto('/dashboard/settings');
+      await page.waitForLoadState('networkidle');
       const toggle = page.locator('[data-testid="notification-episode-complete-switch"]');
 
       // Get initial state
@@ -134,8 +137,9 @@ test.describe('Episode Notification Settings', () => {
       expect(newState).not.toBe(initialState);
     });
 
-    test.skip('shows normal description for pro users', async ({ page }) => {
+    test('shows normal description for pro users', async ({ page }) => {
       await page.goto('/dashboard/settings');
+      await page.waitForLoadState('networkidle');
 
       // Should show normal description, not upgrade message
       await expect(page.getByText('Email when an episode finishes generating')).toBeVisible();
@@ -144,15 +148,17 @@ test.describe('Episode Notification Settings', () => {
   });
 
   test.describe('Visual Consistency', () => {
-    test.beforeEach(async ({ page }) => {
-      // Login as free user
-      await page.goto('/auth/signin');
-      await page.fill('input[name="email"]', 'demo@podforger.com');
-      await page.fill('input[name="password"]', 'demo123');
-      await page.click('button[type="submit"]');
-      await page.waitForURL('/dashboard');
+    test.beforeEach(async ({ page, db, login }) => {
+      // Create free tier user
+      const email = `visual-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const password = 'password123';
+
+      await db.createVerifiedUser(email, password, { tier: 'free' });
+      await login(email, password);
+
+      // Navigate to settings
       await page.goto('/dashboard/settings');
-      await page.waitForSelector('[data-testid="settings-page"]');
+      await page.waitForSelector('[data-testid="settings-page"]').catch(() => page.waitForTimeout(2000));
     });
 
     test('all email toggles show PRO badge consistently', async ({ page }) => {
@@ -166,8 +172,8 @@ test.describe('Episode Notification Settings', () => {
 
       for (const testId of emailToggleIds) {
         const row = page.locator(`[data-testid="${testId}"]`);
-        const proBadge = row.locator('text=PRO');
-        await expect(proBadge).toBeVisible();
+        const proBadge = row.getByText('PRO', { exact: true });
+        await expect(proBadge.first()).toBeVisible();
       }
 
       // Marketing should not have PRO badge

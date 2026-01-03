@@ -4,19 +4,23 @@ Script Generation Service
 LLM-based script generation for all episode segment types with multi-caster dialogue.
 """
 
+import json
+import random
 from typing import Any
 
 import structlog
 from langfuse import Langfuse
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
 from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
+from app.models.config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.llm import LLMConfiguration
 from app.models.rss import RSSArticle
-from app.models.topic import Topic
+from app.models.topic import EpisodeArticle, Topic
 from app.services.llm_clients.anthropic_client import AnthropicClient
 from app.services.llm_clients.ollama_client import OllamaClient
 from app.services.llm_clients.openai_client import OpenAIClient
@@ -25,6 +29,19 @@ from app.services.prompt_template_service import PromptTemplateService
 from app.services.topic_research_service import TopicResearchService
 
 logger = structlog.get_logger(__name__)
+
+
+# F104: Transition style instructions for LLM prompts
+TRANSITION_STYLE_INSTRUCTIONS = {
+    "contrast": "Use a contrasting transition (e.g., 'But in completely different news...')",
+    "connection": "Connect to the previous story (e.g., 'Speaking of technology...')",
+    "breaking": "Treat as breaking/urgent news (e.g., 'This just in...')",
+    "deep_dive": "Transition to a deeper analysis (e.g., 'Let's take a closer look at...')",
+    "lighter_note": "Shift to a lighter tone (e.g., 'On a lighter note...')",
+    "geographic": "Use geographic transition (e.g., 'Meanwhile, across the Atlantic...')",
+    "timeline": "Use temporal transition (e.g., 'Earlier this week...')",
+    "expert_angle": "Introduce expert perspective (e.g., 'Experts are saying...')",
+}
 
 
 class ScriptGenerationService:
@@ -104,7 +121,13 @@ class ScriptGenerationService:
         target_duration_minutes: int = 2,
     ) -> EpisodeSegment:
         """
-        Generate news summary segment.
+        Generate news segment script using multi-LLM call architecture.
+
+        F104 Refactor:
+        - Replaces single LLM call with intro + N articles + outro
+        - Dynamic article count based on segment duration
+        - Configurable durations from podforger_config
+        - Transition variety between articles
 
         Args:
             episode_id: Episode ID
@@ -119,42 +142,165 @@ class ScriptGenerationService:
         self._segment_order += 1
 
         logger.info(
-            "Generating news segment",
+            "f104_news_segment_generation",
             episode_id=episode_id,
             articles_count=len(articles),
             target_duration=target_duration_minutes,
         )
 
-        # F095: Get podcast LLM instructions from episode's podcast
-        podcast_llm_instructions = "N/A"
+        # 1. Load configuration
+        news_config = await self._get_news_config()
+
+        # 2. Calculate article count
+        segment_duration_seconds = target_duration_minutes * 60
+        intro_duration = news_config["news_intro_duration"]
+        outro_duration = news_config["news_outro_duration"]
+        article_duration = news_config["news_article_duration"]
+
+        available_time = segment_duration_seconds - intro_duration - outro_duration
+        calculated_article_count = max(0, available_time // article_duration)
+
+        # 3. Determine articles to use
+        actual_article_count = min(calculated_article_count, len(articles))
+        selected_articles = articles[:actual_article_count]
+
+        # 4. Check for headlines-only mode (too short for full articles)
+        if calculated_article_count == 0:
+            logger.info(
+                "f104_headlines_mode",
+                episode_id=episode_id,
+                segment_duration=segment_duration_seconds,
+            )
+            return await self._generate_headlines_only_segment(
+                episode_id=episode_id,
+                articles=articles[:5],  # Top 5 headlines max
+                casters=casters,
+                target_duration_seconds=segment_duration_seconds,
+            )
+
+        # 5. Get podcast context
         episode = await self.db.get(Episode, episode_id)
+        podcast_llm_instructions = "N/A"
         if episode and hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
-        prompt = await self._build_news_prompt(
-            articles,
-            casters,
-            target_duration_minutes,
+        caster_info = self._format_casters_for_prompt(casters)
+
+        # 6. Generate intro
+        preview_count = min(news_config["news_intro_preview_count"], len(selected_articles))
+        intro_script = await self._generate_news_intro(
+            preview_articles=selected_articles[:preview_count],
+            caster_info=caster_info,
             podcast_llm_instructions=podcast_llm_instructions,
-        )
-        script_data = await self._call_llm_for_script(
-            prompt, casters, context={"segment_type": "news", "episode_id": episode_id}
+            target_duration_seconds=intro_duration,
         )
 
-        casters_used = script_data.get("casters_used", len(casters))
+        # 7. Generate individual article scripts
+        article_scripts: list[str] = []
+        covered_titles: list[str] = []
+        transition_styles = self._select_transition_styles(
+            len(selected_articles), news_config["news_transition_styles"]
+        )
+
+        total_cost = 0.0
+
+        for idx, (article, classification) in enumerate(selected_articles):
+            is_first = idx == 0
+            transition_style = transition_styles[idx] if not is_first else None
+            previous_title = covered_titles[-1] if covered_titles else None
+
+            try:
+                article_script, cost = await self._generate_news_article_script(
+                    article=article,
+                    classification=classification,
+                    caster_info=caster_info,
+                    podcast_llm_instructions=podcast_llm_instructions,
+                    previous_article_title=previous_title,
+                    previous_articles_list=covered_titles.copy(),
+                    transition_style=transition_style,
+                    is_first_article=is_first,
+                    target_duration_seconds=article_duration,
+                )
+                article_scripts.append(article_script)
+                covered_titles.append(article.title)
+                total_cost += cost
+
+                # Update presentation order in database
+                await self._update_article_presentation_order(
+                    episode_id=episode_id, article_id=article.article_id, presentation_order=idx + 1
+                )
+
+            except Exception as e:
+                # Retry once
+                logger.warning(
+                    "f104_article_llm_failure_retry",
+                    article_id=article.article_id,
+                    error=str(e),
+                )
+                try:
+                    article_script, cost = await self._generate_news_article_script(
+                        article=article,
+                        classification=classification,
+                        caster_info=caster_info,
+                        podcast_llm_instructions=podcast_llm_instructions,
+                        previous_article_title=previous_title,
+                        previous_articles_list=covered_titles.copy(),
+                        transition_style=transition_style,
+                        is_first_article=is_first,
+                        target_duration_seconds=article_duration,
+                    )
+                    article_scripts.append(article_script)
+                    covered_titles.append(article.title)
+                    total_cost += cost
+
+                    await self._update_article_presentation_order(
+                        episode_id=episode_id,
+                        article_id=article.article_id,
+                        presentation_order=idx + 1,
+                    )
+                except Exception as retry_error:
+                    # Skip this article after retry failure
+                    logger.error(
+                        "f104_article_skipped",
+                        article_id=article.article_id,
+                        error=str(retry_error),
+                    )
+                    continue
+
+        # 8. Generate outro
+        outro_script = await self._generate_news_outro(
+            covered_articles=covered_titles,
+            caster_info=caster_info,
+            podcast_llm_instructions=podcast_llm_instructions,
+            target_duration_seconds=outro_duration,
+        )
+
+        # 9. Assemble final script
+        full_script = self._assemble_news_segment_script(
+            intro_script=intro_script, article_scripts=article_scripts, outro_script=outro_script
+        )
+
+        # 10. Create and save segment
         segment = EpisodeSegment(
             episode_id=episode_id,
-            segment_type=SegmentType.NEWS,
             segment_order=self._segment_order,
-            script_text=script_data["script"],
-            participating_casters=[c.caster_id for c in casters[:casters_used]],
-            status="pending",  # Ready for audio generation
-            llm_cost=script_data.get("cost", 0.0),
-            llm_config_id=script_data.get("llm_config_id"),
+            segment_type=SegmentType.NEWS,
+            script_text=full_script,
+            participating_casters=[c.caster_id for c in casters[: min(len(casters), 2)]],
+            status="pending",
+            llm_cost=total_cost,
+            llm_config_id=None,  # Multiple LLM calls, not tracking individual config
         )
 
         self.db.add(segment)
         await self.db.flush()
+
+        logger.info(
+            "f104_news_segment_complete",
+            episode_id=episode_id,
+            articles_used=len(article_scripts),
+            total_cost=total_cost,
+        )
 
         return segment
 
@@ -684,6 +830,287 @@ class ScriptGenerationService:
                 "llm_config_id": llm_config.llm_config_id if llm_config else None,
                 "cost": 0.0,
             }
+
+    # ============================================================================
+    # F104: News Segment Helper Methods
+    # ============================================================================
+
+    async def _get_news_config(self) -> dict:
+        """Load news configuration from podforger_config table."""
+        result = await self.db.execute(
+            select(PodforgerConfig).where(PodforgerConfig.module == "news")
+        )
+        configs = result.scalars().all()
+
+        config_dict = {}
+        for config in configs:
+            if config.value_type == "integer":
+                config_dict[config.config_key] = int(config.config_value)
+            elif config.value_type == "json":
+                config_dict[config.config_key] = json.loads(config.config_value)
+            else:
+                config_dict[config.config_key] = config.config_value
+
+        # Return with defaults
+        return {
+            "news_article_duration": config_dict.get("news_article_duration", 90),
+            "news_intro_duration": config_dict.get("news_intro_duration", 30),
+            "news_outro_duration": config_dict.get("news_outro_duration", 20),
+            "news_intro_preview_count": config_dict.get("news_intro_preview_count", 5),
+            "news_transition_styles": config_dict.get(
+                "news_transition_styles",
+                [
+                    "contrast",
+                    "connection",
+                    "breaking",
+                    "deep_dive",
+                    "lighter_note",
+                    "geographic",
+                    "timeline",
+                    "expert_angle",
+                ],
+            ),
+        }
+
+    def _select_transition_styles(
+        self, article_count: int, available_styles: list[str]
+    ) -> list[str | None]:
+        """
+        Select transition styles for each article with variety.
+        First article doesn't need transition (comes after intro).
+        """
+        if article_count <= 1:
+            return [None]
+
+        # Shuffle available styles and cycle through them
+        styles = available_styles.copy()
+        random.shuffle(styles)
+
+        # Ensure we have enough styles (cycle if needed)
+        selected: list[str | None] = [None]  # First article has no transition
+        style_index = 0
+        for _ in range(1, article_count):
+            selected.append(styles[style_index % len(styles)])
+            style_index += 1
+
+        return selected
+
+    async def _generate_news_intro(
+        self,
+        preview_articles: list[tuple[RSSArticle, RSSArticleClassification]],
+        caster_info: str,
+        podcast_llm_instructions: str,
+        target_duration_seconds: int,
+    ) -> str:
+        """Generate news segment intro with article previews."""
+        # Format preview articles (titles + brief RSS summary)
+        preview_text = "\n".join(
+            [
+                f"- {article.title}: {article.summary[:150] if article.summary else ''}..."
+                for article, _ in preview_articles
+            ]
+        )
+
+        target_words = (target_duration_seconds / 60) * 150  # 150 words/minute
+
+        # Use the prompt service get_prompt method to get formatted prompt
+        prompt = await self.prompt_service.get_prompt(
+            template_name="script_news_intro",
+            variables={
+                "target_duration": target_duration_seconds,
+                "target_words": int(target_words),
+                "caster_info": caster_info,
+                "preview_articles": preview_text,
+                "podcast_llm_instructions": podcast_llm_instructions or "Keep it professional and engaging.",
+            },
+        )
+
+        script_data = await self._call_llm_for_script(
+            prompt=prompt,
+            casters=[],  # Caster info already in prompt
+            context={"segment_type": "news_intro"},
+        )
+
+        return str(script_data["script"])
+
+    async def _generate_news_article_script(
+        self,
+        article: RSSArticle,
+        classification: RSSArticleClassification,
+        caster_info: str,
+        podcast_llm_instructions: str,
+        previous_article_title: str | None,
+        previous_articles_list: list[str],
+        transition_style: str | None,
+        is_first_article: bool,
+        target_duration_seconds: int,
+    ) -> tuple[str, float]:
+        """Generate script for individual news article with transition. Returns (script, cost)."""
+        # Build transition instruction
+        if is_first_article:
+            transition_instruction = "This is the FIRST story - start fresh after the intro."
+            transition_style_hint = "Start"
+        else:
+            transition_instruction = f"Previous story was about: {previous_article_title}"
+            transition_style_hint = TRANSITION_STYLE_INSTRUCTIONS.get(
+                transition_style or "", "Use a natural transition"
+            )
+
+        # Format previous articles for context
+        if previous_articles_list:
+            previous_text = "\n".join([f"- {title}" for title in previous_articles_list])
+        else:
+            previous_text = "(This is the first story)"
+
+        target_words = (target_duration_seconds / 60) * 150
+
+        # Get source name
+        source_name = "Unknown Source"
+        if hasattr(article, "source") and article.source:
+            source_name = article.source.rss_name
+        elif hasattr(article, "rss_source") and article.rss_source:
+            source_name = article.rss_source.source_name
+
+        prompt = await self.prompt_service.get_prompt(
+            template_name="script_news_article",
+            variables={
+                "target_duration": target_duration_seconds,
+                "target_words": int(target_words),
+                "caster_info": caster_info,
+                "transition_instruction": transition_instruction,
+                "transition_style_hint": transition_style_hint,
+                "transition_style_instruction": transition_style_hint,
+                "article_title": article.title,
+                "article_source": source_name,
+                "article_summary": classification.article_summary or (article.content[:1000] if article.content else ""),
+                "previous_articles": previous_text,
+                "podcast_llm_instructions": podcast_llm_instructions or "Keep it professional and engaging.",
+            },
+        )
+
+        script_data = await self._call_llm_for_script(
+            prompt=prompt,
+            casters=[],
+            context={"segment_type": "news_article", "article_id": article.article_id},
+        )
+
+        return str(script_data["script"]), script_data.get("cost", 0.0)
+
+    async def _generate_news_outro(
+        self,
+        covered_articles: list[str],
+        caster_info: str,
+        podcast_llm_instructions: str,
+        target_duration_seconds: int,
+    ) -> str:
+        """Generate news segment outro."""
+        covered_text = "\n".join([f"- {title}" for title in covered_articles])
+        target_words = (target_duration_seconds / 60) * 150
+
+        prompt = await self.prompt_service.get_prompt(
+            template_name="script_news_outro",
+            variables={
+                "target_duration": target_duration_seconds,
+                "target_words": int(target_words),
+                "caster_info": caster_info,
+                "covered_articles": covered_text,
+                "podcast_llm_instructions": podcast_llm_instructions or "Keep it professional and engaging.",
+            },
+        )
+
+        script_data = await self._call_llm_for_script(
+            prompt=prompt,
+            casters=[],
+            context={"segment_type": "news_outro"},
+        )
+
+        return str(script_data["script"])
+
+    async def _generate_headlines_only_segment(
+        self,
+        episode_id: int,
+        articles: list[tuple[RSSArticle, RSSArticleClassification]],
+        casters: list[Caster],
+        target_duration_seconds: int,
+    ) -> EpisodeSegment:
+        """Generate headlines-only segment when duration is too short."""
+        episode = await self.db.get(Episode, episode_id)
+        podcast_llm_instructions = "N/A"
+        if episode and hasattr(episode, "podcast") and episode.podcast:
+            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
+        caster_info = self._format_casters_for_prompt(casters)
+
+        headlines_text = "\n".join([f"- {article.title}" for article, _ in articles])
+
+        target_words = (target_duration_seconds / 60) * 150
+
+        prompt = await self.prompt_service.get_prompt(
+            template_name="script_news_headlines",
+            variables={
+                "target_duration": target_duration_seconds,
+                "target_words": int(target_words),
+                "caster_info": caster_info,
+                "headlines": headlines_text,
+                "podcast_llm_instructions": podcast_llm_instructions or "Keep it professional and engaging.",
+            },
+        )
+
+        script_data = await self._call_llm_for_script(
+            prompt=prompt,
+            casters=casters,
+            context={"segment_type": "news_headlines", "episode_id": episode_id},
+        )
+
+        segment = EpisodeSegment(
+            episode_id=episode_id,
+            segment_order=self._segment_order,
+            segment_type=SegmentType.NEWS,
+            script_text=script_data["script"],
+            participating_casters=[c.caster_id for c in casters[: min(len(casters), 2)]],
+            status="pending",
+            llm_cost=script_data.get("cost", 0.0),
+            llm_config_id=script_data.get("llm_config_id"),
+        )
+
+        self.db.add(segment)
+        await self.db.flush()
+
+        return segment
+
+    def _assemble_news_segment_script(
+        self, intro_script: str, article_scripts: list[str], outro_script: str
+    ) -> str:
+        """Assemble all script parts into single news segment script."""
+        parts = [intro_script]
+        parts.extend(article_scripts)
+        parts.append(outro_script)
+
+        # Join with clear section markers (for debugging/reference)
+        return "\n\n".join(parts)
+
+    async def _update_article_presentation_order(
+        self, episode_id: int, article_id: int, presentation_order: int
+    ) -> None:
+        """Update the presentation_order for an episode_article."""
+        await self.db.execute(
+            update(EpisodeArticle)
+            .where(
+                EpisodeArticle.episode_id == episode_id,
+                EpisodeArticle.article_id == article_id,
+            )
+            .values(presentation_order=presentation_order, used_in_segment="news")
+        )
+        await self.db.commit()
+
+    async def _get_next_segment_order(self, episode_id: int) -> int:
+        """Get the next segment order number for an episode."""
+        # This is a placeholder - in real implementation, would query existing segments
+        return self._segment_order
+
+    # ============================================================================
+    # End F104 Methods
+    # ============================================================================
 
     def _create_llm_client(self, config: LLMConfiguration) -> Any:
         """Create LLM client based on provider (same pattern as classification service)."""

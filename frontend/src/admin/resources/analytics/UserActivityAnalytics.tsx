@@ -253,7 +253,7 @@ export const UserActivityAnalytics: React.FC = () => {
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis dataKey="name" />
               <YAxis label={{ value: 'Total Users', angle: -90, position: 'insideLeft' }} />
-              <Tooltip formatter={(value: number) => value.toLocaleString()} />
+              <Tooltip formatter={(value) => (typeof value === 'number' ? value.toLocaleString() : value)} />
               <Legend />
               <Line
                 type="monotone"

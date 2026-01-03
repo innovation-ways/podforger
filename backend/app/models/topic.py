@@ -167,6 +167,9 @@ class EpisodeArticle(Base):
     # Usage Tracking
     used_in_segment = Column(String(50), nullable=True)
 
+    # F104: Presentation order in news segment (1-based, NULL for non-news or legacy episodes)
+    presentation_order = Column(Integer, nullable=True, default=None)
+
     # Timestamps
     assigned_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
 

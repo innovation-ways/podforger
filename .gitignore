@@ -115,3 +115,6 @@ backend/tests/allure-results/*
 .playwright-mcp*/*.*
 node_modules/*
 frontend/playwright-report/*
+
+.e2e-results/*
+.e2e-temp/*

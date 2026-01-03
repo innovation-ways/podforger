@@ -280,7 +280,7 @@ export const EpisodeStatistics: React.FC = () => {
                     ))}
                   </Pie>
                   <RechartsTooltip
-                    formatter={(value: number) => value.toLocaleString()}
+                    formatter={(value) => (typeof value === 'number' ? value.toLocaleString() : value)}
                   />
                   <Legend />
                 </PieChart>

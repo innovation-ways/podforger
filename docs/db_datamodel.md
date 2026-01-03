@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2025-12-31
-**Status**: ✅ Aligned with Alembic migrations (Security: personality_traits to JSONB)
+**Last Updated**: 2026-01-03
+**Status**: ✅ Aligned with Alembic migrations (F104: News segment LLM refactor)
 
 **Table Count**: 59 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
@@ -702,14 +702,19 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | article_id         | INTEGER (FK)             | NO       | -                 | Foreign key to rss_articles    |
 | used_in_segment    | VARCHAR(50)              | YES      | NULL              | Segment where article was used |
 | assigned_date      | TIMESTAMP WITH TIME ZONE | NO       | now()             | Assignment timestamp           |
+| presentation_order | INTEGER                  | YES      | NULL              | **[F104]** Order in news segment (1-based) |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episode_articles` on (episode_article_id)
 - UNIQUE: `uq_episode_article` on (episode_id, article_id)
+- PARTIAL INDEX: `idx_episode_articles_presentation_order` on (episode_id, presentation_order) WHERE presentation_order IS NOT NULL **[F104]**
 
 **Foreign Keys**:
 - episode_id → episodes(episode_id) ON DELETE CASCADE
 - article_id → rss_articles(article_id) ON DELETE CASCADE
+
+**Notes**:
+- ⚠️ **F104 Feature**: `presentation_order` tracks the order articles are presented in news segments. NULL for articles not in news segments or legacy episodes.
 
 ---
 
@@ -994,7 +999,7 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 **Constraints**:
 - CHECK: `ck_podforger_config_value_type` - value_type IN ('string', 'integer', 'float', 'boolean', 'json')
 
-**Seed Data** (18 entries):
+**Seed Data** (23 entries):
 | Module  | Key                              | Value | Type    | Description                                           |
 |---------|----------------------------------|-------|---------|-------------------------------------------------------|
 | global  | episode_launch_minutes_before    | 30    | integer | Minutes to launch episode generation before scheduled |
@@ -1015,6 +1020,11 @@ idle/processing/error → offline (on shutdown or heartbeat timeout)
 | classification | default_classification_limit | 50 | integer | Default articles to classify per batch (F088) |
 | classification | min_relevant_articles_for_news | 3 | integer | Minimum relevant articles for news segment (F088) |
 | classification | classification_timeout_seconds | 120 | integer | Timeout for classification batch in seconds (F088) |
+| news    | news_article_duration            | 90    | integer | Duration in seconds for each news article (F104)      |
+| news    | news_intro_duration              | 30    | integer | Duration in seconds for news intro (F104)             |
+| news    | news_outro_duration              | 20    | integer | Duration in seconds for news outro (F104)             |
+| news    | news_intro_preview_count         | 5     | integer | Number of articles to preview in intro (F104)         |
+| news    | news_transition_styles           | JSON  | json    | Available transition styles for variety (F104)        |
 
 **Notes**:
 - ⚠️ **DD-F004 Feature**: Configuration storage for podcast wizard
