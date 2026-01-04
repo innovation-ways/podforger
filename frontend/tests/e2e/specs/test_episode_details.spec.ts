@@ -1,13 +1,12 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Episode Details Page', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto('/login');
-    await page.getByTestId('email-input').fill('test@example.com');
-    await page.getByTestId('password-input').fill('password123');
-    await page.getByTestId('login-button').click();
-    await page.waitForURL(/dashboard/, { timeout: 10000 });
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as test user using fixture
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
   });
 
   test('can navigate to episode details page after login', async ({ page }) => {

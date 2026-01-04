@@ -271,9 +271,9 @@ test.describe('Google OAuth Button Visibility', () => {
 
 test.describe('Security Verification', () => {
   test('localStorage does not contain any authentication tokens', async ({ page }) => {
-    // Navigate through the app
+    // Navigate through the app (using NextAuth signin page)
     await page.goto('/');
-    await page.goto('/login');
+    await page.goto('/auth/signin');
 
     // Check localStorage for any token storage
     const tokenKeys = await page.evaluate(() => {
@@ -298,7 +298,7 @@ test.describe('Security Verification', () => {
 
   test('sessionStorage does not contain any authentication tokens', async ({ page }) => {
     await page.goto('/');
-    await page.goto('/login');
+    await page.goto('/auth/signin');
 
     const tokenKeys = await page.evaluate(() => {
       return Object.keys(sessionStorage).filter((key) => {
@@ -330,9 +330,9 @@ test.describe('Security Verification', () => {
       await route.continue();
     });
 
-    // Navigate through protected areas
+    // Navigate through protected areas (using NextAuth signin page)
     await page.goto('/');
-    await page.goto('/login');
+    await page.goto('/auth/signin');
 
     // No requests should have Bearer token headers
     // (all auth should be via cookies)

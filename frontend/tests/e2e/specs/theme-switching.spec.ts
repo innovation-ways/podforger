@@ -1,22 +1,22 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Theme Switching', () => {
-  test.beforeEach(async ({ page }) => {
+  test.beforeEach(async ({ page, login, db }) => {
     // Set desktop viewport
     await page.setViewportSize({ width: 1280, height: 720 });
 
-    // Log in with test user
-    await page.goto('/login');
-    await page.getByTestId('email-input').fill('test@example.com');
-    await page.getByTestId('password-input').fill('password123');
-    await page.getByTestId('login-button').click();
-
-    // Wait for dashboard to load
-    await expect(page).toHaveURL('/dashboard', { timeout: 10000 });
+    // Create and login as test user using fixture
+    const email = `theme-switch-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
 
     // Navigate to settings page
     await page.goto('/dashboard/settings');
-    await expect(page.getByTestId('settings-page')).toBeVisible();
+    await page.waitForLoadState('networkidle');
+
+    // Wait for settings page to load (may take time)
+    await expect(page.getByTestId('settings-page')).toBeVisible({ timeout: 15000 });
   });
 
   test('Theme applies immediately without logout/login', async ({ page }) => {

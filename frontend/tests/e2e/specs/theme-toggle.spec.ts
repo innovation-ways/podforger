@@ -25,8 +25,8 @@ test.describe('Theme Toggle', () => {
     await page.getByTestId('theme-toggle').click();
     await expect(page.locator('html')).toHaveClass(/dark/);
 
-    // Navigate to another page
-    await page.goto('/login');
+    // Navigate to another page (using NextAuth signin page)
+    await page.goto('/auth/signin');
 
     // Theme should persist
     await expect(page.locator('html')).toHaveClass(/dark/);

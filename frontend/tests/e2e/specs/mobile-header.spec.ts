@@ -67,8 +67,8 @@ test.describe('Mobile Header Navigation', () => {
     const mobileLoginButton = page.locator('[data-testid="mobile-login-button"]');
     await mobileLoginButton.click();
 
-    // Should navigate to login page
-    await expect(page).toHaveURL('/login');
+    // Should navigate to login page (NextAuth.js uses /auth/signin)
+    await expect(page).toHaveURL(/\/(auth\/signin|login)/);
   });
 
   test('should navigate to register page from mobile menu', async ({ page }) => {

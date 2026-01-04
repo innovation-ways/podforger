@@ -83,7 +83,7 @@ test('Debug: Dashboard and My Podcasts data loading', async ({ page, login, db }
   const podcastsLink = page.locator('a[href*="podcasts"], nav >> text=/my podcasts/i').first();
   await podcastsLink.click().catch(async () => {
     console.log('   ⚠️  Could not click My Podcasts link, trying direct navigation');
-    await page.goto('http://localhost:3000/podcasts');
+    await page.goto('/dashboard/podcasts');
   });
 
   await page.waitForTimeout(3000);
