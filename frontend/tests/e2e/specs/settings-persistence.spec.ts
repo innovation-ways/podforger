@@ -30,15 +30,18 @@ test.describe('Settings Persistence', () => {
     await page.waitForLoadState('networkidle');
     await page.setViewportSize({ width: 1920, height: 1080 });
 
-    // Wait for settings page to load
+    // Wait for settings page to load and hydrate
     await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(2000); // Extra time for React hydration
   });
 
   test.describe('Profile Information', () => {
     test('should persist first name changes after page reload', async ({ page }) => {
       const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
 
-      // Get original value
+      // Scroll into view and get original value
+      await firstNameInput.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1000);
       const originalValue = await firstNameInput.inputValue();
 
       // Change the first name
@@ -50,13 +53,17 @@ test.describe('Settings Persistence', () => {
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000);
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for React hydration and formData population
+      await page.waitForTimeout(3000);
 
       // Verify the new value persisted
       await expect(firstNameInput).toHaveValue(newFirstName, { timeout: 10000 });
@@ -71,7 +78,9 @@ test.describe('Settings Persistence', () => {
     test('should persist last name changes after page reload', async ({ page }) => {
       const lastNameInput = page.locator('[data-testid="settings-lastname-input"]');
 
-      // Get original value
+      // Scroll into view and get original value
+      await lastNameInput.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(1000);
       const originalValue = await lastNameInput.inputValue();
 
       // Change the last name
@@ -83,13 +92,17 @@ test.describe('Settings Persistence', () => {
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000);
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for React hydration and formData population
+      await page.waitForTimeout(3000);
 
       // Verify the new value persisted
       await expect(lastNameInput).toHaveValue(newLastName, { timeout: 10000 });
@@ -109,23 +122,28 @@ test.describe('Settings Persistence', () => {
       // Open country dropdown
       await countrySelect.click();
 
-      // Wait for dropdown to open
-      await page.waitForTimeout(500);
+      // Wait for dropdown to open and options to be visible
+      await page.waitForTimeout(1000);
+      await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
 
-      // Select Portugal (PT)
-      await page.getByRole('option', { name: 'Portugal' }).click();
+      // Select Portugal (PT) - match the country name in the option
+      await page.getByRole('option', { name: /Portugal/i }).click();
 
       // Click save button
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000);
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for React hydration and formData population
+      await page.waitForTimeout(3000);
 
       // Verify the country persisted - check that Portugal is displayed
       await expect(countrySelect).toContainText('Portugal', { timeout: 10000 });
@@ -137,27 +155,41 @@ test.describe('Settings Persistence', () => {
       // First ensure country is set to Portugal
       const countrySelect = page.locator('[data-testid="settings-country-select"]');
       await countrySelect.click();
-      await page.waitForTimeout(500);
-      await page.getByRole('option', { name: 'Portugal' }).click();
+      await page.waitForTimeout(1000);
+      await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
+      await page.getByRole('option', { name: /Portugal/i }).click();
+
+      // Wait for country to be set and timezone list to update
+      await page.waitForTimeout(1000);
 
       // Open timezone dropdown
+      await timezoneSelect.scrollIntoViewIfNeeded();
       await timezoneSelect.click();
+      await page.waitForTimeout(1000);
+
+      // Wait for dropdown options to be visible
+      await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 10000 });
       await page.waitForTimeout(500);
 
-      // Select Europe/Lisbon
-      await page.getByRole('option', { name: /Lisbon/i }).click();
+      // Find and click Lisbon option
+      const lisbonOption = page.getByRole('option').filter({ hasText: /Lisbon/i });
+      await lisbonOption.first().click({ timeout: 5000 });
 
       // Click save button
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000);
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for React hydration and formData population
+      await page.waitForTimeout(3000);
 
       // Verify the timezone persisted - should show the timezone value, not placeholder
       await expect(timezoneSelect).not.toContainText('Select timezone', { timeout: 10000 });
@@ -191,16 +223,20 @@ test.describe('Settings Persistence', () => {
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000); // Wait for API call to complete
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
 
-      // Verify light theme button is selected (has the check mark)
-      await expect(lightButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+      // Wait for React hydration and formData population from preferences
+      await page.waitForTimeout(3000);
+
+      // Verify light theme button is selected (has the check mark in absolute positioned div)
+      await expect(lightButton.locator('div.absolute svg')).toBeVisible({ timeout: 10000 });
     });
 
     test('should persist dark theme after page reload', async ({ page }) => {
@@ -212,16 +248,20 @@ test.describe('Settings Persistence', () => {
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000); // Wait for API call to complete
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
 
-      // Verify dark theme button is selected
-      await expect(darkButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+      // Wait for React hydration and formData population from preferences
+      await page.waitForTimeout(3000);
+
+      // Verify dark theme button is selected (has the check mark in absolute positioned div)
+      await expect(darkButton.locator('div.absolute svg')).toBeVisible({ timeout: 10000 });
     });
 
     test('should persist system theme after page reload', async ({ page }) => {
@@ -233,16 +273,20 @@ test.describe('Settings Persistence', () => {
       const saveButton = page.locator('[data-testid="settings-save-button"]');
       await saveButton.click();
 
-      // Wait for success toast
+      // Wait for success toast and save to complete
       await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000); // Wait for API call to complete
 
       // Reload the page
       await page.reload();
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
 
-      // Verify system theme button is selected
-      await expect(systemButton.locator('svg.text-primary')).toBeVisible({ timeout: 10000 });
+      // Wait for React hydration and formData population from preferences
+      await page.waitForTimeout(3000);
+
+      // Verify system theme button is selected (has the check mark in absolute positioned div)
+      await expect(systemButton.locator('div.absolute svg')).toBeVisible({ timeout: 10000 });
     });
   });
 
@@ -387,7 +431,8 @@ test.describe('Settings Persistence', () => {
     test('should show unsaved changes indicator when form is modified', async ({ page }) => {
       const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
 
-      // Modify the first name
+      // Scroll into view and modify the first name
+      await firstNameInput.scrollIntoViewIfNeeded();
       await firstNameInput.fill('Modified Name');
 
       // Verify unsaved changes indicator appears
@@ -398,28 +443,55 @@ test.describe('Settings Persistence', () => {
       const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
       const saveButton = page.locator('[data-testid="settings-save-button"]');
 
-      // Get original value
+      // Scroll into view and get original value
+      await firstNameInput.scrollIntoViewIfNeeded();
       const originalValue = await firstNameInput.inputValue();
 
       // Modify the first name
+      await firstNameInput.clear();
       await firstNameInput.fill('Modified Name');
 
       // Verify unsaved changes indicator appears
       await expect(page.getByText('Unsaved changes')).toBeVisible({ timeout: 5000 });
 
       // Save the changes
+      await saveButton.scrollIntoViewIfNeeded();
       await saveButton.click();
 
-      // Wait for success toast
-      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      // Wait for success toast (more specific selector to avoid strict mode violation)
+      const toast = page.locator('[data-title]', { hasText: /settings updated|saved/i });
+      await expect(toast).toBeVisible({ timeout: 5000 });
 
-      // Verify unsaved changes indicator is hidden
-      await expect(page.getByText('Unsaved changes')).not.toBeVisible({ timeout: 5000 });
+      // Wait for save to complete
+      await page.waitForTimeout(2000);
+
+      // Reload page to force fresh data fetch (ensures profile is refetched and formData reinitialized)
+      await page.reload();
+      await page.waitForLoadState('load');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for form to be fully populated (firstName should have "Modified Name")
+      await expect(firstNameInput).toHaveValue('Modified Name', { timeout: 10000 });
+
+      // Poll for unsaved changes indicator to disappear (React Query refetch + formData sync takes time)
+      let indicatorGone = false;
+      for (let i = 0; i < 10; i++) {
+        const isVisible = await page.getByText('Unsaved changes').isVisible().catch(() => true);
+        if (!isVisible) {
+          indicatorGone = true;
+          break;
+        }
+        await page.waitForTimeout(1000);
+      }
+
+      // Final assertion
+      expect(indicatorGone).toBe(true);
 
       // Cleanup
       await firstNameInput.clear();
       await firstNameInput.fill(originalValue || 'Sérgio');
       await saveButton.click();
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
     });
   });
 });

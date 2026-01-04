@@ -42,21 +42,21 @@ class UserProfileService:
         if not user:
             return None
 
+        # Return dict with camelCase keys to match schema aliases
         return {
-            "user_id": user.id,
+            "userId": user.id,
             "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
+            "firstName": user.first_name,
+            "lastName": user.last_name,
             "role": user.role,
-            "is_active": user.is_active,
-            "is_verified": user.is_verified,
+            "isActive": user.is_active,
+            "isVerified": user.is_verified,
             "timezone": user.timezone,
             "country": user.country,
-            "preferred_language": user.preferred_language,
-            "has_avatar": user.has_avatar,
-            "avatar_updated_date": user.avatar_updated_date,
-            "created_date": user.created_date,
-            "last_login": user.last_login,
+            "preferredLanguage": user.preferred_language,
+            "hasAvatar": user.has_avatar,
+            "createdDate": user.created_date,
+            "lastLogin": user.last_login,
         }
 
     async def update_user_profile(
@@ -109,21 +109,21 @@ class UserProfileService:
         await self.session.commit()
         await self.session.refresh(user)
 
+        # Return dict with camelCase keys to match schema aliases
         return {
-            "user_id": user.id,
+            "userId": user.id,
             "email": user.email,
-            "first_name": user.first_name,
-            "last_name": user.last_name,
+            "firstName": user.first_name,
+            "lastName": user.last_name,
             "role": user.role,
-            "is_active": user.is_active,
-            "is_verified": user.is_verified,
+            "isActive": user.is_active,
+            "isVerified": user.is_verified,
             "timezone": user.timezone,
             "country": user.country,
-            "preferred_language": user.preferred_language,
-            "has_avatar": user.has_avatar,
-            "avatar_updated_date": user.avatar_updated_date,
-            "created_date": user.created_date,
-            "last_login": user.last_login,
+            "preferredLanguage": user.preferred_language,
+            "hasAvatar": user.has_avatar,
+            "createdDate": user.created_date,
+            "lastLogin": user.last_login,
         }
 
     async def get_user_activity_stats(self, user_id: int) -> dict:

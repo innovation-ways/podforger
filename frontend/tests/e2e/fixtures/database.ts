@@ -40,6 +40,8 @@ export interface TestPodcast {
   title: string;
   description?: string;
   status?: string;
+  description_llm?: string | null;
+  landing_page_eligible?: boolean;
 }
 
 export interface TestEpisode {
@@ -418,6 +420,8 @@ export class DatabaseFixture {
       title?: string;
       description?: string;
       status?: string;
+      description_llm?: string | null;
+      landing_page_eligible?: boolean;
     } = {}
   ): Promise<TestPodcast> {
     const user = await this.getUserByEmail(userEmail);
@@ -429,6 +433,8 @@ export class DatabaseFixture {
       title = 'Test Podcast',
       description = 'A test podcast for E2E testing',
       status = 'active',
+      description_llm = null,
+      landing_page_eligible = false,
     } = options;
 
     console.log(`[DB] Creating podcast for user: ${userEmail} (user_id: ${user.user_id})`);
@@ -437,10 +443,11 @@ export class DatabaseFixture {
     const result = await this.query<TestPodcast>(
       `INSERT INTO podcasts (
         user_id, title, description, status,
-        language_code, created_date, updated_at
-      ) VALUES ($1, $2, $3, $4, 'en', NOW(), NOW())
-      RETURNING podcast_id, user_id, title, description, status`,
-      [user.user_id, title, description, status]
+        language_code, description_llm, landing_page_eligible,
+        created_date, updated_at
+      ) VALUES ($1, $2, $3, $4, 'en', $5, $6, NOW(), NOW())
+      RETURNING podcast_id, user_id, title, description, status, description_llm, landing_page_eligible`,
+      [user.user_id, title, description, status, description_llm, landing_page_eligible]
     );
 
     const podcast = result[0];

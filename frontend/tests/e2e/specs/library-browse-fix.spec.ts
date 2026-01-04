@@ -44,23 +44,26 @@ test.describe('Library Browse Tab Fix', () => {
     );
     expect(relevantErrors).toHaveLength(0);
 
-    // The tab should be visible and active
-    const browseTab = page.locator('[data-state="active"]').filter({ hasText: 'Browse' });
-    await expect(browseTab).toBeVisible();
+    // The tab button should be visible and active - use role selector to target only the tab button
+    const browseTabButton = page.getByRole('tab', { name: 'Browse' });
+    await expect(browseTabButton).toBeVisible();
+    await expect(browseTabButton).toHaveAttribute('data-state', 'active');
   });
 
-  test('should display episodes grid or empty state without errors', async ({ page }) => {
+  test('should display podcasts grid or empty state without errors', async ({ page }) => {
     // Navigate to Library Browse tab
     await page.goto('/dashboard/library?tab=browse');
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(3000);
 
-    // Should see either episodes grid OR empty state, not an error
-    const hasEpisodes = await page.locator('[class*="grid"]').first().isVisible();
-    const hasEmptyState = await page.locator('text=No episodes found').isVisible();
-    const hasLoadingState = await page.locator('text=Loading episodes').isVisible();
+    // Should see either podcasts grid OR empty state, not an error
+    // BrowseTab shows podcasts, not episodes - check for correct content
+    const hasPodcastGrid = await page.locator('.grid').first().isVisible();
+    const hasEmptyState = await page.locator('text=No podcasts found').isVisible();
+    const hasLoadingState = await page.locator('text=Loading library').isVisible();
+    const hasBrowseHeader = await page.locator('text=Browse Podcasts').isVisible();
 
-    // At least one of these states should be true
-    expect(hasEpisodes || hasEmptyState || hasLoadingState).toBeTruthy();
+    // At least one of these states should be true (loaded content, empty, or loading)
+    expect(hasPodcastGrid || hasEmptyState || hasLoadingState || hasBrowseHeader).toBeTruthy();
   });
 });

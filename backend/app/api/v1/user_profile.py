@@ -34,6 +34,7 @@ router = APIRouter(prefix="/users/me", tags=["user-profile"])
 @router.get(
     "/profile",
     response_model=UserProfile,
+    response_model_by_alias=True,
     summary="Get user profile",
     description="Get authenticated user's profile information",
 )
@@ -49,12 +50,14 @@ async def get_user_profile(
     if not profile:
         raise HTTPException(status_code=404, detail="User profile not found")
 
-    return UserProfile.model_validate(profile)
+    # FastAPI will automatically validate and serialize the dict using response_model
+    return profile
 
 
 @router.patch(
     "/profile",
     response_model=UserProfile,
+    response_model_by_alias=True,
     summary="Update user profile",
     description="Update authenticated user's profile information",
 )
@@ -80,7 +83,8 @@ async def update_user_profile(
         if not updated:
             raise HTTPException(status_code=404, detail="User not found")
 
-        return UserProfile.model_validate(updated)
+        # FastAPI will automatically validate and serialize the dict using response_model
+        return updated
     except Exception as e:
         logger.error("update_user_profile_error", user_id=current_user.user_id, error=str(e))
         raise HTTPException(status_code=500, detail="Failed to update profile") from e

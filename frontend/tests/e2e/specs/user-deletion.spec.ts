@@ -7,15 +7,19 @@
 
 import { test, expect } from '../fixtures';
 
+// ============================================================================
+// Tests that require authentication
+// ============================================================================
+
 test.describe('User Deletion - F092', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login before each test
-    await page.goto('/auth/signin');
-    await page.waitForSelector('#email', { timeout: 10000 });
-    await page.locator('#email').fill('test@example.com');
-    await page.locator('#password').fill('password123');
-    await page.getByRole('button', { name: /sign in/i }).click();
-    await page.waitForURL(/dashboard/, { timeout: 15000 });
+  let testUserEmail: string;
+  const testPassword = 'password123';
+
+  test.beforeEach(async ({ page, db, login }) => {
+    // Create a test user and login
+    testUserEmail = `deletion-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    await db.createVerifiedUser(testUserEmail, testPassword, { tier: 'free' });
+    await login(testUserEmail, testPassword);
   });
 
   test.describe('Delete Account Section', () => {
@@ -182,27 +186,6 @@ test.describe('User Deletion - F092', () => {
     });
   });
 
-  test.describe('Sign-in Page - Deleted Account Message', () => {
-    test('should display account deleted message when redirected with deleted=true', async ({ page }) => {
-      // Navigate directly to sign-in with deleted flag
-      await page.goto('/auth/signin?deleted=true');
-
-      // Account deleted message should be visible
-      await expect(
-        page.getByText(/Your account has been successfully deleted/i)
-      ).toBeVisible();
-    });
-
-    test('should not display deleted message without parameter', async ({ page }) => {
-      await page.goto('/auth/signin');
-
-      // Account deleted message should not be visible
-      await expect(
-        page.getByText(/Your account has been successfully deleted/i)
-      ).not.toBeVisible();
-    });
-  });
-
   test.describe('Optional Reason Field', () => {
     test('should allow entering an optional reason', async ({ page }) => {
       await page.goto('/dashboard/settings');
@@ -218,5 +201,30 @@ test.describe('User Deletion - F092', () => {
       // The text should be in the field
       await expect(page.getByTestId('delete-reason-input')).toHaveValue('Moving to another platform');
     });
+  });
+});
+
+// ============================================================================
+// Tests that don't require authentication (Sign-in page tests)
+// ============================================================================
+
+test.describe('User Deletion - Sign-in Page Messages', () => {
+  test('should display account deleted message when redirected with deleted=true', async ({ page }) => {
+    // Navigate directly to sign-in with deleted flag
+    await page.goto('/auth/signin?deleted=true');
+
+    // Account deleted message should be visible
+    await expect(
+      page.getByText(/Your account has been successfully deleted/i)
+    ).toBeVisible();
+  });
+
+  test('should not display deleted message without parameter', async ({ page }) => {
+    await page.goto('/auth/signin');
+
+    // Account deleted message should not be visible
+    await expect(
+      page.getByText(/Your account has been successfully deleted/i)
+    ).not.toBeVisible();
   });
 });

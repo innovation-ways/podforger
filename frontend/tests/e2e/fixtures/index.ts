@@ -233,9 +233,10 @@ export abstract class BasePage {
 
   /**
    * Wait for page to be ready
+   * Use 'load' instead of 'networkidle' to avoid timeout from polling requests
    */
   protected async waitForReady(): Promise<void> {
-    await this.page.waitForLoadState('networkidle');
+    await this.page.waitForLoadState('load');
   }
 
   /**

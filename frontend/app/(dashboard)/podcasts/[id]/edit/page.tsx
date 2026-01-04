@@ -75,6 +75,7 @@ export default function PodcastEditPage() {
   const [formData, setFormData] = useState<WizardFormData>({
     title: '',
     description: '',
+    descriptionLlm: '',
     language: 'en',
     targetDurationMinutes: 20,
     segmentMix: {
@@ -127,6 +128,7 @@ export default function PodcastEditPage() {
       setFormData({
         title: podcast.title,
         description: podcast.description,
+        descriptionLlm: podcast.descriptionLlm,
         language: podcast.language,
         coverImageUrl: getAbsoluteCoverUrl(podcast.coverImageUrl),
         targetDurationMinutes: podcast.targetDurationMinutes,

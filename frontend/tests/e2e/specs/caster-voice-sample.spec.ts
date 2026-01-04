@@ -38,7 +38,8 @@ test.describe('Caster Voice Sample - Play Button Behavior', () => {
     await page.getByRole('button', { name: /next|continue/i }).click();
 
     // Wait for Step 3: Casters (this is where voice samples are tested)
-    await expect(page.getByText(/Step 3 of 5|Casters/i)).toBeVisible({ timeout: 10000 });
+    // Use more specific regex to avoid matching "Loading casters..."
+    await expect(page.getByText(/Step 3 of 5.*Casters/i)).toBeVisible({ timeout: 10000 });
   });
 
   test('should NOT show play button on hover when caster has no voice sample', async ({ authenticatedPage }) => {

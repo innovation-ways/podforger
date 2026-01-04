@@ -22,9 +22,12 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
   });
 
   test('should display basic info form fields', async ({ page }) => {
-    // Title input
-    await expect(page.getByTestId('title-input')).toBeVisible();
-    await expect(page.getByTestId('title-input')).toHaveAttribute('type', 'text');
+    // Title input - verify it's visible and can accept text
+    const titleInput = page.getByTestId('title-input');
+    await expect(titleInput).toBeVisible();
+    // Input component may not have explicit type="text" attribute (browser defaults to text)
+    // Verify it works as a text input by checking it's an input element
+    await expect(titleInput).toHaveRole('textbox');
 
     // Description textarea
     await expect(page.getByTestId('description-input')).toBeVisible();
@@ -35,12 +38,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     // Cover image upload
     await expect(page.getByTestId('cover-image-upload')).toBeVisible();
 
-    // AI Generation Instructions field is in Advanced Settings (collapsible)
-    // Check if Advanced Settings button exists
-    const advancedSettings = page.getByRole('button', { name: /advanced settings/i });
-    if (await advancedSettings.count() > 0) {
-      await expect(advancedSettings).toBeVisible();
-    }
+    // AI Generation Instructions field is shown directly (not in Advanced Settings)
+    await expect(page.getByTestId('description-llm-input')).toBeVisible();
   });
 
   test('should validate title field (3-100 chars required)', async ({ page }) => {
@@ -319,17 +318,16 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
   });
 
   test('AI Generation Instructions should be positioned after Description - F095', async ({ page }) => {
-    // AI Generation Instructions is now in Advanced Settings collapsible section
-    // Check that Advanced Settings appears after Description
-    const advancedSettings = page.getByRole('button', { name: /advanced settings/i });
-    await expect(advancedSettings).toBeVisible();
-
-    // Expand Advanced Settings to see AI Generation Instructions
-    await advancedSettings.click();
+    // AI Generation Instructions is shown directly in the wizard (not in collapsible section)
+    // Verify the field appears after Description
+    await expect(page.getByTestId('description-input')).toBeVisible();
     await expect(page.getByTestId('description-llm-input')).toBeVisible();
 
     // Field should be labeled appropriately
     await expect(page.getByText(/AI Generation Instructions/i)).toBeVisible();
+
+    // Verify the hint text is shown
+    await expect(page.getByText(/private instructions for ai episode generation/i)).toBeVisible();
   });
 
   test('should persist form data when navigating back from Step 2', async ({ page }) => {

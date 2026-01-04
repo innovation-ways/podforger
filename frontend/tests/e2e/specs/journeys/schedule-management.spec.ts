@@ -28,7 +28,11 @@ test.describe('Schedule Management Journeys', () => {
 
       // Navigate to schedules
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
+
+      // Wait for calendar to load - check stats bar first
+      await expect(page.getByText(/total/i).first()).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(2000); // Wait for calendar to fully render
 
       const schedulesPage = new SchedulesPage(page);
       expect(await schedulesPage.isDisplayed()).toBe(true);
@@ -40,7 +44,7 @@ test.describe('Schedule Management Journeys', () => {
       await login(email, password);
 
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -63,8 +67,11 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1000); // Wait for calendar events to render
+      await page.waitForLoadState('load');
+
+      // Wait for calendar to load - check stats bar first
+      await expect(page.getByText('Total')).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(2000); // Wait longer for calendar events to render
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -82,7 +89,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -126,7 +133,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -189,7 +196,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -208,7 +215,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -234,7 +241,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000); // Wait for events to render
 
       const schedulesPage = new SchedulesPage(page);
@@ -259,7 +266,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -284,7 +291,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -311,7 +318,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -338,7 +345,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -363,7 +370,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -385,7 +392,11 @@ test.describe('Schedule Management Journeys', () => {
       await login(email, password);
 
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
+
+      // Wait for calendar to load
+      await expect(page.getByText('Total')).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(2000);
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -408,8 +419,11 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1000);
+      await page.waitForLoadState('load');
+
+      // Wait for calendar to load
+      await expect(page.getByText(/total/i).first()).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(2000); // Wait longer for calendar events to render
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -423,7 +437,7 @@ test.describe('Schedule Management Journeys', () => {
       await login(email, password);
 
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -449,7 +463,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -473,7 +487,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(1000);
 
       const schedulesPage = new SchedulesPage(page);
@@ -496,7 +510,7 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -521,8 +535,11 @@ test.describe('Schedule Management Journeys', () => {
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1000);
+      await page.waitForLoadState('load');
+
+      // Wait for calendar to load
+      await expect(page.getByText('Total')).toBeVisible({ timeout: 10000 });
+      await page.waitForTimeout(2000);
 
       const schedulesPage = new SchedulesPage(page);
 
@@ -534,7 +551,8 @@ test.describe('Schedule Management Journeys', () => {
         expect(await panel.isDisplayed()).toBe(true);
 
         // Timezone is displayed in the details section
-        const timezoneText = await panel.panel.locator('text=/timezone|tz|utc|america/i').isVisible();
+        // Use .first() since both label "Timezone" and value "America/New_York" match the regex
+        const timezoneText = await panel.panel.locator('text=/timezone|tz|utc|america/i').first().isVisible();
         expect(timezoneText).toBe(true);
       }
     });

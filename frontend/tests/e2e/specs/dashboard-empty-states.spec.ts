@@ -1,76 +1,48 @@
 import { test, expect } from "../fixtures";
 
-// Skip: Dashboard empty states UI structure changed - data-testids don't match current implementation
-test.describe.skip("Dashboard Empty States", () => {
-  test.beforeEach(async ({ page }) => {
-    // Mock API to return empty data
-    await page.route("**/api/v1/users/dashboard", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({
-          user: {
-            user_id: 1,
-            name: "New User",
-            email: "newuser@example.com",
-          },
-          usage: {
-            hours_used: 0,
-            hours_limit: 10,
-            percentage: 0,
-          },
-          next_scheduled_episode: null, // No scheduled episodes
-          recent_episodes: [], // No episodes
-          podcast_count: 0,
-          total_episodes: 0,
-        }),
-      });
-    });
-
-    // Set empty state flag before login
-    await page.goto("/login");
-    await page.evaluate(() => {
-      sessionStorage.setItem("test_empty_state", "true");
-    });
-
-    // Login
-    await page.getByTestId('email-input').fill("newuser@example.com");
-    await page.getByTestId('password-input').fill("password123");
-    await page.getByTestId('login-button').click();
-    await expect(page).toHaveURL("/dashboard");
+test.describe("Dashboard Empty States", () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create a new user with no podcasts/schedules
+    const email = `empty-state-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro' });
+    await login(email, password);
+    await page.goto("/dashboard");
+    await page.waitForLoadState('load');
   });
 
   test("should display empty state for next scheduled podcast", async ({ page }) => {
     const emptyState = page.locator('[data-testid="no-scheduled-episode-empty-state"]');
-    await expect(emptyState).toBeVisible();
+    await expect(emptyState).toBeVisible({ timeout: 10000 });
 
-    // Verify empty state message
-    await expect(emptyState.getByText(/No upcoming podcasts scheduled/i)).toBeVisible();
+    // Verify empty state message (updated to match current implementation)
+    await expect(emptyState.getByText(/No podcasts scheduled/i)).toBeVisible();
 
-    // Verify CTA button (rendered as a link)
-    const ctaButton = emptyState.getByRole("link", { name: /Schedule Your First Episode/i });
+    // Verify CTA button
+    const ctaButton = emptyState.getByRole("button", { name: /Create Schedule/i });
     await expect(ctaButton).toBeVisible();
   });
 
   test("should display empty state for recent episodes", async ({ page }) => {
-    const emptyState = page.locator('[data-testid="no-episodes-empty-state"]');
-    await expect(emptyState).toBeVisible();
+    // For a new user with no podcasts, the testid is different
+    const emptyState = page.locator('[data-testid="no-episodes-empty-state-no-podcasts"]');
+    await expect(emptyState).toBeVisible({ timeout: 10000 });
 
-    // Verify empty state message
-    await expect(emptyState.getByText(/You haven't created any episodes yet/i)).toBeVisible();
+    // Verify empty state message (updated to match current implementation)
+    await expect(emptyState.getByText(/You haven't created any podcasts yet/i)).toBeVisible();
 
-    // Verify CTA button (rendered as a link)
-    const ctaButton = emptyState.getByRole("link", { name: /Create Your First Podcast/i });
-    await expect(ctaButton).toBeVisible();
+    // Verify CTA button (rendered as a link inside Button component)
+    const ctaLink = emptyState.getByRole("link", { name: /Create Your First Podcast/i });
+    await expect(ctaLink).toBeVisible();
   });
 
   test("should navigate to create podcast page when clicking empty state CTA", async ({ page }) => {
-    const emptyState = page.locator('[data-testid="no-episodes-empty-state"]');
-    const ctaButton = emptyState.getByRole("link", { name: /Create Your First Podcast/i });
+    const emptyState = page.locator('[data-testid="no-episodes-empty-state-no-podcasts"]');
+    const ctaLink = emptyState.getByRole("link", { name: /Create Your First Podcast/i });
 
-    await ctaButton.click();
+    await ctaLink.click();
 
-    // Should navigate to create podcast page
-    await expect(page).toHaveURL("/podcasts/new");
+    // Should navigate to create podcast page (correct route is /dashboard/podcasts/new)
+    await expect(page).toHaveURL(/\/dashboard\/podcasts\/new|\/podcasts\/new/);
   });
 });

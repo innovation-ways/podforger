@@ -85,8 +85,8 @@ export class SchedulesPage extends BasePage {
 
   async isDisplayed(): Promise<boolean> {
     // Wait for page to load, then check for main calendar container
-    await this.page.waitForLoadState('networkidle');
-    await this.page.waitForTimeout(500);
+    await this.page.waitForLoadState('load');
+    await this.page.waitForTimeout(1500); // Wait longer for calendar to render
     const hasCalendar = await this.scheduleCalendar.isVisible().catch(() => false);
     return hasCalendar;
   }

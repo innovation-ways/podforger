@@ -101,15 +101,17 @@ test.describe('Usage History Page', () => {
 
     await page.goto('/dashboard/settings/usage');
 
-    // Check This Month card
-    await expect(page.getByTestId('this-month-card')).toBeVisible();
-    await expect(page.getByText('This Month')).toBeVisible();
-    await expect(page.getByText('Generated 5 episodes')).toBeVisible();
+    // Check This Month card - use scoped selectors to avoid sidebar matches
+    const thisMonthCard = page.getByTestId('this-month-card');
+    await expect(thisMonthCard).toBeVisible();
+    await expect(thisMonthCard.getByText('This Month')).toBeVisible();
+    await expect(thisMonthCard.getByText('Generated 5 episodes')).toBeVisible();
 
     // Check Expiring Soon card
-    await expect(page.getByTestId('expiring-soon-card')).toBeVisible();
-    await expect(page.getByText('Expiring Soon')).toBeVisible();
-    await expect(page.getByText('50 min from Starter Pack')).toBeVisible();
+    const expiringSoonCard = page.getByTestId('expiring-soon-card');
+    await expect(expiringSoonCard).toBeVisible();
+    await expect(expiringSoonCard.getByText('Expiring Soon')).toBeVisible();
+    await expect(expiringSoonCard.getByText('50 min from Starter Pack')).toBeVisible();
   });
 
   test('should display filter bar with type chips', async ({ page }) => {
@@ -190,14 +192,23 @@ test.describe('Usage History Page', () => {
     await page.goto('/dashboard/settings/usage');
     await page.waitForSelector('[data-testid="usage-timeline"]');
 
-    // Find a month group header and click to collapse
-    const monthHeader = page.locator('button[aria-expanded="true"]').first();
-    if (await monthHeader.isVisible()) {
-      await monthHeader.click();
+    // Wait for month groups to render - use testid pattern
+    const decemberGroup = page.getByTestId('month-group-December-2025');
+    await expect(decemberGroup).toBeVisible();
 
-      // Verify collapsed state
-      await expect(monthHeader).toHaveAttribute('aria-expanded', 'false');
-    }
+    // Get the header button within the month group
+    const monthHeader = decemberGroup.locator('button[aria-expanded]');
+    await expect(monthHeader).toBeVisible();
+
+    // Get current expanded state and toggle
+    const isCurrentlyExpanded = await monthHeader.getAttribute('aria-expanded');
+
+    // Click to toggle
+    await monthHeader.click();
+
+    // Verify toggled state (opposite of what it was)
+    const expectedState = isCurrentlyExpanded === 'true' ? 'false' : 'true';
+    await expect(monthHeader).toHaveAttribute('aria-expanded', expectedState);
   });
 
   test('should show empty state when no events match filters', async ({ page }) => {

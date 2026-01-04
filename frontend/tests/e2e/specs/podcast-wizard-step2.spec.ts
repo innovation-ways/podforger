@@ -15,7 +15,8 @@ test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
 
     // Navigate to create podcast wizard
     await page.goto('/podcasts/new');
-    await page.waitForLoadState('networkidle');
+    // Wait for wizard to be ready instead of networkidle (more reliable, avoids timeout on persistent connections)
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible({ timeout: 15000 });
 
     // Fill Step 1 with valid data
     await page.getByLabel('Title').fill('Test Podcast');

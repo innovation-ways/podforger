@@ -421,8 +421,14 @@ export class PodcastCreatePage extends BasePage {
 
   // Step 3: Content Areas (Note: wizard step 3, after Basic Info and Episode Configuration)
   async selectContentAreas(areas: string[]): Promise<void> {
-    // Wait for content areas to load from API
-    await this.page.locator('[data-testid="content-areas-grid"]').waitFor({ state: 'visible', timeout: 10000 });
+    // Wait for step 3 to be visible first
+    await this.page.locator('[data-testid="wizard-step-3"]').first().waitFor({ state: 'visible', timeout: 15000 });
+
+    // Wait for content areas to load from API (longer timeout for slow API responses)
+    await this.page.locator('[data-testid="content-areas-grid"]').waitFor({ state: 'visible', timeout: 20000 });
+
+    // Wait for animations to settle
+    await this.page.waitForTimeout(500);
 
     for (const area of areas) {
       // Find content area card by text content (h4 contains the name)
@@ -514,20 +520,30 @@ export class PodcastCreatePage extends BasePage {
     const stepBefore = await this.page.locator('[data-testid^="wizard-step-"]').first().getAttribute('data-testid');
     const stepNumBefore = stepBefore ? parseInt(stepBefore.replace('wizard-step-', '')) : 0;
 
+    // Check if next button is enabled - if not, validation is preventing progress
+    const isEnabled = await this.nextButton.isEnabled().catch(() => false);
+    if (!isEnabled) {
+      // Button is disabled due to validation - don't click, just return
+      await this.page.waitForTimeout(500); // Allow time for validation messages to appear
+      return;
+    }
+
     await this.nextButton.click();
 
     // Wait for transition - either step changes or error toast appears
-    await this.page.waitForTimeout(500); // Allow time for validation
+    await this.page.waitForTimeout(1000); // Allow more time for wizard transition
 
     // Wait for next step to appear (current step + 1)
     if (stepNumBefore < 5) {
       const nextStepNum = stepNumBefore + 1;
+      // Don't catch errors - let them bubble up if step transition fails
       await this.page.locator(`[data-testid="wizard-step-${nextStepNum}"]`).first().waitFor({
         state: 'visible',
-        timeout: 5000,
-      }).catch(() => {
-        // Step didn't change - validation might have failed
+        timeout: 10000,
       });
+
+      // Additional wait for step content to fully render
+      await this.page.waitForTimeout(500);
     }
   }
 
@@ -575,7 +591,8 @@ export class PodcastCreatePage extends BasePage {
     const confirmButton = this.page.locator('[data-testid="cancel-confirm-yes"]');
     if (await confirmButton.isVisible().catch(() => false)) {
       await confirmButton.click();
-      await this.page.waitForURL(/dashboard|library/, { timeout: 10000 });
+      // Cancel can navigate to /podcasts, /dashboard, or /library
+      await this.page.waitForURL(/podcasts|dashboard|library/, { timeout: 10000 });
     }
   }
 

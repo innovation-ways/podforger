@@ -46,24 +46,26 @@ test.describe('Settings Journeys', () => {
       await loginPage.login(email, password);
 
       await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000);
 
       const settingsPage = new SettingsPage(page);
 
-      // Navigate to profile
+      // Navigate to account (profile/notifications/security are all on this tab)
       await settingsPage.goToProfile();
-      await expect(page).toHaveURL(/settings\/profile|settings$/);
-
-      // Navigate to notifications
-      await settingsPage.goToNotifications();
-      await expect(page).toHaveURL(/settings\/notifications/);
+      await expect(page).toHaveURL(/\/dashboard\/settings$/);
 
       // Navigate to usage
       await settingsPage.goToUsage();
-      await expect(page).toHaveURL(/settings\/usage/);
+      await expect(page).toHaveURL(/\/dashboard\/settings\/usage/);
 
-      // Navigate to account
+      // Navigate to billing
+      await settingsPage.goToBilling();
+      await expect(page).toHaveURL(/\/dashboard\/settings\/billing/);
+
+      // Navigate back to account
       await settingsPage.goToAccount();
-      await expect(page).toHaveURL(/settings\/account/);
+      await expect(page).toHaveURL(/\/dashboard\/settings$/);
     });
   });
 
@@ -75,15 +77,19 @@ test.describe('Settings Journeys', () => {
         lastName: 'Doe',
       });
 
-      // Login and go to profile
+      // Login and go to settings (profile is on the main settings page)
       const loginPage = new LoginPage(page);
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
 
       const profilePage = new ProfileSettingsPage(page);
       expect(await profilePage.isDisplayed()).toBe(true);
+
+      // Wait for form data to be fully loaded from API
+      await page.waitForTimeout(2000);
 
       // Verify name fields are populated
       const firstName = await profilePage.getFirstName();
@@ -102,18 +108,24 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
 
       const profilePage = new ProfileSettingsPage(page);
+      expect(await profilePage.isDisplayed()).toBe(true);
 
       // Update name
       await profilePage.updateName('Jane', 'Smith');
 
-      // Wait for save
-      await page.waitForTimeout(500);
+      // Wait for save and state update
+      await page.waitForTimeout(2000);
 
       // Verify update (reload and check)
       await page.reload();
+      await page.waitForLoadState('load');
+      expect(await profilePage.isDisplayed()).toBe(true);
+      await page.waitForTimeout(2000);
+
       const firstName = await profilePage.getFirstName();
       const lastName = await profilePage.getLastName();
 
@@ -130,7 +142,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       const profilePage = new ProfileSettingsPage(page);
       const displayedEmail = await profilePage.getEmail();
@@ -147,7 +161,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       const profilePage = new ProfileSettingsPage(page);
 
@@ -169,22 +185,26 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       const notificationPage = new NotificationSettingsPage(page);
       expect(await notificationPage.isDisplayed()).toBe(true);
     });
 
     test('user can toggle email notifications', async ({ page, db }) => {
-      // Create user
-      const { email, password } = await createTestUser(db);
+      // Create Pro user (email notifications are Pro-only feature)
+      const { email, password } = await createTestUser(db, { tier: 'pro' });
 
       // Login and go to notifications
       const loginPage = new LoginPage(page);
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       const notificationPage = new NotificationSettingsPage(page);
 
@@ -199,7 +219,7 @@ test.describe('Settings Journeys', () => {
     });
 
     test('user can toggle marketing emails', async ({ page, db }) => {
-      // Create user
+      // Create user (marketing emails available to all tiers)
       const { email, password } = await createTestUser(db);
 
       // Login and go to notifications
@@ -207,7 +227,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       const notificationPage = new NotificationSettingsPage(page);
 
@@ -218,15 +240,17 @@ test.describe('Settings Journeys', () => {
     });
 
     test('user can toggle weekly digest', async ({ page, db }) => {
-      // Create user
-      const { email, password } = await createTestUser(db);
+      // Create Pro user (weekly digest is Pro-only feature)
+      const { email, password } = await createTestUser(db, { tier: 'pro' });
 
       // Login and go to notifications
       const loginPage = new LoginPage(page);
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       const notificationPage = new NotificationSettingsPage(page);
 
@@ -246,7 +270,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for page to render
 
       const accountPage = new AccountSettingsPage(page);
       expect(await accountPage.isDisplayed()).toBe(true);
@@ -261,7 +287,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for page to render
 
       const accountPage = new AccountSettingsPage(page);
 
@@ -284,7 +312,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for page to render
 
       const accountPage = new AccountSettingsPage(page);
 
@@ -306,7 +336,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for page to render
 
       const accountPage = new AccountSettingsPage(page);
 
@@ -334,13 +366,16 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
 
       const accountPage = new AccountSettingsPage(page);
 
+      // Wait for page to be displayed and scroll to danger zone
+      await accountPage.isDisplayed();
+
       // Should have delete button
-      const hasDelete = await accountPage.deleteAccountButton.isVisible().catch(() => false);
-      expect(hasDelete).toBe(true);
+      await expect(accountPage.deleteAccountButton).toBeVisible({ timeout: 5000 });
     });
 
     test('delete account requires confirmation', async ({ page, db }) => {
@@ -352,15 +387,19 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
 
       const accountPage = new AccountSettingsPage(page);
+
+      // Wait for page to be displayed and scroll to danger zone
+      await accountPage.isDisplayed();
 
       // Click delete
       await accountPage.deleteAccountButton.click();
 
       // Dialog should appear
-      await accountPage.deleteAccountDialog.waitFor({ state: 'visible', timeout: 5000 });
+      await page.locator('[role="dialog"]').waitFor({ state: 'visible', timeout: 10000 });
 
       // Should require typing confirmation text
       const confirmInput = accountPage.deleteConfirmInput;
@@ -376,13 +415,17 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/account');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
 
       const accountPage = new AccountSettingsPage(page);
 
+      // Wait for page to be displayed and scroll to danger zone
+      await accountPage.isDisplayed();
+
       // Click delete
       await accountPage.deleteAccountButton.click();
-      await accountPage.deleteAccountDialog.waitFor({ state: 'visible' });
+      await page.locator('[role="dialog"]').waitFor({ state: 'visible', timeout: 10000 });
 
       // Click cancel (if exists)
       const cancelButton = page.getByRole('button', { name: /cancel|close/i });
@@ -406,7 +449,9 @@ test.describe('Settings Journeys', () => {
       // Login and update profile
       await login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       const profilePage = new ProfileSettingsPage(page);
       await profilePage.updateName('Updated', 'Name');
@@ -419,7 +464,9 @@ test.describe('Settings Journeys', () => {
       await login(email, password);
 
       // Go back to profile
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       // Verify changes persisted
       const firstName = await profilePage.getFirstName();
@@ -436,7 +483,9 @@ test.describe('Settings Journeys', () => {
       // Login and update notifications
       await login(email, password);
 
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       const notificationPage = new NotificationSettingsPage(page);
 
@@ -450,7 +499,9 @@ test.describe('Settings Journeys', () => {
       await login(email, password);
 
       // Verify setting persisted
-      await page.goto('/dashboard/settings/notifications');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(1000); // Wait for notifications section to render
 
       // Marketing checkbox should still be unchecked
       const isChecked = await notificationPage.emailMarketing.isChecked();
@@ -468,7 +519,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       const profilePage = new ProfileSettingsPage(page);
 
@@ -489,7 +542,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       const profilePage = new ProfileSettingsPage(page);
 
@@ -532,7 +587,9 @@ test.describe('Settings Journeys', () => {
       await loginPage.goto();
       await loginPage.login(email, password);
 
-      await page.goto('/dashboard/settings/profile');
+      await page.goto('/dashboard/settings');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(5000); // Wait for form data to load from API
 
       // Check for labels or aria-labels
       const inputs = await page.locator('input[type="text"], input[type="email"]').all();

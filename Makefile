@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-accessibility e2e-mobile e2e-quick e2e-critical e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-dashboard e2e-schedules e2e-settings e2e-user e2e-admin e2e-landing e2e-journeys e2e-accessibility e2e-mobile e2e-visual e2e-security e2e-debug e2e-misc e2e-quick e2e-critical e2e-smoke e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -77,17 +77,33 @@ help: ## Show this help message
 	@echo "  $(GREEN)make e2e-quick$(NC)            Quick pre-commit suite (~5 min)"
 	@echo "  $(GREEN)make e2e-critical$(NC)         Business-critical features (~15 min)"
 	@echo ""
-	@echo "$(YELLOW)📦 E2E Feature Tests:$(NC)"
-	@echo "  $(GREEN)make e2e-auth$(NC)             Authentication & registration"
-	@echo "  $(GREEN)make e2e-billing$(NC)          Billing, packages & payments"
-	@echo "  $(GREEN)make e2e-podcasts$(NC)         Podcast management"
+	@echo "$(YELLOW)📦 E2E Feature Tests (Core Business):$(NC)"
+	@echo "  $(GREEN)make e2e-auth$(NC)             Authentication, login, registration, logout"
+	@echo "  $(GREEN)make e2e-billing$(NC)          Billing, packages, Stripe, subscriptions"
+	@echo "  $(GREEN)make e2e-podcasts$(NC)         Podcast management & settings"
 	@echo "  $(GREEN)make e2e-episodes$(NC)         Episode creation & playback"
+	@echo "  $(GREEN)make e2e-wizard$(NC)           Podcast creation wizard (all steps)"
 	@echo "  $(GREEN)make e2e-library$(NC)          Library & discovery"
-	@echo "  $(GREEN)make e2e-wizard$(NC)           Podcast creation wizard"
+	@echo "  $(GREEN)make e2e-dashboard$(NC)        Dashboard overview & interactions"
+	@echo "  $(GREEN)make e2e-schedules$(NC)        Schedule calendar & management"
+	@echo "  $(GREEN)make e2e-settings$(NC)         User settings & preferences"
+	@echo "  $(GREEN)make e2e-user$(NC)             Notifications, usage, feedback, account"
 	@echo ""
-	@echo "$(YELLOW)🔍 E2E Quality Tests:$(NC)"
+	@echo "$(YELLOW)🛠️  E2E Administrative Tests:$(NC)"
+	@echo "  $(GREEN)make e2e-admin$(NC)            Admin panel, users, task queue"
+	@echo "  $(GREEN)make e2e-landing$(NC)          Landing pages, legal, public content"
+	@echo "  $(GREEN)make e2e-journeys$(NC)         Complete user journey workflows"
+	@echo ""
+	@echo "$(YELLOW)🔍 E2E Quality & Visual Tests:$(NC)"
 	@echo "  $(GREEN)make e2e-accessibility$(NC)    WCAG 2.1 AA compliance"
-	@echo "  $(GREEN)make e2e-mobile$(NC)           Mobile viewport tests"
+	@echo "  $(GREEN)make e2e-mobile$(NC)           Mobile viewport & responsive"
+	@echo "  $(GREEN)make e2e-visual$(NC)           Visual regression tests"
+	@echo "  $(GREEN)make e2e-ui$(NC)               UI themes, styling, navigation"
+	@echo "  $(GREEN)make e2e-security$(NC)         Security headers & protection"
+	@echo ""
+	@echo "$(YELLOW)🔧 E2E Debug & Misc Tests:$(NC)"
+	@echo "  $(GREEN)make e2e-debug$(NC)            Debug/diagnostic tests (dev only)"
+	@echo "  $(GREEN)make e2e-misc$(NC)             Miscellaneous tests"
 	@echo ""
 	@echo "$(YELLOW)🛠️  E2E Diagnostics:$(NC)"
 	@echo "  $(GREEN)make e2e-health$(NC)           Check E2E environment health"
@@ -455,66 +471,179 @@ e2e-slow: ## Run E2E test headed with slowMo for visual debugging
 	@echo "$(BLUE)Running headed with 500ms slowMo: $(FILE)$(NC)"
 	cd frontend && npx playwright test --project=chromium --headed --slow-mo=500 $(FILE)
 
-# Module-specific test targets
-e2e-auth: ## Run authentication tests only
-	@echo "$(BLUE)Running authentication tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth*.spec.ts tests/e2e/specs/journeys/auth.spec.ts
+# ============================================================================
+# E2E Module-Specific Test Targets
+# ============================================================================
+# These modules provide complete coverage of all E2E tests.
+# Running any subset of modules will run all tests without overlap when combined.
 
-e2e-wizard: ## Run podcast wizard tests only
+# --- Feature Modules (Core Business Features) ---
+
+e2e-auth: ## Run authentication tests (login, registration, password reset, email verification, logout)
+	@echo "$(BLUE)Running authentication tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/auth*.spec.ts \
+		tests/e2e/specs/email-verification.spec.ts \
+		tests/e2e/specs/logout.spec.ts \
+		tests/e2e/specs/protected-routes.spec.ts \
+		tests/e2e/specs/cover-auth-test.spec.ts \
+		tests/e2e/specs/journeys/auth.spec.ts
+
+e2e-billing: ## Run billing and payment tests (packages, subscriptions, Stripe, upgrade flow)
+	@echo "$(BLUE)Running billing & payment tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/billing*.spec.ts \
+		tests/e2e/specs/*package*.spec.ts \
+		tests/e2e/specs/*subscription*.spec.ts \
+		tests/e2e/specs/*pricing*.spec.ts \
+		tests/e2e/specs/stripe-checkout-complete.spec.ts \
+		tests/e2e/specs/upgrade-flow.spec.ts \
+		tests/e2e/specs/tier.spec.ts \
+		tests/e2e/specs/journeys/subscription-upgrade.spec.ts
+
+e2e-podcasts: ## Run podcast management tests (create, edit, settings, casters)
+	@echo "$(BLUE)Running podcast tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/podcast*.spec.ts \
+		tests/e2e/specs/f058-podcast-edit-flow.spec.ts \
+		tests/e2e/specs/caster-voice-sample.spec.ts \
+		tests/e2e/specs/llm-description.spec.ts \
+		tests/e2e/specs/podcasts-list.spec.ts \
+		tests/e2e/specs/journeys/podcast-creation.spec.ts \
+		--grep-invert "wizard"
+
+e2e-episodes: ## Run episode creation and management tests
+	@echo "$(BLUE)Running episode tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/episode*.spec.ts \
+		tests/e2e/specs/content*.spec.ts \
+		tests/e2e/specs/f025-episode-publishing.spec.ts \
+		tests/e2e/specs/test_episode_details.spec.ts \
+		tests/e2e/specs/journeys/episode-playback.spec.ts
+
+e2e-wizard: ## Run podcast creation wizard tests (all 5 steps)
 	@echo "$(BLUE)Running podcast wizard tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium tests/e2e/specs/podcast-wizard*.spec.ts
 
-e2e-settings: ## Run settings tests only
-	@echo "$(BLUE)Running settings tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/settings*.spec.ts
+e2e-library: ## Run library, discovery, and subscription tests
+	@echo "$(BLUE)Running library & discovery tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/library*.spec.ts \
+		tests/e2e/specs/*discover*.spec.ts \
+		tests/e2e/specs/*browse*.spec.ts
 
-e2e-journeys: ## Run user journey tests only
+e2e-dashboard: ## Run dashboard tests (overview, interactions, loading states)
+	@echo "$(BLUE)Running dashboard tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/dashboard*.spec.ts \
+		tests/e2e/specs/check-dashboard-ui.spec.ts
+
+e2e-schedules: ## Run schedule management tests (calendar, history, logo)
+	@echo "$(BLUE)Running schedule tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/schedule*.spec.ts \
+		tests/e2e/specs/schedules*.spec.ts \
+		tests/e2e/specs/journeys/schedule-management.spec.ts
+
+e2e-settings: ## Run settings tests (preferences, tabs, persistence)
+	@echo "$(BLUE)Running settings tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/settings*.spec.ts \
+		tests/e2e/specs/journeys/settings.spec.ts
+
+e2e-user: ## Run user feature tests (notifications, usage, feedback, account)
+	@echo "$(BLUE)Running user feature tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/notifications.spec.ts \
+		tests/e2e/specs/usage*.spec.ts \
+		tests/e2e/specs/feedback.spec.ts \
+		tests/e2e/specs/user-deletion.spec.ts
+
+# --- Administrative & Infrastructure Modules ---
+
+e2e-admin: ## Run admin panel tests (dashboard, users, task queue)
+	@echo "$(BLUE)Running admin tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/admin*.spec.ts \
+		tests/e2e/specs/task-queue*.spec.ts
+
+e2e-landing: ## Run landing page and public tests (homepage, legal, sample podcasts)
+	@echo "$(BLUE)Running landing & public tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/landing*.spec.ts \
+		tests/e2e/specs/public*.spec.ts \
+		tests/e2e/specs/sample*.spec.ts \
+		tests/e2e/specs/legal-pages.spec.ts
+
+e2e-journeys: ## Run complete user journey tests (full workflows)
 	@echo "$(BLUE)Running user journey tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium tests/e2e/specs/journeys/
 
-e2e-admin: ## Run admin tests only
-	@echo "$(BLUE)Running admin tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/admin*.spec.ts tests/e2e/specs/task-queue*.spec.ts
+# --- Quality & Visual Modules ---
 
-e2e-landing: ## Run landing page and public tests only
-	@echo "$(BLUE)Running landing & public tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/landing*.spec.ts tests/e2e/specs/public*.spec.ts tests/e2e/specs/sample*.spec.ts
+e2e-accessibility: ## Run accessibility compliance tests (WCAG 2.1 AA)
+	@echo "$(BLUE)Running accessibility tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/accessibility.spec.ts \
+		tests/e2e/specs/accessibility/
+
+e2e-mobile: ## Run mobile viewport tests (responsive design)
+	@echo "$(BLUE)Running mobile viewport tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/mobile-header.spec.ts \
+		--grep "mobile|Mobile|viewport|responsive"
+
+e2e-visual: ## Run visual regression tests
+	@echo "$(BLUE)Running visual regression tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium tests/e2e/specs/visual/
+
+e2e-ui: ## Run UI/theme tests (styling, theme switching, design consistency)
+	@echo "$(BLUE)Running UI/theme tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/theme*.spec.ts \
+		tests/e2e/specs/ui-styling-fixes.spec.ts \
+		tests/e2e/specs/design-consistency-verification.spec.ts \
+		tests/e2e/specs/sidebar-navigation.spec.ts \
+		tests/e2e/specs/authenticated-header.spec.ts
+
+e2e-security: ## Run security tests (headers, auth protection)
+	@echo "$(BLUE)Running security tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/security-headers.spec.ts
+
+# --- Debug & Miscellaneous Modules ---
+
+e2e-debug: ## Run debug/diagnostic tests (API, network, session - typically for development)
+	@echo "$(BLUE)Running debug tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/debug*.spec.ts
+
+e2e-misc: ## Run miscellaneous tests (cover image, quick checks)
+	@echo "$(BLUE)Running miscellaneous tests...$(NC)"
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/cover-image-proxy.spec.ts \
+		tests/e2e/specs/quick-error-check.spec.ts
+
+# --- Quick Test Suites ---
 
 e2e-smoke: ## Run critical smoke tests (fastest feedback - ~3 min)
 	@echo "$(BLUE)Running smoke tests (critical paths only)...$(NC)"
 	cd frontend && npx playwright test --project=chromium --grep "@smoke|Landing Page|should login successfully"
 
-e2e-billing: ## Run billing and payment tests
-	@echo "$(BLUE)Running billing & payment tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/billing*.spec.ts tests/e2e/specs/*package*.spec.ts tests/e2e/specs/*subscription*.spec.ts tests/e2e/specs/*pricing*.spec.ts
-
-e2e-podcasts: ## Run podcast management tests
-	@echo "$(BLUE)Running podcast tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/podcast*.spec.ts --grep-invert "wizard"
-
-e2e-episodes: ## Run episode creation and management tests
-	@echo "$(BLUE)Running episode tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/episode*.spec.ts tests/e2e/specs/content*.spec.ts
-
-e2e-library: ## Run library, discovery, and subscription tests
-	@echo "$(BLUE)Running library & discovery tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/library*.spec.ts tests/e2e/specs/*discover*.spec.ts tests/e2e/specs/*browse*.spec.ts
-
-e2e-accessibility: ## Run accessibility compliance tests (WCAG 2.1 AA)
-	@echo "$(BLUE)Running accessibility tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/accessibility*.spec.ts
-
-e2e-mobile: ## Run mobile viewport tests
-	@echo "$(BLUE)Running mobile viewport tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium --grep "mobile|Mobile|viewport|responsive"
-
 e2e-quick: ## Run quick pre-commit tests (~5 min)
 	@echo "$(BLUE)Running quick pre-commit tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth-nextauth.spec.ts tests/e2e/specs/landing*.spec.ts tests/e2e/specs/check-dashboard-ui.spec.ts
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/auth-nextauth.spec.ts \
+		tests/e2e/specs/landing*.spec.ts \
+		tests/e2e/specs/check-dashboard-ui.spec.ts
 
 e2e-critical: ## Run business-critical feature tests (~15 min)
 	@echo "$(BLUE)Running critical feature tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/auth*.spec.ts tests/e2e/specs/billing*.spec.ts tests/e2e/specs/podcast-wizard*.spec.ts tests/e2e/specs/episode-*.spec.ts
+	cd frontend && npx playwright test --project=chromium \
+		tests/e2e/specs/auth*.spec.ts \
+		tests/e2e/specs/billing*.spec.ts \
+		tests/e2e/specs/podcast-wizard*.spec.ts \
+		tests/e2e/specs/episode-*.spec.ts
 
 # Diagnostic helpers
 e2e-health: ## Check E2E environment health

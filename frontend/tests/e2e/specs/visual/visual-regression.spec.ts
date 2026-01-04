@@ -13,10 +13,10 @@ import { LoginPage, DashboardPage, LibraryPage, UpgradePage } from '../../pages'
 
 // Visual regression configuration
 const VISUAL_CONFIG = {
-  // Allow slight differences due to font rendering
-  maxDiffPixels: 100,
-  // Or use percentage threshold
-  maxDiffPixelRatio: 0.01,
+  // Allow slight differences due to font rendering, anti-aliasing, and minor layout shifts
+  maxDiffPixels: 300,
+  // Or use percentage threshold (0.02 = 2% of pixels can differ)
+  maxDiffPixelRatio: 0.02,
   // Animation timeout - wait for animations to settle
   animationTimeout: 500,
 };

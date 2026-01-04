@@ -19,19 +19,25 @@ test.describe('Schedule Management', () => {
   test.describe('Schedule Dashboard Page', () => {
     test('should display schedule calendar view', async ({ page }) => {
       await page.goto('/dashboard/schedules');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(2000); // Wait for calendar to render
 
       // Verify calendar container is visible (F099 calendar view)
-      await expect(page.getByTestId('schedule-calendar')).toBeVisible();
+      await expect(page.getByTestId('schedule-calendar')).toBeVisible({ timeout: 10000 });
     });
 
     test('should display stats bar with counts', async ({ page }) => {
       await page.goto('/dashboard/schedules');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(2000); // Wait for stats to load
 
       // Verify stats bar elements are visible (F099 StatsBar)
-      await expect(page.getByText('Total')).toBeVisible();
-      await expect(page.getByText('Active')).toBeVisible();
-      await expect(page.getByText('Paused')).toBeVisible();
-      await expect(page.getByText(/Running Today/i)).toBeVisible();
+      // Use case-insensitive regex to handle any text styling
+      // Use .first() to handle duplicate text in filters
+      await expect(page.getByText(/total/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText(/active/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText(/paused/i).first()).toBeVisible({ timeout: 10000 });
+      await expect(page.getByText(/Running Today/i)).toBeVisible({ timeout: 10000 });
     });
 
     test('should filter schedules by status', async ({ page }) => {
@@ -47,18 +53,23 @@ test.describe('Schedule Management', () => {
 
     test('should switch between view modes', async ({ page }) => {
       await page.goto('/dashboard/schedules');
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(2000); // Wait for calendar to render
 
       // Switch to Month view
       await page.getByRole('button', { name: /month/i }).click();
-      await expect(page.getByTestId('schedule-calendar')).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('schedule-calendar')).toBeVisible({ timeout: 10000 });
 
-      // Switch to Day view
-      await page.getByRole('button', { name: /day/i }).click();
-      await expect(page.getByTestId('schedule-calendar')).toBeVisible();
+      // Switch to Day view (use exact match to avoid matching "Today" button)
+      await page.getByRole('button', { name: /^day$/i }).click();
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('schedule-calendar')).toBeVisible({ timeout: 10000 });
 
       // Switch back to Week view
       await page.getByRole('button', { name: /week/i }).click();
-      await expect(page.getByTestId('schedule-calendar')).toBeVisible();
+      await page.waitForTimeout(500);
+      await expect(page.getByTestId('schedule-calendar')).toBeVisible({ timeout: 10000 });
     });
 
     test('should navigate to schedules page from sidebar', async ({ page }) => {
@@ -73,7 +84,7 @@ test.describe('Schedule Management', () => {
   test.describe('Schedule Actions', () => {
     test('should show Generate Episode button in side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -90,7 +101,7 @@ test.describe('Schedule Management', () => {
 
     test('should show confirmation dialog when Generate Episode is clicked', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -112,7 +123,7 @@ test.describe('Schedule Management', () => {
 
     test('should toggle schedule status from side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -133,7 +144,7 @@ test.describe('Schedule Management', () => {
 
     test('should close side panel when backdrop is clicked', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -157,7 +168,7 @@ test.describe('Schedule Management', () => {
   test.describe('Schedule Status Display', () => {
     test('should display schedule details in side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -174,7 +185,7 @@ test.describe('Schedule Management', () => {
     test('should display monthly schedule as human-readable format', async ({ page }) => {
       // Navigate to a specific podcast schedules page
       await page.goto('/podcasts/9/settings?tab=schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       // Verify monthly schedule is displayed in human-readable format
@@ -194,7 +205,7 @@ test.describe('Schedule Management', () => {
 
     test('should display daily schedule as human-readable format', async ({ page }) => {
       await page.goto('/podcasts/9/settings?tab=schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       // Verify daily schedule is displayed in human-readable format
@@ -210,7 +221,7 @@ test.describe('Schedule Management', () => {
 
     test('should display next run info in side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -230,7 +241,7 @@ test.describe('Schedule Management', () => {
 
     test('should display run count in side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
@@ -248,7 +259,7 @@ test.describe('Schedule Management', () => {
   test.describe('Navigation', () => {
     test('should link to podcast settings from side panel', async ({ page }) => {
       await page.goto('/dashboard/schedules');
-      await page.waitForLoadState('networkidle');
+      await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();

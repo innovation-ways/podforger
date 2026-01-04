@@ -79,36 +79,58 @@ test.describe('Settings page with tabs', () => {
   test('Switching between tabs works', async ({ page }) => {
     // Navigate to settings
     await page.goto('/dashboard/settings');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('load');
     await page.setViewportSize({ width: 1920, height: 1080 });
+
+    // Wait for settings page to be ready
+    await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(2000); // Wait for React hydration
 
     // Click on Billing tab
     const billingTab = page.locator('a[href="/dashboard/settings/billing"]').filter({ hasText: 'Billing' });
+    await expect(billingTab).toBeVisible({ timeout: 10000 });
     await billingTab.click();
 
+    // Handle unsaved changes dialog if it appears
+    const unsavedDialog = page.locator('[role="alertdialog"]');
+    try {
+      await expect(unsavedDialog).toBeVisible({ timeout: 2000 });
+      // Dialog appeared, click discard
+      const discardButton = page.getByRole('button', { name: /discard|don't save/i });
+      await discardButton.click();
+    } catch {
+      // No dialog, continue
+    }
+
     // Wait for navigation
-    await page.waitForURL('**/dashboard/settings/billing', { timeout: 10000 });
+    await page.waitForURL('**/dashboard/settings/billing', { timeout: 15000 });
+    await page.waitForTimeout(1000);
 
     // Verify we're on billing page
     expect(page.url()).toContain('/dashboard/settings/billing');
 
     // Check that billing content is visible
     const billingContent = page.locator('[data-testid="billing-page"]');
-    await expect(billingContent).toBeVisible();
+    await expect(billingContent).toBeVisible({ timeout: 15000 });
 
     // Take screenshot
     await page.screenshot({ path: '/tmp/settings-billing.png', fullPage: false });
 
+    // Wait a moment before clicking back
+    await page.waitForTimeout(1000);
+
     // Click back to Account tab
     const accountTab = page.locator('a[href="/dashboard/settings"]').filter({ hasText: 'Account' });
+    await expect(accountTab).toBeVisible({ timeout: 10000 });
     await accountTab.click();
 
     // Wait for navigation
-    await page.waitForURL(/\/dashboard\/settings$/, { timeout: 10000 });
+    await page.waitForURL(/\/dashboard\/settings$/, { timeout: 15000 });
+    await page.waitForTimeout(1000);
 
     // Verify we're back on account settings
     const settingsContent = page.locator('[data-testid="settings-page"]');
-    await expect(settingsContent).toBeVisible();
+    await expect(settingsContent).toBeVisible({ timeout: 15000 });
 
     console.log('Tab switching works correctly!');
   });
@@ -139,16 +161,34 @@ test.describe('Settings page with tabs', () => {
   test('Back to Podcasts link works', async ({ page }) => {
     // Navigate to settings
     await page.goto('/dashboard/settings');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('load');
     await page.setViewportSize({ width: 1920, height: 1080 });
+
+    // Wait for settings page to be ready
+    await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+    await page.waitForTimeout(2000); // Wait for React hydration
+
+    // Dismiss any unsaved changes dialog if present
+    const unsavedDialog = page.locator('[role="alertdialog"]');
+    if (await unsavedDialog.isVisible().catch(() => false)) {
+      const discardButton = page.getByRole('button', { name: /discard|don't save/i });
+      await discardButton.click();
+      await page.waitForTimeout(500);
+    }
 
     // Click on "Back to Podcasts" link
     const backLink = page.locator('text=Back to Podcasts');
-    await expect(backLink).toBeVisible();
+    await expect(backLink).toBeVisible({ timeout: 10000 });
     await backLink.click();
 
+    // Handle unsaved changes dialog if it appears
+    if (await unsavedDialog.isVisible().catch(() => false)) {
+      const discardButton = page.getByRole('button', { name: /discard|don't save/i });
+      await discardButton.click();
+    }
+
     // Wait for navigation
-    await page.waitForURL('**/dashboard/podcasts', { timeout: 10000 });
+    await page.waitForURL('**/dashboard/podcasts', { timeout: 15000 });
 
     // Verify we're back on podcasts page
     expect(page.url()).toContain('/dashboard/podcasts');

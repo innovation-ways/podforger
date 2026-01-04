@@ -349,7 +349,7 @@ export default function BillingPage() {
             {/* Plan Info */}
             <div className="flex-1 space-y-4">
               <div className="flex items-center gap-3">
-                <h1 className="text-display-sm text-foreground">
+                <h1 className="text-display-sm text-foreground" data-testid="subscription-status">
                   {currentTier?.displayName ?? 'Free Plan'}
                 </h1>
                 <Badge
@@ -360,6 +360,7 @@ export default function BillingPage() {
                       ? "border-primary/50 text-primary bg-primary/10"
                       : "border-white/20 text-muted-foreground"
                   )}
+                  data-testid="billing-interval-badge"
                 >
                   {isAnnual ? 'Annual' : 'Monthly'}
                 </Badge>
@@ -397,6 +398,7 @@ export default function BillingPage() {
                 <Button
                   onClick={() => router.push('/dashboard/upgrade')}
                   className="mt-2 bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+                  data-testid="upgrade-button"
                 >
                   <Sparkles className="w-4 h-4 mr-2" />
                   Upgrade to {upgradeTier.displayName}

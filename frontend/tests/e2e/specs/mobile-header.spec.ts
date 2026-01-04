@@ -24,22 +24,26 @@ test.describe('Mobile Header Navigation', () => {
   });
 
   test('should open and close mobile menu when clicking hamburger button', async ({ page }) => {
-    // Mobile menu should not be visible initially
+    // Mobile menu uses opacity transition - use aria-expanded on hamburger button
+    // as the reliable indicator of menu state
+    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
     const mobileMenu = page.locator('[data-testid="mobile-menu"]');
-    await expect(mobileMenu).not.toBeVisible();
+
+    // Menu container exists but is closed (aria-expanded=false)
+    await expect(mobileMenu).toBeAttached();
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'false');
 
     // Click hamburger to open
-    const hamburgerButton = page.getByRole('button', { name: 'Toggle menu' });
     await hamburgerButton.click();
 
-    // Mobile menu should now be visible
-    await expect(mobileMenu).toBeVisible();
+    // Menu should be open (aria-expanded=true)
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'true');
 
     // Click hamburger to close
     await hamburgerButton.click();
 
-    // Mobile menu should be hidden again
-    await expect(mobileMenu).not.toBeVisible();
+    // Menu should be closed again (aria-expanded=false)
+    await expect(hamburgerButton).toHaveAttribute('aria-expanded', 'false');
   });
 
   test('should display auth buttons in mobile menu', async ({ page }) => {

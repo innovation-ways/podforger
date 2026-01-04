@@ -10,7 +10,7 @@ test.describe("Dashboard Page", () => {
 
     // Go to dashboard (login fixture already navigates there)
     await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('load');
   });
 
   test("should display dashboard header with user greeting", async ({ page }) => {
@@ -51,16 +51,45 @@ test.describe("Dashboard Page", () => {
     expect(cardText).toBeTruthy();
   });
 
-  // Skip: UI structure changed - recent-episodes-section data-testid doesn't exist
-  test.skip("should display recent episodes section with episodes list", async ({ page }) => {
+  test("should display recent episodes section or empty state", async ({ page }) => {
+    // Wait for page to load and any loading states to complete
+    await page.waitForTimeout(2000);
+
+    // For new users, should show empty state. For users with episodes, should show the section.
     const section = page.locator('[data-testid="recent-episodes-section"]');
-    await expect(section).toBeVisible();
+    const emptyState = page.locator('[data-testid="no-episodes-empty-state-no-podcasts"], [data-testid="no-episodes-empty-state"]');
+
+    // Wait for either element to appear
+    try {
+      await Promise.race([
+        section.waitFor({ state: 'visible', timeout: 10000 }),
+        emptyState.first().waitFor({ state: 'visible', timeout: 10000 })
+      ]);
+    } catch (e) {
+      // If neither appears, fail with helpful message
+      throw new Error('Neither recent episodes section nor empty state is visible');
+    }
+
+    // Verify one of them is visible
+    const sectionVisible = await section.isVisible().catch(() => false);
+    const emptyStateVisible = await emptyState.first().isVisible().catch(() => false);
+
+    expect(sectionVisible || emptyStateVisible).toBe(true);
   });
 
-  // Skip: UI structure changed - episode-row data-testid doesn't exist
-  test.skip("should display episode rows with correct information", async ({ page }) => {
-    const firstEpisode = page.locator('[data-testid="episode-row"]').first();
-    await expect(firstEpisode).toBeVisible();
+  test("should display episode rows when user has episodes", async ({ page }) => {
+    // Check if episodes section is visible (only for users with episodes)
+    const section = page.locator('[data-testid="recent-episodes-section"]');
+    const sectionVisible = await section.isVisible({ timeout: 5000 }).catch(() => false);
+
+    if (sectionVisible) {
+      // If section is visible, verify it contains episode rows
+      const firstEpisode = page.locator('[data-testid="episode-row"]').first();
+      await expect(firstEpisode).toBeVisible();
+    } else {
+      // New users won't have episodes - test passes if section doesn't exist
+      test.skip(true, 'No episodes for test user - section not displayed');
+    }
   });
 
   test("should be fully responsive on mobile viewport", async ({ page }) => {

@@ -30,7 +30,7 @@ class UserProfile(BaseModel):
     created_date: datetime = Field(..., alias="createdDate")
     last_login: datetime | None = Field(None, alias="lastLogin")
 
-    model_config = ConfigDict(from_attributes=True, populate_by_name=True)
+    model_config = ConfigDict(populate_by_name=True)
 
 
 class UserProfileUpdate(BaseModel):
