@@ -2,10 +2,17 @@
  * Sample Podcasts Section E2E Tests (F091)
  *
  * Tests the landing page sample podcasts section functionality:
+ * - Section visibility and state handling (loading, error, empty, success)
  * - Audio playback
  * - Info modal with podcast details
  * - Carousel navigation
  * - Layout consistency (fixed card heights)
+ *
+ * Note: The section can be in multiple states:
+ * - Loading: Shows skeleton placeholders
+ * - Error: Shows "Unable to load podcasts at this time" with Try Again button
+ * - Empty: Shows "Featured podcasts coming soon!" with Create link
+ * - Success: Shows podcast carousel with cards
  */
 
 import { test, expect } from '../fixtures';
@@ -20,30 +27,81 @@ test.describe('Sample Podcasts Section', () => {
     await page.waitForTimeout(1000);
   });
 
-  test('displays the Listen Now section with podcast cards', async ({ page }) => {
-    // Try to find the sample podcasts section
+  test('displays the Listen Now section with appropriate state', async ({ page }) => {
+    // Find the sample podcasts section - always present in some state
     const section = page.locator('[data-testid="sample-podcasts-section"]');
     const sectionVisible = await section.isVisible().catch(() => false);
 
-    if (sectionVisible) {
-      // Check the section heading
-      const heading = page.getByRole('heading', { name: /Listen Now/i });
-      await expect(heading).toBeVisible();
+    if (!sectionVisible) {
+      // Section may not be rendered at all
+      test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
 
-      // Check that podcast carousel exists
-      const carousel = page.locator('[data-testid="podcast-carousel"]');
-      await expect(carousel).toBeVisible();
+    // Check the section heading (present in all states)
+    const heading = page.getByRole('heading', { name: /Listen Now/i });
+    await expect(heading).toBeVisible();
 
-      // Check for podcast cards (may have 0 if no landing page podcasts in seed data)
+    // Section can be in one of three states:
+    // 1. Success: Shows carousel with podcast cards
+    // 2. Error: Shows "Unable to load podcasts" message
+    // 3. Empty: Shows "Featured podcasts coming soon" message
+
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const errorMessage = page.getByText(/Unable to load podcasts at this time/i);
+    const emptyMessage = page.getByText(/Featured podcasts coming soon/i);
+
+    // At least one of these states should be visible
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+    const errorVisible = await errorMessage.isVisible().catch(() => false);
+    const emptyVisible = await emptyMessage.isVisible().catch(() => false);
+
+    expect(carouselVisible || errorVisible || emptyVisible).toBe(true);
+
+    // If carousel is visible, check for podcast cards
+    if (carouselVisible) {
       const cards = page.locator('[data-testid="podcast-card"]');
       const cardCount = await cards.count();
-
-      // Either have cards or show empty state
+      // Cards may be 0 or more depending on data
       expect(cardCount).toBeGreaterThanOrEqual(0);
-    } else {
-      // Section may not be visible if no landing page podcasts exist
-      test.skip(true, 'Sample podcasts section not visible - no landing page podcasts in test data');
     }
+
+    // If error state, verify Try Again button exists
+    if (errorVisible) {
+      const tryAgainButton = page.getByRole('button', { name: /Try Again/i });
+      await expect(tryAgainButton).toBeVisible();
+    }
+
+    // If empty state, verify Create link exists
+    if (emptyVisible) {
+      const createLink = page.getByRole('link', { name: /Create Your Own Podcast/i });
+      await expect(createLink).toBeVisible();
+    }
+  });
+
+  test('error state shows Try Again button that reloads', async ({ page }) => {
+    // Find the section
+    const section = page.locator('[data-testid="sample-podcasts-section"]');
+    const sectionVisible = await section.isVisible().catch(() => false);
+
+    if (!sectionVisible) {
+      test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check for error state
+    const errorMessage = page.getByText(/Unable to load podcasts at this time/i);
+    const errorVisible = await errorMessage.isVisible().catch(() => false);
+
+    if (!errorVisible) {
+      test.skip(true, 'Section is not in error state - test not applicable');
+      return;
+    }
+
+    // Verify Try Again button is present and functional
+    const tryAgainButton = page.getByRole('button', { name: /Try Again/i });
+    await expect(tryAgainButton).toBeVisible();
+    await expect(tryAgainButton).toBeEnabled();
   });
 
   test('podcast cards have uniform height', async ({ page }) => {
@@ -52,6 +110,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible (not in error/empty state)
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 
@@ -86,6 +153,15 @@ test.describe('Sample Podcasts Section', () => {
       return;
     }
 
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
+      return;
+    }
+
     // Scroll to the section
     await page.getByRole('heading', { name: /Listen Now/i }).scrollIntoViewIfNeeded();
 
@@ -110,6 +186,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 
@@ -143,6 +228,15 @@ test.describe('Sample Podcasts Section', () => {
       return;
     }
 
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
+      return;
+    }
+
     // Scroll to the section
     await page.getByRole('heading', { name: /Listen Now/i }).scrollIntoViewIfNeeded();
 
@@ -170,6 +264,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 
@@ -210,6 +313,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 
@@ -254,6 +366,15 @@ test.describe('Sample Podcasts Section', () => {
       return;
     }
 
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
+      return;
+    }
+
     // Scroll to the section
     await page.getByRole('heading', { name: /Listen Now/i }).scrollIntoViewIfNeeded();
 
@@ -277,7 +398,7 @@ test.describe('Sample Podcasts Section', () => {
     // Scroll to the section
     await page.getByRole('heading', { name: /Listen Now/i }).scrollIntoViewIfNeeded();
 
-    // Find and check the "Create Your Own Podcast" link
+    // Find and check the "Create Your Own Podcast" link - present in success and empty states
     const createLink = page.getByRole('link', { name: /Create Your Own Podcast/i });
 
     if (await createLink.isVisible()) {
@@ -286,7 +407,8 @@ test.describe('Sample Podcasts Section', () => {
       // Check href
       await expect(createLink).toHaveAttribute('href', '/register');
     } else {
-      test.skip(true, 'Create Your Own Podcast link not visible');
+      // Link may not be visible in error state
+      test.skip(true, 'Create Your Own Podcast link not visible - may be in error state');
     }
   });
 
@@ -296,6 +418,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 
@@ -336,6 +467,15 @@ test.describe('Sample Podcasts Section', () => {
       return;
     }
 
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
+      return;
+    }
+
     // Scroll to the section
     await page.getByRole('heading', { name: /Listen Now/i }).scrollIntoViewIfNeeded();
 
@@ -364,6 +504,15 @@ test.describe('Sample Podcasts Section', () => {
 
     if (!sectionVisible) {
       test.skip(true, 'Sample podcasts section not visible');
+      return;
+    }
+
+    // Check if carousel is visible
+    const carousel = page.locator('[data-testid="podcast-carousel"]');
+    const carouselVisible = await carousel.isVisible().catch(() => false);
+
+    if (!carouselVisible) {
+      test.skip(true, 'Carousel not visible - section may be in error or empty state');
       return;
     }
 

@@ -215,9 +215,10 @@ export class DatabaseFixture {
       firstName?: string;
       lastName?: string;
       tier?: string;
+      role?: 'user' | 'admin';
     } = {}
   ): Promise<TestUser> {
-    const { firstName = 'Test', lastName = 'User', tier = 'free' } = options;
+    const { firstName = 'Test', lastName = 'User', tier = 'free', role = 'user' } = options;
 
     // In dev mode, prefix email to identify test users for cleanup
     const effectiveEmail = this.isDevMode && !email.startsWith('e2e-dev-')
@@ -233,18 +234,22 @@ export class DatabaseFixture {
     if (this.isDevMode) {
       const existing = await this.getUserByEmail(effectiveEmail);
       if (existing) {
+        // Update role if needed
+        if (role === 'admin') {
+          await this.execute(`UPDATE users SET role = 'admin' WHERE email = $1`, [effectiveEmail]);
+        }
         return { ...existing, tier };
       }
     }
 
-    // Create user without tier column (tier is determined by subscription)
+    // Create user with role column
     const result = await this.query<TestUser>(
       `INSERT INTO users (
-        email, hashed_password, first_name, last_name,
+        email, hashed_password, first_name, last_name, role,
         is_verified, is_active, created_date, updated_date
-      ) VALUES ($1, $2, $3, $4, true, true, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, $5, true, true, NOW(), NOW())
       RETURNING user_id, email, first_name, last_name`,
-      [effectiveEmail, passwordHash, firstName, lastName]
+      [effectiveEmail, passwordHash, firstName, lastName, role]
     );
 
     const user = result[0];

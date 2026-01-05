@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-dashboard e2e-schedules e2e-settings e2e-user e2e-admin e2e-landing e2e-journeys e2e-accessibility e2e-mobile e2e-visual e2e-security e2e-debug e2e-misc e2e-quick e2e-critical e2e-smoke e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-dashboard e2e-schedules e2e-settings e2e-user e2e-admin e2e-landing e2e-journeys e2e-accessibility e2e-mobile e2e-visual e2e-security e2e-theme e2e-debug-specs e2e-misc e2e-quick e2e-critical e2e-smoke e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
 
 # Colors for output
 BLUE := \033[0;34m
@@ -98,11 +98,11 @@ help: ## Show this help message
 	@echo "  $(GREEN)make e2e-accessibility$(NC)    WCAG 2.1 AA compliance"
 	@echo "  $(GREEN)make e2e-mobile$(NC)           Mobile viewport & responsive"
 	@echo "  $(GREEN)make e2e-visual$(NC)           Visual regression tests"
-	@echo "  $(GREEN)make e2e-ui$(NC)               UI themes, styling, navigation"
+	@echo "  $(GREEN)make e2e-theme$(NC)            UI themes, styling, navigation"
 	@echo "  $(GREEN)make e2e-security$(NC)         Security headers & protection"
 	@echo ""
 	@echo "$(YELLOW)🔧 E2E Debug & Misc Tests:$(NC)"
-	@echo "  $(GREEN)make e2e-debug$(NC)            Debug/diagnostic tests (dev only)"
+	@echo "  $(GREEN)make e2e-debug-specs$(NC)      Debug/diagnostic tests (dev only)"
 	@echo "  $(GREEN)make e2e-misc$(NC)             Miscellaneous tests"
 	@echo ""
 	@echo "$(YELLOW)🛠️  E2E Diagnostics:$(NC)"
@@ -597,7 +597,7 @@ e2e-visual: ## Run visual regression tests
 	@echo "$(BLUE)Running visual regression tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium tests/e2e/specs/visual/
 
-e2e-ui: ## Run UI/theme tests (styling, theme switching, design consistency)
+e2e-theme: ## Run UI/theme tests (styling, theme switching, design consistency)
 	@echo "$(BLUE)Running UI/theme tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/theme*.spec.ts \
@@ -613,7 +613,7 @@ e2e-security: ## Run security tests (headers, auth protection)
 
 # --- Debug & Miscellaneous Modules ---
 
-e2e-debug: ## Run debug/diagnostic tests (API, network, session - typically for development)
+e2e-debug-specs: ## Run debug/diagnostic tests (API, network, session - typically for development)
 	@echo "$(BLUE)Running debug tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/debug*.spec.ts

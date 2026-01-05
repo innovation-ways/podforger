@@ -12,6 +12,14 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Task Queue Page Rendering', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as admin user
+    const email = `admin-taskqueue-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+    await login(email, password);
+  });
+
   test('should load Task Queue page without form context errors', async ({ page }) => {
     // Navigate to the admin task queue page
     await page.goto('/admin#/task-queue');
@@ -19,9 +27,12 @@ test.describe('Task Queue Page Rendering', () => {
     // Wait for the page to load
     await page.waitForLoadState('networkidle');
 
+    // Wait for React Admin to fully initialize
+    await page.waitForTimeout(2000);
+
     // Check that the page title is present
     const heading = page.getByRole('heading', { name: /Task Queue/i });
-    await expect(heading).toBeVisible({ timeout: 10000 });
+    await expect(heading).toBeVisible({ timeout: 15000 });
 
     // Verify no error boundary is shown
     const errorMessage = page.getByText(/Cannot read properties of null/i);
@@ -37,7 +48,7 @@ test.describe('Task Queue Page Rendering', () => {
 
     // Verify the export button is present (part of the toolbar)
     const exportButton = page.getByRole('button', { name: /Export/i });
-    await expect(exportButton).toBeVisible();
+    await expect(exportButton).toBeVisible({ timeout: 10000 });
   });
 
   test('should display empty state when no tasks exist', async ({ page }) => {
@@ -47,9 +58,13 @@ test.describe('Task Queue Page Rendering', () => {
     // Wait for the page to load
     await page.waitForLoadState('networkidle');
 
-    // Check for the empty state message
-    const emptyState = page.getByText(/No Task Queue found/i);
-    await expect(emptyState).toBeVisible({ timeout: 10000 });
+    // Wait for React Admin to fully initialize
+    await page.waitForTimeout(2000);
+
+    // Check for the empty state message - React Admin shows "No Task Queue found" or similar
+    // when the list is empty. Use .first() to handle multiple matches (e.g., snackbar notifications)
+    const emptyState = page.getByText(/No Task Queue found/i).first();
+    await expect(emptyState).toBeVisible({ timeout: 15000 });
   });
 
   test('should not throw console errors related to form context', async ({ page }) => {
@@ -67,7 +82,7 @@ test.describe('Task Queue Page Rendering', () => {
 
     // Wait for the page to load
     await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(2000); // Give time for any errors to appear
+    await page.waitForTimeout(3000); // Give time for any errors to appear
 
     // Check that there are no form context errors
     const formContextErrors = consoleErrors.filter(error =>

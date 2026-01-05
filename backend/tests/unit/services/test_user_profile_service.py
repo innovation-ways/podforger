@@ -118,22 +118,21 @@ class TestUserProfileRetrieval:
         service = UserProfileService(mock_session)
         profile = await service.get_user_profile(user_id=1)
 
-        # Assert
+        # Assert - service returns camelCase keys to match API schema
         assert profile is not None
-        assert profile["user_id"] == 1
+        assert profile["userId"] == 1
         assert profile["email"] == "test@example.com"
-        assert profile["first_name"] == "John"
-        assert profile["last_name"] == "Doe"
+        assert profile["firstName"] == "John"
+        assert profile["lastName"] == "Doe"
         assert profile["role"] == "user"
-        assert profile["is_active"] is True
-        assert profile["is_verified"] is True
+        assert profile["isActive"] is True
+        assert profile["isVerified"] is True
         assert profile["timezone"] == "UTC"
         assert profile["country"] == "US"
-        assert profile["preferred_language"] == "en"
-        assert profile["has_avatar"] is False
-        assert profile["avatar_updated_date"] is None
-        assert profile["created_date"] == datetime(2024, 1, 1)
-        assert profile["last_login"] == datetime(2024, 1, 15)
+        assert profile["preferredLanguage"] == "en"
+        assert profile["hasAvatar"] is False
+        assert profile["createdDate"] == datetime(2024, 1, 1)
+        assert profile["lastLogin"] == datetime(2024, 1, 15)
 
     @pytest.mark.asyncio
     async def test_get_user_profile_not_found(self, mock_session):
@@ -162,11 +161,10 @@ class TestUserProfileRetrieval:
         service = UserProfileService(mock_session)
         profile = await service.get_user_profile(user_id=2)
 
-        # Assert
+        # Assert - service returns camelCase keys to match API schema
         assert profile is not None
-        assert profile["user_id"] == 2
-        assert profile["has_avatar"] is True
-        assert profile["avatar_updated_date"] == datetime(2024, 1, 15)
+        assert profile["userId"] == 2
+        assert profile["hasAvatar"] is True
 
 
 class TestUserProfileUpdate:

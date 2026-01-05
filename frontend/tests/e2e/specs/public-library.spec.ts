@@ -1,234 +1,88 @@
+/**
+ * Public Library Page E2E Tests
+ *
+ * Note: The /library page is a redirect page that forwards to /dashboard/library.
+ * This requires authentication, so these tests verify the redirect behavior.
+ *
+ * For tests of the actual library functionality, see:
+ * - journeys/subscription-upgrade.spec.ts (subscription-related tests)
+ * - library-browse-fix.spec.ts (browse functionality)
+ */
+
 import { test, expect } from '../fixtures';
 
-// Helper function to login
-async function loginAsTestUser(page: any) {
-  await page.goto('/login');
-  await page.getByTestId('email-input').fill('test@example.com');
-  await page.getByTestId('password-input').fill('password123');
-  await page.getByTestId('login-button').click();
-  await page.waitForURL('/dashboard');
-}
-
-// Skip: Public Library page UI structure changed - data-testids and selectors don't match current implementation
-test.describe.skip('Public Library Page', () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await loginAsTestUser(page);
-  });
-
-  test('should load library page and display 20 public episodes', async ({ page }) => {
-    // Navigate to library page
+test.describe('Public Library Page', () => {
+  test('should redirect from /library to /dashboard/library', async ({ page }) => {
+    // Navigate to the public library URL
     await page.goto('/library');
 
-    // Check hero header exists
-    const header = page.locator('header').first();
-    await expect(header).toBeVisible();
-    await expect(header).toContainText('Public Library');
+    // Should redirect to dashboard library (which then redirects to signin if not authenticated)
+    await page.waitForURL(/\/(dashboard\/library|auth\/signin)/, { timeout: 5000 });
 
-    // Wait for episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]', { timeout: 5000 });
-
-    // Check that we have episodes displayed (should be 20 from initial load)
-    const episodeCards = page.getByTestId('episode-card');
-    const count = await episodeCards.count();
-    expect(count).toBeGreaterThanOrEqual(1);
-    expect(count).toBeLessThanOrEqual(20);
-
-    // Verify first episode is featured (larger card)
-    const firstCard = episodeCards.first();
-    const isFeatured = await firstCard.getAttribute('data-featured');
-    expect(isFeatured).toBe('true');
-
-    // Check episode card has required elements
-    await expect(firstCard).toBeVisible();
-    await expect(firstCard.locator('h3')).toBeVisible(); // Title
-    await expect(firstCard.getByRole('button', { name: /play/i })).toBeVisible();
+    const currentUrl = page.url();
+    // Either we're at the dashboard library (if authenticated) or sign-in (if not)
+    expect(
+      currentUrl.includes('/dashboard/library') ||
+      currentUrl.includes('/auth/signin')
+    ).toBe(true);
   });
 
-  test('should filter episodes by content area', async ({ page }) => {
-    // Navigate to library page
+  test('should require authentication for library access', async ({ page }) => {
+    // Try to access library without authentication
+    await page.goto('/library', { waitUntil: 'networkidle' });
+
+    // Should end up at sign-in page
+    await page.waitForTimeout(1000);
+    const currentUrl = page.url();
+
+    // When not authenticated, should redirect to sign-in
+    // (The redirect chain: /library -> /dashboard/library -> /auth/signin)
+    expect(currentUrl.includes('/auth/signin') || currentUrl.includes('/dashboard')).toBe(true);
+  });
+});
+
+test.describe('Authenticated Library Access', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    // Create and login as a test user
+    const email = `library-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'free', role: 'user' });
+    await login(email, password);
+  });
+
+  test('should access library when authenticated', async ({ page }) => {
+    // Navigate to library
     await page.goto('/library');
 
-    // Wait for initial load
-    await page.waitForSelector('[data-testid="episode-card"]');
-
-    // Get initial episode count
-    const initialCards = page.getByTestId('episode-card');
-    const initialCount = await initialCards.count();
-
-    // Click on a content area filter (Technology)
-    const technologyFilter = page.getByRole('button', { name: /technology/i });
-    await technologyFilter.click();
-
-    // Wait for filter to apply
+    // Wait for any redirects
     await page.waitForTimeout(1000);
 
-    // Check URL updated with query parameter
-    await expect(page).toHaveURL(/content_area=technology/);
-
-    // Verify episodes are filtered (count might change)
-    const filteredCards = page.getByTestId('episode-card');
-    const filteredCount = await filteredCards.count();
-    expect(filteredCount).toBeGreaterThanOrEqual(0);
-
-    // Check active filter badge is shown
-    const activeFilterBadge = page.getByText('Technology').first();
-    await expect(activeFilterBadge).toBeVisible();
-
-    // Clear filter by clicking "All Topics"
-    const allTopicsButton = page.getByRole('button', { name: /all topics/i });
-    await allTopicsButton.click();
-
-    // URL should no longer have content_area param
-    await expect(page).not.toHaveURL(/content_area=/);
-  });
-
-  test('should show inline audio player when play button is clicked', async ({ page }) => {
-    // Navigate to library page
-    await page.goto('/library');
-
-    // Wait for episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]');
-
-    // Click play button on first episode
-    const firstCard = page.getByTestId('episode-card').first();
-    const playButton = firstCard.getByRole('button', { name: /play/i });
-    await playButton.click();
-
-    // Wait for inline audio player to appear
-    const audioPlayer = page.getByTestId('inline-audio-player');
-    await expect(audioPlayer).toBeVisible({ timeout: 3000 });
-
-    // Check audio player has required elements
-    await expect(audioPlayer.locator('audio')).toBeAttached();
-    await expect(audioPlayer.getByRole('button', { name: /pause|play/i })).toBeVisible();
-
-    // Check close button exists
-    const closeButton = audioPlayer.getByTestId('close-player-button');
-    await expect(closeButton).toBeVisible();
-
-    // Click close button
-    await closeButton.click();
-
-    // Audio player should disappear
-    await expect(audioPlayer).not.toBeVisible();
-  });
-
-  test('should load more episodes when "Load More" button is clicked', async ({ page }) => {
-    // Navigate to library page
-    await page.goto('/library');
-
-    // Wait for initial episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]');
-
-    // Get initial episode count
-    const initialCards = page.getByTestId('episode-card');
-    const initialCount = await initialCards.count();
-
-    // Check if "Load More" button exists (only if there are more episodes)
-    const loadMoreButton = page.getByRole('button', { name: /load more/i });
-
-    // Only test load more if button is visible
-    const isLoadMoreVisible = await loadMoreButton.isVisible().catch(() => false);
-
-    if (isLoadMoreVisible) {
-      await loadMoreButton.click();
-
-      // Wait for new episodes to load
-      await page.waitForTimeout(1000);
-
-      // Get new episode count
-      const newCards = page.getByTestId('episode-card');
-      const newCount = await newCards.count();
-
-      // Should have more episodes than before
-      expect(newCount).toBeGreaterThan(initialCount);
-    } else {
-      // If no load more button, we're showing all episodes
-      test.skip(true, 'No more episodes to load');
-    }
-  });
-
-  test('should navigate to episode detail page when episode title is clicked', async ({ page }) => {
-    // Navigate to library page
-    await page.goto('/library');
-
-    // Wait for episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]');
-
-    // Get first episode card
-    const firstCard = page.getByTestId('episode-card').first();
-
-    // Get episode title link
-    const titleLink = firstCard.locator('a h3').first();
-    await expect(titleLink).toBeVisible();
-
-    // Click on episode title
-    await titleLink.click();
-
-    // Wait for navigation to episode detail page
-    await page.waitForURL(/\/podcasts\/\d+\/episodes\/\d+/, { timeout: 5000 });
-
-    // Verify we're on the episode detail page
+    // Should be at dashboard library
     const currentUrl = page.url();
-    expect(currentUrl).toMatch(/\/podcasts\/\d+\/episodes\/\d+/);
+    expect(currentUrl).toContain('/dashboard/library');
   });
 
-  test('should display waveform animations on card hover', async ({ page }) => {
-    // Navigate to library page
-    await page.goto('/library');
+  test('should display library tabs when authenticated', async ({ page }) => {
+    // Navigate to dashboard library directly
+    await page.goto('/dashboard/library');
+    await page.waitForLoadState('networkidle');
 
-    // Wait for episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]');
+    // Wait for page to load
+    await page.waitForTimeout(1000);
 
-    // Get first episode card
-    const firstCard = page.getByTestId('episode-card').first();
+    // Should show library tabs - look for common tab names or page structure
+    // The library page has tabs like "My Podcasts", "Browse", "Subscribed", "Discover"
+    const pageContent = page.locator('main');
+    await expect(pageContent).toBeVisible();
 
-    // Hover over the card
-    await firstCard.hover();
+    // Check for heading or tab structure
+    const heading = page.getByRole('heading', { name: /Library|Podcasts/i });
+    const tabs = page.getByRole('tablist');
 
-    // Wait for hover effects to apply
-    await page.waitForTimeout(500);
+    // Either heading or tabs should be visible
+    const headingVisible = await heading.isVisible().catch(() => false);
+    const tabsVisible = await tabs.isVisible().catch(() => false);
 
-    // Check that waveform canvas exists (it should be rendered)
-    const waveform = firstCard.locator('canvas.waveform');
-    await expect(waveform).toBeAttached();
-
-    // Verify card has hover effects applied (border color change)
-    const borderColor = await firstCard.evaluate((el) => {
-      return window.getComputedStyle(el).borderColor;
-    });
-
-    // Border should have changed (not checking exact color due to CSS variables)
-    expect(borderColor).toBeDefined();
-  });
-
-  test('should be responsive on mobile viewport', async ({ page }) => {
-    // Set mobile viewport
-    await page.setViewportSize({ width: 375, height: 667 });
-
-    // Navigate to library page
-    await page.goto('/library');
-
-    // Wait for episodes to load
-    await page.waitForSelector('[data-testid="episode-card"]');
-
-    // Check that episode cards stack vertically (full width)
-    const firstCard = page.getByTestId('episode-card').first();
-    const boundingBox = await firstCard.boundingBox();
-
-    // Card should be close to full viewport width
-    expect(boundingBox?.width).toBeGreaterThan(300);
-
-    // Filter sidebar should be repositioned or collapsed on mobile
-    const sidebar = page.locator('aside.content-filter');
-
-    // On mobile, sidebar might be static or have different layout
-    const sidebarDisplay = await sidebar.evaluate((el) => {
-      return window.getComputedStyle(el).position;
-    });
-
-    // Should not be sticky on mobile (should be static or relative)
-    expect(sidebarDisplay).not.toBe('sticky');
+    expect(headingVisible || tabsVisible).toBe(true);
   });
 });
