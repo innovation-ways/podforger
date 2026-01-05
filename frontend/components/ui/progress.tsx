@@ -8,8 +8,14 @@ import { cn } from "@/lib/utils"
 function Progress({
   className,
   value,
+  "aria-label": ariaLabel,
   ...props
 }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
+  // Default aria-label for accessibility compliance
+  const defaultAriaLabel = value !== undefined && value !== null
+    ? `Progress: ${Math.round(value)}%`
+    : "Loading progress";
+
   return (
     <ProgressPrimitive.Root
       data-slot="progress"
@@ -17,6 +23,7 @@ function Progress({
         "bg-primary/20 relative h-2 w-full overflow-hidden rounded-full",
         className
       )}
+      aria-label={ariaLabel || defaultAriaLabel}
       {...props}
     >
       <ProgressPrimitive.Indicator

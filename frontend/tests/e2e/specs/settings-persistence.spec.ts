@@ -171,9 +171,10 @@ test.describe('Settings Persistence', () => {
       await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 10000 });
       await page.waitForTimeout(500);
 
-      // Find and click Lisbon option
-      const lisbonOption = page.getByRole('option').filter({ hasText: /Lisbon/i });
-      await lisbonOption.first().click({ timeout: 5000 });
+      // Find and click Western European Time option (Portugal's main timezone - Europe/Lisbon)
+      // The label is "Western European Time (WET)" not "Lisbon"
+      const wetOption = page.getByRole('option').filter({ hasText: /Western European/i });
+      await wetOption.first().click({ timeout: 5000 });
 
       // Click save button
       const saveButton = page.locator('[data-testid="settings-save-button"]');
@@ -192,8 +193,9 @@ test.describe('Settings Persistence', () => {
       await page.waitForTimeout(3000);
 
       // Verify the timezone persisted - should show the timezone value, not placeholder
+      // Portugal's timezone shows as "Western European Time (WET)"
       await expect(timezoneSelect).not.toContainText('Select timezone', { timeout: 10000 });
-      await expect(timezoneSelect).toContainText(/Lisbon|Europe\/Lisbon/i, { timeout: 10000 });
+      await expect(timezoneSelect).toContainText(/Western European/i, { timeout: 10000 });
     });
 
     test('should load saved timezone on page load (regression test for timezone bug)', async ({ page }) => {
@@ -214,8 +216,9 @@ test.describe('Settings Persistence', () => {
   });
 
   test.describe('Theme Selection', () => {
+    // Note: E2E fixture creates users with theme='dark' by default
     test('should persist light theme after page reload', async ({ page }) => {
-      // Click light theme button
+      // Click light theme button (default is 'dark', so this creates a change)
       const lightButton = page.locator('[data-testid="theme-light-button"]');
       await lightButton.click();
 
@@ -240,16 +243,26 @@ test.describe('Settings Persistence', () => {
     });
 
     test('should persist dark theme after page reload', async ({ page }) => {
-      // Click dark theme button
+      // Default is 'dark', so first save light theme, then switch back to dark
+      const lightButton = page.locator('[data-testid="theme-light-button"]');
+      await lightButton.click();
+
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      await saveButton.click();
+      // Wait for first save to complete and toast to appear then disappear
+      const firstToast = page.locator('[data-title]', { hasText: /settings updated|saved/i });
+      await expect(firstToast).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(2000); // Wait for toast to disappear
+
+      // Now click dark theme button (this creates a change from light to dark)
       const darkButton = page.locator('[data-testid="theme-dark-button"]');
       await darkButton.click();
 
-      // Click save button
-      const saveButton = page.locator('[data-testid="settings-save-button"]');
+      // Click save button again
       await saveButton.click();
 
-      // Wait for success toast and save to complete
-      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      // Wait for second success toast
+      await expect(firstToast).toBeVisible({ timeout: 5000 });
       await page.waitForTimeout(1000); // Wait for API call to complete
 
       // Reload the page
@@ -265,7 +278,7 @@ test.describe('Settings Persistence', () => {
     });
 
     test('should persist system theme after page reload', async ({ page }) => {
-      // Click system theme button
+      // Click system theme button (default is 'dark', so this creates a change)
       const systemButton = page.locator('[data-testid="theme-system-button"]');
       await systemButton.click();
 
@@ -440,6 +453,15 @@ test.describe('Settings Persistence', () => {
     });
 
     test('should hide unsaved changes indicator after saving', async ({ page }) => {
+      // Capture console logs to debug hasUnsavedChanges
+      const consoleLogs: string[] = [];
+      page.on('console', (msg) => {
+        const text = msg.text();
+        if (text.includes('DEBUG_CHANGES:') || text.includes('DEBUG')) {
+          consoleLogs.push(text);
+        }
+      });
+
       const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
       const saveButton = page.locator('[data-testid="settings-save-button"]');
 
@@ -473,19 +495,42 @@ test.describe('Settings Persistence', () => {
       // Wait for form to be fully populated (firstName should have "Modified Name")
       await expect(firstNameInput).toHaveValue('Modified Name', { timeout: 10000 });
 
-      // Poll for unsaved changes indicator to disappear (React Query refetch + formData sync takes time)
-      let indicatorGone = false;
-      for (let i = 0; i < 10; i++) {
-        const isVisible = await page.getByText('Unsaved changes').isVisible().catch(() => true);
-        if (!isVisible) {
-          indicatorGone = true;
-          break;
+      // Wait extra time for React Query to refetch and form state to stabilize
+      await page.waitForTimeout(3000);
+
+      // The unsaved changes indicator should not be visible once form data syncs with profile
+      // Use a more robust check - try clicking elsewhere first to ensure form blur events fire
+      await page.locator('h1').first().click();
+      await page.waitForTimeout(1000);
+
+      // Check for unsaved indicator with proper waiting
+      const unsavedIndicator = page.getByText('Unsaved changes');
+
+      // Always print debug info if indicator is visible (helps diagnose the issue)
+      const isVisible = await unsavedIndicator.isVisible().catch(() => false);
+      if (isVisible) {
+        console.log('=== DEBUG: Unsaved changes indicator is visible ===');
+        console.log('Console logs captured:', consoleLogs.length);
+        if (consoleLogs.length > 0) {
+          consoleLogs.forEach(log => console.log('  ', log));
         }
-        await page.waitForTimeout(1000);
+        // Get the changed fields from the indicator data attribute
+        const changedFields = await page.locator('[data-testid="unsaved-changes-indicator"]')
+          .getAttribute('data-changed-fields')
+          .catch(() => 'N/A');
+        console.log('Changed fields (from data attribute):', changedFields);
+        // Get current form values from the page
+        const firstName = await page.locator('[data-testid="settings-firstname-input"]').inputValue();
+        const lastName = await page.locator('[data-testid="settings-lastname-input"]').inputValue();
+        const email = await page.locator('[data-testid="settings-email-input"]').inputValue();
+        const timezoneAttr = await page.locator('[data-testid="settings-timezone-select"]').getAttribute('data-effective-timezone');
+        const countryAttr = await page.locator('[data-testid="settings-timezone-select"]').getAttribute('data-effective-country');
+        console.log('Form values:', { firstName, lastName, email, timezoneAttr, countryAttr });
+        console.log('=== END DEBUG ===');
       }
 
-      // Final assertion
-      expect(indicatorGone).toBe(true);
+      // The indicator should be hidden after form syncs with saved data
+      await expect(unsavedIndicator).toBeHidden({ timeout: 5000 });
 
       // Cleanup
       await firstNameInput.clear();

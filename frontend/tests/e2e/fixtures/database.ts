@@ -242,17 +242,33 @@ export class DatabaseFixture {
       }
     }
 
-    // Create user with role column
+    // Create user with all required columns explicitly set
+    // IMPORTANT: All settings-related columns must be explicitly set to avoid NULL comparison issues
+    // This includes timezone, country, and preferred_language
     const result = await this.query<TestUser>(
       `INSERT INTO users (
         email, hashed_password, first_name, last_name, role,
-        is_verified, is_active, created_date, updated_date
-      ) VALUES ($1, $2, $3, $4, $5, true, true, NOW(), NOW())
+        is_verified, is_active, timezone, country, preferred_language, created_date, updated_date
+      ) VALUES ($1, $2, $3, $4, $5, true, true, 'UTC', NULL, 'en', NOW(), NOW())
       RETURNING user_id, email, first_name, last_name`,
       [effectiveEmail, passwordHash, firstName, lastName, role]
     );
 
     const user = result[0];
+
+    // Create user_preferences record with default values
+    // This is required for the settings page to work correctly
+    // NOTE: Using 'dark' as default theme so tests can verify switching to light/system themes
+    await this.execute(
+      `INSERT INTO user_preferences (
+        user_id, theme, timezone,
+        email_on_episode_complete, email_on_episode_error,
+        email_on_podcast_invite, email_weekly_digest, email_marketing,
+        created_date, updated_date
+      ) VALUES ($1, 'dark', 'UTC', true, true, true, false, false, NOW(), NOW())
+      ON CONFLICT (user_id) DO NOTHING`,
+      [user.user_id]
+    );
 
     // If tier is specified and not free, create a subscription record
     if (tier && tier !== 'free') {

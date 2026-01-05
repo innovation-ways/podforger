@@ -194,7 +194,7 @@ export default function CreatePodcastPage() {
             Step {currentStep} of 5: {STEP_TITLES[currentStep]}
           </span>
         </div>
-        <Progress value={progress} className="h-2" />
+        <Progress value={progress} className="h-2" aria-label={`Wizard progress: Step ${currentStep} of 5`} />
       </div>
 
       {/* Step Content */}

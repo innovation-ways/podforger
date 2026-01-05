@@ -220,8 +220,9 @@ test.describe('Podcast Creation Journeys', () => {
 
       // Navigate to podcasts list and verify the podcast is gone
       await page.goto('/dashboard/podcasts?filter=all');
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(1000);
+      // Use 'load' instead of 'networkidle' to avoid timeout from polling requests
+      await page.waitForLoadState('load');
+      await page.waitForTimeout(2000);
 
       // Verify podcast is no longer visible
       const deletedPodcast = page.locator('a').filter({ hasText: 'Podcast To Delete' });

@@ -260,6 +260,7 @@ export default function SettingsPage() {
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false);
   const [isPasswordChanging, setIsPasswordChanging] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [changedFields, setChangedFields] = useState<string[]>([]);
   const [showUnsavedDialog, setShowUnsavedDialog] = useState(false);
   const [pendingAction, setPendingAction] = useState<'cancel' | 'navigate' | null>(null);
   const [pendingNavigationUrl, setPendingNavigationUrl] = useState<string | null>(null);
@@ -315,19 +316,28 @@ export default function SettingsPage() {
     if (!profile || !preferences) {
       // eslint-disable-next-line react-hooks/set-state-in-effect -- Intentional: derived state sync
       setHasUnsavedChanges(false);
+      setChangedFields([]);
       return;
     }
 
-    const hasChanges =
-      formData.email !== (profile.email || '') ||
-      formData.first_name !== (profile.firstName || '') ||
-      formData.last_name !== (profile.lastName || '') ||
-      effectiveTimezone !== (profile.timezone || 'UTC') ||
-      effectiveCountry !== (profile.country || '') ||
-      formData.preferred_language !== (profile.preferredLanguage || 'en') ||
-      formData.theme !== (preferences.theme || 'system');
+    // Track which fields have differences for debugging
+    const diffs: string[] = [];
 
-    setHasUnsavedChanges(hasChanges);
+    if (formData.email !== (profile.email || '')) diffs.push('email');
+    if (formData.first_name !== (profile.firstName || '')) diffs.push('firstName');
+    if (formData.last_name !== (profile.lastName || '')) diffs.push('lastName');
+    if ((effectiveTimezone || 'UTC') !== (profile.timezone || 'UTC')) diffs.push('timezone');
+    if ((effectiveCountry || '') !== (profile.country || '')) diffs.push('country');
+    if (formData.preferred_language !== (profile.preferredLanguage || 'en')) diffs.push('language');
+    if ((formData.theme || 'system') !== (preferences?.theme || 'system')) diffs.push('theme');
+
+    // Debug logging - use a simple format that's easier to match in tests
+    if (diffs.length > 0) {
+      console.log(`DEBUG_CHANGES: ${diffs.join(',')}`);
+    }
+
+    setHasUnsavedChanges(diffs.length > 0);
+    setChangedFields(diffs);
   }, [formData, profile, preferences, effectiveTimezone, effectiveCountry]);
 
   // Browser unload warning
@@ -1139,7 +1149,11 @@ export default function SettingsPage() {
             {/* Unsaved changes indicator */}
             <div className="flex items-center gap-2">
               {hasUnsavedChanges && (
-                <span className="text-xs text-amber-400 flex items-center gap-1.5">
+                <span
+                  className="text-xs text-amber-400 flex items-center gap-1.5"
+                  data-testid="unsaved-changes-indicator"
+                  data-changed-fields={changedFields.join(',')}
+                >
                   <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
                   Unsaved changes
                 </span>

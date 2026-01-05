@@ -16,11 +16,21 @@
 import { test, expect } from '../fixtures';
 
 test.describe('Cover Image Proxy Authentication', () => {
+  let testEmail: string;
+
   test.beforeEach(async ({ page, login, db }) => {
-    const email = `cover-proxy-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    testEmail = `cover-proxy-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
     const password = 'password123';
-    await db.createVerifiedUser(email, password, { tier: 'pro' });
-    await login(email, password);
+    await db.createVerifiedUser(testEmail, password, { tier: 'pro' });
+
+    // Create a test podcast for the user so we have cover images to test
+    await db.createPodcast(testEmail, {
+      title: 'Cover Image Test Podcast',
+      description: 'A test podcast for cover image proxy testing',
+      status: 'active',
+    });
+
+    await login(testEmail, password);
   });
 
   test('should load cover images through proxy with Bearer token authentication', async ({
@@ -30,13 +40,15 @@ test.describe('Cover Image Proxy Authentication', () => {
     await page.goto('/dashboard/podcasts');
     await page.waitForLoadState('networkidle');
 
-    // Wait for podcast list to load
-    await expect(page.getByRole('link', { name: /podcast/i }).first()).toBeVisible({
+    // Wait for podcast list to load - look for our test podcast
+    await expect(page.getByRole('link', { name: /Cover Image Test Podcast/i }).or(
+      page.getByText('Cover Image Test Podcast')
+    ).first()).toBeVisible({
       timeout: 10000,
     });
 
-    // Get all cover images and verify they're not the default placeholder size (500x500)
-    const coverImages = page.locator('img[alt*="Podcast"], img[alt*="Innovation"], img[alt*="Nissan"], img[alt*="Test"]');
+    // Get all cover images - look for podcast cover images (they use the podcast title as alt text)
+    const coverImages = page.locator('img[alt*="Podcast"], img[alt*="Cover Image"], img[alt*="Test"]');
     const count = await coverImages.count();
 
     // There should be at least one podcast with a cover image
@@ -46,7 +58,7 @@ test.describe('Cover Image Proxy Authentication', () => {
     // Note: This test verifies the proxy authentication is working by checking
     // that at least one image returns something other than the 500x500 default
     const imageSizes = await page.evaluate(() => {
-      const imgs = document.querySelectorAll('img[alt*="Podcast"], img[alt*="Innovation"], img[alt*="Nissan"], img[alt*="Test"]');
+      const imgs = document.querySelectorAll('img[alt*="Podcast"], img[alt*="Cover Image"], img[alt*="Test"]');
       return Array.from(imgs).map(img => ({
         alt: (img as HTMLImageElement).alt,
         src: (img as HTMLImageElement).src,
