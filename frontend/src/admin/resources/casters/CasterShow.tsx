@@ -73,13 +73,15 @@ const SectionHeader: React.FC<{ icon: React.ReactNode; title: string }> = ({ ico
 
 /**
  * Info row component for displaying label-value pairs
+ * Note: Using component="div" to allow nested block-level elements (Chip, Box)
+ * without causing React hydration errors (div cannot be inside p)
  */
 const InfoRow: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
   <Box sx={{ mb: 1.5 }}>
     <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500, textTransform: 'uppercase', letterSpacing: 0.5 }}>
       {label}
     </Typography>
-    <Typography variant="body1" sx={{ color: 'text.primary', mt: 0.25 }}>
+    <Typography variant="body1" component="div" sx={{ color: 'text.primary', mt: 0.25 }}>
       {value || '—'}
     </Typography>
   </Box>
