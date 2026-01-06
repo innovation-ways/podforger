@@ -62,7 +62,7 @@ class TTSWorker(Base):
     last_heartbeat = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
-        default=datetime.utcnow,
+        default=lambda: datetime.now(UTC),
         server_default="now()",
     )
 
@@ -78,14 +78,14 @@ class TTSWorker(Base):
     registered_at = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
-        default=datetime.utcnow,
+        default=lambda: datetime.now(UTC),
         server_default="now()",
     )
     updated_at = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
         server_default="now()",
     )
 

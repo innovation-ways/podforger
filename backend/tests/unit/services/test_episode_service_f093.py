@@ -427,7 +427,8 @@ class TestGetCastersForSegment:
         mock_caster.role = "host"
         mock_caster.personality_traits = {"description": "Friendly, knowledgeable"}
         mock_caster.expertise_areas = ["tech", "science"]  # Already a list (ARRAY in DB)
-        mock_caster.avatar = None
+        # F105: profile_pic replaces binary avatar
+        mock_caster.profile_pic = None
 
         mock_result = MagicMock()
         mock_result.scalars.return_value.all.return_value = [mock_caster]

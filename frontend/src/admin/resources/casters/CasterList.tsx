@@ -2,9 +2,11 @@
  * CasterList - Admin Casters List View
  * ✅ UPDATED: Enhanced with scrollable table, ID column first, streamlined columns
  * Contract: api-contracts/v1/casters-api.yaml
+ *
+ * F105: Added avatar thumbnail column
  */
 
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   List,
   Datagrid,
@@ -22,8 +24,11 @@ import {
   NumberField,
   NumberInput,
   ShowButton,
+  useRecordContext,
 } from 'react-admin';
-import { Box } from '@mui/material';
+import { Box, Avatar } from '@mui/material';
+import PersonIcon from '@mui/icons-material/Person';
+import { getCasterImageUrl } from '@/lib/utils/caster-image';
 
 /**
  * Hook to fix horizontal overflow on parent containers
@@ -128,6 +133,37 @@ const CasterListActions = () => (
 );
 
 /**
+ * F105: Avatar field component for list view
+ * Displays caster profile pic or default avatar
+ */
+const AvatarField: React.FC<{ label?: string }> = () => {
+  const record = useRecordContext();
+  const [imageError, setImageError] = useState(false);
+
+  if (!record) return null;
+
+  // F105: Get profile pic URL with fallback
+  const avatarUrl = record.profilePic && !imageError
+    ? getCasterImageUrl(record.profilePic)
+    : null;
+
+  return avatarUrl ? (
+    <Avatar
+      src={avatarUrl}
+      alt={record.casterName}
+      sx={{ width: 32, height: 32 }}
+      imgProps={{
+        onError: () => setImageError(true),
+      }}
+    />
+  ) : (
+    <Avatar sx={{ width: 32, height: 32, bgcolor: 'primary.main' }}>
+      <PersonIcon sx={{ fontSize: 18 }} />
+    </Avatar>
+  );
+};
+
+/**
  * Scrollable table wrapper component - aligned with PodcastList design
  */
 const ScrollableTableWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
@@ -186,6 +222,8 @@ export const CasterList: React.FC = () => {
             label="ID"
             sortable={true}
           />
+          {/* F105: Avatar thumbnail */}
+          <AvatarField label="Avatar" />
           <TextField
             source="casterName"
             label="Name"

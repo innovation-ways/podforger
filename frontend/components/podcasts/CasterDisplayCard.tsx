@@ -19,6 +19,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { castersApi } from '@/lib/api/wizard-api';
 import type { CasterReference } from '@/lib/types/wizard';
 import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
+import { getCasterImageUrl, DEFAULT_CASTER_AVATAR } from '@/lib/utils/caster-image';
 import { cn } from '@/lib/utils';
 import {
   Mic,
@@ -35,8 +36,6 @@ import {
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 
-const DEFAULT_CASTER_AVATAR = '/assets/default_caster_logo.png';
-
 interface CasterDisplayCardProps {
   mode: 'host' | 'guest';
   caster?: CasterReference | null;
@@ -45,6 +44,22 @@ interface CasterDisplayCardProps {
   onRemove?: (casterId: number) => void;
   maxGuests?: number;
   isLoading?: boolean;
+}
+
+/**
+ * Get caster avatar URL with fallback logic.
+ * F105: Prioritizes profilePic field, falls back to API endpoint.
+ */
+function getAvatarUrl(caster: CasterReference | null | undefined, imageError: boolean): string {
+  if (imageError || !caster) {
+    return DEFAULT_CASTER_AVATAR;
+  }
+  // F105: Use profilePic if available (new pattern)
+  if (caster.profilePic) {
+    return getCasterImageUrl(caster.profilePic);
+  }
+  // Fallback: Use API endpoint (handles redirect to profile_pic or default)
+  return castersApi.getAvatarUrl(caster.casterRefId);
 }
 
 // Mini avatar for guest list
@@ -60,9 +75,8 @@ function MiniCasterAvatar({
   const [imageError, setImageError] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
 
-  const avatarUrl = imageError
-    ? DEFAULT_CASTER_AVATAR
-    : castersApi.getAvatarUrl(caster.casterRefId);
+  // F105: Use profilePic with fallback
+  const avatarUrl = getAvatarUrl(caster, imageError);
 
   return (
     <motion.div
@@ -141,9 +155,8 @@ export function CasterDisplayCard({
   const isHost = mode === 'host';
   const hasCaster = isHost ? !!caster : casters.length > 0;
 
-  const avatarUrl = caster
-    ? (imageError ? DEFAULT_CASTER_AVATAR : castersApi.getAvatarUrl(caster.casterRefId))
-    : DEFAULT_CASTER_AVATAR;
+  // F105: Use profilePic with fallback
+  const avatarUrl = getAvatarUrl(caster, imageError);
 
   const voiceSampleUrl = caster?.hasVoiceSample
     ? castersApi.getVoiceSampleUrl(caster.casterRefId)

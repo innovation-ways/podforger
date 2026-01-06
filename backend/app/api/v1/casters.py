@@ -9,7 +9,7 @@ from typing import Any
 
 import structlog
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, ConfigDict, field_validator
 from pydantic.alias_generators import to_camel
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -190,15 +190,14 @@ async def get_caster(
     return CasterResponse.model_validate(caster)
 
 
-# Episode Detail Redesign: Avatar endpoint with fallback
+# F105: Avatar endpoint with redirect to static files
 @router.get(
     "/{caster_id}/avatar",
     summary="Get caster avatar",
-    description="Get caster avatar image with fallback to caster reference or default avatar",
+    description="F105: Redirect to caster profile picture or default avatar",
     response_model=None,
     responses={
-        200: {"content": {"image/jpeg": {}, "image/png": {}, "image/webp": {}}},
-        307: {"description": "Redirect to default avatar"},
+        307: {"description": "Redirect to profile picture or default avatar"},
         404: {"description": "Caster not found"},
     },
 )
@@ -206,13 +205,15 @@ async def get_caster_avatar(
     caster_id: int,
     session: AsyncSession = Depends(get_db),
     current_user: User = Depends(get_current_user),
-) -> Response | RedirectResponse:
+) -> RedirectResponse:
     """
-    Get caster avatar image with fallback chain.
+    Get caster avatar image with fallback chain (F105 refactor).
+
+    F105: Now uses RedirectResponse to static files instead of binary streaming.
 
     Fallback order:
-    1. caster.avatar (direct override)
-    2. caster.caster_ref.avatar (reference template)
+    1. caster.profile_pic (direct)
+    2. caster.caster_ref.profile_pic (reference template)
     3. Redirect to default avatar at /assets/default_caster_logo.png
     """
     from sqlalchemy import select
@@ -233,30 +234,30 @@ async def get_caster_avatar(
             status_code=status.HTTP_404_NOT_FOUND, detail=f"Caster {caster_id} not found"
         )
 
-    # Fallback 1: Direct caster avatar
-    if caster.avatar is not None:
-        content_type = caster.avatar_content_type or "image/jpeg"
+    # F105: Fallback 1 - Direct caster profile_pic
+    if caster.profile_pic:
         logger.info("serving_caster_avatar", caster_id=caster_id, source="direct")
-        return Response(
-            content=caster.avatar,
-            media_type=content_type,
-            headers={"Cache-Control": "public, max-age=3600"},  # Cache for 1 hour
+        return RedirectResponse(
+            url=f"/assets/caster_pics/{caster.profile_pic}",
+            status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            headers={"Cache-Control": "public, max-age=86400"},  # Cache for 24 hours
         )
 
-    # Fallback 2: Caster reference avatar
-    if caster.caster_ref is not None and caster.caster_ref.avatar is not None:
-        content_type = caster.caster_ref.avatar_content_type or "image/jpeg"
+    # F105: Fallback 2 - Caster reference profile_pic
+    if caster.caster_ref is not None and caster.caster_ref.profile_pic:
         logger.info("serving_caster_avatar", caster_id=caster_id, source="caster_ref")
-        return Response(
-            content=caster.caster_ref.avatar,
-            media_type=content_type,
-            headers={"Cache-Control": "public, max-age=3600"},  # Cache for 1 hour
+        return RedirectResponse(
+            url=f"/assets/caster_pics/{caster.caster_ref.profile_pic}",
+            status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+            headers={"Cache-Control": "public, max-age=86400"},  # Cache for 24 hours
         )
 
     # Fallback 3: Redirect to default avatar
     logger.info("serving_caster_avatar", caster_id=caster_id, source="default")
     return RedirectResponse(
-        url="/assets/default_caster_logo.png", status_code=status.HTTP_307_TEMPORARY_REDIRECT
+        url="/assets/default_caster_logo.png",
+        status_code=status.HTTP_307_TEMPORARY_REDIRECT,
+        headers={"Cache-Control": "public, max-age=86400"},  # Cache for 24 hours
     )
 
 

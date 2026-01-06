@@ -140,6 +140,8 @@ export interface CasterReference {
   avatarUrl?: string;
   voiceSampleUrl?: string;
   createdAt: string;
+  /** F105: Profile picture filename (stored in /assets/caster_pics/) */
+  profilePic?: string | null;
 }
 
 /**
@@ -504,6 +506,8 @@ export interface Caster {
   role?: 'host' | 'guest';
   podcastId?: number;
   createdDate?: string;
+  /** F105: Profile picture filename (stored in /assets/caster_pics/) */
+  profilePic?: string | null;
 
   // Legacy fields for backward compatibility
   /** @deprecated Use casterName instead */

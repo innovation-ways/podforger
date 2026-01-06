@@ -65,7 +65,8 @@ def mock_caster_with_jsonb_traits():
         "description": "Enthusiastic, curious, optimistic",
         "tone": "conversational"
     }
-    caster.avatar = b"avatar_data"
+    # F105: profile_pic replaces binary avatar
+    caster.profile_pic = "test_caster.png"
     return caster
 
 
@@ -76,7 +77,8 @@ def mock_caster_with_null_traits():
     caster.caster_id = 2
     caster.caster_name = "Test Caster 2"
     caster.personality_traits = None
-    caster.avatar = None
+    # F105: profile_pic replaces binary avatar
+    caster.profile_pic = None
     return caster
 
 

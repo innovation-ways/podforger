@@ -12,7 +12,7 @@ from app.services.episode_state_machine import (
     InvalidTransitionError,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 
 class TestEpisodeStatus:

@@ -8,7 +8,7 @@ import pytest
 
 from app.services.episode_state_service import EpisodeStateService
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 
 class TestValidateTransition:

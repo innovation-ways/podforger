@@ -623,7 +623,7 @@ class TestVoiceSampleFallback:
             caster_bio="Reference caster biography",
             voice_filename="ref_voice.wav",
             language_code="en",
-            voice_sample=b"dummy audio data",  # Binary voice sample
+            # F105: voice_sample binary removed, voice comes from file system
         )
         session.add(caster_ref)
         await session.commit()
@@ -682,7 +682,7 @@ class TestVoiceSampleFallback:
         session.add(user_podcast)
         await session.commit()
 
-        # Create caster reference WITHOUT voice sample
+        # Create caster reference with non-existent voice file (F105)
         from app.models.caster_ref import CasterRef
 
         # First create a content area for caster_ref
@@ -695,13 +695,14 @@ class TestVoiceSampleFallback:
         await session.commit()
         await session.refresh(content_area)
 
+        # F105: voice_filename is now NOT NULL, but we test "file not found" scenario
+        # by providing a filename that doesn't exist on disk
         caster_ref = CasterRef(
             content_area_slug="tech-no-voice",
             caster_name="Reference Caster No Voice",
             caster_bio="Reference caster without voice",
-            voice_filename="no_voice.wav",
+            voice_filename="nonexistent_voice_file_that_does_not_exist",
             language_code="en",
-            voice_sample=None,  # No reference voice
         )
         session.add(caster_ref)
         await session.commit()

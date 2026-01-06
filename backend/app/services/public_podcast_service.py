@@ -496,7 +496,7 @@ class PublicPodcastService:
                         "role": c.role or "guest",
                         "personality_traits": c.personality_traits,
                         "expertise_areas": c.expertise_areas,  # Already a list (ARRAY in DB)
-                        "avatar_url": f"/api/v1/casters/{c.caster_id}/avatar" if c.avatar else None,
+                        "avatar_url": f"/api/v1/casters/{c.caster_id}/avatar" if c.has_profile_pic else None,
                     }
                     for c in casters
                 ]
@@ -803,9 +803,9 @@ class PublicPodcastService:
                     ) else "guest"
 
                     # Build avatar URL
-                    avatar_url = None
-                    if caster.avatar:
-                        avatar_url = f"/api/v1/casters/{caster.caster_id}/avatar"
+                    # F105: Always provide avatar URL - endpoint handles redirect
+                    # to profile_pic or default avatar
+                    avatar_url = f"/api/v1/casters/{caster.caster_id}/avatar"
 
                     # Keep personality_traits as dict for Pydantic validation
                     casters_data.append({

@@ -322,10 +322,12 @@ class CasterService:
         """
         Get voice sample for caster with CasterRef fallback (F058).
 
+        F105 refactored: Voice samples now read from filesystem instead of DB binary.
+
         Voice sample fallback logic:
         1. Check if caster has caster_ref_id
-        2. Load caster_ref and check for voice_sample
-        3. Return voice sample if available, else raise error
+        2. Load caster_ref and check for voice_filename
+        3. Read voice file from disk if available, else raise error
 
         Args:
             caster_id: Caster ID
@@ -337,6 +339,7 @@ class CasterService:
             ValueError: Caster not found or voice sample not available
         """
         from app.models.caster_ref import CasterRef
+        from app.services.caster_reference_service import get_voice_sample_path
 
         # Get caster
         caster = await self.get_caster(caster_id)
@@ -358,20 +361,44 @@ class CasterService:
         )
         caster_ref = result.scalar_one_or_none()
 
-        if not caster_ref or not caster_ref.voice_sample:
+        # F105: Check voice_filename and read from filesystem
+        if not caster_ref or not caster_ref.voice_filename:
             logger.warning(
-                "voice_sample_not_available_no_data",
+                "voice_sample_not_available_no_filename",
                 caster_id=caster_id,
                 caster_ref_id=caster.caster_ref_id,
                 caster_name=caster.caster_name,
             )
             raise ValueError(f"Voice sample not available for caster {caster_id}")
 
+        # F105: Get voice file path
+        voice_path = get_voice_sample_path(caster_ref.voice_filename)
+        if not voice_path:
+            logger.warning(
+                "voice_sample_file_not_found",
+                caster_id=caster_id,
+                caster_ref_id=caster.caster_ref_id,
+                voice_filename=caster_ref.voice_filename,
+            )
+            raise ValueError(f"Voice sample file not found for caster {caster_id}")
+
+        # Determine content type based on file extension
+        content_type = "audio/wav"  # Default
+        ext = voice_path.suffix.lower()
+        if ext == ".mp3":
+            content_type = "audio/mpeg"
+        elif ext == ".ogg":
+            content_type = "audio/ogg"
+
+        # Read file bytes
+        voice_bytes = voice_path.read_bytes()
+
         logger.info(
             "voice_sample_retrieved",
             caster_id=caster_id,
             caster_ref_id=caster.caster_ref_id,
-            size_bytes=len(caster_ref.voice_sample),
+            voice_filename=caster_ref.voice_filename,
+            size_bytes=len(voice_bytes),
         )
 
-        return caster_ref.voice_sample, caster_ref.voice_sample_content_type
+        return voice_bytes, content_type

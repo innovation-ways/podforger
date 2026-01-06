@@ -44,10 +44,8 @@ class TestCasterReferenceHelperFunctions:
         caster.is_active = True
         caster.has_avatar = True
         caster.has_voice_sample = True
-        caster.avatar = b"avatar_bytes"
-        caster.avatar_content_type = "image/png"
-        caster.voice_sample = b"voice_bytes"
-        caster.voice_sample_content_type = "audio/wav"
+        # F105: profile_pic replaces binary avatar storage
+        caster.profile_pic = "tech_host_avatar.png"
         return caster
 
     @pytest.mark.asyncio
@@ -140,19 +138,22 @@ class TestCasterReferenceHelperFunctions:
         assert result is None
 
     @pytest.mark.asyncio
-    async def test_get_caster_avatar_returns_bytes(self, mock_session, mock_caster_ref):
-        """Test get_caster_avatar returns avatar bytes."""
+    async def test_get_caster_avatar_returns_profile_pic(self, mock_session, mock_caster_ref):
+        """Test get_caster_avatar returns profile_pic filename.
+
+        F105: get_caster_avatar now returns profile_pic filename (str | None)
+        instead of binary avatar data.
+        """
         # Arrange
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster_ref
         mock_session.execute.return_value = mock_result
 
         # Act
-        avatar_bytes, content_type = await get_caster_avatar(mock_session, caster_ref_id=1)
+        profile_pic = await get_caster_avatar(mock_session, caster_ref_id=1)
 
         # Assert
-        assert avatar_bytes == b"avatar_bytes"
-        assert content_type == "image/png"
+        assert profile_pic == "tech_host_avatar.png"
 
     @pytest.mark.asyncio
     async def test_get_caster_avatar_raises_for_not_found(self, mock_session):
@@ -167,17 +168,25 @@ class TestCasterReferenceHelperFunctions:
             await get_caster_avatar(mock_session, caster_ref_id=999)
 
     @pytest.mark.asyncio
-    async def test_get_caster_avatar_raises_for_no_avatar(self, mock_session, mock_caster_ref):
-        """Test get_caster_avatar raises ValueError when no avatar."""
+    async def test_get_caster_avatar_returns_none_when_no_profile_pic(
+        self, mock_session, mock_caster_ref
+    ):
+        """Test get_caster_avatar returns None when no profile_pic.
+
+        F105: get_caster_avatar returns None instead of raising when
+        profile_pic is not set, allowing API to fall back to default avatar.
+        """
         # Arrange
-        mock_caster_ref.avatar = None
+        mock_caster_ref.profile_pic = None
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster_ref
         mock_session.execute.return_value = mock_result
 
-        # Act & Assert
-        with pytest.raises(ValueError, match="has no avatar"):
-            await get_caster_avatar(mock_session, caster_ref_id=1)
+        # Act
+        result = await get_caster_avatar(mock_session, caster_ref_id=1)
+
+        # Assert
+        assert result is None
 
     @pytest.mark.asyncio
     async def test_get_caster_voice_sample_returns_bytes(self, mock_session, mock_caster_ref):
@@ -217,18 +226,22 @@ class TestCasterReferenceHelperFunctions:
             await get_caster_voice_sample(mock_session, caster_ref_id=999)
 
     @pytest.mark.asyncio
-    async def test_get_caster_voice_sample_raises_for_no_sample(
+    async def test_get_caster_voice_sample_raises_for_no_voice_filename(
         self, mock_session, mock_caster_ref
     ):
-        """Test get_caster_voice_sample raises ValueError when no sample."""
+        """Test get_caster_voice_sample raises ValueError when no voice_filename.
+
+        F105: get_caster_voice_sample now reads from filesystem based on voice_filename.
+        If voice_filename is not set, it raises ValueError.
+        """
         # Arrange
-        mock_caster_ref.voice_sample = None
+        mock_caster_ref.voice_filename = None
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster_ref
         mock_session.execute.return_value = mock_result
 
         # Act & Assert
-        with pytest.raises(ValueError, match="has no voice sample"):
+        with pytest.raises(ValueError, match="has no voice filename"):
             await get_caster_voice_sample(mock_session, caster_ref_id=1)
 
     @pytest.mark.asyncio

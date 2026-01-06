@@ -1909,7 +1909,7 @@ class EpisodeService:
                 role=c.role or "guest",
                 personality_traits=c.personality_traits,
                 expertise_areas=c.expertise_areas,  # Already a list (ARRAY in DB)
-                avatar_url=f"/api/v1/casters/{c.caster_id}/avatar" if c.avatar else None,
+                avatar_url=f"/api/v1/casters/{c.caster_id}/avatar" if c.has_profile_pic else None,
             )
             for c in casters
         ]

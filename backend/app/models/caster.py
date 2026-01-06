@@ -2,6 +2,8 @@
 Caster model.
 
 Represents podcast hosts and guests with voice profiles.
+
+F105: Refactored to use profile_pic (filename) instead of binary avatar storage.
 """
 
 import enum
@@ -15,7 +17,6 @@ from sqlalchemy import (
     Column,
     ForeignKey,
     Integer,
-    LargeBinary,
     String,
     Text,
 )
@@ -39,6 +40,9 @@ class Caster(Base):
 
     Casters have distinct personalities, expertise areas, and voice profiles
     for text-to-speech synthesis.
+
+    F105: Profile pictures are now stored as filenames in profile_pic column,
+    with actual files in frontend/public/assets/caster_pics/.
     """
 
     __tablename__ = "casters"
@@ -70,9 +74,12 @@ class Caster(Base):
     voice_speed = Column(Integer, nullable=False, server_default="100")
     voice_pitch = Column(Integer, nullable=False, server_default="100")
 
-    # Avatar Override (DD-F004) - optional override of caster_ref avatar
-    avatar = Column(LargeBinary, nullable=True)
-    avatar_content_type = Column(String(50), nullable=True)
+    # F105: Profile Picture (filename only, stored in frontend/public/assets/caster_pics/)
+    profile_pic = Column(
+        String(255),
+        nullable=True,
+        comment="Profile picture filename (stored in frontend/public/assets/caster_pics/)",
+    )
 
     # Settings
     language_code = Column(String(10), nullable=False, server_default="en")
@@ -84,14 +91,20 @@ class Caster(Base):
     # Relationships
     caster_ref = relationship("CasterRef", back_populates="casters", foreign_keys=[caster_ref_id])
 
-    # Constraints
-    __table_args__ = (
-        CheckConstraint("role IN ('host', 'guest')", name="ck_caster_role"),
-        CheckConstraint(
-            "avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL",
-            name="ck_casters_avatar_content_type",
-        ),
-    )
+    # Constraints (F105: Removed ck_casters_avatar_content_type)
+    __table_args__ = (CheckConstraint("role IN ('host', 'guest')", name="ck_caster_role"),)
+
+    @property
+    def has_profile_pic(self) -> bool:
+        """
+        Check if caster has a profile picture filename set.
+
+        F105: This property replaces the removed has_avatar check.
+
+        Returns:
+            True if profile_pic is set and non-empty, False otherwise
+        """
+        return self.profile_pic is not None and len(self.profile_pic) > 0
 
     @property
     def personality_traits_dict(self) -> dict[str, Any]:

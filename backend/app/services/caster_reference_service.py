@@ -124,7 +124,8 @@ def _extract_personality_traits(traits: dict | str | None) -> str | None:
     if isinstance(traits, dict):
         # Try "description" key first
         if "description" in traits:
-            return traits["description"]
+            description = traits["description"]
+            return str(description) if description is not None else None
         # Try "traits" list
         if "traits" in traits and isinstance(traits["traits"], list):
             return ", ".join(str(t) for t in traits["traits"])
@@ -138,6 +139,8 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
     """
     Build CasterReferenceResponse from CasterRef model.
 
+    F105: Updated to include profilePic field for direct static file access.
+
     Args:
         caster: CasterRef instance
         base_url: Base URL for building media URLs
@@ -149,7 +152,7 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
     if caster.has_avatar:
         avatar_url = f"{base_url}/casters/references/{caster.caster_ref_id}/avatar"
 
-    # Check for voice sample in database
+    # Check for voice sample file on disk
     voice_sample_url = None
     if caster.has_voice_sample:
         voice_sample_url = f"{base_url}/casters/references/{caster.caster_ref_id}/voice-sample"
@@ -171,6 +174,8 @@ def build_caster_response(caster: CasterRef, base_url: str) -> CasterReferenceRe
         hasVoiceSample=caster.has_voice_sample,
         avatarUrl=avatar_url,
         voiceSampleUrl=voice_sample_url,
+        # F105: Include profile_pic filename for direct static access
+        profilePic=caster.profile_pic,
     )
 
 
@@ -189,34 +194,38 @@ async def get_caster_ref_by_id(db: AsyncSession, caster_ref_id: int) -> CasterRe
     return cast(CasterRef | None, result.scalar_one_or_none())
 
 
-async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
+async def get_caster_avatar(db: AsyncSession, caster_ref_id: int) -> str | None:
     """
-    Get caster avatar binary data.
+    Get caster profile picture filename.
+
+    F105: Now returns the profile_pic filename instead of binary data.
+    The API endpoint should redirect to the static file.
 
     Args:
         db: Database session
         caster_ref_id: Caster reference ID
 
     Returns:
-        Tuple of (avatar_bytes, content_type)
+        Profile picture filename or None if not set
 
     Raises:
-        ValueError: If caster not found or has no avatar
+        ValueError: If caster not found
     """
     caster = await get_caster_ref_by_id(db, caster_ref_id)
 
     if not caster:
         raise ValueError(f"Caster reference {caster_ref_id} not found")
 
-    if not caster.avatar:
-        raise ValueError(f"Caster reference {caster_ref_id} has no avatar")
-
-    return caster.avatar, caster.avatar_content_type
+    # F105: Return profile_pic with explicit type handling
+    profile_pic = caster.profile_pic
+    return str(profile_pic) if profile_pic is not None else None
 
 
 async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple[bytes, str]:
     """
-    Get caster voice sample binary data from database.
+    Get caster voice sample from file system.
+
+    F105: Now reads from filesystem based on voice_filename instead of binary column.
 
     Args:
         db: Database session
@@ -226,17 +235,34 @@ async def get_caster_voice_sample(db: AsyncSession, caster_ref_id: int) -> tuple
         Tuple of (voice_sample_bytes, content_type)
 
     Raises:
-        ValueError: If caster not found or has no voice sample
+        ValueError: If caster not found, has no voice filename, or file not found
     """
     caster = await get_caster_ref_by_id(db, caster_ref_id)
 
     if not caster:
         raise ValueError(f"Caster reference {caster_ref_id} not found")
 
-    if not caster.voice_sample:
-        raise ValueError(f"Caster reference {caster_ref_id} has no voice sample")
+    if not caster.voice_filename:
+        raise ValueError(f"Caster reference {caster_ref_id} has no voice filename")
 
-    return caster.voice_sample, caster.voice_sample_content_type
+    # F105: Get voice sample path from filesystem
+    voice_path = get_voice_sample_path(caster.voice_filename)
+
+    if voice_path is None:
+        raise ValueError(f"Voice sample file not found for {caster.voice_filename}")
+
+    # Read the file and determine content type based on extension
+    voice_bytes = voice_path.read_bytes()
+
+    # Map extension to content type
+    content_type_map = {
+        ".wav": "audio/wav",
+        ".mp3": "audio/mpeg",
+        ".ogg": "audio/ogg",
+    }
+    content_type = content_type_map.get(voice_path.suffix.lower(), "audio/wav")
+
+    return voice_bytes, content_type
 
 
 async def validate_casters_exist(db: AsyncSession, caster_ids: list[int]) -> bool:

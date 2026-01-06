@@ -13,7 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.services.email_alerting import EmailAlertingService, AlertLevel, AlertContext
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 
 class TestEmailAlertingService:
@@ -74,6 +74,7 @@ class TestAlertSending:
             mock.return_value.__aexit__ = AsyncMock(return_value=None)
             yield mock
 
+    @pytest.mark.asyncio
     async def test_send_critical_alert(self, alert_service, mock_smtp):
         """Test sending a critical alert."""
         context = AlertContext(
@@ -92,6 +93,7 @@ class TestAlertSending:
 
         assert success is True
 
+    @pytest.mark.asyncio
     async def test_send_error_alert(self, alert_service, mock_smtp):
         """Test sending an error alert."""
         context = AlertContext(
@@ -108,6 +110,7 @@ class TestAlertSending:
 
         assert success is True
 
+    @pytest.mark.asyncio
     async def test_send_warning_alert(self, alert_service, mock_smtp):
         """Test sending a warning alert."""
         context = AlertContext(
@@ -124,6 +127,7 @@ class TestAlertSending:
 
         assert success is True
 
+    @pytest.mark.asyncio
     async def test_send_info_alert(self, alert_service, mock_smtp):
         """Test sending an info alert."""
         context = AlertContext(
@@ -147,6 +151,7 @@ class TestAlertWhenDisabled:
         """Create disabled alert service."""
         return EmailAlertingService(enabled=False)
 
+    @pytest.mark.asyncio
     async def test_alert_skipped_when_disabled(self, disabled_service):
         """Test that alerts are skipped when service is disabled."""
         context = AlertContext(episode_id=123)
@@ -314,6 +319,7 @@ class TestAlertErrorHandling:
             mock.return_value.__aenter__ = AsyncMock(side_effect=Exception("Connection refused"))
             yield mock
 
+    @pytest.mark.asyncio
     async def test_alert_failure_returns_false(self, alert_service, mock_smtp_error):
         """Test that SMTP failures return False."""
         context = AlertContext(episode_id=123)

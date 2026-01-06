@@ -2,6 +2,8 @@
  * CasterShow - Elegant Caster Details View
  * ✅ UPDATED: Redesigned with card-based layout matching site aesthetic
  * Contract: api-contracts/v1/casters-api.yaml
+ *
+ * F105: Updated to display profilePic with fallback
  */
 
 import React, { useState } from 'react';
@@ -39,6 +41,7 @@ import SpeedIcon from '@mui/icons-material/Speed';
 import TuneIcon from '@mui/icons-material/Tune';
 import PsychologyIcon from '@mui/icons-material/Psychology';
 import WorkIcon from '@mui/icons-material/Work';
+import { getCasterImageUrl } from '@/lib/utils/caster-image';
 
 /**
  * Actions toolbar for show view
@@ -164,10 +167,16 @@ const VoicePreviewButton: React.FC = () => {
  */
 const CasterShowContent: React.FC = () => {
   const record = useRecordContext();
+  const [imageError, setImageError] = useState(false);
 
   if (!record) return null;
 
   const roleColor = record.role === 'host' ? 'primary' : 'secondary';
+
+  // F105: Get profile pic URL with fallback
+  const avatarUrl = record.profilePic && !imageError
+    ? getCasterImageUrl(record.profilePic)
+    : null;
 
   return (
     <Box sx={{ p: 3 }}>
@@ -184,16 +193,31 @@ const CasterShowContent: React.FC = () => {
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 3 }}>
-          <Avatar
-            sx={{
-              width: 80,
-              height: 80,
-              backgroundColor: 'primary.main',
-              fontSize: '2rem',
-            }}
-          >
-            <PersonIcon sx={{ fontSize: '2.5rem' }} />
-          </Avatar>
+          {/* F105: Display profile pic if available */}
+          {avatarUrl ? (
+            <Avatar
+              src={avatarUrl}
+              alt={record.casterName}
+              sx={{
+                width: 80,
+                height: 80,
+              }}
+              imgProps={{
+                onError: () => setImageError(true),
+              }}
+            />
+          ) : (
+            <Avatar
+              sx={{
+                width: 80,
+                height: 80,
+                backgroundColor: 'primary.main',
+                fontSize: '2rem',
+              }}
+            >
+              <PersonIcon sx={{ fontSize: '2.5rem' }} />
+            </Avatar>
+          )}
 
           <Box sx={{ flex: 1 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>

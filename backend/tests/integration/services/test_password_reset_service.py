@@ -16,7 +16,7 @@ from app.services.password_reset_service import (
     get_password_hash,
 )
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 
 class TestGenerateResetToken:
@@ -74,6 +74,7 @@ class TestGetPasswordHash:
 class TestCreateResetToken:
     """Tests for creating reset tokens."""
 
+    @pytest.mark.asyncio
     async def test_create_reset_token(self, session, test_user):
         """Test creating a password reset token."""
         service = PasswordResetService(session)
@@ -87,6 +88,7 @@ class TestCreateResetToken:
         assert token.used_at is None
         assert token.expires_at > datetime.now(timezone.utc)
 
+    @pytest.mark.asyncio
     async def test_create_reset_token_custom_expiry(self, session, test_user):
         """Test creating token with custom expiry."""
         service = PasswordResetService(session)
@@ -97,6 +99,7 @@ class TestCreateResetToken:
         expected_expiry = datetime.now(timezone.utc) + timedelta(hours=2)
         assert abs((token.expires_at - expected_expiry).total_seconds()) < 60
 
+    @pytest.mark.asyncio
     async def test_create_multiple_reset_tokens(self, session, test_user):
         """Test creating multiple tokens for same user."""
         service = PasswordResetService(session)
@@ -111,6 +114,7 @@ class TestCreateResetToken:
 class TestValidateResetToken:
     """Tests for token validation."""
 
+    @pytest.mark.asyncio
     async def test_validate_reset_token_valid(self, session, test_user):
         """Test validating a valid token."""
         service = PasswordResetService(session)
@@ -121,6 +125,7 @@ class TestValidateResetToken:
         assert validated.token_id == created.token_id
         assert validated.user_id == test_user.user_id
 
+    @pytest.mark.asyncio
     async def test_validate_reset_token_not_found(self, session):
         """Test validating non-existent token raises HTTPException."""
         service = PasswordResetService(session)
@@ -131,6 +136,7 @@ class TestValidateResetToken:
         assert exc_info.value.status_code == 400
         assert "Invalid or expired" in exc_info.value.detail
 
+    @pytest.mark.asyncio
     async def test_validate_reset_token_already_used(self, session, test_user):
         """Test validating already-used token raises HTTPException."""
         service = PasswordResetService(session)
@@ -146,6 +152,7 @@ class TestValidateResetToken:
         assert exc_info.value.status_code == 400
         assert "Invalid or expired" in exc_info.value.detail
 
+    @pytest.mark.asyncio
     async def test_validate_reset_token_expired(self, session, test_user):
         """Test validating expired token raises HTTPException."""
         service = PasswordResetService(session)
@@ -170,6 +177,7 @@ class TestValidateResetToken:
 class TestMarkTokenAsUsed:
     """Tests for marking tokens as used."""
 
+    @pytest.mark.asyncio
     async def test_mark_token_as_used(self, session, test_user):
         """Test marking a token as used."""
         service = PasswordResetService(session)
@@ -186,6 +194,7 @@ class TestMarkTokenAsUsed:
 class TestGetUserById:
     """Tests for getting user by ID."""
 
+    @pytest.mark.asyncio
     async def test_get_user_by_id_exists(self, session, test_user):
         """Test getting existing user."""
         service = PasswordResetService(session)
@@ -195,6 +204,7 @@ class TestGetUserById:
         assert user is not None
         assert user.user_id == test_user.user_id
 
+    @pytest.mark.asyncio
     async def test_get_user_by_id_not_exists(self, session):
         """Test getting non-existent user returns None."""
         service = PasswordResetService(session)
@@ -207,6 +217,7 @@ class TestGetUserById:
 class TestResetPassword:
     """Tests for complete password reset flow."""
 
+    @pytest.mark.asyncio
     async def test_reset_password_success(self, session, test_user):
         """Test successful password reset."""
         service = PasswordResetService(session)
@@ -228,6 +239,7 @@ class TestResetPassword:
         await session.refresh(created)
         assert created.used_at is not None
 
+    @pytest.mark.asyncio
     async def test_reset_password_invalid_token(self, session):
         """Test password reset with invalid token raises HTTPException."""
         service = PasswordResetService(session)
@@ -237,6 +249,7 @@ class TestResetPassword:
 
         assert exc_info.value.status_code == 400
 
+    @pytest.mark.asyncio
     async def test_reset_password_token_single_use(self, session, test_user):
         """Test that token can only be used once."""
         service = PasswordResetService(session)
@@ -256,6 +269,7 @@ class TestResetPassword:
 class TestCleanupExpiredTokens:
     """Tests for token cleanup."""
 
+    @pytest.mark.asyncio
     async def test_cleanup_expired_tokens(self, session, test_user):
         """Test cleanup of expired tokens."""
         service = PasswordResetService(session)
@@ -282,6 +296,7 @@ class TestCleanupExpiredTokens:
         validated = await service.validate_reset_token(valid_token.token)
         assert validated is not None
 
+    @pytest.mark.asyncio
     async def test_cleanup_expired_tokens_returns_count(self, session):
         """Test cleanup returns count of deleted tokens."""
         service = PasswordResetService(session)

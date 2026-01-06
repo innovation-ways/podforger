@@ -367,16 +367,31 @@ async def list_caster_references(
 
 
 @router.get("/casters/references/{caster_ref_id}/avatar")
-async def get_caster_avatar(caster_ref_id: int, db: AsyncSession = Depends(get_db)) -> StreamingResponse:
-    """Stream caster avatar image (PUBLIC endpoint)"""
+async def get_caster_avatar(caster_ref_id: int, db: AsyncSession = Depends(get_db)) -> Response:
+    """
+    Get caster avatar image (PUBLIC endpoint).
+
+    F105: Returns RedirectResponse to static file instead of binary streaming.
+    """
+    from fastapi.responses import RedirectResponse
+
     try:
-        avatar_bytes, content_type = await get_caster_avatar_bytes(db, caster_ref_id)
+        profile_pic = await get_caster_avatar_bytes(db, caster_ref_id)
     except ValueError as e:
         raise HTTPException(404, str(e)) from e
 
-    return StreamingResponse(
-        BytesIO(avatar_bytes),
-        media_type=content_type,
+    # F105: If profile_pic is set, redirect to static file
+    if profile_pic:
+        return RedirectResponse(
+            url=f"/assets/caster_pics/{profile_pic}",
+            status_code=307,
+            headers={"Cache-Control": "public, max-age=86400"},
+        )
+
+    # Fallback to default avatar
+    return RedirectResponse(
+        url="/assets/default_caster_logo.png",
+        status_code=307,
         headers={"Cache-Control": "public, max-age=86400"},
     )
 

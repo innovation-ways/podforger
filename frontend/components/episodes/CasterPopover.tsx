@@ -18,19 +18,33 @@ import {
 import { Badge } from '@/components/ui/badge';
 import type { CasterInfo } from '@/lib/types/episode';
 import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
+import { getCasterImageUrl, DEFAULT_CASTER_AVATAR } from '@/lib/utils/caster-image';
 
 interface CasterPopoverProps {
   caster: CasterInfo;
 }
 
+/**
+ * Get caster avatar URL with fallback logic.
+ * F105: Prioritizes profilePic field, falls back to avatarUrl.
+ */
+function getAvatarUrl(caster: CasterInfo, imageError: boolean): string {
+  if (imageError) {
+    return DEFAULT_CASTER_AVATAR;
+  }
+  // F105: Use profilePic if available (new pattern)
+  if (caster.profilePic) {
+    return getCasterImageUrl(caster.profilePic);
+  }
+  // Fallback: Use avatarUrl from API response
+  return caster.avatarUrl || DEFAULT_CASTER_AVATAR;
+}
+
 export function CasterPopover({ caster }: CasterPopoverProps) {
   const [imageError, setImageError] = useState(false);
 
-  // Default avatar fallback
-  const defaultAvatarUrl = '/assets/default_caster_logo.png';
-
-  // Avatar URL with fallback
-  const avatarUrl = imageError ? defaultAvatarUrl : caster.avatarUrl;
+  // F105: Use profilePic with fallback
+  const avatarUrl = getAvatarUrl(caster, imageError);
 
   return (
     <Popover>

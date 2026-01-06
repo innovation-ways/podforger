@@ -56,53 +56,46 @@ class TestCasterRefModel:
         assert "AI" in caster_ref.expertise_areas
 
     @pytest.mark.asyncio
-    async def test_avatar_binary_storage(
+    async def test_profile_pic_storage(
         self, db_session: AsyncSession, test_content_area: ContentArea
     ):
-        """Should store avatar image as binary data"""
-        avatar_bytes = b"\x89PNG\r\n\x1a\n" + b"fake_png_data" * 100
-
+        """Should store profile_pic filename (F105 refactor)"""
         caster_ref = CasterRef(
             content_area_slug="technology",
             caster_name="Test Caster",
             caster_bio="Bio",
             voice_filename="test.wav",
             language_code="en",
-            avatar=avatar_bytes,
-            avatar_content_type="image/png",
+            profile_pic="test_caster_avatar.png",
         )
         db_session.add(caster_ref)
         await db_session.commit()
         await db_session.refresh(caster_ref)
 
-        assert caster_ref.avatar is not None
-        assert caster_ref.avatar == avatar_bytes
-        assert caster_ref.avatar_content_type == "image/png"
-        assert len(caster_ref.avatar) > 100
+        assert caster_ref.profile_pic == "test_caster_avatar.png"
+        assert caster_ref.has_profile_pic is True
+        assert caster_ref.has_avatar is True  # Alias property
 
     @pytest.mark.asyncio
-    async def test_voice_sample_binary_storage(
+    async def test_profile_pic_can_be_null(
         self, db_session: AsyncSession, test_content_area: ContentArea
     ):
-        """Should store voice sample as binary data"""
-        voice_sample_bytes = b"fake_mp3_audio_data" * 500
-
+        """Should allow profile_pic to be NULL (fallback to default)"""
         caster_ref = CasterRef(
             content_area_slug="technology",
             caster_name="Test Caster",
             caster_bio="Bio",
             voice_filename="test.wav",
             language_code="en",
-            voice_sample=voice_sample_bytes,
-            voice_sample_content_type="audio/mpeg",
+            profile_pic=None,
         )
         db_session.add(caster_ref)
         await db_session.commit()
         await db_session.refresh(caster_ref)
 
-        assert caster_ref.voice_sample is not None
-        assert caster_ref.voice_sample == voice_sample_bytes
-        assert caster_ref.voice_sample_content_type == "audio/mpeg"
+        assert caster_ref.profile_pic is None
+        assert caster_ref.has_profile_pic is False
+        assert caster_ref.has_avatar is False  # Alias property
 
     @pytest.mark.asyncio
     async def test_unique_constraint_area_name(
