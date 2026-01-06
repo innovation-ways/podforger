@@ -410,24 +410,32 @@ class TestCasterService:
 
     @pytest.mark.asyncio
     async def test_get_voice_sample_success(self, service, mock_session, mock_caster):
-        """Test get_voice_sample returns voice sample bytes."""
+        """Test get_voice_sample returns voice sample bytes from filesystem (F105)."""
         # Arrange
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster
         mock_session.execute.return_value = mock_result
 
-        # Mock CasterRef with voice sample
+        # Mock CasterRef with voice_filename (F105: no longer binary)
         mock_caster_ref = MagicMock(spec=CasterRef)
-        mock_caster_ref.voice_sample = b"voice_sample_bytes"
-        mock_caster_ref.voice_sample_content_type = "audio/wav"
+        mock_caster_ref.voice_filename = "test_voice"
 
         mock_ref_result = MagicMock()
         mock_ref_result.scalar_one_or_none.return_value = mock_caster_ref
 
         mock_session.execute.side_effect = [mock_result, mock_ref_result]
 
-        # Act
-        voice_bytes, content_type = await service.get_voice_sample(caster_id=1)
+        # F105: Mock the filesystem access
+        mock_path = MagicMock()
+        mock_path.suffix = ".wav"
+        mock_path.read_bytes.return_value = b"voice_sample_bytes"
+
+        with patch(
+            "app.services.caster_reference_service.get_voice_sample_path",
+            return_value=mock_path,
+        ):
+            # Act
+            voice_bytes, content_type = await service.get_voice_sample(caster_id=1)
 
         # Assert
         assert voice_bytes == b"voice_sample_bytes"
@@ -461,16 +469,17 @@ class TestCasterService:
             await service.get_voice_sample(caster_id=1)
 
     @pytest.mark.asyncio
-    async def test_get_voice_sample_no_voice_sample_raises_error(
+    async def test_get_voice_sample_no_voice_filename_raises_error(
         self, service, mock_session, mock_caster
     ):
-        """Test get_voice_sample raises error when caster_ref has no voice sample."""
+        """Test get_voice_sample raises error when caster_ref has no voice_filename (F105)."""
         # Arrange
         mock_result = MagicMock()
         mock_result.scalar_one_or_none.return_value = mock_caster
 
+        # F105: voice_filename is None (no voice file configured)
         mock_caster_ref = MagicMock(spec=CasterRef)
-        mock_caster_ref.voice_sample = None
+        mock_caster_ref.voice_filename = None
 
         mock_ref_result = MagicMock()
         mock_ref_result.scalar_one_or_none.return_value = mock_caster_ref
@@ -480,6 +489,33 @@ class TestCasterService:
         # Act & Assert
         with pytest.raises(ValueError, match="not available"):
             await service.get_voice_sample(caster_id=1)
+
+    @pytest.mark.asyncio
+    async def test_get_voice_sample_file_not_found_raises_error(
+        self, service, mock_session, mock_caster
+    ):
+        """Test get_voice_sample raises error when voice file doesn't exist on disk (F105)."""
+        # Arrange
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_caster
+
+        # F105: voice_filename exists but file not on disk
+        mock_caster_ref = MagicMock(spec=CasterRef)
+        mock_caster_ref.voice_filename = "nonexistent_voice"
+
+        mock_ref_result = MagicMock()
+        mock_ref_result.scalar_one_or_none.return_value = mock_caster_ref
+
+        mock_session.execute.side_effect = [mock_result, mock_ref_result]
+
+        # F105: Mock get_voice_sample_path returning None (file not found)
+        with patch(
+            "app.services.caster_reference_service.get_voice_sample_path",
+            return_value=None,
+        ):
+            # Act & Assert
+            with pytest.raises(ValueError, match="not found"):
+                await service.get_voice_sample(caster_id=1)
 
     @pytest.mark.asyncio
     async def test_get_voice_sample_caster_ref_not_found_raises_error(

@@ -397,8 +397,11 @@ async def test_task_timeout_handling(db_session: AsyncSession) -> None:
     status = await queue_service.get_task_status(task_id)
     assert status == TaskStatus.PENDING.value  # Scheduled for retry
 
-    # Wait for retry delay
-    await asyncio.sleep(2.5)
+    # Wait for retry delay (backoff is 2^1 = 2 seconds, add buffer for overhead)
+    await asyncio.sleep(3.0)
+
+    # Expire session cache to ensure dequeue sees latest database state
+    db_session.expire_all()
 
     # Second attempt - succeeds
     await executor.execute_next_task()

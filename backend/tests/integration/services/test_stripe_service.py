@@ -11,12 +11,13 @@ import stripe
 
 from app.services.stripe_service import StripeService
 
-pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
+pytestmark = pytest.mark.integration
 
 
 class TestStripeServiceCustomerManagement:
     """Tests for Stripe customer operations."""
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Customer")
     async def test_get_or_create_customer_creates_new(self, mock_customer):
         """Test creating a new Stripe customer."""
@@ -40,6 +41,7 @@ class TestStripeServiceCustomerManagement:
             metadata={"user_id": "1"},
         )
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Customer")
     async def test_get_or_create_customer_retrieves_existing(self, mock_customer):
         """Test retrieving an existing Stripe customer."""
@@ -60,6 +62,7 @@ class TestStripeServiceCustomerManagement:
         mock_customer.retrieve.assert_called_once_with("cus_existing")
         mock_customer.create.assert_not_called()
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Customer")
     async def test_get_or_create_customer_handles_stripe_error(self, mock_customer):
         """Test handling Stripe API errors."""
@@ -78,6 +81,7 @@ class TestStripeServiceCustomerManagement:
 class TestStripeServiceSubscriptionManagement:
     """Tests for Stripe subscription operations."""
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Subscription")
     @patch("app.services.stripe_service.Customer")
     @patch("app.services.stripe_service.PaymentMethod")
@@ -104,6 +108,7 @@ class TestStripeServiceSubscriptionManagement:
         mock_payment_method.attach.assert_called_once()
         mock_subscription.create.assert_called_once()
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Subscription")
     async def test_cancel_subscription_at_period_end(self, mock_subscription):
         """Test canceling subscription at period end."""
@@ -124,6 +129,7 @@ class TestStripeServiceSubscriptionManagement:
             cancel_at_period_end=True,
         )
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Subscription")
     async def test_cancel_subscription_immediately(self, mock_subscription):
         """Test immediate subscription cancellation."""
@@ -141,6 +147,7 @@ class TestStripeServiceSubscriptionManagement:
         assert subscription.status == "canceled"
         mock_subscription.delete.assert_called_once_with("sub_delete_test")
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Subscription")
     async def test_reactivate_subscription(self, mock_subscription):
         """Test reactivating a canceled subscription."""
@@ -160,6 +167,7 @@ class TestStripeServiceSubscriptionManagement:
             cancel_at_period_end=False,
         )
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Subscription")
     @patch("app.services.stripe_service.Customer")
     @patch("app.services.stripe_service.PaymentMethod")
@@ -188,6 +196,7 @@ class TestStripeServiceSubscriptionManagement:
 class TestStripeServicePaymentMethods:
     """Tests for payment method operations."""
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.PaymentMethod")
     async def test_attach_payment_method(self, mock_payment_method):
         """Test attaching a payment method to a customer."""
@@ -209,6 +218,7 @@ class TestStripeServicePaymentMethods:
             customer="cus_test",
         )
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.PaymentMethod")
     async def test_detach_payment_method(self, mock_payment_method):
         """Test detaching a payment method."""
@@ -223,6 +233,7 @@ class TestStripeServicePaymentMethods:
         assert pm.id == "pm_detached"
         mock_payment_method.detach.assert_called_once_with("pm_detached")
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Customer")
     async def test_set_default_payment_method(self, mock_customer):
         """Test setting default payment method for customer."""
@@ -247,6 +258,7 @@ class TestStripeServicePaymentMethods:
 class TestStripeServiceInvoices:
     """Tests for invoice operations."""
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Invoice")
     @patch("stripe.InvoiceItem")
     async def test_create_invoice_item_and_pay(self, mock_item, mock_invoice):
@@ -273,6 +285,7 @@ class TestStripeServiceInvoices:
         mock_invoice.create.assert_called_once()
         mock_invoice.pay.assert_called_once()
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.Invoice")
     @patch("stripe.InvoiceItem")
     async def test_create_invoice_item_and_pay_card_error(self, mock_item, mock_invoice):
@@ -299,6 +312,7 @@ class TestStripeServiceInvoices:
 class TestStripeServicePortal:
     """Tests for customer portal operations."""
 
+    @pytest.mark.asyncio
     @patch("app.services.stripe_service.PortalSession")
     async def test_create_portal_session(self, mock_session):
         """Test creating a customer portal session."""
@@ -378,6 +392,7 @@ class TestStripeServiceWebhooks:
 class TestStripeServiceRefunds:
     """Tests for refund operations."""
 
+    @pytest.mark.asyncio
     @patch("stripe.Refund")
     async def test_create_refund(self, mock_refund):
         """Test creating a refund."""
@@ -402,6 +417,7 @@ class TestStripeServiceRefunds:
             reason="requested_by_customer",
         )
 
+    @pytest.mark.asyncio
     @patch("stripe.Refund")
     async def test_create_refund_error(self, mock_refund):
         """Test handling refund errors."""

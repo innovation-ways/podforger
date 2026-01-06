@@ -65,9 +65,12 @@ test.describe('Dashboard Navigation', () => {
     const sidebar = page.getByTestId('sidebar');
     await expect(sidebar).toBeVisible();
 
-    // User avatar/profile area should be visible in sidebar
-    const userButton = sidebar.getByRole('link', { name: /Demo User/i });
-    await expect(userButton).toBeVisible();
+    // User profile link should be visible in sidebar (links to /dashboard/settings)
+    // The user name is derived from email (username part before @)
+    // Since we create users with random emails like "sidebar-nav-123456-abc@test.com",
+    // the display name will be the email prefix
+    const userProfileLink = sidebar.locator('a[href="/dashboard/settings"]');
+    await expect(userProfileLink).toBeVisible();
   });
 
   test('should display logo link in sidebar', async ({ page }) => {

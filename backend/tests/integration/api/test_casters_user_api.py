@@ -76,17 +76,16 @@ class TestCastersAPI:
 
     @pytest.fixture
     async def caster_with_avatar(self, session) -> Caster:
-        """Create a caster with avatar data."""
+        """Create a caster with profile_pic (F105 refactor)."""
         caster = Caster(
             caster_name="Caster With Avatar",
-            caster_bio="Has an avatar",
+            caster_bio="Has a profile pic",
             role="host",
             voice_speed=100,
             voice_pitch=100,
             language_code="en",
             is_active=True,
-            avatar=b"\x89PNG\r\n\x1a\n" + b"\x00" * 100,
-            avatar_content_type="image/png",
+            profile_pic="caster_avatar.png",  # F105: profile_pic replaces avatar
         )
         session.add(caster)
         await session.commit()
@@ -95,7 +94,7 @@ class TestCastersAPI:
 
     @pytest.fixture
     async def caster_ref_with_avatar(self, session, test_content_area: ContentArea) -> CasterRef:
-        """Create a caster reference with avatar."""
+        """Create a caster reference with profile_pic (F105 refactor)."""
         caster_ref = CasterRef(
             content_area_slug="technology",
             caster_name="Ref Caster",
@@ -105,8 +104,7 @@ class TestCastersAPI:
             voice_filename="ref_voice.wav",
             language_code="en",
             is_active=True,
-            avatar=b"\x89PNG\r\n\x1a\n" + b"\x00" * 50,
-            avatar_content_type="image/png",
+            profile_pic="ref_caster.png",  # F105: profile_pic replaces avatar
             # has_avatar and has_voice_sample are computed properties
         )
         session.add(caster_ref)
@@ -341,7 +339,7 @@ class TestCastersAPI:
     async def test_get_caster_avatar_direct(
         self, session, caster_with_avatar: Caster, auth_headers: dict
     ):
-        """Test getting caster's direct avatar."""
+        """Test getting caster's avatar returns redirect (F105 refactor)."""
         from app.core.database import get_db
 
         # Override get_db to use test session
@@ -357,10 +355,13 @@ class TestCastersAPI:
                 response = await client.get(
                     f"/api/v1/casters/{caster_with_avatar.caster_id}/avatar",
                     headers=auth_headers,
+                    follow_redirects=False,  # F105: Don't follow redirect
                 )
 
-            assert response.status_code == status.HTTP_200_OK
-            assert response.headers["content-type"] == "image/png"
+            # F105: Avatar endpoint now returns 307 redirect to static file
+            assert response.status_code == status.HTTP_307_TEMPORARY_REDIRECT
+            assert "Location" in response.headers
+            assert "caster_avatar.png" in response.headers["Location"]
             assert "Cache-Control" in response.headers
         finally:
             # Clean up dependency override

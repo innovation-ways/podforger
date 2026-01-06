@@ -532,4 +532,132 @@ describe('CasterDisplayCard', () => {
       expect(screen.getByRole('button')).toBeInTheDocument();
     });
   });
+
+  describe('F105: Profile Picture Support', () => {
+    const mockCasterWithProfilePic: CasterReference = {
+      ...mockHostCaster,
+      profilePic: 'alex_sterling.png',
+    };
+
+    test('should use profilePic URL when available', () => {
+      render(
+        <CasterDisplayCard
+          mode="host"
+          caster={mockCasterWithProfilePic}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Alex Sterling');
+      expect(avatar).toHaveAttribute('src', '/assets/caster_pics/alex_sterling.png');
+    });
+
+    test('should fallback to API avatar when profilePic is null', () => {
+      const casterNoProfilePic: CasterReference = {
+        ...mockHostCaster,
+        profilePic: null,
+      };
+
+      render(
+        <CasterDisplayCard
+          mode="host"
+          caster={casterNoProfilePic}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Alex Sterling');
+      expect(avatar).toHaveAttribute('src', '/api/v1/podcasts/casters/references/1/avatar');
+    });
+
+    test('should fallback to API avatar when profilePic is undefined', () => {
+      render(
+        <CasterDisplayCard
+          mode="host"
+          caster={mockHostCaster}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Alex Sterling');
+      expect(avatar).toHaveAttribute('src', '/api/v1/podcasts/casters/references/1/avatar');
+    });
+
+    test('should fallback to default avatar on profilePic image load error', async () => {
+      render(
+        <CasterDisplayCard
+          mode="host"
+          caster={mockCasterWithProfilePic}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Alex Sterling');
+      expect(avatar).toHaveAttribute('src', '/assets/caster_pics/alex_sterling.png');
+
+      fireEvent.error(avatar);
+
+      await waitFor(() => {
+        expect(avatar).toHaveAttribute('src', '/assets/default_caster_logo.png');
+      });
+    });
+
+    test('should use profilePic for guest casters when available', () => {
+      const guestWithProfilePic: CasterReference = {
+        ...mockGuestCaster1,
+        profilePic: 'william_hayes.jpg',
+      };
+
+      render(
+        <CasterDisplayCard
+          mode="guest"
+          casters={[guestWithProfilePic]}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Dr. William Hayes');
+      expect(avatar).toHaveAttribute('src', '/assets/caster_pics/william_hayes.jpg');
+    });
+
+    test('should fallback to default for invalid profilePic filename', () => {
+      const casterInvalidPic: CasterReference = {
+        ...mockHostCaster,
+        profilePic: '../etc/passwd', // Invalid path traversal attempt
+      };
+
+      render(
+        <CasterDisplayCard
+          mode="host"
+          caster={casterInvalidPic}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar = screen.getByAltText('Alex Sterling');
+      // Invalid profilePic should fall back to API avatar
+      expect(avatar).toHaveAttribute('src', '/api/v1/podcasts/casters/references/1/avatar');
+    });
+
+    test('should handle mixed profilePic availability in guest list', () => {
+      const guestsWithMixedPics = [
+        { ...mockGuestCaster1, profilePic: 'william_hayes.jpg' },
+        { ...mockGuestCaster2, profilePic: null },
+      ];
+
+      render(
+        <CasterDisplayCard
+          mode="guest"
+          casters={guestsWithMixedPics}
+          onEdit={mockOnEdit}
+        />
+      );
+
+      const avatar1 = screen.getByAltText('Dr. William Hayes');
+      expect(avatar1).toHaveAttribute('src', '/assets/caster_pics/william_hayes.jpg');
+
+      const avatar2 = screen.getByAltText('Sarah Chen');
+      expect(avatar2).toHaveAttribute('src', '/api/v1/podcasts/casters/references/3/avatar');
+    });
+  });
 });

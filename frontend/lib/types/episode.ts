@@ -408,6 +408,8 @@ export interface CasterInfo {
   expertiseAreas: string[] | null;
   avatarUrl: string;
   languageCode: string;
+  /** F105: Profile picture filename (stored in /assets/caster_pics/) */
+  profilePic?: string | null;
 }
 
 /**

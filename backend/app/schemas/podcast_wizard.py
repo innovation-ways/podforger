@@ -319,7 +319,10 @@ class PodcastListResponse(BaseModel):
 
 
 class CasterReferenceResponse(BaseModel):
-    """Response schema for caster reference"""
+    """Response schema for caster reference.
+
+    F105: Added profilePic field for filename-based avatar storage.
+    """
 
     casterRefId: int = Field(..., alias="casterRefId")
     contentAreaSlug: str = Field(..., alias="contentAreaSlug")
@@ -334,6 +337,12 @@ class CasterReferenceResponse(BaseModel):
     hasVoiceSample: bool = Field(..., alias="hasVoiceSample")
     avatarUrl: str | None = Field(None, alias="avatarUrl")
     voiceSampleUrl: str | None = Field(None, alias="voiceSampleUrl")
+    # F105: Profile picture filename (for direct static file access)
+    profilePic: str | None = Field(
+        None,
+        alias="profilePic",
+        description="Profile picture filename in frontend/public/assets/caster_pics/",
+    )
 
     model_config = {
         "populate_by_name": True,

@@ -99,25 +99,24 @@
 - **Description**: Podcast hosts and guests with voice configurations
 
 **Fields**:
-| Field              | Type                     | Nullable | Default           | Description                         |
-|--------------------|--------------------------|----------|-------------------|-------------------------------------|
-| caster_id          | INTEGER (PK)             | NO       | auto              | Primary key                         |
-| podcast_id         | INTEGER (FK)             | NO       | auto              | Foreign key                         |
-| caster_name        | VARCHAR(200)             | NO       | -                 | Caster display name                 |
-| caster_bio         | TEXT                     | NO       | -                 | Caster biography (REQUIRED)         |
-| role               | VARCHAR(50)              | NO       | -                 | Role: 'host' or 'guest'             |
-| personality_traits | JSONB                    | YES      | NULL              | Personality traits (JSON object)    |
-| expertise_areas    | TEXT[]                   | YES      | NULL              | Array of expertise areas            |
-| voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'elevenlabs') |
-| voice_id           | VARCHAR(200)             | NO       | -                 | Voice ID from provider              |
-| voice_speed        | INTEGER                  | NO       | 100               | Voice speed (100 = normal)          |
-| voice_pitch        | INTEGER                  | NO       | 100               | Voice pitch (100 = normal)          |
-| language_code      | VARCHAR(10)              | NO       | 'en'              | Language code                       |
-| is_active          | BOOLEAN                  | NO       | true              | Active status                       |
-| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                  |
-| caster_ref_id      | INTEGER (FK)             | YES      | NULL              | Optional reference to casters_ref   |
-| avatar             | BYTEA                    | YES      | NULL              | Avatar image binary (DD-F004)       |
-| avatar_content_type| VARCHAR(50)              | YES      | NULL              | Avatar MIME type (DD-F004)          |
+| Field              | Type                     | Nullable | Default           | Description                                              |
+|--------------------|--------------------------|----------|-------------------|----------------------------------------------------------|
+| caster_id          | INTEGER (PK)             | NO       | auto              | Primary key                                              |
+| podcast_id         | INTEGER (FK)             | NO       | auto              | Foreign key                                              |
+| caster_name        | VARCHAR(200)             | NO       | -                 | Caster display name                                      |
+| caster_bio         | TEXT                     | NO       | -                 | Caster biography (REQUIRED)                              |
+| role               | VARCHAR(50)              | NO       | -                 | Role: 'host' or 'guest'                                  |
+| personality_traits | JSONB                    | YES      | NULL              | Personality traits (JSON object)                         |
+| expertise_areas    | TEXT[]                   | YES      | NULL              | Array of expertise areas                                 |
+| voice_provider     | VARCHAR(50)              | NO       | -                 | Voice provider (e.g., 'elevenlabs')                      |
+| voice_id           | VARCHAR(200)             | NO       | -                 | Voice ID from provider                                   |
+| voice_speed        | INTEGER                  | NO       | 100               | Voice speed (100 = normal)                               |
+| voice_pitch        | INTEGER                  | NO       | 100               | Voice pitch (100 = normal)                               |
+| language_code      | VARCHAR(10)              | NO       | 'en'              | Language code                                            |
+| is_active          | BOOLEAN                  | NO       | true              | Active status                                            |
+| created_date       | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                                       |
+| caster_ref_id      | INTEGER (FK)             | YES      | NULL              | Optional reference to casters_ref                        |
+| profile_pic        | VARCHAR(255)             | YES      | NULL              | Profile picture filename (F105)                          |
 
 **Indexes**:
 - PRIMARY KEY: `pk_casters` on (caster_id)
@@ -125,7 +124,6 @@
 
 **Constraints**:
 - CHECK: `ck_casters_ck_caster_role` - role IN ('host', 'guest')
-- CHECK: `ck_casters_avatar_content_type` - avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL
 
 **Foreign Keys**:
 - caster_ref_id → casters_ref(caster_ref_id) ON DELETE SET NULL
@@ -136,7 +134,8 @@
 **Notes**:
 - ⚠️ **No podcast_id FK**: Casters are NOT tied to specific podcasts (global caster pool)
 - Use `podcasts.eligible_host_casters` and `podcasts.eligible_guest_casters` arrays to link casters to podcasts
-- ⚠️ **DD-F004 Updates**: Added caster_ref_id FK and avatar override fields for podcast wizard
+- ⚠️ **DD-F004 Updates**: Added caster_ref_id FK for podcast wizard
+- ⚠️ **F105 Refactor**: Replaced binary avatar columns with profile_pic filename (stored in frontend/public/assets/caster_pics/)
 
 ---
 
@@ -145,23 +144,20 @@
 - **Description**: Master caster templates for podcast wizard (DD-F004)
 
 **Fields**:
-| Field                     | Type                     | Nullable | Default           | Description                                |
-|---------------------------|--------------------------|----------|-------------------|--------------------------------------------|
-| caster_ref_id             | INTEGER (PK)             | NO       | auto              | Primary key                                |
-| content_area_slug         | VARCHAR(50) (FK)         | NO       | -                 | Foreign key to content_areas               |
-| caster_name               | VARCHAR(100)             | NO       | -                 | Display name (e.g., "Alex Thompson")       |
-| caster_bio                | TEXT                     | NO       | -                 | Short biography describing the caster      |
-| personality_traits        | JSONB                    | YES      | NULL              | Personality traits (JSON object)           |
-| expertise_areas           | TEXT[]                   | YES      | NULL              | Array of expertise topics                  |
-| voice_filename            | VARCHAR(255)             | NO       | -                 | Voice reference file for TTS               |
-| language_code             | VARCHAR(10)              | NO       | 'en'              | ISO language code (default: 'en')          |
-| avatar                    | BYTEA                    | YES      | NULL              | Binary image data (JPEG/PNG/WebP)          |
-| avatar_content_type       | VARCHAR(50)              | YES      | NULL              | MIME type for avatar                       |
-| voice_sample              | BYTEA                    | YES      | NULL              | Binary audio data (MP3/WAV/OGG)            |
-| voice_sample_content_type | VARCHAR(50)              | YES      | NULL              | MIME type for voice sample                 |
-| is_active                 | BOOLEAN                  | NO       | true              | Whether caster is available for selection  |
-| created_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                         |
-| updated_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp (auto-updated)       |
+| Field                     | Type                     | Nullable | Default           | Description                                              |
+|---------------------------|--------------------------|----------|-------------------|----------------------------------------------------------|
+| caster_ref_id             | INTEGER (PK)             | NO       | auto              | Primary key                                              |
+| content_area_slug         | VARCHAR(50) (FK)         | NO       | -                 | Foreign key to content_areas                             |
+| caster_name               | VARCHAR(100)             | NO       | -                 | Display name (e.g., "Alex Thompson")                     |
+| caster_bio                | TEXT                     | NO       | -                 | Short biography describing the caster                    |
+| personality_traits        | JSONB                    | YES      | NULL              | Personality traits (JSON object)                         |
+| expertise_areas           | TEXT[]                   | YES      | NULL              | Array of expertise topics                                |
+| voice_filename            | VARCHAR(255)             | NO       | -                 | Voice reference file for TTS                             |
+| language_code             | VARCHAR(10)              | NO       | 'en'              | ISO language code (default: 'en')                        |
+| profile_pic               | VARCHAR(255)             | YES      | NULL              | Profile picture filename (F105)                          |
+| is_active                 | BOOLEAN                  | NO       | true              | Whether caster is available for selection                |
+| created_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Creation timestamp                                       |
+| updated_date              | TIMESTAMP WITH TIME ZONE | NO       | CURRENT_TIMESTAMP | Last update timestamp (auto-updated)                     |
 
 **Indexes**:
 - PRIMARY KEY on (caster_ref_id)
@@ -169,10 +165,6 @@
 - INDEX: `idx_casters_ref_active` on (is_active)
 - INDEX: `idx_casters_ref_language` on (language_code)
 - UNIQUE: `uq_casters_ref_area_name` on (content_area_slug, caster_name)
-
-**Constraints**:
-- CHECK: `ck_casters_ref_avatar_content_type` - avatar_content_type IN ('image/jpeg', 'image/png', 'image/webp') OR avatar_content_type IS NULL
-- CHECK: `ck_casters_ref_voice_sample_content_type` - voice_sample_content_type IN ('audio/mpeg', 'audio/wav', 'audio/ogg') OR voice_sample_content_type IS NULL
 
 **Foreign Keys**:
 - content_area_slug → content_areas(slug) ON DELETE CASCADE
@@ -183,8 +175,10 @@
 **Notes**:
 - ⚠️ **DD-F004 Feature**: Caster templates browsable by users during podcast creation wizard
 - ⚠️ **Content Area Association**: Each caster is tied to a specific content area to help users find appropriate voices
-- ⚠️ **Binary Media Storage**: Avatars and voice samples stored directly in BYTEA columns
-- Model properties: `has_avatar` and `has_voice_sample` check for non-null binary data
+- ⚠️ **F105 Refactor**: Replaced binary avatar/voice_sample columns with file-based storage
+  - `profile_pic`: filename stored in `frontend/public/assets/caster_pics/`
+  - Voice samples: accessed via `voice_filename` from `settings.VOICES_DIR`
+- Model properties: `has_avatar` and `has_voice_sample` check for profile_pic/voice_filename + file existence
 - ⚠️ **Seed Data**: Seeded with default caster templates via `database/seed/002_casters_reference.sql`
 
 ---

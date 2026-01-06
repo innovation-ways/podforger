@@ -112,6 +112,16 @@ markers = [
     "performance: Performance tests",
     "no_db_cleanup: Skip database cleanup for this test",
 ]
+filterwarnings = [
+    # Suppress external library deprecation warnings (not actionable)
+    "ignore::DeprecationWarning:testcontainers.*",
+    # FastAPI's HTTP_422 deprecation - comes from starlette internals
+    "ignore:.*HTTP_422_UNPROCESSABLE_ENTITY.*:DeprecationWarning",
+    # SQLAlchemy transaction warnings in test fixtures (test infrastructure issue)
+    "ignore:transaction already deassociated from connection:sqlalchemy.exc.SAWarning",
+    # Coroutine never awaited in tests using AsyncMock (test mocking limitation)
+    "ignore:coroutine 'AsyncMockMixin._execute_mock_call' was never awaited:RuntimeWarning",
+]
 
 [tool.coverage.run]
 source = ["app"]

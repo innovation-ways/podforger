@@ -1,10 +1,13 @@
 /**
  * Debug test to understand network connectivity issues
+ *
+ * NOTE: This test is for debugging purposes only and should be skipped in normal test runs.
+ * Run with: npx playwright test debug-network.spec.ts --grep "debug network connectivity"
  */
 import { test, expect, createTestUser } from '../fixtures';
 import { LoginPage } from '../pages';
 
-test('debug network connectivity', async ({ page, db, setupMocks }) => {
+test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
   await setupMocks();
 
   // Create user with podcast

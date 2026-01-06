@@ -440,17 +440,15 @@ class TestQueueWorkerExecuteTask:
                 mock_task.task_type = "slow_task"
                 mock_task.task_payload = {}
 
-                # Create executor that times out
-                async def slow_executor(payload):
-                    await asyncio.sleep(1000)
-
                 with patch("app.workers.queue_worker.TaskQueueService") as mock_service_class:
                     mock_service = AsyncMock()
                     mock_service_class.return_value = mock_service
 
+                    # Use AsyncMock to avoid unawaited coroutine warning
+                    # when asyncio.wait_for is mocked to raise immediately
                     with patch(
                         "app.tasks.registry.get_task_executor",
-                        return_value=slow_executor,
+                        return_value=AsyncMock(),
                     ):
                         with patch("asyncio.wait_for", side_effect=asyncio.TimeoutError):
                             await worker._execute_task(mock_task)
@@ -693,8 +691,13 @@ class TestQueueWorkerShutdown:
                 running_task = asyncio.create_task(long_running())
                 worker.running_tasks = {1: running_task}
 
-                # Patch wait_for to raise TimeoutError
-                with patch("asyncio.wait_for", side_effect=asyncio.TimeoutError):
+                # Patch wait_for to close the coroutine before raising TimeoutError
+                # to avoid "coroutine was never awaited" warning
+                async def mock_wait_for_with_cleanup(coro, timeout):
+                    coro.close()  # Clean up the coroutine
+                    raise asyncio.TimeoutError()
+
+                with patch("asyncio.wait_for", side_effect=mock_wait_for_with_cleanup):
                     # Should not raise
                     await worker.shutdown()
 

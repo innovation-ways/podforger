@@ -1,10 +1,13 @@
 /**
  * Debug test to trace session and API call issues
+ *
+ * NOTE: This test is for debugging purposes only and should be skipped in normal test runs.
+ * Run with: npx playwright test debug-session.spec.ts --grep "debug session and API calls"
  */
 import { test, expect, createTestUser } from '../fixtures';
 import { LoginPage } from '../pages';
 
-test('debug session and API calls', async ({ page, db, setupMocks }) => {
+test.skip('debug session and API calls', async ({ page, db, setupMocks }) => {
   await setupMocks();
 
   // Create user with podcast

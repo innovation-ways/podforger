@@ -15,6 +15,7 @@ import Image from 'next/image';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useQuery } from '@tanstack/react-query';
 import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
+import { getCasterImageUrl, DEFAULT_CASTER_AVATAR } from '@/lib/utils/caster-image';
 import {
   Dialog,
   DialogContent,
@@ -44,8 +45,21 @@ import {
   X,
 } from 'lucide-react';
 
-// Default avatar fallback
-const DEFAULT_CASTER_AVATAR = '/assets/default_caster_logo.png';
+/**
+ * Get caster avatar URL with fallback logic.
+ * F105: Prioritizes profilePic field, falls back to API endpoint.
+ */
+function getAvatarUrl(caster: CasterReference, imageError: boolean): string {
+  if (imageError) {
+    return DEFAULT_CASTER_AVATAR;
+  }
+  // F105: Use profilePic if available (new pattern)
+  if (caster.profilePic) {
+    return getCasterImageUrl(caster.profilePic);
+  }
+  // Fallback: Use API endpoint (handles redirect to profile_pic or default)
+  return castersApi.getAvatarUrl(caster.casterRefId);
+}
 
 interface CasterSelectorDialogProps {
   open: boolean;
@@ -81,9 +95,8 @@ function CasterSelectCard({
   const [isHovered, setIsHovered] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
 
-  const avatarUrl = imageError
-    ? DEFAULT_CASTER_AVATAR
-    : castersApi.getAvatarUrl(caster.casterRefId);
+  // F105: Use profilePic with fallback
+  const avatarUrl = getAvatarUrl(caster, imageError);
 
   const voiceSampleUrl = caster.hasVoiceSample
     ? castersApi.getVoiceSampleUrl(caster.casterRefId)

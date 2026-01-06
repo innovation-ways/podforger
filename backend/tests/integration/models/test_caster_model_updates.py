@@ -106,10 +106,8 @@ class TestCasterModelUpdates:
         assert caster.caster_ref_id is None
 
     @pytest.mark.asyncio
-    async def test_avatar_binary_storage(self, session: AsyncSession, test_podcast: Podcast):
-        """Should store avatar override as binary data"""
-        avatar_bytes = b"\xff\xd8\xff\xe0" + b"fake_jpeg_data" * 200
-
+    async def test_profile_pic_storage(self, session: AsyncSession, test_podcast: Podcast):
+        """Should store profile_pic filename (F105 refactor)"""
         caster = Caster(
             podcast_id=test_podcast.podcast_id,
             caster_name="Test Caster",
@@ -118,16 +116,14 @@ class TestCasterModelUpdates:
             voice_provider="vibevoice",
             voice_filename="test.wav",
             language_code="en",
-            avatar=avatar_bytes,
-            avatar_content_type="image/jpeg",
+            profile_pic="test_caster_avatar.png",
         )
         session.add(caster)
         await session.commit()
         await session.refresh(caster)
 
-        assert caster.avatar is not None
-        assert caster.avatar == avatar_bytes
-        assert caster.avatar_content_type == "image/jpeg"
+        assert caster.profile_pic == "test_caster_avatar.png"
+        assert caster.has_profile_pic is True
 
     @pytest.mark.asyncio
     async def test_voice_filename_override(
@@ -153,8 +149,8 @@ class TestCasterModelUpdates:
         assert caster.voice_filename == "custom_voice_override.wav"
 
     @pytest.mark.asyncio
-    async def test_avatar_can_be_null(self, session: AsyncSession, test_podcast: Podcast):
-        """Should allow avatar to be NULL (fallback to caster_ref)"""
+    async def test_profile_pic_can_be_null(self, session: AsyncSession, test_podcast: Podcast):
+        """Should allow profile_pic to be NULL (fallback to default)"""
         caster = Caster(
             podcast_id=test_podcast.podcast_id,
             caster_name="Test Caster",
@@ -163,15 +159,14 @@ class TestCasterModelUpdates:
             voice_provider="vibevoice",
             voice_filename="test.wav",
             language_code="en",
-            avatar=None,
-            avatar_content_type=None,
+            profile_pic=None,
         )
         session.add(caster)
         await session.commit()
         await session.refresh(caster)
 
-        assert caster.avatar is None
-        assert caster.avatar_content_type is None
+        assert caster.profile_pic is None
+        assert caster.has_profile_pic is False
 
     @pytest.mark.asyncio
     async def test_caster_ref_relationship(

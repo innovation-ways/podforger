@@ -1,6 +1,8 @@
 /**
  * ✅ UPDATED: Using camelCase field names from OpenAPI contract
  * Contract: api-contracts/v1/casters-api.yaml
+ *
+ * F105: Added profilePic field for caster profile pictures
  */
 
 import { Edit, SimpleForm, TextInput, SelectInput, BooleanInput, NumberInput, ArrayInput, SimpleFormIterator, required, maxLength } from 'react-admin';
@@ -14,6 +16,13 @@ export const CasterEdit = () => (
         { id: 'host', name: 'Host' },
         { id: 'guest', name: 'Guest' },
       ]} validate={required()} />
+      {/* F105: Profile picture filename field */}
+      <TextInput
+        source="profilePic"
+        label="Profile Picture Filename"
+        fullWidth
+        helperText="Filename in /assets/caster_pics/ (e.g., john_smith.png). Leave empty for default avatar."
+      />
       <TextInput source="voiceProvider" validate={required()} fullWidth label="Voice Provider" defaultValue="VibeVoice" />
       <TextInput source="voiceFilename" validate={required()} fullWidth label="Voice Filename" />
       <NumberInput source="voiceSpeed" defaultValue={100} label="Voice Speed (%)" />

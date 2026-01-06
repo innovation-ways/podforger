@@ -115,17 +115,17 @@ class TTSJob(Base):
 
     # Timestamps
     submitted_at = Column(
-        TIMESTAMP(timezone=True), nullable=False, default=datetime.utcnow, index=True
+        TIMESTAMP(timezone=True), nullable=False, default=lambda: datetime.now(UTC), index=True
     )
     started_at = Column(TIMESTAMP(timezone=True), nullable=True)
     completed_at = Column(TIMESTAMP(timezone=True), nullable=True)
     processing_time_seconds = Column(Float, nullable=True)
-    created_at = Column(TIMESTAMP(timezone=True), nullable=False, default=datetime.utcnow)
+    created_at = Column(TIMESTAMP(timezone=True), nullable=False, default=lambda: datetime.now(UTC))
     updated_at = Column(
         TIMESTAMP(timezone=True),
         nullable=False,
-        default=datetime.utcnow,
-        onupdate=datetime.utcnow,
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )
 
     # Relationships
