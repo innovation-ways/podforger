@@ -83,9 +83,9 @@ class TestPodcastStatsService:
                 title=f"Episode {i + 1}",
                 status="completed",
                 is_active=True,
-                is_public=True,  # Required when published_at is set
+                is_public=True,  # Required when public_published_date is set
                 play_count=(i + 1) * 100,  # 100, 200, 300, 400, 500
-                published_at=datetime.now(timezone.utc) - timedelta(days=5 - i),
+                public_published_date=datetime.now(timezone.utc) - timedelta(days=5 - i),
                 audio_duration_seconds=1800 + (i * 60),  # 30, 31, 32, 33, 34 min
             )
             session.add(episode)
@@ -387,7 +387,7 @@ class TestPodcastStatsService:
         assert "episode_id" in episode
         assert "title" in episode
         assert "play_count" in episode
-        assert "published_at" in episode
+        assert "public_published_date" in episode
         assert "audio_duration_seconds" in episode
 
     async def test_get_episode_stats_empty(

@@ -58,7 +58,10 @@ export interface PublicEpisodeListItem {
   title: string | null;
   description: string | null;
   audioDurationSeconds: number | null;
-  publishedAt: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  publishedDate: string | null;
+  /** F025: Timestamp when the episode was made public */
+  publicPublishedDate: string | null;
   createdAt: string;
 }
 
@@ -107,7 +110,10 @@ export interface PublicEpisodeDetailResponse {
   description: string | null;
   status: string;
   audioDurationSeconds: number | null;
-  publishedAt: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  publishedDate: string | null;
+  /** F025: Timestamp when the episode was made public */
+  publicPublishedDate: string | null;
   createdAt: string;
   segments: PublicSegment[];
   topics: PublicTopic[];
@@ -133,7 +139,10 @@ export interface LandingPageEpisode {
   description: string | null;
   durationSeconds: number | null;
   audioUrl: string | null;
-  publishedAt: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  publishedDate: string | null;
+  /** F025: Timestamp when the episode was made public */
+  publicPublishedDate: string | null;
 }
 
 // Podcast for landing page display (camelCase to match backend Pydantic output)

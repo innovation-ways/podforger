@@ -172,7 +172,7 @@ class TestSubscriptionFeedItem:
             "title": "Episode Title",
             "description": "Episode description",
             "audio_duration_seconds": 1800,
-            "published_at": now,
+            "public_published_date": now,
             "play_count": 150,
         }
         schema = SubscriptionFeedItem(**data)
@@ -197,7 +197,7 @@ class TestSubscriptionFeedResponse:
                     "title": "Episode Title",
                     "description": None,
                     "audio_duration_seconds": 1800,
-                    "published_at": now,
+                    "public_published_date": now,
                     "play_count": 0,
                 }
             ],

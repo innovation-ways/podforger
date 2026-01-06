@@ -11,14 +11,15 @@ import { cn } from '@/lib/utils';
 
 interface PublicPrivateIndicatorProps {
   isPublic: boolean;
-  publishedAt?: string | null;
+  /** F025: Timestamp when the episode was made public */
+  publicPublishedDate?: string | null;
   variant?: 'default' | 'compact' | 'detailed';
   className?: string;
 }
 
 export function PublicPrivateIndicator({
   isPublic,
-  publishedAt,
+  publicPublishedDate,
   variant = 'default',
   className,
 }: PublicPrivateIndicatorProps) {
@@ -61,7 +62,7 @@ export function PublicPrivateIndicator({
   }
 
   if (variant === 'detailed') {
-    const dateText = isPublic ? formatPublishedDate(publishedAt) : 'Not published';
+    const dateText = isPublic ? formatPublishedDate(publicPublishedDate) : 'Not published';
 
     return (
       <div
@@ -95,7 +96,7 @@ export function PublicPrivateIndicator({
   }
 
   // Default variant
-  const dateText = isPublic ? formatPublishedDate(publishedAt) : 'Not published';
+  const dateText = isPublic ? formatPublishedDate(publicPublishedDate) : 'Not published';
 
   return (
     <div

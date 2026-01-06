@@ -211,9 +211,10 @@ class PublicEpisodeListItem(BaseModel):
     audio_duration_seconds: int | None = Field(
         None, description="Audio duration in seconds", serialization_alias="audioDurationSeconds"
     )
-    published_at: datetime | None = Field(
-        None, description="When episode was published", serialization_alias="publishedAt"
-    )
+    # F106: Scheduled visibility time
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: When published publicly (renamed from published_at)
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
     created_at: datetime = Field(
         ..., description="Episode creation timestamp", serialization_alias="createdAt"
     )
@@ -227,7 +228,8 @@ class PublicEpisodeListItem(BaseModel):
                 "title": "Latest Tech Trends",
                 "description": "Discussing the newest developments in AI",
                 "audioDurationSeconds": 1200,
-                "publishedAt": "2025-11-15T10:00:00Z",
+                "publishedDate": "2025-11-15T09:00:00Z",
+                "publicPublishedDate": "2025-11-15T10:00:00Z",
                 "createdAt": "2025-11-14T08:00:00Z",
             }
         },
@@ -324,9 +326,10 @@ class PublicEpisodeDetailResponse(BaseModel):
     audio_duration_seconds: int | None = Field(
         None, description="Audio duration", serialization_alias="audioDurationSeconds"
     )
-    published_at: datetime | None = Field(
-        None, description="When published", serialization_alias="publishedAt"
-    )
+    # F106: Scheduled visibility time
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: When published publicly (renamed from published_at)
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
     created_at: datetime = Field(..., description="When created", serialization_alias="createdAt")
     segments: list[PublicSegmentResponse] = Field(
         default_factory=list, description="Episode segments"
@@ -345,7 +348,8 @@ class PublicEpisodeDetailResponse(BaseModel):
                 "description": "Discussing the newest developments",
                 "status": "completed",
                 "audioDurationSeconds": 1200,
-                "publishedAt": "2025-11-15T10:00:00Z",
+                "publishedDate": "2025-11-15T09:00:00Z",
+                "publicPublishedDate": "2025-11-15T10:00:00Z",
                 "createdAt": "2025-11-14T08:00:00Z",
                 "segments": [],
                 "topics": [],
@@ -401,9 +405,10 @@ class LandingPageEpisode(BaseModel):
     audio_url: str | None = Field(
         None, description="Audio playback URL", serialization_alias="audioUrl"
     )
-    published_at: datetime | None = Field(
-        None, description="When episode was published", serialization_alias="publishedAt"
-    )
+    # F106: Scheduled visibility time
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: When published publicly (renamed from published_at)
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
 
     model_config = ConfigDict(
         from_attributes=True,
@@ -414,7 +419,8 @@ class LandingPageEpisode(BaseModel):
                 "description": "Exploring the latest AI developments",
                 "durationSeconds": 900,
                 "audioUrl": "/api/episodes/456/audio",
-                "publishedAt": "2025-12-18T08:00:00Z",
+                "publishedDate": "2025-12-18T07:00:00Z",
+                "publicPublishedDate": "2025-12-18T08:00:00Z",
             }
         },
     )

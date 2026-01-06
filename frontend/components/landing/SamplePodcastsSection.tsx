@@ -380,9 +380,9 @@ export function SamplePodcastsSection({ className }: SamplePodcastsSectionProps)
                       {selectedPodcast.latestEpisode.title}
                     </p>
                     <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                      {selectedPodcast.latestEpisode.publishedAt && (
+                      {selectedPodcast.latestEpisode.publicPublishedDate && (
                         <span>
-                          {new Date(selectedPodcast.latestEpisode.publishedAt).toLocaleDateString('en-US', {
+                          {new Date(selectedPodcast.latestEpisode.publicPublishedDate).toLocaleDateString('en-US', {
                             month: 'short',
                             day: 'numeric',
                             year: 'numeric'
@@ -460,7 +460,8 @@ interface LandingPagePodcast {
     description: string | null;
     durationSeconds: number | null;
     audioUrl: string | null;
-    publishedAt: string | null;
+    publishedDate: string | null;
+    publicPublishedDate: string | null;
   } | null;
   casters?: LandingPageCaster[];
 }

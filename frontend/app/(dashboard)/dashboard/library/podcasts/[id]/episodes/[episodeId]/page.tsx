@@ -176,7 +176,7 @@ export default function PublicEpisodeDetailPage() {
           <span>•</span>
           <span className="flex items-center gap-1">
             <Calendar className="h-3.5 w-3.5" />
-            {formatDate(episode.publishedAt || episode.createdAt)}
+            {formatDate(episode.publicPublishedDate || episode.createdAt)}
           </span>
           {episode.audioDurationSeconds && (
             <>

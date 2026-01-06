@@ -4,8 +4,9 @@ Episode Generation Tasks
 Background tasks for episode lifecycle automation using task queue.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, time
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import select
@@ -209,9 +210,22 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
                 }
 
             # ========== 4. CREATE EPISODE ==========
+            # F106: Calculate published_date from scheduled_time
+            published_date = None
+            if scheduled_time:
+                published_date = _calculate_published_date(scheduled_time, user_timezone)
+                logger.info(
+                    "calculated_published_date",
+                    scheduled_time=scheduled_time,
+                    user_timezone=user_timezone,
+                    published_date_utc=published_date.isoformat(),
+                )
+
             episode_service = EpisodeService(session)
             try:
-                result = await episode_service.trigger_episode_generation(podcast_id)
+                result = await episode_service.trigger_episode_generation(
+                    podcast_id, published_date=published_date
+                )
             except ValueError as e:
                 # Episode already being generated - skip, don't treat as failure
                 logger.warning(
@@ -354,6 +368,41 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
             )
 
             return {"status": "error", "message": str(e)}
+
+
+def _calculate_published_date(scheduled_time: str, user_timezone: str) -> datetime:
+    """
+    Calculate full datetime for published_date from scheduled_time and timezone.
+
+    F106: Converts scheduled time (HH:MM) and user timezone to a UTC datetime
+    representing when the episode should become visible.
+
+    Args:
+        scheduled_time: "HH:MM" format (e.g., "09:00")
+        user_timezone: IANA timezone (e.g., "America/New_York")
+
+    Returns:
+        UTC datetime for the scheduled publication time (today)
+
+    Example:
+        >>> _calculate_published_date("09:00", "America/New_York")
+        datetime(2026, 1, 6, 14, 0, 0, tzinfo=UTC)  # 09:00 EST = 14:00 UTC
+    """
+    try:
+        hour, minute = map(int, scheduled_time.split(":"))
+        tz = ZoneInfo(user_timezone)
+        today = datetime.now(tz).date()
+        local_dt = datetime.combine(today, time(hour, minute), tzinfo=tz)
+        return local_dt.astimezone(ZoneInfo("UTC"))
+    except Exception as e:
+        logger.warning(
+            "published_date_calculation_failed",
+            scheduled_time=scheduled_time,
+            user_timezone=user_timezone,
+            error=str(e),
+        )
+        # Fallback to current time if calculation fails
+        return datetime.now(UTC)
 
 
 async def _log_run_history(

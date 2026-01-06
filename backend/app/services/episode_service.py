@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 from typing import Any, cast
 
 import structlog
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.exceptions import InsufficientArticlesError
@@ -124,7 +124,11 @@ class EpisodeService:
         return int(podcast.get_calculated_duration_minutes() * 0.66)
 
     async def create_episode(
-        self, podcast_id: int, title: str | None = None, description: str | None = None
+        self,
+        podcast_id: int,
+        title: str | None = None,
+        description: str | None = None,
+        published_date: datetime | None = None,
     ) -> Episode:
         """
         Create new episode with auto-incremented episode number
@@ -133,6 +137,9 @@ class EpisodeService:
             podcast_id: Podcast ID
             title: Optional episode title
             description: Optional episode description
+            published_date: F106 - When episode becomes visible.
+                           None = immediate visibility (set to NOW()).
+                           For scheduled episodes, set to scheduled launch time.
 
         Returns:
             Created Episode instance
@@ -148,6 +155,8 @@ class EpisodeService:
             status=EpisodeStatus.PENDING.value,
             created_date=datetime.now(UTC),
             updated_at=datetime.now(UTC),
+            # F106: Set visibility time - default to now if not specified
+            published_date=published_date if published_date else datetime.now(UTC),
         )
 
         self.session.add(episode)
@@ -160,9 +169,44 @@ class EpisodeService:
             podcast_id=podcast_id,
             episode_number=next_number,
             status=episode.status,
+            published_date=episode.published_date.isoformat() if episode.published_date else None,
         )
 
         return episode
+
+    async def get_episodes_for_user(
+        self, podcast_id: int, include_future: bool = False
+    ) -> list[Episode]:
+        """
+        Get episodes visible to user with F106 visibility filtering.
+
+        Args:
+            podcast_id: Podcast ID to get episodes for
+            include_future: F106 - If True (admin), include episodes with future published_date.
+                           If False (regular user), only return visible episodes.
+
+        Returns:
+            List of episodes, ordered by published_date DESC NULLS FIRST
+        """
+        query = select(Episode).where(
+            Episode.podcast_id == podcast_id,
+            Episode.is_active == True,  # noqa: E712
+        )
+
+        # F106: Apply visibility filter for non-admin users
+        if not include_future:
+            query = query.where(
+                or_(
+                    Episode.published_date.is_(None),
+                    Episode.published_date <= datetime.now(UTC),
+                )
+            )
+
+        # Order by published_date DESC, with NULL values first
+        query = query.order_by(Episode.published_date.desc().nullsfirst())
+
+        result = await self.session.execute(query)
+        return list(result.scalars().all())
 
     async def _get_next_episode_number(self, podcast_id: int) -> int:
         """Get next episode number for podcast"""
@@ -481,7 +525,8 @@ class EpisodeService:
                 "completed_date": ep.completed_date.isoformat() if ep.completed_date else None,
                 # F025: Public/Private Episode Publishing fields
                 "is_public": ep.is_public,
-                "published_at": ep.published_at,
+                "published_date": ep.published_date,
+                "public_published_date": ep.public_published_date,
             }
             for ep in episodes
         ]
@@ -586,7 +631,7 @@ class EpisodeService:
             else None,
             # F025: Public/Private Episode Publishing fields
             "is_public": episode.is_public if episode.is_public is not None else False,
-            "published_at": episode.published_at.isoformat() if episode.published_at else None,
+            "public_published_date": episode.public_published_date.isoformat() if episode.public_published_date else None,
             "segments": await self._build_enhanced_segments(segments, episode_id),
             "topics": [
                 {
@@ -632,7 +677,9 @@ class EpisodeService:
 
         return response
 
-    async def trigger_episode_generation(self, podcast_id: int) -> dict:
+    async def trigger_episode_generation(
+        self, podcast_id: int, published_date: datetime | None = None
+    ) -> dict:
         """
         Trigger asynchronous episode generation for a podcast.
 
@@ -642,6 +689,7 @@ class EpisodeService:
 
         Args:
             podcast_id: Podcast ID to generate episode for.
+            published_date: F106 - Optional scheduled visibility time.
 
         Returns:
             Dictionary with episode_id, podcast_id, episode_number, and status.
@@ -687,8 +735,8 @@ class EpisodeService:
                 "Please wait for it to complete or fail before starting a new one."
             )
 
-        # Create episode using existing method
-        episode = await self.create_episode(podcast_id=podcast_id)
+        # Create episode using existing method (F106: Pass published_date)
+        episode = await self.create_episode(podcast_id=podcast_id, published_date=published_date)
 
         logger.info("episode_generation_triggered", episode_id=episode.episode_id)
 
@@ -1103,8 +1151,8 @@ class EpisodeService:
                     else None,
                     # F025: Public/Private Episode Publishing fields
                     "is_public": getattr(episode, "is_public", False) or False,
-                    "published_at": episode.published_at
-                    if hasattr(episode, "published_at")
+                    "public_published_date": episode.public_published_date
+                    if hasattr(episode, "public_published_date")
                     else None,
                 }
             )
@@ -1255,7 +1303,7 @@ class EpisodeService:
                     else None,
                     # F025: Public/Private Episode Publishing fields
                     "is_public": episode.is_public,
-                    "published_at": episode.published_at,
+                    "public_published_date": episode.public_published_date,
                 }
             )
 
@@ -2018,7 +2066,7 @@ class EpisodeService:
 
         # Publish episode
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
 
         # Store podcast is_public value before commit/refresh to avoid lazy load issues
         final_podcast_is_public = episode.podcast.is_public
@@ -2116,7 +2164,7 @@ class EpisodeService:
 
         # Unpublish episode
         episode.is_public = False
-        episode.published_at = None
+        episode.public_published_date = None
 
         # Count remaining public episodes (excluding this one)
         remaining_count_result = await self.session.execute(

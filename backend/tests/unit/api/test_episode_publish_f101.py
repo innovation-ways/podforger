@@ -27,7 +27,7 @@ class TestPublishEpisodeF101:
         mock_episode = MagicMock()
         mock_episode.episode_id = 1
         mock_episode.is_public = True
-        mock_episode.published_at = datetime.now(timezone.utc)
+        mock_episode.public_published_date = datetime.now(timezone.utc)
         mock_episode.podcast.is_public = True
         mock_episode.podcast.user_id = 1
         mock_episode.status = "completed"
@@ -115,7 +115,7 @@ class TestPublishEpisodeF101:
         mock_episode = MagicMock()
         mock_episode.episode_id = 1
         mock_episode.is_public = True
-        mock_episode.published_at = datetime.now(timezone.utc)
+        mock_episode.public_published_date = datetime.now(timezone.utc)
         mock_episode.podcast.is_public = True
 
         with (
@@ -163,7 +163,7 @@ class TestUnpublishEpisodeF101:
         mock_episode = MagicMock()
         mock_episode.episode_id = 1
         mock_episode.is_public = False
-        mock_episode.published_at = None
+        mock_episode.public_published_date = None
         mock_episode.podcast_id = 1
 
         with patch("app.api.v1.episodes.EpisodeService") as MockService:
@@ -199,7 +199,7 @@ class TestUnpublishEpisodeF101:
         mock_episode = MagicMock()
         mock_episode.episode_id = 1
         mock_episode.is_public = False
-        mock_episode.published_at = None
+        mock_episode.public_published_date = None
         mock_episode.podcast_id = 1
 
         with patch("app.api.v1.episodes.EpisodeService") as MockService:
@@ -262,7 +262,7 @@ class TestEpisodePublishResponseSchema:
         expected_fields = [
             "episodeId",
             "isPublic",
-            "publishedAt",
+            "publicPublishedDate",
             "message",
             "requiresPodcastPublic",
             "podcastVisibilityChanged",
@@ -278,7 +278,7 @@ class TestEpisodePublishResponseSchema:
         expected_fields = [
             "episodeId",
             "isPublic",
-            "publishedAt",
+            "publicPublishedDate",
             "message",
             "requiresPodcastPublic",
             "podcastVisibilityChanged",

@@ -105,7 +105,10 @@ class SubscriptionFeedItem(SubscriptionBase):
     title: str | None = Field(None, description="Episode title")
     description: str | None = Field(None, description="Episode description")
     audio_duration_seconds: int | None = Field(None, description="Episode duration in seconds")
-    published_at: datetime | None = Field(None, description="When episode was published")
+    # F106: Scheduled visibility time
+    published_date: datetime | None = Field(None, description="Scheduled visibility time")
+    # F025: When published publicly (renamed from published_at)
+    public_published_date: datetime | None = Field(None, description="When episode was published")
     play_count: int = Field(0, description="Total play count for this episode")
 
 

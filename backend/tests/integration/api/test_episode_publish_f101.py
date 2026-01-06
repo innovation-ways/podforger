@@ -148,7 +148,7 @@ class TestEpisodePublishF101Integration:
             status="completed",
             is_public=True,
             is_active=True,
-            published_at=datetime.now(timezone.utc),
+            public_published_date=datetime.now(timezone.utc),
         )
         session.add(episode)
         await session.flush()
@@ -198,7 +198,7 @@ class TestEpisodePublishF101Integration:
             status="completed",
             is_public=True,
             is_active=True,
-            published_at=datetime.now(timezone.utc),
+            public_published_date=datetime.now(timezone.utc),
         )
         episode2 = Episode(
             podcast_id=podcast.podcast_id,
@@ -208,7 +208,7 @@ class TestEpisodePublishF101Integration:
             status="completed",
             is_public=True,
             is_active=True,
-            published_at=datetime.now(timezone.utc),
+            public_published_date=datetime.now(timezone.utc),
         )
         session.add(episode1)
         session.add(episode2)
@@ -275,7 +275,7 @@ class TestEpisodePublishF101Integration:
         await session.refresh(episode)
         await session.refresh(podcast)
         assert episode.is_public is True
-        assert episode.published_at is not None
+        assert episode.public_published_date is not None
         assert podcast.is_public is True
 
     async def test_unpublish_last_episode_makes_podcast_private(
@@ -303,7 +303,7 @@ class TestEpisodePublishF101Integration:
         await session.refresh(episode)
         await session.refresh(podcast)
         assert episode.is_public is False
-        assert episode.published_at is None
+        assert episode.public_published_date is None
         assert podcast.is_public is False
 
     async def test_unpublish_with_others_remaining_keeps_podcast_public(
@@ -514,7 +514,7 @@ class TestEpisodePublishF101EdgeCases:
             status="completed",
             is_public=True,
             is_active=True,
-            published_at=datetime.now(timezone.utc),
+            public_published_date=datetime.now(timezone.utc),
         )
         session.add(episode)
         await session.flush()

@@ -431,11 +431,14 @@ async def get_episode(
         response_dict["total_cost_usd"] = (
             float(episode.total_cost_usd) if episode.total_cost_usd else 0.0
         )
-        response_dict["completed_at"] = (
+        response_dict["completedAt"] = (
             episode.completed_date.isoformat() if episode.completed_date else None
         )
-        response_dict["published_at"] = (
+        response_dict["publishedDate"] = (
             episode.published_date.isoformat() if episode.published_date else None
+        )
+        response_dict["publicPublishedDate"] = (
+            episode.public_published_date.isoformat() if episode.public_published_date else None
         )
         return response_dict
     except HTTPException:

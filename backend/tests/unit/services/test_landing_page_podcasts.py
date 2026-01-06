@@ -48,7 +48,7 @@ def mock_episode():
     episode.title = "Test Episode"
     episode.description = "Test Episode Description"
     episode.audio_duration_seconds = 1800
-    episode.published_at = "2024-01-01T12:00:00"
+    episode.public_published_date = "2024-01-01T12:00:00"
     episode.status = "completed"
     episode.is_public = True
     return episode

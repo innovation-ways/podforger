@@ -179,7 +179,7 @@ class TestPublishEpisodeWithPodcastCheck:
         mock_episode.episode_id = 1
         mock_episode.status = "completed"
         mock_episode.is_public = True
-        mock_episode.published_at = datetime.now(timezone.utc)
+        mock_episode.public_published_date = datetime.now(timezone.utc)
         mock_episode.podcast.is_public = True
         mock_episode.podcast.user_id = 1
 
@@ -319,7 +319,7 @@ class TestUnpublishEpisodeWithPodcastCheck:
         mock_episode = MagicMock()
         mock_episode.episode_id = 1
         mock_episode.is_public = False
-        mock_episode.published_at = None
+        mock_episode.public_published_date = None
         mock_episode.podcast.is_public = True
         mock_episode.podcast.user_id = 1
 

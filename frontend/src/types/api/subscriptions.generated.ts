@@ -68,7 +68,10 @@ export interface FeedEpisode {
   title: string | null;
   description: string | null;
   audio_duration_seconds: number | null;
-  published_at: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  published_date: string | null;
+  /** F025: Timestamp when the episode was made public (renamed from published_at) */
+  public_published_date: string | null;
   play_count: number;
 }
 
@@ -116,7 +119,10 @@ export interface EpisodeStats {
   episodeId: number;
   title: string;
   playCount: number;
-  publishedAt: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  publishedDate: string | null;
+  /** F025: Timestamp when the episode was made public (renamed from publishedAt) */
+  publicPublishedDate: string | null;
 }
 
 /**

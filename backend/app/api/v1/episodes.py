@@ -1471,7 +1471,7 @@ async def publish_episode(
         return EpisodePublishResponse(
             episode_id=episode_id,
             is_public=False,
-            published_at=None,
+            public_published_date=None,
             message=result.message,
             requires_podcast_public=True,
             podcast_visibility_changed=False,
@@ -1499,7 +1499,7 @@ async def publish_episode(
     return EpisodePublishResponse(
         episode_id=episode_id,
         is_public=True,
-        published_at=result.episode.published_at if result.episode else None,
+        public_published_date=result.episode.public_published_date if result.episode else None,
         message=result.message,
         requires_podcast_public=False,
         podcast_visibility_changed=result.podcast_visibility_changed,
@@ -1597,7 +1597,7 @@ async def unpublish_episode(
     return EpisodePublishResponse(
         episode_id=episode_id,
         is_public=False,
-        published_at=None,
+        public_published_date=None,
         message=result.message,
         requires_podcast_public=False,
         podcast_visibility_changed=result.podcast_visibility_changed,

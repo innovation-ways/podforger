@@ -52,7 +52,7 @@ class TestLandingPagePodcasts:
                     "description": "Exploring the latest AI developments",
                     "duration_seconds": 900,
                     "audio_url": "/api/episodes/10/audio",
-                    "published_at": datetime.now(timezone.utc).isoformat(),
+                    "public_published_date": datetime.now(timezone.utc).isoformat(),
                 },
             },
             {
@@ -170,7 +170,7 @@ class TestLandingPagePodcastsResponseSchema:
                     "description": "Episode desc",
                     "duration_seconds": 600,
                     "audio_url": "/api/episodes/5/audio",
-                    "published_at": datetime.now(timezone.utc).isoformat(),
+                    "public_published_date": datetime.now(timezone.utc).isoformat(),
                 },
             }
         ]
@@ -205,7 +205,7 @@ class TestLandingPagePodcastsResponseSchema:
             assert "description" in episode
             assert "durationSeconds" in episode
             assert "audioUrl" in episode
-            assert "publishedAt" in episode
+            assert "publicPublishedDate" in episode
 
     @pytest.mark.asyncio
     async def test_response_handles_null_episode(self, client, mock_db_session):

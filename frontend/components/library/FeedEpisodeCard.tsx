@@ -89,9 +89,9 @@ export function FeedEpisodeCard({ episode, onView }: FeedEpisodeCardProps) {
             {/* Metadata row */}
             <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
               {/* Relative time */}
-              {episode.published_at && (
+              {episode.public_published_date && (
                 <span>
-                  {formatDistanceToNow(new Date(episode.published_at), {
+                  {formatDistanceToNow(new Date(episode.public_published_date), {
                     addSuffix: true,
                   })}
                 </span>

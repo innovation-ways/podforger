@@ -284,25 +284,27 @@
 | total_cost_usd         | NUMERIC(10,4)            | NO       | 0.0000            | Total generation cost         |
 | created_date           | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp            |
 | completed_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Completion timestamp          |
-| published_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Publication timestamp         |
+| published_date         | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F106]** Scheduled visibility time. Episodes visible when `NOW() >= published_date` or when `NULL` (immediate visibility). For scheduled episodes, set to scheduled launch time. For manual episodes, set to `NOW()` at creation |
 | updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp         |
 | is_active              | BOOLEAN                  | NO       | true              | Soft delete flag (F058)       |
 | archived_at            | TIMESTAMP WITH TIME ZONE | YES      | NULL              | Soft delete timestamp (F058)  |
 | is_public              | BOOLEAN                  | NO       | false             | **[F025]** Public visibility control. `true` = publicly accessible by all authenticated users, `false` = only owner can access |
-| published_at           | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F025]** Timestamp when episode was first published publicly. Set when `is_public` changes from `false` to `true`, reset to `NULL` when unpublished |
+| public_published_date  | TIMESTAMP WITH TIME ZONE | YES      | NULL              | **[F025]** Timestamp when episode was first published publicly (renamed from `published_at` for clarity). Set when `is_public` changes from `false` to `true`, reset to `NULL` when unpublished |
 | play_count             | INTEGER                  | NO       | 0                 | **[F083]** Denormalized play count for performance |
 
 **Indexes**:
 - PRIMARY KEY: `pk_episodes` on (episode_id)
 - UNIQUE: `uq_podcast_episode_number` on (podcast_id, episode_number)
 - INDEX: `idx_episodes_is_active` on (is_active) -- F058: Efficient filtering of active episodes
-- INDEX: `idx_episodes_is_public_published_at` on (is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for efficient public episode queries
-- INDEX: `idx_episodes_podcast_public` on (podcast_id, is_public, published_at DESC) WHERE is_public = true -- **[F025]** Partial index for podcast's public episodes
+- INDEX: `idx_episodes_is_public_public_published_date` on (is_public, public_published_date DESC) WHERE is_public = true -- **[F025]** Partial index for efficient public episode queries (renamed from `idx_episodes_is_public_published_at`)
+- INDEX: `idx_episodes_podcast_public` on (podcast_id, is_public, public_published_date DESC) WHERE is_public = true -- **[F025]** Partial index for podcast's public episodes
+- INDEX: `idx_episodes_published_date` on (published_date) WHERE published_date IS NOT NULL -- **[F106]** Visibility filtering
+- INDEX: `idx_episodes_podcast_published_date` on (podcast_id, published_date DESC NULLS FIRST) WHERE is_active = true -- **[F106]** User episode list queries with visibility
 - INDEX: `idx_episodes_play_count` on (play_count DESC) WHERE is_public = true -- **[F083]** For top episodes sorting
 
 **Constraints**:
 - CHECK: `ck_episodes_ck_episode_status` - status IN ('pending', 'script_generation', 'audio_generation', 'completed', 'failed', 'generating_content', 'generating_topics', 'writing_script', 'generating_audio', 'processing_audio', 'concatenating_audio')
-- CHECK: `check_published_at_requires_public` - **[F025]** (is_public = false AND published_at IS NULL) OR (is_public = true). Ensures `published_at` can only be set when `is_public = true`
+- CHECK: `check_public_published_date_requires_public` - **[F025]** (is_public = false AND public_published_date IS NULL) OR (is_public = true). Ensures `public_published_date` can only be set when `is_public = true` (renamed from `check_published_at_requires_public`)
 
 **Foreign Keys**:
 - podcast_id → podcasts(podcast_id) ON DELETE CASCADE

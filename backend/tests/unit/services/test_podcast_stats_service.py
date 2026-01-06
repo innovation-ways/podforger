@@ -183,7 +183,7 @@ class TestPodcastStatsService:
         mock_episode.episode_number = 1
         mock_episode.title = "Episode 1"
         mock_episode.play_count = 250
-        mock_episode.published_at = datetime.now(timezone.utc)
+        mock_episode.public_published_date = datetime.now(timezone.utc)
 
         mock_db.execute = AsyncMock(
             side_effect=[
@@ -235,7 +235,7 @@ class TestPodcastStatsService:
         mock_episode.episode_number = 1
         mock_episode.title = "Popular Episode"
         mock_episode.play_count = 1000
-        mock_episode.published_at = datetime.now(timezone.utc)
+        mock_episode.public_published_date = datetime.now(timezone.utc)
 
         mock_db.execute = AsyncMock(
             side_effect=[

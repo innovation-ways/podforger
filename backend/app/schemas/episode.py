@@ -91,9 +91,11 @@ class EpisodeListItem(BaseModel):
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
     created_date: str | None = Field(None, serialization_alias="createdDate")
     completed_date: str | None = Field(None, serialization_alias="completedDate")
-    # F025: Public/Private Episode Publishing
+    # F106: Visibility time
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: Public/Private Episode Publishing (renamed from published_at)
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -136,10 +138,11 @@ class EpisodeDetailResponse(BaseModel):
     total_cost_usd: float = Field(..., serialization_alias="totalCostUsd")
     created_date: str | None = Field(None, serialization_alias="createdDate")
     completed_date: str | None = Field(None, serialization_alias="completedDate")
-    published_date: str | None = Field(None, serialization_alias="publishedDate")
-    # F025: Public/Private Episode Publishing
+    # F106: Visibility time (previously published_date str, now datetime)
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: Public/Private Episode Publishing (renamed from published_at)
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
     # F093: Enhanced segments with topic_info and news_articles
     segments: list["EpisodeSegmentDetailResponse"]
     articles: list[EpisodeArticleResponse]
@@ -221,10 +224,11 @@ class RecentEpisodeItem(BaseModel):
     total_cost_usd: float = Field(0.0, serialization_alias="totalCostUsd")
     created_date: str | None = Field(None, serialization_alias="createdDate")
     completed_date: str | None = Field(None, serialization_alias="completedDate")
-    published_date: str | None = Field(None, serialization_alias="publishedDate")
-    # F025: Public/Private Episode Publishing
+    # F106: Visibility time (previously str, now datetime)
+    published_date: datetime | None = Field(None, serialization_alias="publishedDate")
+    # F025: Public/Private Episode Publishing (renamed from published_at)
     is_public: bool = Field(False, serialization_alias="isPublic")
-    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -282,7 +286,8 @@ class EpisodePublishResponse(BaseModel):
 
     episode_id: int = Field(..., serialization_alias="episodeId")
     is_public: bool = Field(..., serialization_alias="isPublic")
-    published_at: datetime | None = Field(None, serialization_alias="publishedAt")
+    # F025: Renamed from published_at
+    public_published_date: datetime | None = Field(None, serialization_alias="publicPublishedDate")
     message: str
 
     # F101: New fields for episode-driven podcast visibility

@@ -1033,7 +1033,7 @@ async def get_podcast_episode_stats(
                 "episodeNumber": ep["episode_number"],
                 "title": ep["title"],
                 "playCount": ep["play_count"],
-                "publishedAt": ep["published_at"],
+                "publicPublishedDate": ep["public_published_date"],
                 "audioDurationSeconds": ep["audio_duration_seconds"],
             }
             for ep in result["episodes"]
@@ -1145,7 +1145,7 @@ async def get_top_episodes(
                 "episodeNumber": ep["episode_number"],
                 "title": ep["title"],
                 "playCount": ep["play_count"],
-                "publishedAt": ep["published_at"],
+                "publicPublishedDate": ep["public_published_date"],
             }
             for ep in result["episodes"]
         ],

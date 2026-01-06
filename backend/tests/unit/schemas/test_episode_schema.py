@@ -224,7 +224,7 @@ class TestEpisodeListItem:
             created_date="2025-01-15",
             completed_date="2025-01-15",
             is_public=True,
-            published_at=datetime.now(timezone.utc),
+            public_published_date=datetime.now(timezone.utc),
         )
 
         assert item.episode_id == 1
@@ -249,7 +249,7 @@ class TestEpisodeListItem:
         assert "audioDurationSeconds" in data
         assert "totalCostUsd" in data
         assert "isPublic" in data
-        assert "publishedAt" in data
+        assert "publicPublishedDate" in data
 
 
 class TestEpisodeListResponse:
@@ -315,7 +315,7 @@ class TestEpisodeDetailResponse:
             created_date="2025-01-15",
             completed_date="2025-01-15",
             is_public=True,
-            published_at=now,
+            public_published_date=now,
             segments=[segment],
             articles=[article],
         )
@@ -473,7 +473,7 @@ class TestEpisodePublishResponse:
         response = EpisodePublishResponse(
             episode_id=1,
             is_public=True,
-            published_at=now,
+            public_published_date=now,
             message="Episode published successfully",
         )
 

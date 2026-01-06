@@ -76,7 +76,8 @@ class Episode(Base):
 
     # Publishing Control (F025 - Public/Private Episodes)
     is_public = Column(Boolean, nullable=False, server_default=text("false"))
-    published_at = Column(TIMESTAMP(timezone=True), nullable=True)
+    # F025: Timestamp when episode was first published publicly (renamed from published_at for clarity)
+    public_published_date = Column(TIMESTAMP(timezone=True), nullable=True)
 
     # Content
     script_content = Column(Text, nullable=True)
@@ -100,6 +101,9 @@ class Episode(Base):
     # Timestamps
     created_date = Column(TIMESTAMP(timezone=True), nullable=False, server_default=func.now())
     completed_date = Column(TIMESTAMP(timezone=True), nullable=True)
+    # F106: Scheduled visibility time - episodes visible when NOW() >= published_date
+    # NULL = immediate visibility (set to NOW() at creation)
+    # For scheduled episodes, set to scheduled launch time
     published_date = Column(TIMESTAMP(timezone=True), nullable=True)
     updated_at = Column(
         TIMESTAMP(timezone=True),
@@ -116,8 +120,8 @@ class Episode(Base):
             name="ck_episode_status",
         ),
         CheckConstraint(
-            "(is_public = false AND published_at IS NULL) OR (is_public = true)",
-            name="check_published_at_requires_public",
+            "(is_public = false AND public_published_date IS NULL) OR (is_public = true)",
+            name="check_public_published_date_requires_public",
         ),
     )
 

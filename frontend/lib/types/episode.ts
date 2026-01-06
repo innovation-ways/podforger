@@ -23,9 +23,11 @@ export type EpisodeListItem = components['schemas']['EpisodeListItem'];
 export type EpisodeListResponse = components['schemas']['EpisodeListResponse'];
 
 // F025: Extend EpisodeDetailResponse with publishing fields
+// F106: publishedDate for scheduled visibility, publicPublishedDate for library
 export interface EpisodeDetailResponse extends Omit<components['schemas']['EpisodeDetailResponse'], 'isPublic' | 'publishedAt'> {
   isPublic: boolean;
-  publishedAt: string | null;
+  publishedDate: string | null;       // F106: Visibility time
+  publicPublishedDate: string | null; // F025: Renamed from publishedAt
 }
 
 export type EpisodeSegmentResponse = components['schemas']['EpisodeSegmentResponse'];
@@ -40,8 +42,10 @@ export type EpisodeStatisticsResponse = components['schemas']['EpisodeStatistics
 export type RecentEpisodeItem = components['schemas']['RecentEpisodeItem'] & {
   /** Whether the episode is publicly visible in the library */
   isPublic?: boolean;
-  /** Timestamp when the episode was made public */
-  publishedAt?: string | null;
+  /** F106: Timestamp when the episode becomes visible */
+  publishedDate?: string | null;
+  /** F025: Timestamp when the episode was made public in library */
+  publicPublishedDate?: string | null;
 };
 
 export type RecentEpisodesResponse = components['schemas']['RecentEpisodesResponse'];
@@ -49,10 +53,12 @@ export type EpisodeFilteredListResponse = components['schemas']['EpisodeFiltered
 
 // F025: Public/Private Episode Publishing Types
 // F101: Extended with podcast visibility fields
+// F106: Extended with scheduled visibility fields
 export interface EpisodePublishResponse {
   episodeId: number;
   isPublic: boolean;
-  publishedAt: string | null;
+  publishedDate: string | null;       // F106: Visibility time
+  publicPublishedDate: string | null; // F025: Renamed from publishedAt
   message: string;
   /** F101: True if podcast is private and needs to be made public first */
   requiresPodcastPublic: boolean;

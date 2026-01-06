@@ -312,9 +312,12 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
                     has_podcast=bool(episode and episode.podcast),
                 )
 
-            # Step 6: F097 - Send notifications on episode completion
+            # Step 6: F097/F106 - Send notifications on episode completion (or defer for scheduled episodes)
             try:
+                from datetime import UTC, datetime
+
                 from app.services.episode_notification_service import EpisodeNotificationService
+                from app.services.task_queue_service import TaskQueueService
 
                 # Re-fetch episode with podcast relationship for notification
                 stmt = (
@@ -326,21 +329,44 @@ async def execute_full_episode_audio_pipeline(payload: dict) -> None:
                 episode = result.scalar_one_or_none()
 
                 if episode and episode.podcast:
-                    notification_service = EpisodeNotificationService(session)
-                    notification_result = await notification_service.notify_episode_completed(
-                        user_id=episode.podcast.user_id,
-                        podcast_id=episode.podcast_id,
-                        podcast_title=episode.podcast.title,
-                        episode_id=episode_id,
-                        episode_title=episode.title,
-                    )
-                    logger.info(
-                        "episode_completion_notification_sent",
-                        episode_id=episode_id,
-                        notification_created=notification_result["notification_created"],
-                        email_sent=notification_result["email_sent"],
-                        email_skipped_reason=notification_result.get("email_skipped_reason"),
-                    )
+                    now = datetime.now(UTC)
+
+                    # F106: Check if notification should be deferred
+                    if episode.published_date and episode.published_date > now:
+                        # Defer notification until published_date
+                        task_queue_service = TaskQueueService(session)
+                        await task_queue_service.enqueue(
+                            task_type="send_episode_notification",
+                            payload={
+                                "episode_id": episode_id,
+                                "user_id": episode.podcast.user_id,
+                                "podcast_id": episode.podcast_id,
+                            },
+                            scheduled_at=episode.published_date,  # Deferred execution
+                        )
+                        logger.info(
+                            "episode_notification_deferred",
+                            episode_id=episode_id,
+                            user_id=episode.podcast.user_id,
+                            scheduled_for=episode.published_date.isoformat(),
+                        )
+                    else:
+                        # Send notification immediately
+                        notification_service = EpisodeNotificationService(session)
+                        notification_result = await notification_service.notify_episode_completed(
+                            user_id=episode.podcast.user_id,
+                            podcast_id=episode.podcast_id,
+                            podcast_title=episode.podcast.title,
+                            episode_id=episode_id,
+                            episode_title=episode.title,
+                        )
+                        logger.info(
+                            "episode_completion_notification_sent",
+                            episode_id=episode_id,
+                            notification_created=notification_result["notification_created"],
+                            email_sent=notification_result["email_sent"],
+                            email_skipped_reason=notification_result.get("email_skipped_reason"),
+                        )
             except Exception as e:
                 # Don't fail the audio task if notification fails
                 logger.error(

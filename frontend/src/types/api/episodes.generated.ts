@@ -629,9 +629,14 @@ export interface components {
             isPublic?: boolean;
             /**
              * Format: date-time
-             * @description Timestamp when the episode was made public
+             * @description F106: Timestamp when the episode becomes visible
              */
-            publishedAt?: string | null;
+            publishedDate?: string | null;
+            /**
+             * Format: date-time
+             * @description F025: Timestamp when the episode was made public (renamed from publishedAt)
+             */
+            publicPublishedDate?: string | null;
         };
         EpisodeListResponse: {
             /** @description Total count of episodes */
@@ -840,12 +845,18 @@ export interface components {
             createdDate?: string | null;
             /** Format: date-time */
             completedDate?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description F106: Timestamp when the episode becomes visible
+             */
             publishedDate?: string | null;
             /** F025: Public/Private Episode Publishing */
             isPublic?: boolean;
-            /** Format: date-time */
-            publishedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description F025: Timestamp when the episode was made public (renamed from publishedAt)
+             */
+            publicPublishedDate?: string | null;
             segments?: components["schemas"]["EpisodeSegmentResponse"][];
             /** @description Topics discussed in this episode with research sources */
             topics?: components["schemas"]["EpisodeTopicResponse"][];
@@ -889,8 +900,16 @@ export interface components {
             createdDate?: string;
             /** Format: date-time */
             completedDate?: string | null;
-            /** Format: date-time */
+            /**
+             * Format: date-time
+             * @description F106: Timestamp when the episode becomes visible
+             */
             publishedDate?: string | null;
+            /**
+             * Format: date-time
+             * @description F025: Timestamp when the episode was made public
+             */
+            publicPublishedDate?: string | null;
         };
         RecentEpisodesResponse: {
             total?: number;
@@ -1045,8 +1064,16 @@ export interface components {
             updatedAt?: string | null;
             /** Format: date-time */
             completedAt?: string | null;
-            /** Format: date-time */
-            publishedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description F106: Timestamp when the episode becomes visible
+             */
+            publishedDate?: string | null;
+            /**
+             * Format: date-time
+             * @description F025: Timestamp when the episode was made public
+             */
+            publicPublishedDate?: string | null;
         };
         StateTransitionResponse: {
             episode?: components["schemas"]["AdminEpisodeResponse"];

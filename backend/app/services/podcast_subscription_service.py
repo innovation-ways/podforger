@@ -214,7 +214,7 @@ class PodcastSubscriptionService:
 
             # Get latest episode date
             latest_query = (
-                select(Episode.published_at)
+                select(Episode.public_published_date)
                 .where(
                     and_(
                         Episode.podcast_id == sub.podcast_id,
@@ -222,7 +222,7 @@ class PodcastSubscriptionService:
                         Episode.is_public,
                     )
                 )
-                .order_by(Episode.published_at.desc())
+                .order_by(Episode.public_published_date.desc())
                 .limit(1)
             )
             latest_result = await self.db.execute(latest_query)
@@ -322,7 +322,7 @@ class PodcastSubscriptionService:
                 )
             )
             .options(selectinload(Episode.podcast))
-            .order_by(Episode.published_at.desc())
+            .order_by(Episode.public_published_date.desc())
             .offset(offset)
             .limit(per_page)
         )
@@ -335,7 +335,7 @@ class PodcastSubscriptionService:
         has_new_episodes = False
         for episode in episodes:
             last_viewed = last_viewed_map.get(episode.podcast_id)
-            if last_viewed is None or (episode.published_at and episode.published_at > last_viewed):
+            if last_viewed is None or (episode.public_published_date and episode.public_published_date > last_viewed):
                 has_new_episodes = True
                 break
 
@@ -353,7 +353,7 @@ class PodcastSubscriptionService:
                     "title": episode.title,
                     "description": episode.description,
                     "audio_duration_seconds": episode.audio_duration_seconds,
-                    "published_at": episode.published_at,
+                    "public_published_date": episode.public_published_date,
                     "play_count": episode.play_count,
                 }
             )
@@ -459,7 +459,7 @@ class PodcastSubscriptionService:
             ]
             # If last_viewed_at is None, count all episodes as unread
             if last_viewed_at is not None:
-                conditions.append(Episode.published_at > last_viewed_at)
+                conditions.append(Episode.public_published_date > last_viewed_at)
 
             count_query = select(func.count()).select_from(Episode).where(and_(*conditions))
             count_result = await self.db.execute(count_query)

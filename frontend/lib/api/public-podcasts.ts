@@ -159,7 +159,8 @@ export async function listPublicPodcastEpisodes(
       title: string | null;
       description: string | null;
       audioDurationSeconds: number | null;
-      publishedAt: string | null;
+      publishedDate: string | null;
+      publicPublishedDate: string | null;
       createdAt: string;
     }>;
     total: number;
@@ -174,7 +175,8 @@ export async function listPublicPodcastEpisodes(
       title: item.title,
       description: item.description,
       audioDurationSeconds: item.audioDurationSeconds,
-      publishedAt: item.publishedAt,
+      publishedDate: item.publishedDate,
+      publicPublishedDate: item.publicPublishedDate,
       createdAt: item.createdAt,
     })),
     total: data.total,
@@ -206,7 +208,8 @@ export async function getPublicEpisodeDetail(
     description: string | null;
     status: string;
     audioDurationSeconds: number | null;
-    publishedAt: string | null;
+    publishedDate: string | null;
+    publicPublishedDate: string | null;
     createdAt: string;
     segments: Array<{
       segmentId: number;
@@ -239,7 +242,8 @@ export async function getPublicEpisodeDetail(
     description: data.description,
     status: data.status,
     audioDurationSeconds: data.audioDurationSeconds,
-    publishedAt: data.publishedAt,
+    publishedDate: data.publishedDate,
+    publicPublishedDate: data.publicPublishedDate,
     createdAt: data.createdAt,
     segments: data.segments,
     topics: data.topics,

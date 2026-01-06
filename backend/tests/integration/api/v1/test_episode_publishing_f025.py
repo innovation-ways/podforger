@@ -195,7 +195,7 @@ async def completed_episode(session: AsyncSession, pro_user: User) -> Episode:
         title="Test Episode",
         status="completed",
         is_public=False,
-        published_at=None,
+        public_published_date=None,
     )
     session.add(episode)
     await session.flush()
@@ -305,7 +305,7 @@ class TestPublishEndpoint:
         data = response.json()
         assert data["episodeId"] == completed_episode.episode_id
         assert data["isPublic"] is True
-        assert data["publishedAt"] is not None
+        assert data["publicPublishedDate"] is not None
         assert "successfully" in data["message"].lower()
 
         # Verify database updated (use fresh query to avoid MissingGreenlet)
@@ -314,7 +314,7 @@ class TestPublishEndpoint:
         )
         updated_episode = result.scalar_one()
         assert updated_episode.is_public is True
-        assert updated_episode.published_at is not None
+        assert updated_episode.public_published_date is not None
 
     @pytest.mark.asyncio
     async def test_publish_rejected_free_user(
@@ -468,7 +468,7 @@ class TestPublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
         await session.flush()
 
         # Act
@@ -528,7 +528,7 @@ class TestUnpublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
         await session.flush()
 
         # Act
@@ -542,7 +542,7 @@ class TestUnpublishEndpoint:
         data = response.json()
         assert data["episodeId"] == completed_episode.episode_id
         assert data["isPublic"] is False
-        assert data["publishedAt"] is None
+        assert data["publicPublishedDate"] is None
         # F101 returns "Episode unpublished. Podcast is now private..." when last episode
         assert "unpublished" in data["message"].lower()
 
@@ -552,7 +552,7 @@ class TestUnpublishEndpoint:
         )
         updated_episode = result.scalar_one()
         assert updated_episode.is_public is False
-        assert updated_episode.published_at is None
+        assert updated_episode.public_published_date is None
 
     @pytest.mark.asyncio
     async def test_unpublish_success_admin(
@@ -575,7 +575,7 @@ class TestUnpublishEndpoint:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
         await session.flush()
 
         # Act
@@ -696,7 +696,7 @@ class TestGetEpisodeAccessControl:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
         await session.flush()
 
         # Act
@@ -759,7 +759,7 @@ class TestStreamEpisodeAudioAccessControl:
         )
         episode = result.scalar_one()
         episode.is_public = True
-        episode.published_at = datetime.now(UTC)
+        episode.public_published_date = datetime.now(UTC)
         episode.audio_file_path = "/test/audio.mp3"
         await session.flush()
 

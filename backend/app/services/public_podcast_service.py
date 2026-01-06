@@ -364,7 +364,8 @@ class PublicPodcastService:
                     "title": ep.title,
                     "description": ep.description,
                     "audio_duration_seconds": ep.audio_duration_seconds,
-                    "published_at": ep.published_at,
+                    "published_date": ep.published_date,
+                    "public_published_date": ep.public_published_date,
                     "created_at": ep.created_date,
                 }
                 for ep in episodes
@@ -696,7 +697,8 @@ class PublicPodcastService:
             "description": episode.description,
             "status": episode.status,
             "audio_duration_seconds": episode.audio_duration_seconds,
-            "published_at": episode.published_at,
+            "published_date": episode.published_date,
+            "public_published_date": episode.public_published_date,
             "created_at": episode.created_date,
             "segments": enhanced_segments,
             "topics": topics_with_sources,
@@ -755,7 +757,7 @@ class PublicPodcastService:
                     Episode.status == "completed",
                     Episode.is_public,
                 )
-                .order_by(Episode.published_at.desc().nulls_last())
+                .order_by(Episode.public_published_date.desc().nulls_last())
                 .limit(1)
             )
             episode_result = await self.session.execute(episode_query)
@@ -770,7 +772,8 @@ class PublicPodcastService:
                     "description": episode.description,
                     "duration_seconds": episode.audio_duration_seconds,
                     "audio_url": audio_url,
-                    "published_at": episode.published_at,
+                    "published_date": episode.published_date,
+                    "public_published_date": episode.public_published_date,
                 }
 
             # Build cover image URL if image exists

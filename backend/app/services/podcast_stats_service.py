@@ -187,7 +187,7 @@ class PodcastStatsService:
                     "episode_number": episode.episode_number,
                     "title": episode.title,
                     "play_count": episode.play_count,
-                    "published_at": episode.published_at,
+                    "public_published_date": episode.public_published_date,
                     "audio_duration_seconds": episode.audio_duration_seconds,
                 }
             )
@@ -318,7 +318,7 @@ class PodcastStatsService:
                     "episode_number": episode.episode_number,
                     "title": episode.title,
                     "play_count": episode.play_count,
-                    "published_at": episode.published_at,
+                    "public_published_date": episode.public_published_date,
                 }
             )
 

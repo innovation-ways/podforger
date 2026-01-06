@@ -10,7 +10,7 @@ Tests all API endpoints with database integration, including:
 - Delete episode (DELETE /episodes/{episode_id})
 - Download audio (GET /episodes/{episode_id}/download)
 - Download segment audio (GET /episode-segments/{segment_id}/download)
-- F025: Episode isPublic and publishedAt fields in list response
+- F025: Episode isPublic and publicPublishedDate fields in list response
 """
 
 import pytest
@@ -282,17 +282,17 @@ async def test_cross_podcast_access_denied(
     assert response.status_code == 403  # Forbidden
 
 
-# Test 9: F025 - Episode list includes isPublic and publishedAt fields
+# Test 9: F025 - Episode list includes isPublic and publicPublishedDate fields
 @pytest.mark.asyncio
 async def test_list_episodes_includes_is_public_fields(
     client_user: AsyncClient, user_podcast: Podcast, session: AsyncSession
 ) -> None:
     """
-    F025: Episode list API should return isPublic and publishedAt fields.
+    F025: Episode list API should return isPublic and publicPublishedDate fields.
 
     Given: Episodes with different public/private states
     When: GET /podcasts/{podcast_id}/episodes
-    Then: Response includes isPublic and publishedAt for each episode
+    Then: Response includes isPublic and publicPublishedDate for each episode
     """
     now = datetime.now(timezone.utc)
 
@@ -303,7 +303,7 @@ async def test_list_episodes_includes_is_public_fields(
         title="Private Episode",
         status="completed",
         is_public=False,
-        published_at=None,
+        public_published_date=None,
     )
     session.add(private_episode)
 
@@ -314,7 +314,7 @@ async def test_list_episodes_includes_is_public_fields(
         title="Public Episode",
         status="completed",
         is_public=True,
-        published_at=now,
+        public_published_date=now,
     )
     session.add(public_episode)
     await session.commit()
@@ -337,13 +337,13 @@ async def test_list_episodes_includes_is_public_fields(
     private = items_by_title["Private Episode"]
     assert "isPublic" in private, "Response should include isPublic field"
     assert private["isPublic"] is False
-    assert "publishedAt" in private, "Response should include publishedAt field"
-    assert private["publishedAt"] is None
+    assert "publicPublishedDate" in private, "Response should include publicPublishedDate field"
+    assert private["publicPublishedDate"] is None
 
     # Public episode assertions
     public = items_by_title["Public Episode"]
     assert public["isPublic"] is True
-    assert public["publishedAt"] is not None
+    assert public["publicPublishedDate"] is not None
 
 
 # Test 10: F025 - Episode list can filter by isPublic
@@ -380,7 +380,7 @@ async def test_list_episodes_filter_by_is_public(
             title="Public Episode",
             status="completed",
             is_public=True,
-            published_at=now,
+            public_published_date=now,
         )
     )
     await session.commit()

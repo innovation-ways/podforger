@@ -127,7 +127,7 @@ class TestPublicEpisodesIntegration:
                 status="completed",
                 is_active=True,
                 is_public=True,
-                published_at=datetime.now(UTC),
+                public_published_date=datetime.now(UTC),
                 audio_file_path=f"https://storage.podforger.com/{i}.mp3",
                 audio_duration_seconds=1800,
                 published_date=datetime(
@@ -232,7 +232,7 @@ class TestPublicEpisodesIntegration:
                 status="completed",
                 is_active=True,
                 is_public=True,
-                published_at=datetime.now(UTC),
+                public_published_date=datetime.now(UTC),
                 published_date=datetime(2025, 11, 20 - i, 10, 0, 0),
             )
             session.add(episode)
@@ -247,7 +247,7 @@ class TestPublicEpisodesIntegration:
                 status="completed",
                 is_active=True,
                 is_public=True,
-                published_at=datetime.now(UTC),
+                public_published_date=datetime.now(UTC),
                 published_date=datetime(2025, 11, 20 - i, 10, 0, 0),
             )
             session.add(episode)
@@ -347,7 +347,7 @@ class TestPublicEpisodesIntegration:
                 status="completed",
                 is_active=True,
                 is_public=True,
-                published_at=datetime.now(UTC),
+                public_published_date=datetime.now(UTC),
                 published_date=datetime(2025, 11, 1, 10, 0, 0),  # Same date for simplicity
             )
             session.add(episode)

@@ -144,7 +144,7 @@ export function EpisodeDetailHeader({ episode, podcastId, podcastTitle }: Episod
         <div className="ml-auto">
           <PublicPrivateIndicator
             isPublic={(episode as any).isPublic || false}
-            publishedAt={(episode as any).publishedAt || null}
+            publicPublishedDate={(episode as any).publicPublishedDate || null}
             variant="compact"
             className="text-sm font-medium"
           />
