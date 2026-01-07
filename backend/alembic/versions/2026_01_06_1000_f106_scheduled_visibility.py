@@ -17,7 +17,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision = "f106_scheduled_visibility"
-down_revision = None  # Will be filled by alembic when generated
+down_revision = "f105_profile_pic"  # Will be filled by alembic when generated
 branch_labels = None
 depends_on = None
 
@@ -29,18 +29,16 @@ def upgrade() -> None:
     # 1. Rename published_at column to public_published_date
     op.execute("ALTER TABLE episodes RENAME COLUMN published_at TO public_published_date")
 
-    # 2. Rename constraint
+    # 2. Rename constraint (actual name has ck_episodes_ prefix)
     op.execute(
         """
-        ALTER TABLE episodes RENAME CONSTRAINT check_published_at_requires_public
-        TO check_public_published_date_requires_public
+        ALTER TABLE episodes RENAME CONSTRAINT ck_episodes_check_published_at_requires_public
+        TO ck_episodes_check_public_published_date_requires_public
         """
     )
 
     # 3. Drop old indexes
-    op.drop_index(
-        "idx_episodes_is_public_published_at", table_name="episodes", if_exists=True
-    )
+    op.drop_index("idx_episodes_is_public_published_at", table_name="episodes", if_exists=True)
     op.drop_index("idx_episodes_podcast_public", table_name="episodes", if_exists=True)
 
     # 4. Create new indexes with updated column name
@@ -110,11 +108,11 @@ def downgrade() -> None:
         """
     )
 
-    # 4. Rename constraint back
+    # 4. Rename constraint back (actual name has ck_episodes_ prefix)
     op.execute(
         """
-        ALTER TABLE episodes RENAME CONSTRAINT check_public_published_date_requires_public
-        TO check_published_at_requires_public
+        ALTER TABLE episodes RENAME CONSTRAINT ck_episodes_check_public_published_date_requires_public
+        TO ck_episodes_check_published_at_requires_public
         """
     )
 

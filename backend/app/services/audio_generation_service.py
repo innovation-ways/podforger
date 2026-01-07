@@ -222,43 +222,101 @@ class AudioGenerationService:
             else:
                 # Using local storage - move file to standardized location
                 from pathlib import Path
+                import subprocess
 
                 # Get source path (remove file:// prefix if present)
                 source_path = audio_file_path.replace("file://", "")
 
                 # Check if final file already exists (from previous attempt that succeeded but failed to update DB)
                 if Path(final_path).exists():
-                    logger.info(
-                        "final_file_already_exists_skipping_move",
-                        segment_id=segment_id,
-                        final_path=final_path,
-                        source_path=source_path,
-                    )
-                    final_uri = final_path
-                elif Path(source_path).exists():
-                    # Move file to new location
-                    try:
-                        Path(source_path).rename(final_path)
-                        final_uri = final_path
-                        logger.info(
-                            "file_moved_successfully",
-                            segment_id=segment_id,
-                            from_path=source_path,
-                            to_path=final_path,
-                        )
-                    except Exception as move_error:
-                        # Check one more time if final file exists (race condition)
-                        if Path(final_path).exists():
+                    # Verify the existing file is valid (not a WAV file with .mp3 extension)
+                    valid_existing = True
+                    if final_path.lower().endswith(".mp3"):
+                        try:
+                            from mutagen.mp3 import MP3
+                            MP3(final_path)
+                        except Exception:
                             logger.warning(
-                                "move_failed_but_final_exists",
+                                "existing_mp3_invalid_will_regenerate",
                                 segment_id=segment_id,
-                                error=str(move_error),
                                 final_path=final_path,
                             )
-                            final_uri = final_path
-                        else:
-                            raise
+                            valid_existing = False
+                            Path(final_path).unlink()  # Remove corrupt file
+
+                    if valid_existing:
+                        logger.info(
+                            "final_file_already_exists_skipping_move",
+                            segment_id=segment_id,
+                            final_path=final_path,
+                            source_path=source_path,
+                        )
+                        final_uri = final_path
+                    # If not valid, fall through to regeneration below
+                    else:
+                        final_uri = None  # Will be set below
                 else:
+                    final_uri = None  # Will be set below
+
+                # Process file if needed (either final doesn't exist or was invalid)
+                if final_uri is None and Path(source_path).exists():
+                    # Check if source is WAV and final is MP3 - need to convert
+                    if source_path.lower().endswith(".wav") and final_path.lower().endswith(".mp3"):
+                        try:
+                            # Convert WAV to MP3 using ffmpeg
+                            cmd = [
+                                "ffmpeg",
+                                "-y",  # Overwrite output
+                                "-i", source_path,
+                                "-codec:a", "libmp3lame",
+                                "-b:a", "192k",
+                                final_path,
+                            ]
+                            subprocess.run(cmd, capture_output=True, check=True)
+                            final_uri = final_path
+                            logger.info(
+                                "wav_converted_to_mp3",
+                                segment_id=segment_id,
+                                from_path=source_path,
+                                to_path=final_path,
+                            )
+                            # Optionally remove source WAV to save space
+                            try:
+                                Path(source_path).unlink()
+                            except Exception:
+                                pass  # Not critical if cleanup fails
+                        except subprocess.CalledProcessError as e:
+                            logger.error(
+                                "wav_to_mp3_conversion_failed",
+                                segment_id=segment_id,
+                                error=str(e),
+                                stderr=e.stderr.decode() if e.stderr else None,
+                            )
+                            raise RuntimeError(f"Failed to convert WAV to MP3: {e}")
+                    else:
+                        # Same format or non-standard - just move
+                        try:
+                            Path(source_path).rename(final_path)
+                            final_uri = final_path
+                            logger.info(
+                                "file_moved_successfully",
+                                segment_id=segment_id,
+                                from_path=source_path,
+                                to_path=final_path,
+                            )
+                        except Exception as move_error:
+                            # Check one more time if final file exists (race condition)
+                            if Path(final_path).exists():
+                                logger.warning(
+                                    "move_failed_but_final_exists",
+                                    segment_id=segment_id,
+                                    error=str(move_error),
+                                    final_path=final_path,
+                                )
+                                final_uri = final_path
+                            else:
+                                raise
+                elif final_uri is None:
                     # Neither source nor final exists - this is the error case
                     raise FileNotFoundError(
                         f"Neither source file {source_path} nor final file {final_path} exists. "

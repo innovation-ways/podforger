@@ -1,0 +1,152 @@
+"""
+Chatterbox Turbo Job Processor.
+
+Extends BaseJobProcessor from tts_common with Chatterbox Turbo-specific processing.
+"""
+
+import logging
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tts_common.db import Database
+from tts_common.models import TTSJob
+from tts_common.worker import BaseJobProcessor
+
+from chatterbox_turbo_service.core.audio_processor import AudioProcessor, AudioProcessorError
+from chatterbox_turbo_service.core.chatterbox_turbo_client import ChatterboxTurboClient
+from chatterbox_turbo_service.core.script_parser import ScriptParser, ScriptParserError
+
+logger = logging.getLogger(__name__)
+
+
+class ChatterboxTurboJobProcessor(BaseJobProcessor):
+    """
+    Chatterbox Turbo-specific job processor.
+
+    Extends BaseJobProcessor with Chatterbox Turbo model integration including:
+    - Script parsing for multi-speaker support
+    - Audio generation using Chatterbox Turbo TTS model (6x faster)
+    - Audio concatenation and normalization
+
+    Note: Turbo is English-only and does not support exaggeration/cfg_weight params.
+
+    Attributes:
+        client: ChatterboxTurboClient instance for TTS generation
+        parser: ScriptParser for parsing multi-speaker scripts
+        audio_processor: AudioProcessor for post-processing
+    """
+
+    PROVIDER_NAME = "chatterbox_turbo"
+
+    def __init__(
+        self,
+        db: Database,
+        client: ChatterboxTurboClient,
+        output_dir: Path,
+        poll_interval: float = 5.0,
+    ) -> None:
+        """
+        Initialize processor.
+
+        Args:
+            db: Database connection from tts_common
+            client: ChatterboxTurboClient instance
+            output_dir: Directory for generated audio files
+            poll_interval: Seconds between job polls
+        """
+        super().__init__(db, output_dir, poll_interval)
+        self.client = client
+        self.parser = ScriptParser()
+        self.audio_processor = AudioProcessor(sample_rate=client.SAMPLE_RATE)
+
+    async def process_job(self, job: TTSJob) -> None:
+        """
+        Process a single TTS job using Chatterbox Turbo model.
+
+        Workflow:
+        1. Parse script into segments with speaker assignments
+        2. Generate audio for each segment using cached voices
+        3. Concatenate and normalize audio
+        4. Save output and update job status
+
+        Args:
+            job: Job to process from poll_for_job()
+        """
+        logger.info(f"Processing job {job.job_id} for segment {job.segment_id}")
+        start_time = datetime.now(timezone.utc)
+
+        try:
+            # Validate language (Turbo is English-only)
+            if job.language_code != "en":
+                raise ValueError(
+                    f"Chatterbox Turbo only supports English. "
+                    f"Job requested: {job.language_code}"
+                )
+
+            # 1. Parse script into segments
+            segments = self.parser.parse(job.script_text, job.voice_files)
+            logger.info(f"Parsed {len(segments)} segments from script")
+
+            # 2. Generate audio for each segment
+            audio_segments = []
+            for seg in segments:
+                voice_id = Path(seg.voice_file).stem
+                result = await self.client.generate(
+                    text=seg.text,
+                    voice_id=voice_id,
+                    language_code=job.language_code,
+                )
+                audio_segments.append(result.audio)
+                logger.debug(
+                    f"Generated segment {seg.order}: {result.duration_seconds:.2f}s "
+                    f"in {result.generation_time_seconds:.2f}s"
+                )
+
+            # 3. Process audio (concatenate, normalize, convert)
+            output_path = self.output_dir / f"job_{job.job_id}"
+            final_path, metadata = await self.audio_processor.process(
+                audio_segments=audio_segments,
+                output_path=output_path,
+                normalize=True,
+                convert_to_mp3=True,
+            )
+
+            # 4. Mark job completed using base class method
+            processing_time = (datetime.now(timezone.utc) - start_time).total_seconds()
+            await self.mark_completed(
+                job_id=job.job_id,
+                audio_file_path=str(final_path),
+                audio_duration_seconds=metadata["duration_seconds"],
+                audio_file_size_bytes=metadata["file_size_bytes"],
+                processing_time_seconds=processing_time,
+            )
+
+            logger.info(
+                f"Completed job {job.job_id}: {metadata['duration_seconds']:.2f}s audio "
+                f"in {processing_time:.2f}s"
+            )
+
+        except (ScriptParserError, AudioProcessorError, ValueError) as e:
+            # Known errors - likely permanent failure
+            await self.mark_failed(
+                job_id=job.job_id,
+                error_message=str(e),
+                error_details={"type": type(e).__name__},
+                retry=False,
+            )
+
+        except Exception as e:
+            # Unknown errors - may be transient, allow retry
+            logger.exception(f"Error processing job {job.job_id}")
+            should_retry = job.retry_count < job.max_retries
+            await self.mark_failed(
+                job_id=job.job_id,
+                error_message=str(e),
+                error_details={"traceback": traceback.format_exc()},
+                retry=should_retry,
+            )
+
+
+# Re-export TTSJob for backwards compatibility
+__all__ = ["ChatterboxTurboJobProcessor", "TTSJob"]

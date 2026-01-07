@@ -118,3 +118,4 @@ frontend/playwright-report/*
 
 .e2e-results/*
 .e2e-temp/*
+tts_f5/models/

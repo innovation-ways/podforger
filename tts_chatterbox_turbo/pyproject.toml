@@ -1,0 +1,64 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chatterbox-turbo-service"
+version = "1.0.0"
+description = "Chatterbox Turbo TTS Service for PodForger (6x faster)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [
+    {name = "PodForger Team"}
+]
+
+dependencies = [
+    # Shared TTS infrastructure (must be installed first)
+    "tts-common",
+
+    # Chatterbox TTS from PyPI (v0.1.6+ includes Turbo model with tts_turbo module)
+    # NOTE: torch, torchvision, torchaudio installed separately via Dockerfile with CUDA 12.8
+    "chatterbox-tts>=0.1.6",
+
+    # PodForger service dependencies
+    "asyncpg>=0.29.0",
+    "fastapi>=0.115.0",
+    "pydantic>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "uvicorn[standard]>=0.30.0",
+    "structlog>=24.0.0",
+    "soundfile>=0.12.0",
+    "httpx>=0.27.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "pytest-cov>=4.0.0",
+    "ruff>=0.5.0",
+    "mypy>=1.0.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "-v --tb=short"
+
+[tool.ruff]
+target-version = "py310"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.10"
+warn_return_any = true
+warn_unused_ignores = true
+disallow_untyped_defs = true

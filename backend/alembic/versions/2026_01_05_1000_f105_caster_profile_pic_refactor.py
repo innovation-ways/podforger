@@ -16,9 +16,9 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = "f105_profile_pic"
-down_revision: str | None = "341c418c4fc0"
-branch_labels: str | Sequence[str] | None = None
-depends_on: str | Sequence[str] | None = None
+down_revision: str = "341c418c4fc0"
+branch_labels: None
+depends_on: None
 
 
 def upgrade() -> None:

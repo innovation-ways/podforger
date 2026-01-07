@@ -14,6 +14,8 @@ from app.services.tts_providers.base import TTSProvider, TTSProviderError
 if TYPE_CHECKING:
     from app.models.podcast import Podcast
 from app.services.tts_providers.chatterbox_provider import ChatterboxProvider
+from app.services.tts_providers.chatterbox_turbo_provider import ChatterboxTurboProvider
+from app.services.tts_providers.f5_provider import F5Provider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
 
 logger = structlog.get_logger(__name__)
@@ -47,6 +49,8 @@ class TTSProviderFactory:
     _PROVIDERS = {
         "vibevoice": VibeVoiceProvider,
         "chatterbox": ChatterboxProvider,
+        "chatterbox_turbo": ChatterboxTurboProvider,
+        "f5": F5Provider,
         # Future providers (DD-F007 Phase 3):
         # "elevenlabs": ElevenLabsProvider,
         # "openai": OpenAIProvider,
@@ -181,6 +185,22 @@ class TTSProviderFactory:
             # Chatterbox is async job-based, minimal config needed
             config = {
                 "service_url": provider_config.get("service_url"),
+            }
+
+        elif provider_name == "chatterbox_turbo":
+            # Chatterbox Turbo is async job-based, minimal config needed
+            # Note: Turbo is 6x faster but English-only
+            config = {
+                "service_url": provider_config.get("service_url"),
+            }
+
+        elif provider_name == "f5":
+            # F5-TTS is async job-based with flow matching
+            # Note: ~0.15 RTF (3x faster than Chatterbox), multilingual
+            config = {
+                "service_url": provider_config.get("service_url"),
+                "nfe_step": provider_config.get("nfe_step", 32),
+                "cfg_strength": provider_config.get("cfg_strength", 2.0),
             }
 
         else:
