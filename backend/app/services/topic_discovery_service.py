@@ -7,10 +7,11 @@ LLM-based topic discovery, clustering, and selection from classified articles.
 from typing import Any
 
 import structlog
+from langfuse import Langfuse
 from sqlalchemy import case, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.langfuse_client import langfuse_client
+from app.core.config import settings
 from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
 from app.models.podcast import Podcast
@@ -34,6 +35,20 @@ class TopicDiscoveryService:
         # DD-18: Initialize PromptTemplateService for database-driven prompts
         self.prompt_service = PromptTemplateService(db_session)
 
+        # Initialize Langfuse for LLM observability (same pattern as script_generation)
+        self.langfuse: Langfuse | None = None
+        if settings.LANGFUSE_PUBLIC_KEY and settings.LANGFUSE_SECRET_KEY:
+            try:
+                self.langfuse = Langfuse(
+                    public_key=settings.LANGFUSE_PUBLIC_KEY,
+                    secret_key=settings.LANGFUSE_SECRET_KEY,
+                    host=settings.LANGFUSE_URL,
+                )
+                logger.info("langfuse_initialized_for_topic_discovery")
+            except Exception as e:
+                logger.warning("langfuse_initialization_failed", error=str(e))
+                self.langfuse = None
+
     async def discover_topics(
         self,
         podcast_id: int,
@@ -51,16 +66,23 @@ class TopicDiscoveryService:
         Returns:
             List of discovered Topic objects
         """
-        # Log to Langfuse if enabled
-        _trace = langfuse_client.create_trace(
-            name="topic_discovery",
-            metadata={
-                "podcast_id": podcast_id,
-                "article_count": len(articles),
-                "target_count": target_count,
-            },
-            tags=["topic_discovery", f"podcast_{podcast_id}"],
-        )
+        # Create Langfuse trace for the entire discovery operation
+        trace = None
+        if self.langfuse:
+            try:
+                trace = self.langfuse.trace(
+                    name="topic_discovery",
+                    metadata={
+                        "podcast_id": podcast_id,
+                        "article_count": len(articles),
+                        "target_count": target_count,
+                    },
+                    tags=["topic_discovery", f"podcast_{podcast_id}"],
+                )
+            except Exception as e:
+                logger.warning("langfuse_trace_creation_failed", error=str(e))
+                trace = None
+
         if not articles:
             logger.info("No articles provided for topic discovery", podcast_id=podcast_id)
             return []
@@ -78,7 +100,7 @@ class TopicDiscoveryService:
         # Generate topics from clusters
         topics = []
         for _i, cluster in enumerate(clusters[:target_count]):
-            topic_data = await self._call_llm_for_topics(cluster, podcast_id)
+            topic_data = await self._call_llm_for_topics(cluster, podcast_id, trace=trace)
 
             # Check for duplicates
             is_dup = await self.is_duplicate_topic(
@@ -318,13 +340,16 @@ class TopicDiscoveryService:
 
         return clusters
 
-    async def _call_llm_for_topics(self, cluster: dict, podcast_id: int) -> dict:
+    async def _call_llm_for_topics(
+        self, cluster: dict, podcast_id: int, trace: Any | None = None
+    ) -> dict:
         """
         Call LLM to generate topic from article cluster.
 
         Args:
             cluster: Cluster dictionary with articles
             podcast_id: Podcast ID to get LLM instructions from
+            trace: Optional Langfuse trace for observability
 
         Returns:
             Dictionary with title and description
@@ -363,6 +388,27 @@ class TopicDiscoveryService:
             },
         )
 
+        # Create Langfuse generation span for LLM call tracking
+        generation = None
+        if trace:
+            try:
+                generation = trace.generation(
+                    name="topic_generation_llm_call",
+                    model=llm_config.model_name,
+                    input=prompt,
+                    metadata={
+                        "podcast_id": podcast_id,
+                        "cluster_key": cluster.get("cluster_key", "unknown"),
+                        "articles_count": len(cluster.get("articles", [])),
+                        "provider": llm_config.provider_name,
+                        "temperature": llm_config.temperature or 0.7,
+                        "max_tokens": llm_config.max_tokens or 500,
+                    },
+                )
+            except Exception as e:
+                logger.warning("langfuse_generation_creation_failed", error=str(e))
+                generation = None
+
         # Get LLM client
         llm_client = self._create_llm_client(llm_config)
 
@@ -380,6 +426,34 @@ class TopicDiscoveryService:
 
             topic_data = json.loads(response["content"])
 
+            # Extract token usage
+            tokens_input = response.get("tokens_input", 0)
+            tokens_output = response.get("tokens_output", 0)
+
+            # Calculate cost
+            cost_eur = (
+                tokens_input * (llm_config.cost_per_1k_input_tokens or 0) / 1000
+                + tokens_output * (llm_config.cost_per_1k_output_tokens or 0) / 1000
+            )
+
+            # Update Langfuse generation with output
+            if generation:
+                try:
+                    generation.end(
+                        output=topic_data,
+                        usage={
+                            "input": tokens_input,
+                            "output": tokens_output,
+                            "total": tokens_input + tokens_output,
+                        },
+                        metadata={
+                            "cost_eur": cost_eur,
+                            "topic_title": topic_data.get("title", ""),
+                        },
+                    )
+                except Exception as e:
+                    logger.warning("langfuse_generation_end_failed", error=str(e))
+
             return {
                 "title": topic_data.get("title", cluster["topic_title"]),
                 "description": topic_data.get("description", cluster["topic_description"]),
@@ -387,6 +461,18 @@ class TopicDiscoveryService:
 
         except Exception as e:
             logger.error("LLM call failed for topic generation", error=str(e))
+
+            # Update Langfuse generation with error
+            if generation:
+                try:
+                    generation.end(
+                        output={"error": str(e)},
+                        level="ERROR",
+                        status_message=str(e),
+                    )
+                except Exception:
+                    pass
+
             # Fallback to cluster-derived topic
             return {
                 "title": cluster["topic_title"],
@@ -419,17 +505,23 @@ class TopicDiscoveryService:
         Returns:
             List of discovered Topic objects
         """
-        # Log to Langfuse if enabled
-        _trace = langfuse_client.create_trace(
-            name="topic_discovery_standalone",
-            metadata={
-                "podcast_id": podcast_id,
-                "content_areas": content_areas,
-                "topic_focus": topic_focus,
-                "target_count": target_count,
-            },
-            tags=["topic_discovery", "standalone", f"podcast_{podcast_id}"],
-        )
+        # Create Langfuse trace for the entire standalone discovery operation
+        trace = None
+        if self.langfuse:
+            try:
+                trace = self.langfuse.trace(
+                    name="topic_discovery_standalone",
+                    metadata={
+                        "podcast_id": podcast_id,
+                        "content_areas": content_areas,
+                        "topic_focus": topic_focus,
+                        "target_count": target_count,
+                    },
+                    tags=["topic_discovery", "standalone", f"podcast_{podcast_id}"],
+                )
+            except Exception as e:
+                logger.warning("langfuse_trace_creation_failed", error=str(e))
+                trace = None
 
         logger.info(
             "Starting standalone topic discovery",
@@ -452,6 +544,7 @@ class TopicDiscoveryService:
                 content_areas=content_areas,
                 topic_focus=topic_focus,
                 recent_topics=all_recent_titles,
+                trace=trace,
             )
 
             # Check for duplicates
@@ -532,6 +625,7 @@ class TopicDiscoveryService:
         content_areas: list[str],
         topic_focus: str | None,
         recent_topics: list[str],
+        trace: Any | None = None,
     ) -> dict:
         """
         Call LLM to generate a topic based on user interests (without articles).
@@ -540,6 +634,7 @@ class TopicDiscoveryService:
             content_areas: List of content area names
             topic_focus: Optional specific focus area
             recent_topics: List of recent topic titles to avoid
+            trace: Optional Langfuse trace for observability
 
         Returns:
             Dictionary with title and description
@@ -595,6 +690,27 @@ Respond in JSON format:
     "description": "Brief description here (1-2 sentences explaining what this topic covers)"
 }}"""
 
+        # Create Langfuse generation span for LLM call tracking
+        generation = None
+        if trace:
+            try:
+                generation = trace.generation(
+                    name="topic_generation_standalone_llm_call",
+                    model=llm_config.model_name,
+                    input=prompt,
+                    metadata={
+                        "content_areas": content_areas,
+                        "topic_focus": topic_focus,
+                        "recent_topics_count": len(recent_topics),
+                        "provider": llm_config.provider_name,
+                        "temperature": llm_config.temperature or 0.7,
+                        "max_tokens": llm_config.max_tokens or 500,
+                    },
+                )
+            except Exception as e:
+                logger.warning("langfuse_generation_creation_failed", error=str(e))
+                generation = None
+
         # Get LLM client
         llm_client = self._create_llm_client(llm_config)
 
@@ -612,6 +728,34 @@ Respond in JSON format:
 
             topic_data = json.loads(response["content"])
 
+            # Extract token usage
+            tokens_input = response.get("tokens_input", 0)
+            tokens_output = response.get("tokens_output", 0)
+
+            # Calculate cost
+            cost_eur = (
+                tokens_input * (llm_config.cost_per_1k_input_tokens or 0) / 1000
+                + tokens_output * (llm_config.cost_per_1k_output_tokens or 0) / 1000
+            )
+
+            # Update Langfuse generation with output
+            if generation:
+                try:
+                    generation.end(
+                        output=topic_data,
+                        usage={
+                            "input": tokens_input,
+                            "output": tokens_output,
+                            "total": tokens_input + tokens_output,
+                        },
+                        metadata={
+                            "cost_eur": cost_eur,
+                            "topic_title": topic_data.get("title", ""),
+                        },
+                    )
+                except Exception as e:
+                    logger.warning("langfuse_generation_end_failed", error=str(e))
+
             return {
                 "title": topic_data.get("title", "Discussion Topic"),
                 "description": topic_data.get("description", "An engaging discussion."),
@@ -619,6 +763,18 @@ Respond in JSON format:
 
         except Exception as e:
             logger.error("LLM call failed for standalone topic generation", error=str(e))
+
+            # Update Langfuse generation with error
+            if generation:
+                try:
+                    generation.end(
+                        output={"error": str(e)},
+                        level="ERROR",
+                        status_message=str(e),
+                    )
+                except Exception:
+                    pass
+
             # Fallback to generic topic
             return {
                 "title": f"Exploring {content_areas[0] if content_areas else 'Current Trends'}",

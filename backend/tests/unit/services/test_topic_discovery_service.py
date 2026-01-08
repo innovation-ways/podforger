@@ -40,14 +40,11 @@ class TestDiscoverTopics:
         """Test graceful handling when no articles provided"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
-        with patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse:
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
-            result = await service.discover_topics(podcast_id=1, articles=[], target_count=3)
+        result = await service.discover_topics(podcast_id=1, articles=[], target_count=3)
 
         assert result == []
-        mock_langfuse.create_trace.assert_called_once()
 
     @pytest.mark.asyncio
     async def test_discover_topics_creates_langfuse_trace(self):
@@ -55,20 +52,21 @@ class TestDiscoverTopics:
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
+        # Set up mock Langfuse instance
+        mock_langfuse = Mock()
+        mock_trace = Mock(id="trace-123")
+        mock_langfuse.trace.return_value = mock_trace
+        service.langfuse = mock_langfuse
+
         mock_article = Mock(spec=RSSArticle, title="Test Article", content="Content")
         mock_classification = Mock(spec=RSSArticleClassification)
         articles = [(mock_article, mock_classification)]
 
-        with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
-            patch.object(service, "cluster_topics", return_value=[]),
-        ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
+        with patch.object(service, "cluster_topics", return_value=[]):
             await service.discover_topics(podcast_id=42, articles=articles, target_count=3)
 
-            mock_langfuse.create_trace.assert_called_once()
-            call_args = mock_langfuse.create_trace.call_args[1]
+            mock_langfuse.trace.assert_called_once()
+            call_args = mock_langfuse.trace.call_args[1]
             assert call_args["name"] == "topic_discovery"
             assert call_args["metadata"]["podcast_id"] == 42
             assert call_args["metadata"]["article_count"] == 1
@@ -84,6 +82,7 @@ class TestDiscoverTopics:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         mock_article = Mock(spec=RSSArticle, title="AI News", content="AI content")
         mock_classification = Mock(spec=RSSArticleClassification)
@@ -102,13 +101,10 @@ class TestDiscoverTopics:
         }
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "cluster_topics", return_value=[cluster]),
             patch.object(service, "_call_llm_for_topics", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             assert len(result) == 1
@@ -134,6 +130,7 @@ class TestDiscoverTopics:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         mock_article = Mock(spec=RSSArticle, title="Test", content="Content")
         mock_classification = Mock(spec=RSSArticleClassification)
@@ -149,13 +146,10 @@ class TestDiscoverTopics:
         topic_data = {"title": "Duplicate Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "cluster_topics", return_value=[cluster]),
             patch.object(service, "_call_llm_for_topics", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=True),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             assert len(result) == 0
@@ -170,6 +164,7 @@ class TestDiscoverTopics:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         # Create 5 clusters but request only 3 topics
         clusters = []
@@ -187,13 +182,10 @@ class TestDiscoverTopics:
         topic_data = {"title": "Generated Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "cluster_topics", return_value=clusters),
             patch.object(service, "_call_llm_for_topics", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics(
                 podcast_id=1, articles=[(Mock(), Mock())], target_count=3
             )
@@ -211,6 +203,7 @@ class TestDiscoverTopics:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         mock_article = Mock(spec=RSSArticle, title="Test", content="Content")
         mock_classification = Mock(spec=RSSArticleClassification)
@@ -226,13 +219,10 @@ class TestDiscoverTopics:
         topic_data = {"title": "New Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "cluster_topics", return_value=[cluster]),
             patch.object(service, "_call_llm_for_topics", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics(podcast_id=1, articles=articles, target_count=3)
 
             mock_db.commit.assert_called_once()
@@ -738,6 +728,7 @@ class TestCallLLMForTopics:
         """Test successful LLM call for topic generation"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         mock_llm_config = Mock(
             spec=LLMConfiguration,
@@ -745,6 +736,8 @@ class TestCallLLMForTopics:
             model_name="llama3.2",
             temperature=0.7,
             max_tokens=500,
+            cost_per_1k_input_tokens=0.0,
+            cost_per_1k_output_tokens=0.0,
         )
 
         mock_llm_selector = AsyncMock()
@@ -1098,6 +1091,7 @@ class TestDiscoverTopicsWithoutArticles:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         topic_data = {
             "title": "AI Business Models: The Future of Revenue",
@@ -1105,13 +1099,10 @@ class TestDiscoverTopicsWithoutArticles:
         }
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=[]),
             patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=["Tech & AI", "Business & Entrepreneurship"],
@@ -1140,19 +1131,17 @@ class TestDiscoverTopicsWithoutArticles:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         topic_data = {"title": "Test Topic", "description": "Test description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=[]),
             patch.object(
                 service, "_call_llm_for_standalone_topic", return_value=topic_data
             ) as mock_llm,
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=["Tech & AI"],
@@ -1173,6 +1162,7 @@ class TestDiscoverTopicsWithoutArticles:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         # Existing recent topics
         recent_topics = [
@@ -1183,15 +1173,12 @@ class TestDiscoverTopicsWithoutArticles:
         topic_data = {"title": "New Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=recent_topics),
             patch.object(
                 service, "_call_llm_for_standalone_topic", return_value=topic_data
             ) as mock_llm,
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             await service.discover_topics_without_articles(
                 podcast_id=13, content_areas=["Tech & AI"], target_count=1
             )
@@ -1209,17 +1196,15 @@ class TestDiscoverTopicsWithoutArticles:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         topic_data = {"title": "Duplicate Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=[]),
             patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=True),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             result = await service.discover_topics_without_articles(
                 podcast_id=13, content_areas=["Tech & AI"], target_count=3
             )
@@ -1238,16 +1223,19 @@ class TestDiscoverTopicsWithoutArticles:
 
         service = TopicDiscoveryService(mock_db)
 
+        # Set up mock Langfuse instance
+        mock_langfuse = Mock()
+        mock_trace = Mock(id="trace-123")
+        mock_langfuse.trace.return_value = mock_trace
+        service.langfuse = mock_langfuse
+
         topic_data = {"title": "Test", "description": "Test"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=[]),
             patch.object(service, "_call_llm_for_standalone_topic", return_value=topic_data),
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             await service.discover_topics_without_articles(
                 podcast_id=42,
                 content_areas=["Tech & AI", "Business"],
@@ -1255,8 +1243,8 @@ class TestDiscoverTopicsWithoutArticles:
                 target_count=3,
             )
 
-            mock_langfuse.create_trace.assert_called_once()
-            call_args = mock_langfuse.create_trace.call_args[1]
+            mock_langfuse.trace.assert_called_once()
+            call_args = mock_langfuse.trace.call_args[1]
             assert call_args["name"] == "topic_discovery_standalone"
             assert call_args["metadata"]["podcast_id"] == 42
             assert call_args["metadata"]["content_areas"] == ["Tech & AI", "Business"]
@@ -1273,19 +1261,17 @@ class TestDiscoverTopicsWithoutArticles:
         mock_db.add = Mock()
 
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         topic_data = {"title": "General Topic", "description": "Description"}
 
         with (
-            patch("app.services.topic_discovery_service.langfuse_client") as mock_langfuse,
             patch.object(service, "_get_recent_topics", return_value=[]),
             patch.object(
                 service, "_call_llm_for_standalone_topic", return_value=topic_data
             ) as mock_llm,
             patch.object(service, "is_duplicate_topic", return_value=False),
         ):
-            mock_langfuse.create_trace.return_value = Mock(id="trace-123")
-
             await service.discover_topics_without_articles(
                 podcast_id=13,
                 content_areas=[],  # Empty
@@ -1363,6 +1349,7 @@ class TestCallLLMForStandaloneTopic:
         """Test successful LLM call for standalone topic"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
+        service.langfuse = None  # Disable Langfuse for this test
 
         mock_llm_config = Mock(
             spec=LLMConfiguration,
@@ -1370,6 +1357,8 @@ class TestCallLLMForStandaloneTopic:
             model_name="llama3.2",
             temperature=0.7,
             max_tokens=500,
+            cost_per_1k_input_tokens=0.0,
+            cost_per_1k_output_tokens=0.0,
         )
 
         mock_llm_selector = AsyncMock()

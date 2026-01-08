@@ -16,6 +16,7 @@ if TYPE_CHECKING:
 from app.services.tts_providers.chatterbox_provider import ChatterboxProvider
 from app.services.tts_providers.chatterbox_turbo_provider import ChatterboxTurboProvider
 from app.services.tts_providers.f5_provider import F5Provider
+from app.services.tts_providers.fish_speech_provider import FishSpeechProvider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
 
 logger = structlog.get_logger(__name__)
@@ -51,6 +52,7 @@ class TTSProviderFactory:
         "chatterbox": ChatterboxProvider,
         "chatterbox_turbo": ChatterboxTurboProvider,
         "f5": F5Provider,
+        "fish_speech": FishSpeechProvider,
         # Future providers (DD-F007 Phase 3):
         # "elevenlabs": ElevenLabsProvider,
         # "openai": OpenAIProvider,
@@ -201,6 +203,17 @@ class TTSProviderFactory:
                 "service_url": provider_config.get("service_url"),
                 "nfe_step": provider_config.get("nfe_step", 32),
                 "cfg_strength": provider_config.get("cfg_strength", 2.0),
+            }
+
+        elif provider_name == "fish_speech":
+            # Fish Speech 1.5 is async job-based with Dual-AR architecture
+            # Note: ~0.07-0.14 RTF (4-7x faster than Chatterbox), 13 languages
+            # #1 on TTS Arena (open-source)
+            config = {
+                "service_url": provider_config.get("service_url"),
+                "compile": provider_config.get("compile", False),
+                "top_p": provider_config.get("top_p", 0.7),
+                "temperature": provider_config.get("temperature", 0.7),
             }
 
         else:

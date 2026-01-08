@@ -1,12 +1,8 @@
 """
 F5-TTS Client with voice reference caching.
 
-Wrapper for F5-TTS model with performance optimizations for PodForger.
-
-Includes dynamic speed adjustment to prevent inconsistent pacing issues.
-See: https://github.com/SWivid/F5-TTS/issues/811
-     https://github.com/SWivid/F5-TTS/issues/876
-     https://github.com/SWivid/F5-TTS/issues/1155
+Wrapper for F5-TTS model for PodForger.
+Uses F5-TTS defaults for natural speech pacing.
 """
 
 import asyncio
@@ -19,59 +15,6 @@ import numpy as np
 import structlog
 
 logger = structlog.get_logger(__name__)
-
-
-def calculate_dynamic_speed(text: str, base_speed: float = 1.0) -> float:
-    """
-    Calculate optimal speed based on text length to prevent pacing issues.
-
-    F5-TTS has known issues with variable pacing:
-    - Very short text (<10 chars): needs much slower speed (0.3-0.5)
-    - Short text (10-50 chars): needs moderate slowdown (0.7-0.8)
-    - Medium text (50-200 chars): slight adjustment (0.9)
-    - Normal text (200-400 chars): base speed (1.0)
-    - Long text (>400 chars): slight speedup to prevent over-expansion
-
-    Args:
-        text: The text to be synthesized
-        base_speed: The base speed multiplier (default 1.0)
-
-    Returns:
-        Adjusted speed value for consistent pacing
-    """
-    # Count characters excluding spaces for more accurate length assessment
-    char_count = len(text.replace(" ", ""))
-
-    if char_count <= 10:
-        # Very short text - slow down significantly to prevent failures
-        speed_factor = 0.3
-    elif char_count <= 30:
-        # Short text - moderate slowdown
-        speed_factor = 0.5
-    elif char_count <= 80:
-        # Short-medium text - slight slowdown
-        speed_factor = 0.8
-    elif char_count <= 150:
-        # Medium text - minor adjustment
-        speed_factor = 0.9
-    elif char_count <= 300:
-        # Normal range - use base speed
-        speed_factor = 1.0
-    else:
-        # Longer text - slight speedup to prevent over-expansion
-        speed_factor = 1.05
-
-    adjusted_speed = base_speed * speed_factor
-
-    logger.debug(
-        "dynamic_speed_calculated",
-        char_count=char_count,
-        base_speed=base_speed,
-        speed_factor=speed_factor,
-        adjusted_speed=adjusted_speed,
-    )
-
-    return adjusted_speed
 
 
 @dataclass
@@ -113,10 +56,6 @@ class F5Client:
         device: str = "cuda",
         nfe_step: int = 32,
         cfg_strength: float = 2.0,
-        speed: float = 1.0,
-        sway_sampling_coef: float = -1.0,
-        cross_fade_duration: float = 0.15,
-        use_dynamic_speed: bool = True,
         models_dir: Path | None = None,
     ):
         """
@@ -127,21 +66,12 @@ class F5Client:
             device: PyTorch device ('cuda' or 'cpu')
             nfe_step: Number of flow evaluation steps (16 for faster, 32 for quality)
             cfg_strength: Classifier-free guidance strength
-            speed: Speech speed multiplier (1.0 = normal, used as base for dynamic speed)
-            sway_sampling_coef: Sway sampling coefficient (-1.0 default)
-            cross_fade_duration: Duration in seconds for cross-fading between chunks (0.15 default)
-            use_dynamic_speed: If True, automatically adjust speed based on text length
-                              to prevent inconsistent pacing (recommended, default True)
             models_dir: Optional directory containing pre-downloaded model files
         """
         self.voices_dir = voices_dir
         self.device = device
         self.nfe_step = nfe_step
         self.cfg_strength = cfg_strength
-        self.speed = speed
-        self.sway_sampling_coef = sway_sampling_coef
-        self.cross_fade_duration = cross_fade_duration
-        self.use_dynamic_speed = use_dynamic_speed
         self.models_dir = models_dir
 
         self.model: Any = None
@@ -241,10 +171,8 @@ class F5Client:
         self,
         text: str,
         voice_id: str,
-        speed: float | None = None,
         nfe_step: int | None = None,
         cfg_strength: float | None = None,
-        use_dynamic_speed: bool | None = None,
     ) -> GenerationResult:
         """
         Generate audio for text using voice reference.
@@ -252,11 +180,8 @@ class F5Client:
         Args:
             text: Text to synthesize
             voice_id: Voice identifier (stem of WAV filename)
-            speed: Optional speed override (1.0 = normal). If use_dynamic_speed is True,
-                   this is used as the base speed for dynamic calculation.
             nfe_step: Optional NFE step override (16 or 32)
             cfg_strength: Optional CFG strength override
-            use_dynamic_speed: Override for dynamic speed setting. If None, uses client default.
 
         Returns:
             GenerationResult with audio array and metadata
@@ -273,20 +198,8 @@ class F5Client:
         ref_audio, ref_text = self.voice_refs[voice_id]
 
         # Use provided overrides or defaults
-        base_speed = speed if speed is not None else self.speed
         actual_nfe = nfe_step if nfe_step is not None else self.nfe_step
         actual_cfg = cfg_strength if cfg_strength is not None else self.cfg_strength
-
-        # Determine if dynamic speed should be used
-        should_use_dynamic = (
-            use_dynamic_speed if use_dynamic_speed is not None else self.use_dynamic_speed
-        )
-
-        # Calculate actual speed (dynamic or fixed)
-        if should_use_dynamic:
-            actual_speed = calculate_dynamic_speed(text, base_speed)
-        else:
-            actual_speed = base_speed
 
         logger.info(
             "f5_generating",
@@ -295,9 +208,6 @@ class F5Client:
             char_count_no_spaces=len(text.replace(" ", "")),
             nfe_step=actual_nfe,
             cfg_strength=actual_cfg,
-            base_speed=base_speed,
-            actual_speed=round(actual_speed, 3),
-            dynamic_speed_enabled=should_use_dynamic,
         )
 
         # Generate audio (blocking, run in thread)
@@ -307,7 +217,6 @@ class F5Client:
             ref_audio,
             ref_text,
             text,
-            actual_speed,
             actual_nfe,
             actual_cfg,
         )
@@ -351,14 +260,13 @@ class F5Client:
         ref_audio: str,
         ref_text: str,
         gen_text: str,
-        speed: float,
         nfe_step: int,
         cfg_strength: float,
     ) -> tuple[Any, int, Any]:
         """
         Synchronous generation (called in thread).
 
-        Passes all optimized parameters to F5-TTS for consistent output quality.
+        Uses official F5-TTS defaults from utils_infer.py.
         """
         return self.model.infer(
             ref_file=ref_audio,
@@ -366,9 +274,10 @@ class F5Client:
             gen_text=gen_text,
             nfe_step=nfe_step,
             cfg_strength=cfg_strength,
-            speed=speed,
-            sway_sampling_coef=self.sway_sampling_coef,
-            cross_fade_duration=self.cross_fade_duration,
+            speed=1.0,  # F5-TTS default
+            target_rms=0.1,  # F5-TTS default for reference audio normalization
+            cross_fade_duration=0.15,  # F5-TTS default for chunk blending
+            sway_sampling_coef=-1.0,  # F5-TTS default sampling coefficient
         )
 
     @property

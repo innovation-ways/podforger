@@ -35,7 +35,6 @@ class F5JobWorker(BaseJobWorker):
         device: str = "cuda",
         nfe_step: int = 32,
         cfg_strength: float = 2.0,
-        speed: float = 1.0,
         target_loudness_lufs: float = -16.0,
         models_dir: str | None = None,
     ) -> None:
@@ -51,7 +50,6 @@ class F5JobWorker(BaseJobWorker):
             device: PyTorch device ('cuda' or 'cpu')
             nfe_step: F5-TTS NFE steps (16 or 32)
             cfg_strength: F5-TTS classifier-free guidance strength
-            speed: Speech speed multiplier
             target_loudness_lufs: Target loudness for output
             models_dir: Optional directory containing pre-downloaded model files
         """
@@ -62,7 +60,6 @@ class F5JobWorker(BaseJobWorker):
         self.device = device
         self.nfe_step = nfe_step
         self.cfg_strength = cfg_strength
-        self.speed = speed
         self.target_loudness_lufs = target_loudness_lufs
 
         self.f5_client: F5Client | None = None
@@ -91,7 +88,6 @@ class F5JobWorker(BaseJobWorker):
             device=self.device,
             nfe_step=self.nfe_step,
             cfg_strength=self.cfg_strength,
-            speed=self.speed,
             models_dir=self.models_dir,
         )
         voice_info = await self.f5_client.initialize()

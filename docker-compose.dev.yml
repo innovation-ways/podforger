@@ -552,6 +552,79 @@ services:
         max-file: "3"
         compress: "true"
 
+  # Fish Speech 1.5 TTS Service - Dual-AR Architecture (~0.07-0.14 RTF, 4-7x faster than Chatterbox)
+  # Processes jobs from tts_jobs table where tts_provider='fish_speech'
+  # #1 on TTS Arena (open-source), 13 languages, zero-shot voice cloning
+  fish-speech:
+    build:
+      context: .
+      dockerfile: tts_fish/Dockerfile
+    container_name: podforger-fish-speech
+    restart: unless-stopped
+    runtime: nvidia
+    shm_size: "4gb"
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+      # Directories
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+      MODELS_DIR: /models
+      DEVICE: cuda
+
+      # Fish Speech Configuration
+      COMPILE: ${FISH_COMPILE:-false}
+      TOP_P: ${FISH_TOP_P:-0.7}
+      TEMPERATURE: ${FISH_TEMPERATURE:-0.7}
+      REPETITION_PENALTY: ${FISH_REPETITION_PENALTY:-1.2}
+
+      # Worker Configuration
+      POLL_INTERVAL_SECONDS: ${FISH_POLL_INTERVAL:-5}
+      HEARTBEAT_INTERVAL_SECONDS: 30
+      TARGET_LOUDNESS_LUFS: "-16.0"
+
+      # Logging
+      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+      # NVIDIA GPU
+      NVIDIA_VISIBLE_DEVICES: "0"
+    ports:
+      - "8004:8000"
+    volumes:
+      - ./tts_fish/voices:/voices:ro
+      - ./tts_fish/models:/models:ro
+      - ./output:/output
+      - fish_hf_cache:/root/.cache/huggingface
+      - fish_compile_cache:/root/.cache/torch_compile
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 180s
+    networks:
+      - podforger-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
   # ==================== FRONTEND ====================
 
   # Next.js Frontend
@@ -718,6 +791,10 @@ volumes:
   f5_hf_cache:
     driver: local
   vibevoice_hf_cache:
+    driver: local
+  fish_hf_cache:
+    driver: local
+  fish_compile_cache:
     driver: local
   frontend_node_modules:
     driver: local

@@ -150,7 +150,7 @@ PodForger pioneers an **AI-agent-driven development workflow** where the vast ma
 ### Testing
 - **Unit**: pytest (Python), Jest/Vitest (TypeScript)
 - **Integration**: pytest with async support
-- **E2E**: Playwright (87 E2E specs, 89 unit tests)
+- **E2E**: Playwright (214 frontend tests, 442 backend tests)
 - **Coverage**: 80%+ backend target
 
 ### Observability
@@ -283,33 +283,32 @@ After running `deploy`, you'll have:
 
 ## Roadmap
 
-**Current Status**: Pre-Launch (~65% complete)
+**Current Status**: Pre-Launch (~85% complete)
 
-### Phase Overview (as of 2025-12-28)
+### Phase Overview (as of 2026-01-07)
 
 | Phase | Focus | Status | Progress |
 |-------|-------|--------|----------|
 | Phase 0 | Foundation & Documentation | ✅ Complete | 8/8 (100%) |
 | Phase 1 | Core Backend Implementation | ✅ Complete | 40/40 (100%) |
-| Phase 2 | Frontend & Admin UI | 🔄 Near Complete | 27/30 (90%) |
-| Phase 3 | Distribution & Advanced | 🔄 In Progress | 10/19 (53%) |
-| Phase 4 | Payments & Monetization | 🔄 Substantially Complete | 14/16 (88%) |
-| Phase 5 | Polish & Launch | 🔄 In Progress | 9/15 (60%) |
+| Phase 2 | Frontend & Admin UI | ✅ Near Complete | 28/30 (93%) |
+| Phase 3 | Distribution & Advanced | 🔄 In Progress | 12/15 (80%) |
+| Phase 4 | Payments & Monetization | ✅ Complete | 16/16 (100%) |
+| Phase 5 | Polish & Launch | 🔄 In Progress | 8/10 (80%) |
 
 ### Go-Live Blockers
 
-1. Tavily Search API integration (pending)
-2. Stripe Payment API integration (pending)
-3. Security audit
-4. Backup/recovery procedures
-5. Production environment setup
+1. ✅ ~~Tavily Search API integration~~ (complete)
+2. ✅ ~~Stripe Payment API integration~~ (complete)
+3. ⏸️ Security audit (in progress)
+4. ⏸️ Backup/recovery procedures
+5. ⏸️ Production environment setup
 
 See [project_roadmap.md](docs/project_roadmap.md) for detailed task breakdown.
 
 
 ## Acknowledgments
 
-- **VibeVoice**: High-quality open-source TTS engine
 - **Ollama**: Local LLM inference
 - **FastAPI**: Modern Python web framework
 - **Claude**: AI pair programming partner

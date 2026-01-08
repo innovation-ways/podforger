@@ -2,18 +2,19 @@
 
 **Purpose**: Complete system architecture documentation including components, data flows, and technology decisions
 
-**Last Updated**: 2025-12-28
-**Status**: Pre-Launch (~65% complete) - Core features functional, preparing for production
-**Version**: 1.4
+**Last Updated**: 2026-01-07
+**Status**: Pre-Launch (~85% complete) - Core features functional, preparing for production
+**Version**: 1.5
 **Recent Changes**:
-- ✅ Phase 1 Complete: 52 API files (~12.3K lines), 88 services (~30.1K lines), 34 models
-- ✅ Phase 2: 90% complete with 208 UI components, 46 pages, 87 E2E tests
+- ✅ Phase 1 Complete: 51 API files, 92 services, 34 models
+- ✅ Phase 2: 93% complete with 213 UI components, 46 pages
 - ✅ DD-16: Async TTS Job Architecture (production-ready)
 - ✅ DD-F004: Podcast Creation Wizard (fully integrated)
 - ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)
 - ✅ F085/F090: Multi-provider TTS architecture (tts_common, tts_vibevoice, tts_chatterbox)
 - ✅ F070: NextAuth.js authentication with httpOnly cookies (secure)
-- ✅ F098: Tests Enhancement (412 backend tests, 176 frontend tests)
+- ✅ F098: Tests Enhancement (442 backend tests, 214 frontend tests)
+- ✅ F103-F107: Article summary, news segment refactor, caster profile pics, scheduled visibility, TTS updates
 
 ---
 
@@ -44,10 +45,10 @@
 │  │   FRONTEND       │◄────────┤   BACKEND API    │                 │
 │  │   (Next.js 16)   │  HTTPS  │   (FastAPI)      │                 │
 │  │   (React 19)     │         │                  │                 │
-│  │  - User UI ✅    │         │  - 52 API files  │                 │
-│  │  - Admin UI ✅   │         │  - 88 Services   │                 │
+│  │  - User UI ✅    │         │  - 51 API files  │                 │
+│  │  - Admin UI ✅   │         │  - 92 Services   │                 │
 │  │  - Audio Player  │         │  - Auth/RBAC     │                 │
-│  │  - 208 components│         │  - Multi-LLM     │                 │
+│  │  - 213 components│         │  - Multi-LLM     │                 │
 │  └──────────────────┘         └────────┬─────────┘                 │
 │                                         │                            │
 │                                         │                            │
@@ -57,7 +58,7 @@
 │  │                  │         │                  │                 │
 │  │  - RSS Fetch     │         │  - 34 Models     │◄────────────┐   │
 │  │  - Classification│         │  - Task Queue    │             │   │
-│  │  - Episode Gen   │         │  - 67 Migrations │             │   │
+│  │  - Episode Gen   │         │  - 73 Migrations │             │   │
 │  └──────────────────┘         └──────────────────┘             │   │
 │                                                                  │   │
 │                                                                  │   │
@@ -255,14 +256,14 @@ Key Libraries:
   - recharts: Charts/graphs
   - date-fns: Date manipulation
   - class-variance-authority: Component variants
-  - playwright: E2E testing (87 E2E specs)
+  - playwright: E2E testing
 
 Implementation Status:
-  - 208 UI components implemented
+  - 213 UI components implemented
   - 46 page files created
   - 34 custom hooks for API integration
-  - 176 test files (87 E2E + 89 unit)
-  - ✅ ~90% connected to backend APIs (F070 auth migration complete)
+  - 214 frontend test files
+  - ✅ ~95% connected to backend APIs (F070 auth migration complete)
 ```
 
 **Rationale**:

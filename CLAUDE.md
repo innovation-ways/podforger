@@ -6,23 +6,23 @@ This file provides essential context and guidance for Claude Code when working w
 
 **PodForger** is an AI-powered podcast generation platform that automatically creates multi-speaker news podcasts from RSS feeds using LLMs and TTS. Built with **FastAPI** (backend), **Next.js 16** (frontend), **PostgreSQL 15+**, and **VibeVoice TTS** (RTX 5090 GPU).
 
-**Current Stage**: Pre-Launch (~80% complete) - Core features functional, production deployment ready
+**Current Stage**: Pre-Launch (~85% complete) - Core features functional, production deployment ready
 **Architecture**: Hybrid cloud (Hetzner VPS + Dokploy for API/Frontend, Home GPU server for TTS via Tailscale VPN)
 **Key Constraint**: Cost optimization through self-hosted GPU workloads + Hetzner (~$8/month total infrastructure)
 
-**Phase Completion Status** (as of 2025-12-28):
+**Phase Completion Status** (as of 2026-01-07):
 - Phase 1 (Backend Core): ✅ 100% (40/40 tasks)
-- Phase 2 (Frontend): 🔄 90% (27/30 tasks)
-- Phase 3 (Distribution): 🔄 53% (10/19 tasks)
-- Phase 4 (Payments/Stripe): 🔄 88% (14/16 tasks)
-- Phase 5 (Polish): 🔄 60% (9/15 tasks)
+- Phase 2 (Frontend): ✅ 93% (28/30 tasks)
+- Phase 3 (Distribution): 🔄 80% (12/15 tasks)
+- Phase 4 (Payments/Stripe): ✅ 100% (16/16 tasks)
+- Phase 5 (Polish): 🔄 80% (8/10 tasks)
 
 **Go-Live Blockers** (immediate priorities):
-1. Tavily search integration (API registration pending)
-2. Stripe API integration (API registration pending)
-3. Security audit
-4. Backup/recovery procedures
-5. Production environment setup
+1. ✅ ~~Tavily search integration~~ (complete)
+2. ✅ ~~Stripe API integration~~ (complete)
+3. ⏸️ Security audit (in progress)
+4. ⏸️ Backup/recovery procedures
+5. ⏸️ Production environment setup
 
 ---
 
@@ -73,7 +73,7 @@ This file provides essential context and guidance for Claude Code when working w
   - Google OAuth support
 - API client: `frontend/lib/api/client.ts`
 - **Remaining 10%**: Settings refinements, production polish
-- **Stats**: 208 UI components, 46 page files, 87 E2E tests, 34 custom hooks
+- **Stats**: 213 UI components, 46 page files, 214 frontend tests, 34 custom hooks
 
 ### Prompt Injection Detection
 - REQUIRED for all user-facing text inputs
@@ -279,7 +279,7 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 
 ---
 
-## Recent Features Implemented (F080-F090)
+## Recent Features Implemented (F080-F107)
 
 | Feature | Status | Description |
 |---------|--------|-------------|
@@ -289,24 +289,32 @@ Non-blocking backend (job submission <1s vs 30-90s blocking), retry logic, progr
 | F083 | ✅ | Public library subscriptions |
 | F084 | ✅ | Minute packages (à la carte credits) |
 | F085 | ✅ | Multiple TTS provider support |
-| F086 | ✅ | Tavily search integration (infrastructure) |
+| F086 | ✅ | Tavily search integration |
 | F087 | ✅ | Chatterbox TTS provider |
 | F088 | ✅ | Integrated classification system |
 | F089 | ✅ | Unified upgrade flow |
-| F090 | 🔄 | TTS architecture refactor (in progress) |
+| F090 | ✅ | TTS architecture refactor |
+| F091 | ✅ | Landing page eligible podcasts |
+| F092 | ✅ | User profile deletion |
+| F095 | ✅ | Description LLM enhancement |
+| F103 | ✅ | Article summary improvements |
+| F104 | ✅ | News segment LLM refactor |
+| F105 | ✅ | Caster profile picture refactor |
+| F106 | ✅ | Scheduled episode visibility |
+| F107 | ✅ | TTS providers update |
 
 ---
 
 ## Codebase Statistics
 
-- **Backend**: 52 API files (~12.3K lines in v1), 88 services (~30.1K lines), 34 models
-- **Frontend**: 46 pages, 208 components, 87 E2E tests, 89 unit tests
-- **Database**: 59 tables, 67 migrations
-- **Tests**: 412 backend test files, 176 frontend test files
+- **Backend**: 51 API files, 92 services, 34 models
+- **Frontend**: 46 pages, 213 components, 34 custom hooks
+- **Database**: 59 tables, 73 migrations
+- **Tests**: 442 backend test files, 214 frontend test files
 - **TTS Services**: 4 directories (tts_common, tts_vibevoice, tts_chatterbox, tts_service)
 
 ---
 
-**Version**: 3.2
-**Last Updated**: 2025-12-28
+**Version**: 3.3
+**Last Updated**: 2026-01-07
 **For AI Development Strategy Details**: See `docs/AI_DEVELOPMENT_STRATEGY.md`

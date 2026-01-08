@@ -268,29 +268,29 @@ python podforger_cli.py status    # Check status
 
 ## Project Status
 
-### Current Phase: Pre-Launch (~65% Complete)
+### Current Phase: Pre-Launch (~85% Complete)
 
 The project is in active development with core features functional, preparing for production.
 
-### Phase Overview (as of 2025-12-28)
+### Phase Overview (as of 2026-01-07)
 
 | Phase    | Focus                 | Status         | Progress           |
 |---------|------------------------|----------------|--------------------|
 | Phase 1 | Backend Core           | ✅ Complete    | 40/40 tasks (100%) |
-| Phase 2 | Frontend & Integration | 🔄 Near Complete | 27/30 tasks (90%)  |
-| Phase 3 | Distribution           | 🔄 In Progress | 10/19 tasks (53%)  |
-| Phase 4 | Payments (Stripe)      | 🔄 Substantially Complete | 14/16 tasks (88%)  |
-| Phase 5 | Polish & Launch        | 🔄 In Progress | 9/15 tasks (60%)   |
+| Phase 2 | Frontend & Integration | ✅ Near Complete | 28/30 tasks (93%)  |
+| Phase 3 | Distribution           | 🔄 In Progress | 12/15 tasks (80%)  |
+| Phase 4 | Payments (Stripe)      | ✅ Complete    | 16/16 tasks (100%) |
+| Phase 5 | Polish & Launch        | 🔄 In Progress | 8/10 tasks (80%)   |
 
 ### Go-Live Blockers (Immediate Priorities)
 
-1. **Tavily Search API** - Integration pending API registration
-2. **Stripe Payments API** - Integration pending API registration
-3. **Security Audit** - Comprehensive review needed
-4. **Backup/Recovery** - Procedures need documentation
-5. **Production Environment** - Setup and configuration
+1. ✅ ~~**Tavily Search API**~~ - Complete
+2. ✅ ~~**Stripe Payments API**~~ - Complete
+3. ⏸️ **Security Audit** - Comprehensive review needed (in progress)
+4. ⏸️ **Backup/Recovery** - Procedures need documentation
+5. ⏸️ **Production Environment** - Setup and configuration
 
-### Recent Features Implemented (F080-F090)
+### Recent Features Implemented (F080-F107)
 
 | Feature | Description | Status |
 |---------|-------------|--------|
@@ -300,11 +300,19 @@ The project is in active development with core features functional, preparing fo
 | F083 | Public library subscriptions | ✅ Complete |
 | F084 | Minute packages (à la carte credits) | ✅ Complete |
 | F085 | Multiple TTS provider support | ✅ Complete |
-| F086 | Tavily search integration (infrastructure) | ✅ Complete |
+| F086 | Tavily search integration | ✅ Complete |
 | F087 | Chatterbox TTS provider | ✅ Complete |
 | F088 | Integrated classification system | ✅ Complete |
 | F089 | Unified upgrade flow | ✅ Complete |
-| F090 | TTS architecture refactor | 🔄 In Progress |
+| F090 | TTS architecture refactor | ✅ Complete |
+| F091 | Landing page eligible podcasts | ✅ Complete |
+| F092 | User profile deletion | ✅ Complete |
+| F095 | Description LLM enhancement | ✅ Complete |
+| F103 | Article summary improvements | ✅ Complete |
+| F104 | News segment LLM refactor | ✅ Complete |
+| F105 | Caster profile picture refactor | ✅ Complete |
+| F106 | Scheduled episode visibility | ✅ Complete |
+| F107 | TTS providers update | ✅ Complete |
 
 See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
@@ -312,13 +320,13 @@ See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
 | Component | Count | Details |
 |-----------|-------|---------|
-| API Endpoints | 52 files | ~12,300 lines across backend/app/api/v1/ |
-| Services | 88 files | ~30,100 lines of business logic |
+| API Endpoints | 51 files | backend/app/api/v1/ |
+| Services | 92 files | Business logic in backend/app/services/ |
 | Database Tables | 59 | Across 8 categories |
-| Alembic Migrations | 67 | Full schema history |
-| Backend Tests | 412 files | pytest with 80%+ coverage target |
-| Frontend Tests | 176 files | Playwright E2E (87) + unit tests (89) |
-| UI Components | 208 | shadcn/ui + custom components |
+| Alembic Migrations | 73 | Full schema history |
+| Backend Tests | 442 files | pytest with 80%+ coverage target |
+| Frontend Tests | 214 files | Playwright E2E + unit tests |
+| UI Components | 213 | shadcn/ui + custom components |
 | Page Files | 46 | Next.js App Router pages |
 | Custom Hooks | 34 | TanStack Query hooks + utilities |
 | TTS Services | 4 dirs | tts_common, tts_vibevoice, tts_chatterbox, tts_service |
@@ -753,6 +761,6 @@ Copyright (c) 2024 Innovation Ways. All rights reserved.
 
 ---
 
-**Document Version**: 2.2
-**Last Updated**: 2025-12-28
+**Document Version**: 2.3
+**Last Updated**: 2026-01-07
 **Maintainer**: PodForger Team

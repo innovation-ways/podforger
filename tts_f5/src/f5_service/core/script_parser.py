@@ -51,9 +51,7 @@ class ScriptParser:
     """Parse and prepare scripts for TTS generation."""
 
     # F5-TTS has ~30 second max per generation
-    # Reduced from 500 to 250 for more consistent pacing
-    # See: https://github.com/SWivid/F5-TTS/issues/811
-    MAX_CHUNK_CHARS = 250  # Smaller chunks = more consistent speech pacing
+    MAX_CHUNK_CHARS = 500
 
     def __init__(self, max_chunk_chars: int = MAX_CHUNK_CHARS):
         """
