@@ -2,6 +2,7 @@
 Dia Job Processor.
 
 Processes TTS jobs from the tts_jobs table using Dia 1.6B model.
+Uses chunked segment generation due to Dia's ~30s per-generation limit.
 """
 
 import time
@@ -21,12 +22,18 @@ from dia_service.core.script_parser import ScriptParser, ScriptParserError
 
 logger = structlog.get_logger(__name__)
 
+# Dia model limit: audio_length=3072 tokens ≈ 30-35s audio max per generation
+# We use 400 chars per chunk to stay within limits (~25s audio)
+MAX_CHUNK_CHARS = 400
+
 
 class DiaJobProcessor(BaseJobProcessor):
     """
-    Dia job processor.
+    Dia job processor with chunked segment generation.
 
     Processes jobs from tts_jobs table where tts_provider='dia'.
+    Due to Dia's architectural limit of ~30s audio per generation,
+    we generate audio for each segment separately and concatenate.
     """
 
     PROVIDER_NAME = "dia"
@@ -57,18 +64,18 @@ class DiaJobProcessor(BaseJobProcessor):
             target_sample_rate=target_sample_rate,
             target_loudness_lufs=target_loudness_lufs,
         )
-        self.script_parser = ScriptParser()
+        self.script_parser = ScriptParser(max_chunk_chars=MAX_CHUNK_CHARS)
 
     async def process_job(self, job: TTSJob) -> None:
         """
-        Process a single TTS job using Dia.
+        Process a single TTS job using chunked segment generation.
 
         Workflow:
-        1. Parse script into speaker segments (converts "Speaker N:" to [S1]/[S2])
-        2. Chunk long segments if needed
-        3. Generate audio for each chunk with the correct voice
-        4. Concatenate and normalize audio
-        5. Save output and update job status
+        1. Parse script into segments with speaker assignments
+        2. Split long segments into chunks (max 400 chars)
+        3. Generate audio for each chunk separately
+        4. Concatenate all audio chunks
+        5. Post-process and save output
 
         Args:
             job: Job to process
@@ -85,7 +92,7 @@ class DiaJobProcessor(BaseJobProcessor):
                 num_speakers=job.num_speakers,
             )
 
-            # Parse script into speaker segments
+            # 1. Parse script into speaker segments
             segments = self.script_parser.parse_speaker_script(
                 job.script_text,
                 job.voice_files,
@@ -98,42 +105,73 @@ class DiaJobProcessor(BaseJobProcessor):
                 speakers_used=len(set(s.speaker_id for s in segments)),
             )
 
-            # Convert segments to chunks (includes [S1]/[S2] tags)
+            # 2. Convert segments to Dia format chunks with proper tags
             chunks = self.script_parser.chunk_segments(segments)
 
-            # Generate audio for each chunk
+            logger.info(
+                "dia_chunks_created",
+                job_id=job.job_id,
+                chunk_count=len(chunks),
+                total_chars=sum(len(c.text) for c in chunks),
+            )
+
+            # 3. Generate audio for each chunk
             audio_segments = []
-            for chunk in chunks:
-                logger.info(
+            total_audio_duration = 0.0
+            tts_start = time.perf_counter()
+
+            for i, chunk in enumerate(chunks):
+                chunk_start = time.perf_counter()
+
+                logger.debug(
                     "dia_generating_chunk",
                     job_id=job.job_id,
-                    chunk_index=chunk.index,
-                    chunk_length=len(chunk.text),
+                    chunk_index=i,
+                    chunk_text_length=len(chunk.text),
                     voice_id=chunk.voice_id,
                 )
 
-                # Determine speaker tag from the chunk text
-                speaker_tag = "[S1]"
-                if chunk.text.startswith("[S1]"):
-                    speaker_tag = "[S1]"
-                elif chunk.text.startswith("[S2]"):
-                    speaker_tag = "[S2]"
-
+                # Generate audio for this chunk
                 result = await self.dia_client.generate(
                     text=chunk.text,
                     voice_id=chunk.voice_id,
-                    speaker_tag=speaker_tag,
+                    speaker_tag=self._get_speaker_tag(chunk.text),
                 )
 
-                audio_segments.append((result.audio, result.sample_rate))
+                audio_segments.append(result.audio)
+                total_audio_duration += result.duration_seconds
 
-            # Concatenate audio segments
+                chunk_time = time.perf_counter() - chunk_start
+                logger.debug(
+                    "dia_chunk_generated",
+                    job_id=job.job_id,
+                    chunk_index=i,
+                    audio_duration=round(result.duration_seconds, 2),
+                    generation_time=round(chunk_time, 2),
+                    rtf=round(chunk_time / result.duration_seconds, 3) if result.duration_seconds > 0 else 0,
+                )
+
+            tts_elapsed = time.perf_counter() - tts_start
+            tts_rtf = tts_elapsed / total_audio_duration if total_audio_duration > 0 else 0
+
+            logger.info(
+                "dia_all_chunks_generated",
+                job_id=job.job_id,
+                chunk_count=len(chunks),
+                total_audio_duration=round(total_audio_duration, 2),
+                tts_time=round(tts_elapsed, 2),
+                tts_rtf=round(tts_rtf, 3),
+            )
+
+            # 4. Concatenate all audio segments
             if len(audio_segments) == 1:
-                final_audio, sample_rate = audio_segments[0]
+                final_audio = audio_segments[0]
             else:
-                final_audio, sample_rate = self._concatenate_audio(audio_segments)
+                final_audio = np.concatenate(audio_segments)
 
-            # Post-process audio
+            sample_rate = self.dia_client.SAMPLE_RATE
+
+            # 5. Post-process audio (normalize loudness)
             final_audio, sample_rate = self.audio_processor.process(
                 final_audio,
                 sample_rate,
@@ -169,7 +207,6 @@ class DiaJobProcessor(BaseJobProcessor):
                 audio_duration=round(audio_duration, 2),
                 processing_time=round(processing_time, 2),
                 rtf=round(rtf, 3),
-                segments_parsed=len(segments),
                 chunks_processed=len(chunks),
             )
 
@@ -211,42 +248,8 @@ class DiaJobProcessor(BaseJobProcessor):
                 retry=retry,
             )
 
-    def _concatenate_audio(
-        self,
-        segments: list[tuple],
-    ) -> tuple:
-        """
-        Concatenate audio segments.
-
-        Args:
-            segments: List of (audio_array, sample_rate) tuples
-
-        Returns:
-            Tuple of (concatenated_audio, sample_rate)
-        """
-        if not segments:
-            raise ValueError("No segments to concatenate")
-
-        # Use first segment's sample rate as reference
-        target_rate = segments[0][1]
-
-        # Resample any segments with different rates
-        processed = []
-        for audio, sr in segments:
-            if sr != target_rate:
-                audio = self.audio_processor.resample(audio, sr, target_rate)
-            processed.append(audio)
-
-        # Add small silence between segments (50ms)
-        silence = np.zeros(int(target_rate * 0.05), dtype=np.float32)
-
-        # Concatenate with silence
-        result_parts = []
-        for i, audio in enumerate(processed):
-            result_parts.append(audio)
-            if i < len(processed) - 1:
-                result_parts.append(silence)
-
-        concatenated = np.concatenate(result_parts)
-
-        return concatenated, target_rate
+    def _get_speaker_tag(self, text: str) -> str:
+        """Extract speaker tag from chunk text."""
+        if text.startswith("[S2]"):
+            return "[S2]"
+        return "[S1]"

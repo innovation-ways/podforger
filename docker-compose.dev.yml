@@ -653,13 +653,17 @@ services:
       MODELS_DIR: /models
       DEVICE: cuda
 
-      # Dia Configuration
+      # Dia Configuration - torch.compile DISABLED due to PyTorch 2.9 FakeTensor issues
+      # Error: "Unhandled FakeTensor Device Propagation for aten.cat.default"
+      # TODO: Re-enable when PyTorch/Dia fix compatibility
       USE_TORCH_COMPILE: ${DIA_COMPILE:-false}
       TEMPERATURE: ${DIA_TEMPERATURE:-1.8}
       TOP_P: ${DIA_TOP_P:-0.90}
       TOP_K: ${DIA_TOP_K:-45}
       GUIDANCE_SCALE: ${DIA_GUIDANCE_SCALE:-3.0}
-      MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-3072}
+      # MAX_NEW_TOKENS reduced from 3072 to 1200 for chunk-optimized generation
+      # 400 chars per chunk ≈ 10s audio ≈ 860 tokens, 1200 provides margin
+      MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-1200}
 
       # Worker Configuration
       POLL_INTERVAL_SECONDS: ${DIA_POLL_INTERVAL:-5}

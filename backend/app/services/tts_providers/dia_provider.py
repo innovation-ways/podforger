@@ -13,11 +13,17 @@ Features:
 - ~10GB VRAM, 44100 Hz output
 """
 
+from collections.abc import Callable
 from typing import Any
 
 import structlog
 
-from app.services.tts_providers.base import TTSProvider, TTSProviderCapabilities
+from app.services.tts_providers.base import (
+    TTSJobResult,
+    TTSProvider,
+    TTSProviderCapabilities,
+    TTSProviderError,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -38,18 +44,22 @@ class DiaProvider(TTSProvider):
         guidance_scale: Classifier-free guidance scale (default: 3.0)
     """
 
-    def __init__(self, config: dict[str, Any]) -> None:
+    # Supported languages (Dia is primarily English but supports some others)
+    SUPPORTED_LANGUAGES = ["en"]
+
+    def __init__(self, config: dict[str, Any] | None = None) -> None:
         """
         Initialize Dia provider
 
         Args:
             config: Provider configuration dictionary
         """
-        self.service_url = config.get("service_url", "http://dia-tts:8000")
-        self.temperature = config.get("temperature", 1.8)
-        self.top_p = config.get("top_p", 0.90)
-        self.top_k = config.get("top_k", 45)
-        self.guidance_scale = config.get("guidance_scale", 3.0)
+        super().__init__(config or {})
+        self.service_url = self.config.get("service_url", "http://dia-tts:8000")
+        self.temperature = self.config.get("temperature", 1.8)
+        self.top_p = self.config.get("top_p", 0.90)
+        self.top_k = self.config.get("top_k", 45)
+        self.guidance_scale = self.config.get("guidance_scale", 3.0)
 
         logger.info(
             "dia_provider_initialized",
@@ -61,7 +71,7 @@ class DiaProvider(TTSProvider):
         )
 
     @property
-    def name(self) -> str:
+    def provider_name(self) -> str:
         """Provider name identifier"""
         return "dia"
 
@@ -87,10 +97,11 @@ class DiaProvider(TTSProvider):
     async def generate_audio(
         self,
         text: str,
-        voice_files: list[str] | None = None,
-        output_format: str = "mp3",
-        **kwargs: Any,
-    ) -> bytes:
+        voice_files: list[str],
+        language: str = "en",
+        num_speakers: int = 1,
+        progress_callback: Callable[[int], None] | None = None,
+    ) -> TTSJobResult:
         """
         Generate audio from text
 
@@ -101,20 +112,81 @@ class DiaProvider(TTSProvider):
         Args:
             text: Text to convert to speech
             voice_files: List of voice sample paths for cloning
-            output_format: Output format (wav/mp3)
-            **kwargs: Additional provider-specific options
+            language: Language code
+            num_speakers: Number of speakers
+            progress_callback: Optional progress callback
 
         Returns:
-            Audio bytes (not implemented - uses job queue)
+            TTSJobResult (not implemented - uses job queue)
 
         Raises:
-            NotImplementedError: Always, as this uses async job queue
+            TTSProviderError: Always, as this uses async job queue
         """
-        raise NotImplementedError(
-            "Dia provider uses async job queue architecture. "
-            "Audio generation is handled by the tts_dia service. "
-            "Submit a job to tts_jobs table with tts_provider='dia'."
+        raise TTSProviderError(
+            "DiaProvider does not support direct generation. "
+            "Use tts_jobs table with tts_provider='dia' instead."
         )
+
+    async def validate_audio(
+        self,
+        audio_data: bytes,
+        expected_duration_seconds: float | None = None,
+    ) -> bool:
+        """
+        Validate audio data.
+
+        Args:
+            audio_data: Raw audio bytes
+            expected_duration_seconds: Expected duration (optional)
+
+        Returns:
+            True if audio appears valid
+        """
+        # Basic validation: check for minimum length and WAV header
+        if len(audio_data) < 44:
+            return False
+
+        # Check RIFF header (WAV format)
+        if audio_data[:4] != b"RIFF":
+            return False
+
+        return True
+
+    async def get_provider_info(self) -> dict[str, Any]:
+        """
+        Get provider capabilities.
+
+        Returns:
+            Dict with provider information
+        """
+        return {
+            "name": "dia",
+            "display_name": "Dia 1.6B",
+            "version": "1.6B",
+            "max_speakers": 2,  # Native [S1]/[S2] support
+            "supported_languages": self.SUPPORTED_LANGUAGES,
+            "features": [
+                "multi_speaker",
+                "voice_cloning",
+                "emotions",
+                "native_dialogue",
+                "nonverbal_expressions",
+            ],
+            "sample_rate": 44100,
+            "generation_mode": "async_job_queue",
+            "service_url": self.service_url,
+            "configuration": {
+                "temperature": self.temperature,
+                "top_p": self.top_p,
+                "top_k": self.top_k,
+                "guidance_scale": self.guidance_scale,
+            },
+            "performance": {
+                "rtf": "0.4-0.5",
+                "vram_requirement": "~10GB",
+            },
+            "notes": "Native multi-speaker dialogue with [S1]/[S2] tags, supports (laughs), (sighs), etc.",
+        }
 
     async def health_check(self) -> bool:
         """

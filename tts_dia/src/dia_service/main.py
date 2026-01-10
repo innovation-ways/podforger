@@ -5,6 +5,7 @@ Runs both the FastAPI health server and the job worker concurrently.
 """
 
 import asyncio
+import logging
 import sys
 
 import structlog
@@ -14,6 +15,13 @@ from fastapi import FastAPI
 from dia_service.api.health import router as health_router, set_worker
 from dia_service.config.settings import get_settings
 from dia_service.worker.job_worker import DiaJobWorker
+
+# Configure stdlib logging FIRST (required for structlog's filter_by_level)
+logging.basicConfig(
+    level=logging.INFO,
+    stream=sys.stdout,
+    format="%(message)s",
+)
 
 # Configure structlog
 structlog.configure(

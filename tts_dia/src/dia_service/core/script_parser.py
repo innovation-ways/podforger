@@ -402,8 +402,8 @@ class ScriptParser:
         """
         Convert ScriptSegments to TextChunks, splitting long segments if needed.
 
-        For Dia, we try to keep multi-speaker dialogue together when possible
-        for better consistency.
+        Each chunk gets the proper speaker tag for Dia generation.
+        Dia requires [S1] or [S2] tag on each generation call.
 
         Args:
             segments: List of ScriptSegment from parse_speaker_script()
@@ -425,15 +425,12 @@ class ScriptParser:
                 )
                 chunk_index += 1
             else:
-                # Split long segment
+                # Split long segment - each chunk needs the speaker tag
                 segment_chunks = self.chunk_text(segment.text, segment.voice_id)
 
-                # Add speaker tag to first chunk
-                for i, chunk in enumerate(segment_chunks):
-                    if i == 0:
-                        chunk_text = f"{segment.speaker_tag} {chunk.text}"
-                    else:
-                        chunk_text = chunk.text
+                # Add speaker tag to ALL chunks (Dia needs it for each generation)
+                for chunk in segment_chunks:
+                    chunk_text = f"{segment.speaker_tag} {chunk.text}"
                     chunks.append(
                         TextChunk(text=chunk_text, voice_id=chunk.voice_id, index=chunk_index)
                     )

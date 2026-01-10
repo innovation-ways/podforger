@@ -17,6 +17,34 @@ class TTSProviderError(Exception):
 
 
 @dataclass
+class TTSProviderCapabilities:
+    """
+    Capabilities of a TTS provider
+
+    Attributes:
+        supports_streaming: Whether provider supports streaming audio output
+        supports_ssml: Whether provider supports SSML markup
+        supports_voice_cloning: Whether provider supports voice cloning
+        supports_emotions: Whether provider supports emotion/expression control
+        max_text_length: Maximum text length in characters
+        supported_audio_formats: List of supported output formats (e.g., ["wav", "mp3"])
+        sample_rate: Output audio sample rate in Hz
+    """
+
+    supports_streaming: bool = False
+    supports_ssml: bool = False
+    supports_voice_cloning: bool = True
+    supports_emotions: bool = False
+    max_text_length: int = 8192
+    supported_audio_formats: list[str] | None = None
+    sample_rate: int = 44100
+
+    def __post_init__(self) -> None:
+        if self.supported_audio_formats is None:
+            self.supported_audio_formats = ["wav", "mp3"]
+
+
+@dataclass
 class TTSJobResult:
     """
     Result from TTS audio generation
