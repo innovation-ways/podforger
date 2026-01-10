@@ -285,74 +285,74 @@ services:
 
   # VibeVoice TTS Service - F090 Standalone Architecture
   # Processes jobs from tts_jobs table where tts_provider='vibevoice'
-  # tts-vibevoice:
-  #   build:
-  #     context: .
-  #     dockerfile: tts_vibevoice/Dockerfile
-  #     args:
-  #       INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
-  #   container_name: podforger-tts-vibevoice
-  #   restart: unless-stopped
-  #   runtime: nvidia
-  #   shm_size: "8gb"
-  #   environment:
-  #     # Database - use container name 'postgres'
-  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  tts-vibevoice:
+    build:
+      context: .
+      dockerfile: tts_vibevoice/Dockerfile
+      args:
+        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
+    container_name: podforger-tts-vibevoice
+    restart: unless-stopped
+    runtime: nvidia
+    shm_size: "8gb"
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-  #     # Model Configuration
-  #     MODELS_DIR: /models/vibevoice-1.5b
-  #     VOICES_DIR: /voices
-  #     OUTPUT_DIR: /output
-  #     GPU_DEVICE: cuda
-  #     INFERENCE_STEPS: ${VIBEVOICE_INFERENCE_STEPS:-8}
+      # Model Configuration
+      MODELS_DIR: /models/vibevoice-1.5b
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+      GPU_DEVICE: cuda
+      INFERENCE_STEPS: ${VIBEVOICE_INFERENCE_STEPS:-8}
 
-  #     # Worker Configuration - picks up jobs where tts_provider='vibevoice'
-  #     POLL_INTERVAL_SECONDS: ${VIBEVOICE_POLL_INTERVAL:-5}
-  #     HEARTBEAT_INTERVAL_SECONDS: 30
+      # Worker Configuration - picks up jobs where tts_provider='vibevoice'
+      POLL_INTERVAL_SECONDS: ${VIBEVOICE_POLL_INTERVAL:-5}
+      HEARTBEAT_INTERVAL_SECONDS: 30
 
-  #     # Audio
-  #     TARGET_LOUDNESS_LUFS: "-16.0"
-  #     MP3_BITRATE: "192k"
+      # Audio
+      TARGET_LOUDNESS_LUFS: "-16.0"
+      MP3_BITRATE: "192k"
 
-  #     # Logging
-  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+      # Logging
+      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-  #     # NVIDIA GPU
-  #     NVIDIA_VISIBLE_DEVICES: "0"
-  #   ports:
-  #     - "8002:8000"  # Health check endpoint (different from chatterbox 8001)
-  #   volumes:
-  #     - ${VIBEVOICE_MODELS_DIR:-./tts_vibevoice/models}:/models:ro
-  #     - ./tts_vibevoice/voices:/voices:ro
-  #     - ./output:/output
-  #     - vibevoice_hf_cache:/root/.cache/huggingface
-  #   deploy:
-  #     resources:
-  #       limits:
-  #         cpus: "4"
-  #         memory: 16G
-  #       reservations:
-  #         devices:
-  #           - driver: nvidia
-  #             count: 1
-  #             capabilities: [gpu]
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-  #     interval: 30s
-  #     timeout: 10s
-  #     retries: 3
-  #     start_period: 120s  # Model loading takes time
-  #   networks:
-  #     - podforger-network
-  #   logging:
-  #     driver: "json-file"
-  #     options:
-  #       max-size: "10m"
-  #       max-file: "3"
-  #       compress: "true"
+      # NVIDIA GPU
+      NVIDIA_VISIBLE_DEVICES: "0"
+    ports:
+      - "8002:8000" # Health check endpoint (different from chatterbox 8001)
+    volumes:
+      - ${VIBEVOICE_MODELS_DIR:-./tts_vibevoice/models}:/models:ro
+      - ./tts_vibevoice/voices:/voices:ro
+      - ./output:/output
+      - vibevoice_hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 16G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s # Model loading takes time
+    networks:
+      - podforger-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
 
   # Chatterbox TTS Service - F085 Multi-Provider Support
   # Processes jobs from tts_jobs table where tts_provider='chatterbox'
@@ -635,84 +635,84 @@ services:
 
   # Dia 1.6B TTS Service - Native Multi-Speaker Dialogue (~0.4-0.5 RTF, 2 speakers)
   # Processes jobs from tts_jobs table where tts_provider='dia'
-  dia-tts:
-    build:
-      context: .
-      dockerfile: tts_dia/Dockerfile
-    container_name: podforger-dia-tts
-    restart: unless-stopped
-    runtime: nvidia
-    shm_size: "4gb"
-    environment:
-      # Database - use container name 'postgres'
-      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  # dia-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_dia/Dockerfile
+  #   container_name: podforger-dia-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-      # Directories
-      VOICES_DIR: /voices
-      OUTPUT_DIR: /output
-      MODELS_DIR: /models
-      DEVICE: cuda
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
 
-      # Dia Configuration - torch.compile DISABLED due to PyTorch 2.9 FakeTensor issues
-      # Error: "Unhandled FakeTensor Device Propagation for aten.cat.default"
-      # TODO: Re-enable when PyTorch/Dia fix compatibility
-      USE_TORCH_COMPILE: ${DIA_COMPILE:-false}
-      TEMPERATURE: ${DIA_TEMPERATURE:-1.8}
-      TOP_P: ${DIA_TOP_P:-0.90}
-      TOP_K: ${DIA_TOP_K:-45}
-      GUIDANCE_SCALE: ${DIA_GUIDANCE_SCALE:-3.0}
-      # MAX_NEW_TOKENS reduced from 3072 to 1200 for chunk-optimized generation
-      # 400 chars per chunk ≈ 10s audio ≈ 860 tokens, 1200 provides margin
-      MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-1200}
+  #     # Dia Configuration - torch.compile DISABLED due to PyTorch 2.9 FakeTensor issues
+  #     # Error: "Unhandled FakeTensor Device Propagation for aten.cat.default"
+  #     # TODO: Re-enable when PyTorch/Dia fix compatibility
+  #     USE_TORCH_COMPILE: ${DIA_COMPILE:-false}
+  #     TEMPERATURE: ${DIA_TEMPERATURE:-1.8}
+  #     TOP_P: ${DIA_TOP_P:-0.90}
+  #     TOP_K: ${DIA_TOP_K:-45}
+  #     GUIDANCE_SCALE: ${DIA_GUIDANCE_SCALE:-3.0}
+  #     # MAX_NEW_TOKENS reduced from 3072 to 1200 for chunk-optimized generation
+  #     # 400 chars per chunk ≈ 10s audio ≈ 860 tokens, 1200 provides margin
+  #     MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-1200}
 
-      # Worker Configuration
-      POLL_INTERVAL_SECONDS: ${DIA_POLL_INTERVAL:-5}
-      HEARTBEAT_INTERVAL_SECONDS: 30
-      TARGET_LOUDNESS_LUFS: "-16.0"
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${DIA_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
 
-      # Logging
-      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-      # NVIDIA GPU
-      NVIDIA_VISIBLE_DEVICES: "0"
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
 
-      # HuggingFace Cache - must be writable for model downloads
-      HF_HOME: /root/.cache/huggingface
-    ports:
-      - "8005:8000"
-    volumes:
-      - ./tts_dia/voices:/voices:ro
-      - ./tts_dia/models:/models:ro
-      - ./output:/output
-      - dia_hf_cache:/root/.cache/huggingface
-      - dia_compile_cache:/root/.cache/torch_compile
-    deploy:
-      resources:
-        limits:
-          cpus: "4"
-          memory: 16G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
-      interval: 60s
-      timeout: 30s
-      retries: 5
-      start_period: 300s # 5 minutes for model loading
-    networks:
-      - podforger-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  #     # HuggingFace Cache - must be writable for model downloads
+  #     HF_HOME: /root/.cache/huggingface
+  #   ports:
+  #     - "8005:8000"
+  #   volumes:
+  #     - ./tts_dia/voices:/voices:ro
+  #     - ./tts_dia/models:/models:ro
+  #     - ./output:/output
+  #     - dia_hf_cache:/root/.cache/huggingface
+  #     - dia_compile_cache:/root/.cache/torch_compile
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 300s # 5 minutes for model loading
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # ==================== FRONTEND ====================
 
