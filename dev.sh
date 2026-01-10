@@ -87,6 +87,13 @@ start_services() {
 
     docker-compose -f "$COMPOSE_FILE" up -d
 
+    # Start Fish Speech TTS if available (standalone GPU service)
+    if [ -f "tts_fish/docker-compose.yml" ]; then
+        print_info "Starting Fish Speech TTS service..."
+        (cd tts_fish && docker compose up -d)
+        print_success "Fish Speech TTS started (port 8002)"
+    fi
+
     print_success "Services started!"
     print_info "Waiting for services to become healthy..."
 
@@ -96,7 +103,7 @@ start_services() {
     print_info "\nAccess points:"
     print_info "  Frontend:    http://localhost:3000"
     print_info "  Backend API: http://localhost:8000/docs"
-    print_info "  TTS Service: http://localhost:5000/health (VibeVoice)"
+    print_info "  Fish Speech: http://localhost:8002/api/health"
     print_info "  Chatterbox:  http://localhost:8001/api/health"
     print_info "  MinIO:       http://localhost:9001 (minioadmin/minioadmin)"
     print_info "  Dozzle Logs: http://localhost:8888"
@@ -105,6 +112,13 @@ start_services() {
 # Stop services
 stop_services() {
     print_info "Stopping PodForger development environment..."
+
+    # Stop Fish Speech TTS if running
+    if [ -f "tts_fish/docker-compose.yml" ]; then
+        print_info "Stopping Fish Speech TTS service..."
+        (cd tts_fish && docker compose down)
+    fi
+
     docker-compose -f "$COMPOSE_FILE" down
     print_success "Services stopped!"
 }
@@ -163,6 +177,20 @@ health_check() {
             print_error "$service is not running"
         fi
     done
+
+    # Check Fish Speech TTS (separate container, not podforger- prefix)
+    if docker ps --format '{{.Names}}' | grep -q "^tts_fish$"; then
+        health=$(docker inspect --format='{{.State.Health.Status}}' "tts_fish" 2>/dev/null || echo "no-healthcheck")
+        if [ "$health" = "healthy" ]; then
+            print_success "fish-speech is healthy (torch.compile enabled)"
+        elif [ "$health" = "starting" ]; then
+            print_warning "fish-speech is starting (torch.compile warmup may take a few minutes)"
+        else
+            print_warning "fish-speech is $health"
+        fi
+    else
+        print_warning "fish-speech is not running (start with: cd tts_fish && docker compose up -d)"
+    fi
 }
 
 # Open shell in container

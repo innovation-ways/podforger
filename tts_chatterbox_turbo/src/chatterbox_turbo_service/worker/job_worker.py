@@ -65,10 +65,16 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
             Configured ChatterboxTurboJobProcessor instance
         """
         # Initialize Chatterbox Turbo client with voice caching
-        logger.info(f"Loading Chatterbox Turbo model on {self.settings.GPU_DEVICE}...")
+        # If models_dir exists and contains model files, load locally (faster, no auth)
+        models_dir = self.settings.MODELS_DIR if self.settings.MODELS_DIR.exists() else None
+        logger.info(
+            f"Loading Chatterbox Turbo model on {self.settings.GPU_DEVICE}... "
+            f"(local models: {models_dir if models_dir else 'not found, will download'})"
+        )
         self.client = ChatterboxTurboClient(
             voices_dir=self.settings.VOICES_DIR,
             device=self.settings.GPU_DEVICE,
+            models_dir=models_dir,
         )
 
         # Preload voices

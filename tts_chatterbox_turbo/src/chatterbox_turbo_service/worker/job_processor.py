@@ -5,6 +5,7 @@ Extends BaseJobProcessor from tts_common with Chatterbox Turbo-specific processi
 """
 
 import logging
+import time
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
@@ -84,12 +85,22 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                     f"Job requested: {job.language_code}"
                 )
 
-            # 1. Parse script into segments
+            # 1. Parse script into segments (with automatic coalescing)
+            # Count raw segments first for logging
+            raw_count = len(list(self.parser.SPEAKER_PATTERN.finditer(job.script_text)))
             segments = self.parser.parse(job.script_text, job.voice_files)
-            logger.info(f"Parsed {len(segments)} segments from script")
+            if raw_count != len(segments):
+                logger.info(
+                    f"Parsed {raw_count} raw segments, coalesced to {len(segments)} "
+                    f"(saved {raw_count - len(segments)} TTS calls)"
+                )
+            else:
+                logger.info(f"Parsed {len(segments)} segments from script")
 
-            # 2. Generate audio for each segment
+            # 2. Generate audio for each segment (with timing)
+            tts_start = time.perf_counter()
             audio_segments = []
+            total_audio_duration = 0.0
             for seg in segments:
                 voice_id = Path(seg.voice_file).stem
                 result = await self.client.generate(
@@ -98,18 +109,31 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                     language_code=job.language_code,
                 )
                 audio_segments.append(result.audio)
+                total_audio_duration += result.duration_seconds
                 logger.debug(
                     f"Generated segment {seg.order}: {result.duration_seconds:.2f}s "
                     f"in {result.generation_time_seconds:.2f}s"
                 )
+            tts_elapsed = time.perf_counter() - tts_start
+            tts_rtf = tts_elapsed / total_audio_duration if total_audio_duration > 0 else 0
+            logger.info(
+                f"TTS generation: {total_audio_duration:.1f}s audio in {tts_elapsed:.1f}s "
+                f"(RTF: {tts_rtf:.3f})"
+            )
 
-            # 3. Process audio (concatenate, normalize, convert)
+            # 3. Process audio (concatenate, normalize, convert) with timing
+            post_start = time.perf_counter()
             output_path = self.output_dir / f"job_{job.job_id}"
             final_path, metadata = await self.audio_processor.process(
                 audio_segments=audio_segments,
                 output_path=output_path,
                 normalize=True,
                 convert_to_mp3=True,
+            )
+            post_elapsed = time.perf_counter() - post_start
+            logger.info(
+                f"Post-processing: {post_elapsed:.1f}s "
+                f"(normalize + MP3 encode for {metadata['duration_seconds']:.1f}s audio)"
             )
 
             # 4. Mark job completed using base class method

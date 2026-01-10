@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from app.models.podcast import Podcast
 from app.services.tts_providers.chatterbox_provider import ChatterboxProvider
 from app.services.tts_providers.chatterbox_turbo_provider import ChatterboxTurboProvider
+from app.services.tts_providers.dia_provider import DiaProvider
 from app.services.tts_providers.f5_provider import F5Provider
 from app.services.tts_providers.fish_speech_provider import FishSpeechProvider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
@@ -51,6 +52,7 @@ class TTSProviderFactory:
         "vibevoice": VibeVoiceProvider,
         "chatterbox": ChatterboxProvider,
         "chatterbox_turbo": ChatterboxTurboProvider,
+        "dia": DiaProvider,
         "f5": F5Provider,
         "fish_speech": FishSpeechProvider,
         # Future providers (DD-F007 Phase 3):
@@ -214,6 +216,18 @@ class TTSProviderFactory:
                 "compile": provider_config.get("compile", False),
                 "top_p": provider_config.get("top_p", 0.7),
                 "temperature": provider_config.get("temperature", 0.7),
+            }
+
+        elif provider_name == "dia":
+            # Dia 1.6B is async job-based with native multi-speaker dialogue
+            # Note: ~0.4-0.5 RTF, native [S1]/[S2] speaker tags
+            # Non-verbal expressions: (laughs), (sighs), (coughs), etc.
+            config = {
+                "service_url": provider_config.get("service_url"),
+                "temperature": provider_config.get("temperature", 1.8),
+                "top_p": provider_config.get("top_p", 0.90),
+                "top_k": provider_config.get("top_k", 45),
+                "guidance_scale": provider_config.get("guidance_scale", 3.0),
             }
 
         else:

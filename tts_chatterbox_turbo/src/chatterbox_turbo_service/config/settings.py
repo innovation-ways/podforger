@@ -39,6 +39,12 @@ class Settings(BaseSettings):
         description="Directory for generated audio files",
     )
 
+    MODELS_DIR: Path = Field(
+        default=Path("/models"),
+        description="Directory containing local model files (safetensors, tokenizer). "
+        "If models exist here, they will be loaded locally instead of from HuggingFace.",
+    )
+
     # GPU
     GPU_DEVICE: str = Field(
         default="cuda",

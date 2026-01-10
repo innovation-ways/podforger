@@ -1,5 +1,3 @@
-version: "3.8"
-
 services:
   tts_fish:
     build:
@@ -50,13 +48,13 @@ services:
               capabilities: [gpu]
 
     ports:
-      - "8002:8000"  # Map to 8002 to avoid conflict with other TTS services
+      - "8002:8000" # Map to 8002 to avoid conflict with other TTS services
 
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 60s
       timeout: 30s
-      start_period: 7200s  # 2 hours for torch.compile on first run (compilation is cached)
+      start_period: 7200s # 2 hours for torch.compile on first run (compilation is cached)
       retries: 5
 
     restart: unless-stopped

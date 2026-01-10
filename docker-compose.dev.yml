@@ -356,210 +356,290 @@ services:
 
   # Chatterbox TTS Service - F085 Multi-Provider Support
   # Processes jobs from tts_jobs table where tts_provider='chatterbox'
-  chatterbox:
-    build:
-      context: .
-      dockerfile: tts_chatterbox/Dockerfile
-    container_name: podforger-chatterbox
-    restart: unless-stopped
-    runtime: nvidia
-    shm_size: "4gb"
-    environment:
-      # Database - use container name 'postgres'
-      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  # chatterbox:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_chatterbox/Dockerfile
+  #   container_name: podforger-chatterbox
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-      # Directories
-      VOICES_DIR: /voices
-      OUTPUT_DIR: /output
-      GPU_DEVICE: cuda
-      DEVICE: cuda
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     GPU_DEVICE: cuda
+  #     DEVICE: cuda
 
-      # Worker Configuration
-      POLL_INTERVAL_SECONDS: ${CHATTERBOX_POLL_INTERVAL:-5}
-      HEARTBEAT_INTERVAL_SECONDS: 30
-      TARGET_LOUDNESS_LUFS: "-16.0"
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${CHATTERBOX_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
 
-      # Logging
-      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-      # NVIDIA GPU
-      NVIDIA_VISIBLE_DEVICES: "0"
-    ports:
-      - "8001:8000"
-    volumes:
-      - ./tts_chatterbox/voices:/voices:ro
-      - ./output:/output
-      - chatterbox_hf_cache:/root/.cache/huggingface
-    deploy:
-      resources:
-        limits:
-          cpus: "4"
-          memory: 12G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - podforger-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8001:8000"
+  #   volumes:
+  #     - ./tts_chatterbox/voices:/voices:ro
+  #     - ./output:/output
+  #     - chatterbox_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 12G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 60s
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # Chatterbox Turbo TTS Worker (6x faster, English only)
   # Processes jobs from tts_jobs table where tts_provider='chatterbox_turbo'
-  chatterbox-turbo:
-    build:
-      context: .
-      dockerfile: tts_chatterbox_turbo/Dockerfile
-    container_name: podforger-chatterbox-turbo
-    restart: unless-stopped
-    runtime: nvidia
-    shm_size: "4gb"
-    environment:
-      # Database - use container name 'postgres'
-      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  # chatterbox-turbo:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_chatterbox_turbo/Dockerfile
+  #   container_name: podforger-chatterbox-turbo
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-      # Directories
-      VOICES_DIR: /voices
-      OUTPUT_DIR: /output
-      GPU_DEVICE: cuda
-      DEVICE: cuda
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     GPU_DEVICE: cuda
+  #     DEVICE: cuda
 
-      # Worker Configuration
-      POLL_INTERVAL_SECONDS: ${CHATTERBOX_TURBO_POLL_INTERVAL:-5}
-      HEARTBEAT_INTERVAL_SECONDS: 30
-      TARGET_LOUDNESS_LUFS: "-16.0"
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${CHATTERBOX_TURBO_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
 
-      # Logging
-      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-      # NVIDIA GPU
-      NVIDIA_VISIBLE_DEVICES: "0"
-    ports:
-      - "8002:8000"
-    volumes:
-      - ./tts_chatterbox_turbo/voices:/voices:ro
-      - ./output:/output
-      - chatterbox_turbo_hf_cache:/root/.cache/huggingface
-    deploy:
-      resources:
-        limits:
-          cpus: "4"
-          memory: 10G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 60s
-    networks:
-      - podforger-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+
+  #     # Models directory for local model loading (preferred over HuggingFace download)
+  #     MODELS_DIR: /models
+  #   ports:
+  #     - "8002:8000"
+  #   volumes:
+  #     - ./tts_chatterbox_turbo/voices:/voices:ro
+  #     - ./tts_chatterbox_turbo/models:/models:ro
+  #     - ./output:/output
+  #     - chatterbox_turbo_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 10G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 60s
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # F5-TTS Service - Flow Matching TTS (~0.15 RTF, 3x faster than Chatterbox)
   # Processes jobs from tts_jobs table where tts_provider='f5'
-  f5-tts:
-    build:
-      context: .
-      dockerfile: tts_f5/Dockerfile
-    container_name: podforger-f5-tts
-    restart: unless-stopped
-    runtime: nvidia
-    shm_size: "4gb"
-    environment:
-      # Database - use container name 'postgres'
-      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  # f5-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_f5/Dockerfile
+  #   container_name: podforger-f5-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-      # Directories
-      VOICES_DIR: /voices
-      OUTPUT_DIR: /output
-      MODELS_DIR: /models
-      DEVICE: cuda
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
 
-      # F5-TTS Configuration
-      NFE_STEP: ${F5_NFE_STEP:-32}
-      CFG_STRENGTH: ${F5_CFG_STRENGTH:-2.0}
-      SPEED: ${F5_SPEED:-1.0}
+  #     # F5-TTS Configuration
+  #     NFE_STEP: ${F5_NFE_STEP:-32}
+  #     CFG_STRENGTH: ${F5_CFG_STRENGTH:-2.0}
+  #     SPEED: ${F5_SPEED:-1.0}
 
-      # Worker Configuration
-      POLL_INTERVAL_SECONDS: ${F5_POLL_INTERVAL:-5}
-      HEARTBEAT_INTERVAL_SECONDS: 30
-      TARGET_LOUDNESS_LUFS: "-16.0"
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${F5_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
 
-      # Logging
-      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-      # NVIDIA GPU
-      NVIDIA_VISIBLE_DEVICES: "0"
-    ports:
-      - "8003:8000"
-    volumes:
-      - ./tts_f5/voices:/voices:ro
-      - ./tts_f5/models:/models:ro
-      - ./output:/output
-      - f5_hf_cache:/root/.cache/huggingface
-    deploy:
-      resources:
-        limits:
-          cpus: "4"
-          memory: 12G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s
-    networks:
-      - podforger-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8003:8000"
+  #   volumes:
+  #     - ./tts_f5/voices:/voices:ro
+  #     - ./tts_f5/models:/models:ro
+  #     - ./output:/output
+  #     - f5_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 12G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 120s
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # Fish Speech 1.5 TTS Service - Dual-AR Architecture (~0.07-0.14 RTF, 4-7x faster than Chatterbox)
   # Processes jobs from tts_jobs table where tts_provider='fish_speech'
   # #1 on TTS Arena (open-source), 13 languages, zero-shot voice cloning
-  fish-speech:
+  # fish-speech:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_fish/Dockerfile
+  #   container_name: podforger-fish-speech
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
+
+  #     # Fish Speech Configuration - torch.compile enabled for 10x performance
+  #     COMPILE: ${FISH_COMPILE:-true}
+  #     PRECISION: ${FISH_PRECISION:-bfloat16}
+  #     TOP_P: ${FISH_TOP_P:-0.7}
+  #     TEMPERATURE: ${FISH_TEMPERATURE:-0.7}
+  #     REPETITION_PENALTY: ${FISH_REPETITION_PENALTY:-1.2}
+  #     MAX_NEW_TOKENS: ${FISH_MAX_NEW_TOKENS:-2048}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${FISH_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8004:8000"
+  #   volumes:
+  #     - ./tts_fish/voices:/voices:ro
+  #     - ./tts_fish/models:/models:ro
+  #     - ./output:/output
+  #     - fish_hf_cache:/root/.cache/huggingface
+  #     # torch.compile and Triton cache for accelerated mode (persists across restarts)
+  #     - fish_compile_cache:/root/.cache/torch_compile
+  #     - fish_triton_cache:/root/.triton/cache
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 7200s  # 2 hours for torch.compile on first run (compilation is cached)
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Dia 1.6B TTS Service - Native Multi-Speaker Dialogue (~0.4-0.5 RTF, 2 speakers)
+  # Processes jobs from tts_jobs table where tts_provider='dia'
+  dia-tts:
     build:
       context: .
-      dockerfile: tts_fish/Dockerfile
-    container_name: podforger-fish-speech
+      dockerfile: tts_dia/Dockerfile
+    container_name: podforger-dia-tts
     restart: unless-stopped
     runtime: nvidia
     shm_size: "4gb"
@@ -573,14 +653,16 @@ services:
       MODELS_DIR: /models
       DEVICE: cuda
 
-      # Fish Speech Configuration
-      COMPILE: ${FISH_COMPILE:-false}
-      TOP_P: ${FISH_TOP_P:-0.7}
-      TEMPERATURE: ${FISH_TEMPERATURE:-0.7}
-      REPETITION_PENALTY: ${FISH_REPETITION_PENALTY:-1.2}
+      # Dia Configuration
+      USE_TORCH_COMPILE: ${DIA_COMPILE:-false}
+      TEMPERATURE: ${DIA_TEMPERATURE:-1.8}
+      TOP_P: ${DIA_TOP_P:-0.90}
+      TOP_K: ${DIA_TOP_K:-45}
+      GUIDANCE_SCALE: ${DIA_GUIDANCE_SCALE:-3.0}
+      MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-3072}
 
       # Worker Configuration
-      POLL_INTERVAL_SECONDS: ${FISH_POLL_INTERVAL:-5}
+      POLL_INTERVAL_SECONDS: ${DIA_POLL_INTERVAL:-5}
       HEARTBEAT_INTERVAL_SECONDS: 30
       TARGET_LOUDNESS_LUFS: "-16.0"
 
@@ -589,14 +671,17 @@ services:
 
       # NVIDIA GPU
       NVIDIA_VISIBLE_DEVICES: "0"
+
+      # HuggingFace Cache - must be writable for model downloads
+      HF_HOME: /root/.cache/huggingface
     ports:
-      - "8004:8000"
+      - "8005:8000"
     volumes:
-      - ./tts_fish/voices:/voices:ro
-      - ./tts_fish/models:/models:ro
+      - ./tts_dia/voices:/voices:ro
+      - ./tts_dia/models:/models:ro
       - ./output:/output
-      - fish_hf_cache:/root/.cache/huggingface
-      - fish_compile_cache:/root/.cache/torch_compile
+      - dia_hf_cache:/root/.cache/huggingface
+      - dia_compile_cache:/root/.cache/torch_compile
     deploy:
       resources:
         limits:
@@ -611,11 +696,11 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 180s
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 60s
+      timeout: 30s
+      retries: 5
+      start_period: 300s # 5 minutes for model loading
     networks:
       - podforger-network
     logging:
@@ -795,6 +880,12 @@ volumes:
   fish_hf_cache:
     driver: local
   fish_compile_cache:
+    driver: local
+  fish_triton_cache:
+    driver: local
+  dia_hf_cache:
+    driver: local
+  dia_compile_cache:
     driver: local
   frontend_node_modules:
     driver: local
