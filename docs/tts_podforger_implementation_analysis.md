@@ -473,6 +473,56 @@ async def _preload_voices(self):
 3. **Consider Chatterbox Turbo for speed** - RTF 0.56 vs 1.40 (2.5x faster)
 4. **Accept 25% GPU utilization** - Normal for single-batch diffusion models
 
+### Model Comparison: 1.5B vs 7B-4bit (2026-01-10)
+
+Two VibeVoice model variants are available:
+
+| Attribute | VibeVoice 1.5B | VibeVoice 7B-4bit |
+|-----------|----------------|-------------------|
+| **Parameters** | 1.5 billion | 7 billion (4-bit quantized) |
+| **Disk Size** | 11 GB | 6.2 GB |
+| **VRAM Usage** | 5.4 GB | 6.6 GB |
+| **Model Path** | `/models/vibevoice-1.5b` | `/models/vibevoice-7b-4bit` |
+
+#### Performance Comparison (6 inference steps)
+
+| Metric | 1.5B | 7B-4bit | Difference |
+|--------|------|---------|------------|
+| **RTF** | 1.40 | 2.49 | **78% slower** |
+| **Generation Speed** | ~5-6 it/s | ~3.0-3.5 it/s | ~45% slower |
+| **GPU Utilization** | 17-30% | Similar | - |
+
+#### Benchmark Jobs
+
+| Job ID | Model | Script Length | Audio (s) | Processing (s) | RTF |
+|--------|-------|---------------|-----------|----------------|-----|
+| 1067 | 1.5B | 653 chars | 32.7 | 45.4 | 1.39 |
+| 1068 | 1.5B | 11,156 chars | 626.9 | 883.2 | 1.41 |
+| 1069 | 7B-4bit | 615 chars | 40.3 | 100.3 | **2.49** |
+
+#### Switching Between Models
+
+To switch models, change the `MODELS_DIR` environment variable:
+
+```bash
+# Use 1.5B model (default, recommended)
+MODELS_DIR=/models/vibevoice-1.5b docker compose -f docker-compose.dev.yml up -d tts-vibevoice
+
+# Use 7B-4bit model (slower, potentially higher quality)
+MODELS_DIR=/models/vibevoice-7b-4bit docker compose -f docker-compose.dev.yml up -d tts-vibevoice
+```
+
+#### Conclusion
+
+**Recommendation: Use 1.5B model for production.**
+
+The 7B-4bit model is ~78% slower with no confirmed quality advantage. The 4-bit quantization reduces disk size but doesn't improve inference speed - the larger model (7B params) still requires more compute per forward pass.
+
+The 7B model may be worth considering only if:
+- Audio quality is noticeably better (subjective evaluation needed)
+- Speed is not a priority
+- Long-form content benefits from larger context window
+
 ---
 
 ## Fish Speech Implementation
@@ -647,9 +697,10 @@ Completed job 1049: 608.72s audio in 356.70s
 |------|---------|---------|
 | 2026-01-09 | 1.0 | Initial document with Chatterbox Turbo analysis |
 | 2026-01-10 | 1.1 | Added VibeVoice comprehensive analysis: RTF benchmarks, GPU utilization, Flash Attention investigation, inference steps optimization |
+| 2026-01-10 | 1.2 | Added VibeVoice 1.5B vs 7B-4bit model comparison: 7B is 78% slower (RTF 2.49 vs 1.40) |
 
 ---
 
-**Document Version:** 1.1
+**Document Version:** 1.2
 **Last Updated:** 2026-01-10
 **Author:** Claude Code Analysis
