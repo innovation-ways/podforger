@@ -33,6 +33,7 @@ This document tracks PodForger's TTS service implementations and their real-worl
 | **Chatterbox** | ✅ Implemented | ~1.0 | TBD | Standard provider |
 | **VibeVoice** | ✅ Optimized | 1.40 (6 steps) | N/A | Long-form specialist, fully benchmarked |
 | **Fish Speech** | ✅ Implemented | 1.07 | TBD | Variable performance |
+| **F5-TTS** | ⚠️ Not Production Ready | 0.20 (NFE=16) | N/A | **Excellent speed, poor prosody** |
 | **Dia** | ✅ Implemented | 5.77 | TBD | Very slow, native dialogue |
 
 ### Key Findings
@@ -44,6 +45,7 @@ This document tracks PodForger's TTS service implementations and their real-worl
 5. **VibeVoice RTF is consistent** - ~1.4-1.6 RTF regardless of script length; diffusion model is the bottleneck
 6. **Flash Attention not viable on RTX 5080** - Crashes WSL, pre-built wheels incompatible; SDPA performs within 1%
 7. **Inference steps trade-off** - 6 steps gives ~7% speedup with acceptable quality vs 8 steps
+8. **F5-TTS: Fast but unusable prosody** - RTF 0.20 is excellent, but output sounds over-enthusiastic and unnatural regardless of parameter tuning
 
 ---
 
@@ -554,6 +556,178 @@ The 7B model may be worth considering only if:
 
 ---
 
+## F5-TTS Implementation
+
+### Overview
+
+| Attribute | Value |
+|-----------|-------|
+| **Service Directory** | `tts_f5/` |
+| **Docker Image** | `podforger-f5-tts` |
+| **Model** | F5-TTS v1 Base (flow-matching) |
+| **Sample Rate** | 24,000 Hz |
+| **GPU** | RTX 5080 (16GB VRAM) |
+| **VRAM Usage** | ~5.5 GB |
+| **CUDA Version** | 12.8 |
+
+### Performance Metrics (2026-01-11)
+
+**Status:** ⚠️ **NOT PRODUCTION READY** - Excellent speed, unacceptable prosody
+
+#### RTF Summary
+
+| Configuration | RTF | Audio Quality | Production Ready |
+|---------------|-----|---------------|------------------|
+| NFE=32, speed=1.0 | 0.19 | Poor (too fast) | ❌ No |
+| NFE=16, speed=1.0 | 0.10-0.11 | Poor (too fast) | ❌ No |
+| NFE=16, speed=0.85 | 0.20 | Poor (still fast) | ❌ No |
+| NFE=16, speed=0.75, CFG=2.0 | 0.20 | Poor (over-enthusiastic) | ❌ No |
+| NFE=16, speed=0.75, CFG=1.0 | 0.21 | Poor (still over-enthusiastic) | ❌ No |
+
+**Benchmark Episodes:**
+
+| Episode | Speed | CFG | Duration | Target | Notes |
+|---------|-------|-----|----------|--------|-------|
+| 649 | 1.0 | 2.0 | 8.2 min | 11 min | 25% too short |
+| 650 | 0.85 | 2.0 | 9.7 min | 11 min | 12% too short |
+| 651 | 0.85 | 2.0 | 9.6 min | 11 min | 13% too short |
+| 652 | 0.75 | 2.0 | 11.5 min | 11 min | ✅ Duration OK, ❌ Prosody poor |
+| 653 | 0.75 | 1.0 | 11.3 min | 11 min | ✅ Duration OK, ❌ Prosody still poor |
+
+### Why F5-TTS Is NOT Production Ready
+
+Despite having the **best RTF (0.20)** of all tested providers, F5-TTS produces audio that sounds:
+
+1. **Over-enthusiastic** - Unnatural emphasis and excitement regardless of script content
+2. **Non-conversational** - Lacks the natural rhythm and pauses of real speech
+3. **Robotic prosody** - Mechanical intonation patterns that don't match context
+
+#### Root Causes Identified
+
+| Issue | Cause | Attempted Fix | Result |
+|-------|-------|---------------|--------|
+| **Speech too fast** | Reference audio 24-28s (should be 8-12s) | `speed=0.75` parameter | ✅ Fixed duration |
+| **Over-enthusiasm** | High CFG strength (2.0) | Reduced to CFG=1.0 | ❌ No improvement |
+| **Unnatural prosody** | F5-TTS architecture limitation | N/A | ❌ Cannot fix |
+
+#### Technical Analysis
+
+**Reference Audio Problem:**
+- F5-TTS is trained on max 30-second audio samples
+- Recommended reference audio length: 8-12 seconds
+- Our voice files: 24-28 seconds (too long)
+- Long reference audio causes duration formula to produce sped-up output
+
+**Voice Reference Durations:**
+```
+en-Alice_woman.wav:  9.27s  ✅ (ideal range)
+en-Carter_man.wav:  27.73s  ❌ (too long)
+en-Frank_man.wav:   24.13s  ❌ (too long)
+en-Maya_woman.wav:  27.20s  ❌ (too long)
+in-Samuel_man.wav:  26.53s  ❌ (too long)
+```
+
+**Parameters Tested:**
+
+| Parameter | Values Tested | Effect |
+|-----------|---------------|--------|
+| `nfe_step` | 16, 32 | RTF changes, quality unchanged |
+| `speed` | 1.0, 0.85, 0.75 | Duration control only |
+| `cfg_strength` | 1.0, 2.0 | No perceptible prosody improvement |
+| `sway_sampling_coef` | -1.0 (default) | Not tested |
+| `cross_fade_duration` | 0.15 (default) | Not tested |
+
+### F5-TTS Architecture Limitations
+
+F5-TTS uses a **flow-matching** architecture that:
+- Learns prosody from reference audio only
+- Has no explicit prosody or emotion control
+- Cannot adjust speaking style independent of voice cloning
+- Inherits whatever emotion/style is in reference audio
+
+**Comparison with Other Models:**
+
+| Model | Prosody Control | Natural Speech | Speed |
+|-------|-----------------|----------------|-------|
+| F5-TTS | None (reference-only) | Poor | Excellent |
+| VibeVoice | Limited | Good | Slow |
+| Chatterbox Turbo | Paralinguistic tags | Good | Good |
+
+### Code Files Modified (For Speed Fix)
+
+| File | Changes |
+|------|---------|
+| `tts_f5/src/f5_service/config/settings.py` | Added `speed` parameter (0.75), reduced `cfg_strength` (1.0) |
+| `tts_f5/src/f5_service/core/f5_client.py` | Made `speed` configurable in `_generate_sync()` |
+| `tts_f5/src/f5_service/worker/job_worker.py` | Pass `speed` through worker initialization |
+| `tts_f5/src/f5_service/main.py` | Pass `speed` to worker |
+| `docker-compose.dev.yml` | `SPEED: ${F5_SPEED:-0.75}`, `CFG_STRENGTH: ${F5_CFG_STRENGTH:-1.0}` |
+
+### Recommendations
+
+1. **Do NOT use F5-TTS for production** - Prosody issues cannot be fixed with parameter tuning
+2. **Consider only for speed-critical non-public use** - If audio quality is not important
+3. **Use Chatterbox Turbo instead** - RTF 0.56 with natural prosody
+4. **Use VibeVoice for quality** - RTF 1.40 but excellent prosody
+
+### Final Test: Official F5-TTS Reference Audio (2026-01-11)
+
+To isolate whether prosody issues stem from our voice samples or F5-TTS itself, we tested with the **official F5-TTS reference audio** from their GitHub repository.
+
+**Test Setup:**
+- **Reference audio**: `basic_ref_en.wav` (5.3 seconds) from F5-TTS repo
+- **Reference text**: "Some call me nature, others call me mother nature."
+- **Speed**: 1.0 (adjusted for shorter reference)
+- **CFG**: 1.0
+- **Episode**: 654 (podcast_id=13)
+
+**Result:** ❌ **FAILED** - Audio is slow and sounds unnatural
+
+| Episode | Reference | Speed | Duration | User Feedback |
+|---------|-----------|-------|----------|---------------|
+| 654 | Official F5-TTS (5.3s) | 1.0 | 21 min | "Really slow and sounds unnatural" |
+
+**Conclusion:** The prosody issues are **inherent to F5-TTS architecture**, not our voice samples. Even with:
+- Official reference audio from F5-TTS maintainers
+- Optimal reference length (5.3s within 8-12s recommendation)
+- Default speed parameter (1.0)
+
+The output still sounds unnatural and robotic.
+
+### Final Verdict
+
+| Aspect | Rating | Notes |
+|--------|--------|-------|
+| **Performance (RTF)** | ⭐⭐⭐⭐⭐ Excellent | 0.20 RTF - fastest of all tested |
+| **Voice Cloning** | ⭐⭐⭐ Average | Basic cloning works |
+| **Prosody/Naturalness** | ⭐ Unacceptable | Robotic, unnatural rhythm |
+| **Production Ready** | ❌ **NO** | Cannot produce natural-sounding podcasts |
+
+**Recommendation:** F5-TTS is fundamentally unsuitable for podcast generation. The flow-matching architecture lacks explicit prosody control, resulting in unnatural speech regardless of reference audio or parameter tuning. Use Chatterbox Turbo (RTF 0.56) or VibeVoice (RTF 1.40) for production.
+
+### Potential Future Fixes (Not Tested)
+
+| Approach | Effort | Likelihood of Success |
+|----------|--------|----------------------|
+| ~~Trim reference audio to 8-12s~~ | ~~Low~~ | ❌ Tested - No improvement |
+| Fine-tune model on podcast data | Very High | Unknown |
+| Wait for F5-TTS v2 with prosody control | N/A | Unknown |
+| Use F5-TTS-Emotional-CFG fork | Medium | Unknown |
+| Wait for upstream improvements | None | Unknown |
+
+### Conclusion
+
+**F5-TTS delivers world-class speed (RTF 0.20) but unusable audio quality for podcast production.**
+
+The over-enthusiastic, unnatural prosody cannot be fixed through parameter tuning. The issue is fundamental to the F5-TTS architecture, which relies entirely on reference audio for prosody and has no mechanism for controlling speaking style, emphasis, or naturalness.
+
+For PodForger production use:
+- **Speed priority:** Use Chatterbox Turbo (RTF 0.56, good prosody)
+- **Quality priority:** Use VibeVoice (RTF 1.40, excellent prosody)
+- **Do not use:** F5-TTS (RTF 0.20, poor prosody)
+
+---
+
 ## Optimization Techniques
 
 ### Universal Optimizations
@@ -688,6 +862,7 @@ Completed job 1049: 608.72s audio in 356.70s
 | Non-English content | Chatterbox (standard) | ~1.0 | Multi-language support |
 | Fastest possible | Chatterbox Turbo | 0.56 | ~2x faster than real-time |
 | Native multi-speaker | VibeVoice | 1.40 | Up to 4 speakers |
+| ~~Speed at any cost~~ | ~~F5-TTS~~ | ~~0.20~~ | **NOT RECOMMENDED - poor prosody** |
 
 ---
 
@@ -698,9 +873,10 @@ Completed job 1049: 608.72s audio in 356.70s
 | 2026-01-09 | 1.0 | Initial document with Chatterbox Turbo analysis |
 | 2026-01-10 | 1.1 | Added VibeVoice comprehensive analysis: RTF benchmarks, GPU utilization, Flash Attention investigation, inference steps optimization |
 | 2026-01-10 | 1.2 | Added VibeVoice 1.5B vs 7B-4bit model comparison: 7B is 78% slower (RTF 2.49 vs 1.40) |
+| 2026-01-11 | 1.3 | Added F5-TTS analysis: **NOT PRODUCTION READY** - RTF 0.20 (excellent) but prosody is over-enthusiastic and unnatural. Tested speed (0.75-1.0), CFG (1.0-2.0), NFE (16-32). Duration fixed with speed=0.75 but prosody cannot be fixed. |
 
 ---
 
-**Document Version:** 1.2
-**Last Updated:** 2026-01-10
+**Document Version:** 1.3
+**Last Updated:** 2026-01-11
 **Author:** Claude Code Analysis

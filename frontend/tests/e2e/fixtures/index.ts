@@ -95,13 +95,19 @@ export const test = base.extend<E2EFixtures>({
   // Login helper that uses real authentication
   login: async ({ page }, use) => {
     const loginFn = async (email: string, password: string) => {
+      // In dev mode, prefix email to match what createVerifiedUser does
+      const isDevMode = process.env.E2E_DEV_MODE === 'true';
+      const effectiveEmail = isDevMode && !email.startsWith('e2e-dev-')
+        ? `e2e-dev-${email}`
+        : email;
+
       await page.goto('/auth/signin');
 
       // Wait for the form to be ready
       await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
 
       // Fill credentials
-      await page.locator('#email').fill(email);
+      await page.locator('#email').fill(effectiveEmail);
       await page.locator('#password').fill(password);
 
       // Submit and wait for navigation

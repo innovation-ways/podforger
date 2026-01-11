@@ -14,6 +14,7 @@ export { EpisodeCreationDialog } from './EpisodeCreationDialog';
 export { EpisodeDetailDrawer } from './EpisodeDetailDrawer';
 export { EpisodeDetailHeader } from './EpisodeDetailHeader';
 export { EpisodeGenerateButton } from './EpisodeGenerateButton';
+export { EpisodeGenerationFloatingCard } from './EpisodeGenerationFloatingCard';
 export { EpisodeGenerationProgress } from './EpisodeGenerationProgress';
 export { EpisodeListFilters } from './EpisodeListFilters';
 export { EpisodeListHeader } from './EpisodeListHeader';

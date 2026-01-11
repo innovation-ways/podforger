@@ -92,6 +92,7 @@ async def main() -> None:
         device=settings.device,
         nfe_step=settings.nfe_step,
         cfg_strength=settings.cfg_strength,
+        speed=settings.speed,
         target_loudness_lufs=settings.target_loudness_lufs,
         models_dir=str(settings.models_dir) if settings.models_dir.exists() else None,
     )

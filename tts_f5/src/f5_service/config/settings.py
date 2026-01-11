@@ -28,7 +28,8 @@ class Settings(BaseSettings):
 
     # F5-TTS specific
     nfe_step: int = 32  # Number of flow evaluation steps (16 or 32)
-    cfg_strength: float = 2.0  # Classifier-free guidance strength
+    cfg_strength: float = 1.0  # Classifier-free guidance (lower = more natural, less dramatic)
+    speed: float = 0.75  # Speech speed (lower = slower, compensates for long reference audio)
 
     # Audio processing
     target_sample_rate: int = 24000

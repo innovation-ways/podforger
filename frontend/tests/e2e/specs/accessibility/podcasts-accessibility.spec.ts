@@ -542,15 +542,13 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
       await nextButton.click();
       await page.waitForLoadState('networkidle');
 
-      // Wait for casters to load and select a host caster using the radio button
-      await page.waitForTimeout(1000);
+      // Wait for casters to load (explicit wait for radio buttons to appear)
       const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
-      const radioCount = await hostRadioButtons.count();
-      if (radioCount > 0) {
-        // Click the radio button directly to select the caster
-        await hostRadioButtons.first().click({ force: true });
-        await page.waitForTimeout(500);
-      }
+      await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
+
+      // Select first host caster
+      await hostRadioButtons.first().check();
+      await page.waitForTimeout(500);
 
       // Step 3 -> Step 4
       await nextButton.click();
@@ -645,23 +643,19 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
       await nextButton.click();
       await page.waitForLoadState('networkidle');
 
-      // Step 3: Casters - wait for load and select host caster using radio button
-      await page.waitForTimeout(1000);
+      // Step 3: Casters - wait for radio buttons to be visible
       const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
-      if (await hostRadioButtons.count() > 0) {
-        await hostRadioButtons.first().click({ force: true });
-        await page.waitForTimeout(500);
-      }
+      await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
+      await hostRadioButtons.first().check();
+      await page.waitForTimeout(500);
       await nextButton.click();
       await page.waitForLoadState('networkidle');
 
-      // Step 4: Content Areas - wait for load and select
-      await page.waitForTimeout(1000);
-      const contentCheckboxes = page.locator('[data-testid^="content-area-checkbox-"]');
-      if (await contentCheckboxes.count() > 0) {
-        await contentCheckboxes.first().click();
-        await page.waitForTimeout(300);
-      }
+      // Step 4: Content Areas - wait for checkboxes to be visible
+      const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
+      await contentCheckboxes.first().waitFor({ state: 'visible', timeout: 10000 });
+      await contentCheckboxes.first().check();
+      await page.waitForTimeout(300);
       await nextButton.click();
       await page.waitForLoadState('networkidle');
       await page.waitForTimeout(500);

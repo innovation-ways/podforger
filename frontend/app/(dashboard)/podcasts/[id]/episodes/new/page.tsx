@@ -12,6 +12,7 @@ import { ArrowLeft, Loader2, Sparkles, Radio } from 'lucide-react';
 
 import { usePodcast } from '@/lib/hooks/usePodcasts';
 import { useGenerateEpisode } from '@/lib/hooks/useEpisodes';
+import { useEpisodeGeneration } from '@/lib/contexts/EpisodeGenerationContext';
 
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,11 +32,23 @@ export default function CreateEpisodePage({ params }: CreateEpisodePageProps) {
   // Episode generation mutation
   const generateEpisode = useGenerateEpisode();
 
+  // F107: Episode generation progress tracking
+  const { startTracking } = useEpisodeGeneration();
+
   const handleGenerate = () => {
     generateEpisode.mutate(
       { podcastId },
       {
-        onSuccess: () => {
+        onSuccess: (response) => {
+          // F107: Start tracking episode generation progress
+          if (response.episodeId && response.episodeNumber && podcast?.title) {
+            startTracking(
+              response.episodeId,
+              podcastId,
+              podcast.title,
+              response.episodeNumber
+            );
+          }
           // Navigate back to podcast detail
           router.push(`/dashboard/podcasts/${podcastId}`);
         },

@@ -69,6 +69,9 @@ def upgrade() -> None:
     )
 
     # 3. Update podcasts table tts provider constraint if exists
+    # Note: Alembic creates constraints with pattern: ck_{table}_{constraint_name}
+    # so the actual name is ck_podcasts_ck_podcasts_tts_provider
+    op.execute("ALTER TABLE podcasts DROP CONSTRAINT IF EXISTS ck_podcasts_ck_podcasts_tts_provider")
     op.execute("ALTER TABLE podcasts DROP CONSTRAINT IF EXISTS ck_podcasts_tts_provider")
 
     op.create_check_constraint(

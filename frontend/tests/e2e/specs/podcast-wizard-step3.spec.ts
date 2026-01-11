@@ -7,8 +7,9 @@ import { test, expect } from '../fixtures';
 
 test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
   test.beforeEach(async ({ page, login, db }) => {
-    // Create and login as test user
-    const email = `wizard-step3-${Date.now()}@test.com`;
+    // Create and login as test user with unique email
+    const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
+    const email = `wizard-step3-${uniqueId}@test.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'pro' });
     await login(email, password);
@@ -28,8 +29,10 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
     await page.getByTestId('time-of-day-input').fill('09:00');
     await page.getByTestId('wizard-next-button').click();
 
-    // Now on Step 3
+    // Now on Step 3 - wait for casters to load
     await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    // Wait for at least one host radio button to be visible (casters loaded)
+    await page.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 15000 });
   });
 
   test('should display caster selection sections', async ({ page }) => {
@@ -45,13 +48,15 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
   test('should display caster cards with details', async ({ page }) => {
     // Should show caster cards in host section
     const hostSection = page.getByTestId('host-caster-selection');
-    await expect(hostSection.getByTestId('caster-card-1')).toBeVisible();
-    await expect(hostSection.getByTestId('caster-card-2')).toBeVisible();
+    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
 
-    // Check first caster card details (names may vary based on mock data)
-    const card1 = hostSection.getByTestId('caster-card-1');
-    // Just verify card has some text content (caster name, voice, bio)
-    await expect(card1).toContainText(/.+/); // Has some content
+    // Should have at least 2 casters (dev DB may have more than E2E seed)
+    const count = await hostRadios.count();
+    expect(count).toBeGreaterThanOrEqual(2);
+
+    // First caster card should have content
+    const firstCard = hostSection.locator('[data-testid^="select-caster-"]').first();
+    await expect(firstCard).toBeVisible();
   });
 
   test('should validate host caster is required', async ({ page }) => {
@@ -71,12 +76,14 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
 
   test('should allow selecting host caster via radio button', async ({ page }) => {
     const nextButton = page.getByTestId('wizard-next-button');
+    const hostSection = page.getByTestId('host-caster-selection');
 
-    // Select first caster as host
-    await page.getByTestId('host-radio-1').check();
+    // Get first host radio dynamically
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
 
     // Radio should be checked
-    await expect(page.getByTestId('host-radio-1')).toBeChecked();
+    await expect(firstHostRadio).toBeChecked();
 
     // Error should disappear
     await expect(page.getByTestId('host-caster-error')).not.toBeVisible();
@@ -86,42 +93,66 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
   });
 
   test('should allow changing host selection', async ({ page }) => {
+    const hostSection = page.getByTestId('host-caster-selection');
+    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
+
     // Select first caster as host
-    await page.getByTestId('host-radio-1').check();
-    await expect(page.getByTestId('host-radio-1')).toBeChecked();
+    const firstRadio = hostRadios.nth(0);
+    const secondRadio = hostRadios.nth(1);
+
+    await firstRadio.check();
+    await expect(firstRadio).toBeChecked();
 
     // Select second caster as host (radio buttons are exclusive)
-    await page.getByTestId('host-radio-2').check();
-    await expect(page.getByTestId('host-radio-2')).toBeChecked();
+    await secondRadio.check();
+    await expect(secondRadio).toBeChecked();
 
     // First should no longer be checked (radio button behavior)
-    await expect(page.getByTestId('host-radio-1')).not.toBeChecked();
+    await expect(firstRadio).not.toBeChecked();
   });
 
   test('should allow selecting guest casters (optional)', async ({ page }) => {
-    // Select host first
-    await page.getByTestId('host-radio-1').check();
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
 
-    // Select guest casters (checkboxes)
-    await page.getByTestId('guest-checkbox-2').check();
-    await page.getByTestId('guest-checkbox-3').check();
+    // Select host first (first available)
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
+
+    // Wait for guest section to update after host selection
+    await page.waitForTimeout(500);
+
+    // Select guest casters (checkboxes) - first two available
+    const guestCheckboxes = guestSection.locator('input[data-testid^="guest-checkbox-"]');
+    const firstGuest = guestCheckboxes.nth(0);
+    const secondGuest = guestCheckboxes.nth(1);
+
+    await firstGuest.check();
+    await secondGuest.check();
 
     // Both should be selected
-    await expect(page.getByTestId('guest-checkbox-2')).toBeChecked();
-    await expect(page.getByTestId('guest-checkbox-3')).toBeChecked();
+    await expect(firstGuest).toBeChecked();
+    await expect(secondGuest).toBeChecked();
 
     // Should show count (2/3 format)
     await expect(page.getByTestId('guest-counter')).toHaveText('2/3');
   });
 
   test('should enforce maximum 3 guest casters', async ({ page }) => {
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
+
     // Select host
-    await page.getByTestId('host-radio-1').check();
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
+
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
 
     // Select 2 available casters as guests (excluding host)
-    // Note: Mock data has limited casters, so this tests count tracking
-    await page.getByTestId('guest-checkbox-2').check();
-    await page.getByTestId('guest-checkbox-3').check();
+    const guestCheckboxes = guestSection.locator('input[data-testid^="guest-checkbox-"]');
+    await guestCheckboxes.nth(0).check();
+    await guestCheckboxes.nth(1).check();
 
     // Should show count (2/3 format)
     await expect(page.getByTestId('guest-counter')).toHaveText('2/3');
@@ -131,52 +162,89 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
   });
 
   test('should prevent selecting same caster as both host and guest', async ({ page }) => {
-    // Select caster 1 as host
-    await page.getByTestId('host-radio-1').check();
-
-    // Guest checkbox for caster 1 should not exist (filtered out of guest list)
+    const hostSection = page.getByTestId('host-caster-selection');
     const guestSection = page.getByTestId('guest-caster-selection');
-    await expect(guestSection.getByTestId('guest-checkbox-1')).not.toBeVisible();
+
+    // Get the testid of the first host radio to extract caster ID
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    const hostTestId = await firstHostRadio.getAttribute('data-testid');
+    const hostCasterId = hostTestId?.replace('host-radio-', '');
+
+    // Select first caster as host
+    await firstHostRadio.check();
+
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
+
+    // Guest checkbox for the selected host should not exist (filtered out of guest list)
+    await expect(guestSection.getByTestId(`guest-checkbox-${hostCasterId}`)).not.toBeVisible();
   });
 
   test('should show guest count (X/3)', async ({ page }) => {
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
+
     // Select host
-    await page.getByTestId('host-radio-1').check();
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
+
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
 
     // Initially 0 guests (0/3)
     await expect(page.getByTestId('guest-counter')).toHaveText('0/3');
 
+    // Get guest checkboxes
+    const guestCheckboxes = guestSection.locator('input[data-testid^="guest-checkbox-"]');
+    const firstGuest = guestCheckboxes.nth(0);
+    const secondGuest = guestCheckboxes.nth(1);
+
     // Select 1 guest
-    await page.getByTestId('guest-checkbox-2').check();
+    await firstGuest.check();
     await expect(page.getByTestId('guest-counter')).toHaveText('1/3');
 
     // Select 2nd guest
-    await page.getByTestId('guest-checkbox-3').check();
+    await secondGuest.check();
     await expect(page.getByTestId('guest-counter')).toHaveText('2/3');
 
     // Unselect 1 guest
-    await page.getByTestId('guest-checkbox-2').uncheck();
+    await firstGuest.uncheck();
     await expect(page.getByTestId('guest-counter')).toHaveText('1/3');
   });
 
   test('should enable Next button when host is selected (guests optional)', async ({ page }) => {
     const nextButton = page.getByTestId('wizard-next-button');
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
 
     // Select only host - should enable Next
-    await page.getByTestId('host-radio-1').check();
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
     await expect(nextButton).toBeEnabled();
 
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
+
     // Adding guests should keep Next enabled
-    await page.getByTestId('guest-checkbox-2').check();
+    const firstGuestCheckbox = guestSection.locator('input[data-testid^="guest-checkbox-"]').first();
+    await firstGuestCheckbox.check();
     await expect(nextButton).toBeEnabled();
   });
 
   test('should navigate to Step 4 when Next is clicked with valid selection', async ({ page }) => {
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
+
     // Select host
-    await page.getByTestId('host-radio-1').check();
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await firstHostRadio.check();
+
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
 
     // Select guests
-    await page.getByTestId('guest-checkbox-2').check();
+    const firstGuestCheckbox = guestSection.locator('input[data-testid^="guest-checkbox-"]').first();
+    await firstGuestCheckbox.check();
 
     // Click Next
     await page.getByTestId('wizard-next-button').click();
@@ -196,10 +264,23 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
   });
 
   test('should persist caster selections when navigating back and forth', async ({ page }) => {
-    // Select host and guests
-    await page.getByTestId('host-radio-2').check();
-    await page.getByTestId('guest-checkbox-1').check();
-    await page.getByTestId('guest-checkbox-3').check();
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
+
+    // Get the second host radio and select it
+    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
+    const secondHostRadio = hostRadios.nth(1);
+    await secondHostRadio.check();
+
+    // Wait for guest section to update
+    await page.waitForTimeout(500);
+
+    // Select two guests
+    const guestCheckboxes = guestSection.locator('input[data-testid^="guest-checkbox-"]');
+    const firstGuest = guestCheckboxes.nth(0);
+    const secondGuest = guestCheckboxes.nth(1);
+    await firstGuest.check();
+    await secondGuest.check();
 
     // Navigate to Step 4
     await page.getByTestId('wizard-next-button').click();
@@ -209,31 +290,45 @@ test.describe('Podcast Wizard - Step 3: Casters Selection', () => {
     await page.getByTestId('wizard-back-button').click();
     await expect(page.getByTestId('wizard-step-3')).toBeVisible();
 
-    // Selections should be preserved
-    await expect(page.getByTestId('host-radio-2')).toBeChecked();
-    await expect(page.getByTestId('guest-checkbox-1')).toBeChecked();
-    await expect(page.getByTestId('guest-checkbox-3')).toBeChecked();
+    // Wait for casters to reload
+    await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 10000 });
+
+    // Selections should be preserved - check the second host radio is still checked
+    const hostRadiosAfter = hostSection.locator('input[data-testid^="host-radio-"]');
+    await expect(hostRadiosAfter.nth(1)).toBeChecked();
+
+    // Check guests are still selected
+    const guestCheckboxesAfter = guestSection.locator('input[data-testid^="guest-checkbox-"]');
+    await expect(guestCheckboxesAfter.nth(0)).toBeChecked();
+    await expect(guestCheckboxesAfter.nth(1)).toBeChecked();
   });
 
   test('should display caster personality traits as tags', async ({ page }) => {
     // Scope to host section to avoid ambiguity
     const hostSection = page.getByTestId('host-caster-selection');
-    const card1 = hostSection.getByTestId('caster-card-1');
+    const firstCard = hostSection.locator('[data-testid^="caster-card-"]').first();
 
     // Should show some personality/bio content (actual traits may vary)
-    await expect(card1).toContainText(/.{10,}/); // At least 10 characters of content
+    await expect(firstCard).toContainText(/.{10,}/); // At least 10 characters of content
   });
 
   test('should have accessible ARIA labels for screen readers', async ({ page }) => {
+    const hostSection = page.getByTestId('host-caster-selection');
+    const guestSection = page.getByTestId('guest-caster-selection');
+
     // Host radio should have proper type and ARIA label (name may vary)
-    const hostRadio1 = page.getByTestId('host-radio-1');
-    await expect(hostRadio1).toHaveAttribute('type', 'radio');
-    await expect(hostRadio1).toHaveAttribute('aria-label', /select.*as host/i);
+    const firstHostRadio = hostSection.locator('input[data-testid^="host-radio-"]').first();
+    await expect(firstHostRadio).toHaveAttribute('type', 'radio');
+    await expect(firstHostRadio).toHaveAttribute('aria-label', /select.*as host/i);
+
+    // Select host first so guest section is available
+    await firstHostRadio.check();
+    await page.waitForTimeout(500);
 
     // Guest checkboxes should have proper type and ARIA label
-    const guestCheck2 = page.getByTestId('guest-checkbox-2');
-    await expect(guestCheck2).toHaveAttribute('type', 'checkbox');
+    const firstGuestCheckbox = guestSection.locator('input[data-testid^="guest-checkbox-"]').first();
+    await expect(firstGuestCheckbox).toHaveAttribute('type', 'checkbox');
     // Aria label is dynamic: "Select {name} as guest" when not selected
-    await expect(guestCheck2).toHaveAttribute('aria-label', /select.*as guest/i);
+    await expect(firstGuestCheckbox).toHaveAttribute('aria-label', /select.*as guest/i);
   });
 });

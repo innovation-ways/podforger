@@ -56,6 +56,7 @@ class F5Client:
         device: str = "cuda",
         nfe_step: int = 32,
         cfg_strength: float = 2.0,
+        speed: float = 0.85,
         models_dir: Path | None = None,
     ):
         """
@@ -66,12 +67,14 @@ class F5Client:
             device: PyTorch device ('cuda' or 'cpu')
             nfe_step: Number of flow evaluation steps (16 for faster, 32 for quality)
             cfg_strength: Classifier-free guidance strength
+            speed: Speech speed (lower = slower, default 0.85 compensates for long reference audio)
             models_dir: Optional directory containing pre-downloaded model files
         """
         self.voices_dir = voices_dir
         self.device = device
         self.nfe_step = nfe_step
         self.cfg_strength = cfg_strength
+        self.speed = speed
         self.models_dir = models_dir
 
         self.model: Any = None
@@ -274,7 +277,7 @@ class F5Client:
             gen_text=gen_text,
             nfe_step=nfe_step,
             cfg_strength=cfg_strength,
-            speed=1.0,  # F5-TTS default
+            speed=self.speed,  # Configurable (0.85 default to slow down speech)
             target_rms=0.1,  # F5-TTS default for reference audio normalization
             cross_fade_duration=0.15,  # F5-TTS default for chunk blending
             sway_sampling_coef=-1.0,  # F5-TTS default sampling coefficient

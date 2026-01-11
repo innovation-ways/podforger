@@ -285,74 +285,74 @@ services:
 
   # VibeVoice TTS Service - F090 Standalone Architecture
   # Processes jobs from tts_jobs table where tts_provider='vibevoice'
-  tts-vibevoice:
-    build:
-      context: .
-      dockerfile: tts_vibevoice/Dockerfile
-      args:
-        INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
-    container_name: podforger-tts-vibevoice
-    restart: unless-stopped
-    runtime: nvidia
-    shm_size: "8gb"
-    environment:
-      # Database - use container name 'postgres'
-      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  # tts-vibevoice:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_vibevoice/Dockerfile
+  #     args:
+  #       INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
+  #   container_name: podforger-tts-vibevoice
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "8gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-      # Model Configuration
-      MODELS_DIR: /models/vibevoice-1.5b
-      VOICES_DIR: /voices
-      OUTPUT_DIR: /output
-      GPU_DEVICE: cuda
-      INFERENCE_STEPS: ${VIBEVOICE_INFERENCE_STEPS:-8}
+  #     # Model Configuration
+  #     MODELS_DIR: /models/vibevoice-1.5b
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     GPU_DEVICE: cuda
+  #     INFERENCE_STEPS: ${VIBEVOICE_INFERENCE_STEPS:-8}
 
-      # Worker Configuration - picks up jobs where tts_provider='vibevoice'
-      POLL_INTERVAL_SECONDS: ${VIBEVOICE_POLL_INTERVAL:-5}
-      HEARTBEAT_INTERVAL_SECONDS: 30
+  #     # Worker Configuration - picks up jobs where tts_provider='vibevoice'
+  #     POLL_INTERVAL_SECONDS: ${VIBEVOICE_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
 
-      # Audio
-      TARGET_LOUDNESS_LUFS: "-16.0"
-      MP3_BITRATE: "192k"
+  #     # Audio
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+  #     MP3_BITRATE: "192k"
 
-      # Logging
-      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-      # NVIDIA GPU
-      NVIDIA_VISIBLE_DEVICES: "0"
-    ports:
-      - "8002:8000" # Health check endpoint (different from chatterbox 8001)
-    volumes:
-      - ${VIBEVOICE_MODELS_DIR:-./tts_vibevoice/models}:/models:ro
-      - ./tts_vibevoice/voices:/voices:ro
-      - ./output:/output
-      - vibevoice_hf_cache:/root/.cache/huggingface
-    deploy:
-      resources:
-        limits:
-          cpus: "4"
-          memory: 16G
-        reservations:
-          devices:
-            - driver: nvidia
-              count: 1
-              capabilities: [gpu]
-    depends_on:
-      postgres:
-        condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s # Model loading takes time
-    networks:
-      - podforger-network
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8002:8000" # Health check endpoint (different from chatterbox 8001)
+  #   volumes:
+  #     - ${VIBEVOICE_MODELS_DIR:-./tts_vibevoice/models}:/models:ro
+  #     - ./tts_vibevoice/voices:/voices:ro
+  #     - ./output:/output
+  #     - vibevoice_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 120s # Model loading takes time
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # Chatterbox TTS Service - F085 Multi-Provider Support
   # Processes jobs from tts_jobs table where tts_provider='chatterbox'
@@ -488,73 +488,73 @@ services:
 
   # F5-TTS Service - Flow Matching TTS (~0.15 RTF, 3x faster than Chatterbox)
   # Processes jobs from tts_jobs table where tts_provider='f5'
-  # f5-tts:
-  #   build:
-  #     context: .
-  #     dockerfile: tts_f5/Dockerfile
-  #   container_name: podforger-f5-tts
-  #   restart: unless-stopped
-  #   runtime: nvidia
-  #   shm_size: "4gb"
-  #   environment:
-  #     # Database - use container name 'postgres'
-  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+  f5-tts:
+    build:
+      context: .
+      dockerfile: tts_f5/Dockerfile
+    container_name: podforger-f5-tts
+    restart: unless-stopped
+    runtime: nvidia
+    shm_size: "4gb"
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
 
-  #     # Directories
-  #     VOICES_DIR: /voices
-  #     OUTPUT_DIR: /output
-  #     MODELS_DIR: /models
-  #     DEVICE: cuda
+      # Directories
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+      MODELS_DIR: /models
+      DEVICE: cuda
 
-  #     # F5-TTS Configuration
-  #     NFE_STEP: ${F5_NFE_STEP:-32}
-  #     CFG_STRENGTH: ${F5_CFG_STRENGTH:-2.0}
-  #     SPEED: ${F5_SPEED:-1.0}
+      # F5-TTS Configuration
+      NFE_STEP: ${F5_NFE_STEP:-32}
+      CFG_STRENGTH: ${F5_CFG_STRENGTH:-1.0}
+      SPEED: ${F5_SPEED:-1.0}
 
-  #     # Worker Configuration
-  #     POLL_INTERVAL_SECONDS: ${F5_POLL_INTERVAL:-5}
-  #     HEARTBEAT_INTERVAL_SECONDS: 30
-  #     TARGET_LOUDNESS_LUFS: "-16.0"
+      # Worker Configuration
+      POLL_INTERVAL_SECONDS: ${F5_POLL_INTERVAL:-5}
+      HEARTBEAT_INTERVAL_SECONDS: 30
+      TARGET_LOUDNESS_LUFS: "-16.0"
 
-  #     # Logging
-  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+      # Logging
+      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
 
-  #     # NVIDIA GPU
-  #     NVIDIA_VISIBLE_DEVICES: "0"
-  #   ports:
-  #     - "8003:8000"
-  #   volumes:
-  #     - ./tts_f5/voices:/voices:ro
-  #     - ./tts_f5/models:/models:ro
-  #     - ./output:/output
-  #     - f5_hf_cache:/root/.cache/huggingface
-  #   deploy:
-  #     resources:
-  #       limits:
-  #         cpus: "4"
-  #         memory: 12G
-  #       reservations:
-  #         devices:
-  #           - driver: nvidia
-  #             count: 1
-  #             capabilities: [gpu]
-  #   depends_on:
-  #     postgres:
-  #       condition: service_healthy
-  #   healthcheck:
-  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
-  #     interval: 30s
-  #     timeout: 10s
-  #     retries: 3
-  #     start_period: 120s
-  #   networks:
-  #     - podforger-network
-  #   logging:
-  #     driver: "json-file"
-  #     options:
-  #       max-size: "10m"
-  #       max-file: "3"
-  #       compress: "true"
+      # NVIDIA GPU
+      NVIDIA_VISIBLE_DEVICES: "0"
+    ports:
+      - "8003:8000"
+    volumes:
+      - ./tts_f5/voices:/voices:ro
+      - ./tts_f5/models:/models:ro
+      - ./output:/output
+      - f5_hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 12G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s
+    networks:
+      - podforger-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
 
   # Fish Speech 1.5 TTS Service - Dual-AR Architecture (~0.07-0.14 RTF, 4-7x faster than Chatterbox)
   # Processes jobs from tts_jobs table where tts_provider='fish_speech'

@@ -10,6 +10,7 @@ import { QuotaWarningBanner } from '@/components/quota/QuotaWarningBanner';
 import { QuotaExhaustedModal } from '@/components/quota/QuotaExhaustedModal';
 import { PurchaseMinutesModal } from '@/components/quota/PurchaseMinutesModal';
 import { Sidebar } from '@/components/layout/Sidebar';
+import { EpisodeGenerationFloatingCard } from '@/components/episodes/EpisodeGenerationFloatingCard';
 import { cn } from '@/lib/utils';
 
 export default function DashboardLayout({
@@ -99,6 +100,9 @@ export default function DashboardLayout({
       <UpgradeModal />
       <QuotaExhaustedModal />
       <PurchaseMinutesModal />
+
+      {/* F107: Floating Progress Card for Manual Episode Generation */}
+      <EpisodeGenerationFloatingCard />
     </ProtectedRoute>
   );
 }
