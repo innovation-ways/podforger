@@ -570,7 +570,7 @@ scholarly passionate expression, high quality, 8k uhd
 ```
 
 ### 47. Marcus Kingsley
-**File**: `arts-creativity_marcus_kingsley.jpg`
+**File**: `arts-creativity_marcus_kingsley.jpg` 
 ```
 professional headshot portrait of a 35 year old man,
 African American, music producer,

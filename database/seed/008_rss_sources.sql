@@ -28,14 +28,7 @@ VALUES
     ('The Guardian - Society', '{"society","social issues","community","UK"}', 'https://www.theguardian.com/society/rss', 360, true, CURRENT_DATE, CURRENT_DATE, 'Social issues and community stories', 'society-culture', CURRENT_DATE),
     ('Longreads', '{"essays","longform","storytelling","culture"}', 'https://longreads.com/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Curated longform storytelling', 'society-culture', CURRENT_DATE),
     ('The Marginalian', '{"ideas","philosophy","creativity","wisdom"}', 'https://www.themarginalian.org/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Ideas at intersection of art, science, philosophy', 'society-culture', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Health & Wellness Feeds (10)
@@ -53,14 +46,7 @@ VALUES
     ('Verywell Health', '{"health","wellness","medical","conditions"}', 'https://www.verywellhealth.com/rss', 360, true, CURRENT_DATE, CURRENT_DATE, 'Expert-reviewed health information', 'health-wellness', CURRENT_DATE),
     ('NIH News', '{"research","NIH","medical research","science"}', 'https://www.nih.gov/news-events/news-releases/feed', 720, true, CURRENT_DATE, CURRENT_DATE, 'National Institutes of Health research news', 'health-wellness', CURRENT_DATE),
     ('Vox - Health', '{"health","policy","wellness","explainers"}', 'https://www.vox.com/rss/health/index.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Health policy and wellness explainers', 'health-wellness', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Science & Discovery Feeds (10)
@@ -78,14 +64,7 @@ VALUES
     ('Phys.org', '{"physics","science","technology","research"}', 'https://phys.org/rss-feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Physics, science and technology news', 'science-discovery', CURRENT_DATE),
     ('Smithsonian Science', '{"science","nature","research","discovery"}', 'https://www.smithsonianmag.com/rss/science-nature/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Science and nature from Smithsonian', 'science-discovery', CURRENT_DATE),
     ('Popular Science', '{"science","technology","DIY","gadgets"}', 'https://www.popsci.com/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Science and tech for curious minds', 'science-discovery', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- History & Ideas Feeds (10)
@@ -103,14 +82,7 @@ VALUES
     ('World History Encyclopedia', '{"ancient history","civilizations","archaeology","culture"}', 'https://www.worldhistory.org/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Ancient and world history education', 'history-ideas', CURRENT_DATE),
     ('RealClearHistory', '{"history","analysis","perspectives","events"}', 'https://www.realclearhistory.com/rss/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Curated history articles and analysis', 'history-ideas', CURRENT_DATE),
     ('The History Blog', '{"archaeology","artifacts","discoveries","ancient"}', 'https://www.thehistoryblog.com/feed', 360, true, CURRENT_DATE, CURRENT_DATE, 'Archaeological discoveries and history news', 'history-ideas', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Business & Career Feeds (10)
@@ -128,14 +100,7 @@ VALUES
     ('Quartz', '{"business","economics","global","innovation"}', 'https://qz.com/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Global business and economics', 'business-career', CURRENT_DATE),
     ('Strategy+Business', '{"strategy","management","leadership","consulting"}', 'https://www.strategy-business.com/rss/rss.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Strategic management and business insights', 'business-career', CURRENT_DATE),
     ('The Economist - Business', '{"business","economics","global","analysis"}', 'https://www.economist.com/business/rss.xml', 720, true, CURRENT_DATE, CURRENT_DATE, 'Global business analysis from The Economist', 'business-career', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Finance & Investing Feeds (10)
@@ -153,14 +118,7 @@ VALUES
     ('Investopedia', '{"investing","education","finance","markets"}', 'https://www.investopedia.com/feedbuilder/feed/getfeed?feedName=rss_headline', 360, true, CURRENT_DATE, CURRENT_DATE, 'Financial education and market insights', 'finance-investing', CURRENT_DATE),
     ('Seeking Alpha', '{"stocks","investing","analysis","markets"}', 'https://seekingalpha.com/feed.xml', 180, true, CURRENT_DATE, CURRENT_DATE, 'Crowdsourced stock analysis', 'finance-investing', CURRENT_DATE),
     ('Morningstar', '{"investing","funds","ETFs","analysis"}', 'https://www.morningstar.com/rss/all.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Independent investment research', 'finance-investing', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Technology & AI Feeds (10)
@@ -178,14 +136,7 @@ VALUES
     ('IEEE Spectrum', '{"engineering","technology","innovation","research"}', 'https://spectrum.ieee.org/feeds/feed.rss', 360, true, CURRENT_DATE, CURRENT_DATE, 'Engineering and technology from IEEE', 'technology-ai', CURRENT_DATE),
     ('ZDNet', '{"enterprise tech","software","security","cloud"}', 'https://www.zdnet.com/rss.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Enterprise technology and business IT', 'technology-ai', CURRENT_DATE),
     ('The Next Web', '{"tech startups","AI","innovation","digital"}', 'https://thenextweb.com/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Tech startups and digital innovation', 'technology-ai', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Lifestyle & Hobbies Feeds (10)
@@ -203,14 +154,7 @@ VALUES
     ('Real Simple', '{"home","organization","lifestyle","simplicity"}', 'https://www.realsimple.com/feed', 360, true, CURRENT_DATE, CURRENT_DATE, 'Simplified home and lifestyle tips', 'lifestyle-hobbies', CURRENT_DATE),
     ('Lonely Planet', '{"travel","destinations","adventure","culture"}', 'https://www.lonelyplanet.com/feed.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Global travel guides and inspiration', 'lifestyle-hobbies', CURRENT_DATE),
     ('Eater', '{"food","restaurants","dining","food news"}', 'https://www.eater.com/rss/index.xml', 360, true, CURRENT_DATE, CURRENT_DATE, 'Restaurant news and food culture', 'lifestyle-hobbies', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Parenting & Family Feeds (10)
@@ -228,14 +172,7 @@ VALUES
     ('Motherly', '{"motherhood","parenting","wellness","career"}', 'https://www.mother.ly/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Modern motherhood community', 'parenting-family', CURRENT_DATE),
     ('A Mighty Girl', '{"girls","empowerment","books","education"}', 'https://www.amightygirl.com/blog/feed', 360, true, CURRENT_DATE, CURRENT_DATE, 'Empowering content for raising girls', 'parenting-family', CURRENT_DATE),
     ('Parents', '{"parenting","family","children","health"}', 'https://www.parents.com/syndication/rss/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Family and parenting magazine', 'parenting-family', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- Arts & Creativity Feeds (10)
@@ -253,14 +190,7 @@ VALUES
     ('Rolling Stone - Music', '{"music","artists","albums","culture"}', 'https://www.rollingstone.com/music/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Music news from Rolling Stone', 'arts-creativity', CURRENT_DATE),
     ('IndieWire', '{"film","TV","independent","reviews"}', 'https://www.indiewire.com/feed/', 360, true, CURRENT_DATE, CURRENT_DATE, 'Independent film and TV coverage', 'arts-creativity', CURRENT_DATE),
     ('The Guardian - Art and Design', '{"art","design","exhibitions","culture"}', 'https://www.theguardian.com/artanddesign/rss', 360, true, CURRENT_DATE, CURRENT_DATE, 'Art and design from The Guardian', 'arts-creativity', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+;
 
 -- ============================================================================
 -- News & Current Events Feeds (10)
@@ -277,15 +207,8 @@ VALUES
     ('AP News', '{"breaking news","US","world","politics"}', 'https://apnews.com/index.rss', 60, true, CURRENT_DATE, CURRENT_DATE, 'Breaking news from Associated Press', 'news-current-events', CURRENT_DATE),
     ('PBS NewsHour', '{"US news","analysis","politics","investigations"}', 'https://www.pbs.org/newshour/feeds/rss/headlines', 60, true, CURRENT_DATE, CURRENT_DATE, 'In-depth news analysis from PBS', 'news-current-events', CURRENT_DATE),
     ('Politico', '{"politics","policy","US","Washington"}', 'https://www.politico.com/rss/politicopicks.xml', 60, true, CURRENT_DATE, CURRENT_DATE, 'US politics and policy', 'news-current-events', CURRENT_DATE),
-    ('The Economist', '{"world","business","finance","analysis"}', 'https://www.economist.com/the-world-this-week/rss.xml', 720, true, CURRENT_DATE, CURRENT_DATE, 'Global analysis from The Economist', 'news-current-events', CURRENT_DATE)
-ON CONFLICT (feed_url) DO UPDATE SET
-    rss_name = EXCLUDED.rss_name,
-    rss_areas = EXCLUDED.rss_areas,
-    fetch_interval_minutes = EXCLUDED.fetch_interval_minutes,
-    is_active = EXCLUDED.is_active,
-    description = EXCLUDED.description,
-    category = EXCLUDED.category,
-    updated_at = CURRENT_DATE;
+    ('The Economist', '{"world","business","finance","analysis"}', 'https://www.economist.com/the-world-this-week/rss.xml', 720, true, CURRENT_DATE, CURRENT_DATE, 'Global analysis from The Economist', 'news-current-events', CURRENT_DATE);
+ 
 
 -- ============================================================================
 -- Verification Query
