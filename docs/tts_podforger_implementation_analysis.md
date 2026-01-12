@@ -15,9 +15,10 @@
 5. [Chatterbox (Standard) Implementation](#chatterbox-standard-implementation)
 6. [VibeVoice Implementation](#vibevoice-implementation)
 7. [Fish Speech Implementation](#fish-speech-implementation)
-8. [Optimization Techniques](#optimization-techniques)
-9. [Benchmark Methodology](#benchmark-methodology)
-10. [Recommendations](#recommendations)
+8. [F5-TTS Implementation](#f5-tts-implementation)
+9. [Optimization Techniques](#optimization-techniques)
+10. [Benchmark Methodology](#benchmark-methodology)
+11. [Recommendations](#recommendations)
 
 ---
 
@@ -121,6 +122,22 @@ For a **600-second (10-minute) podcast episode**:
 | VibeVoice | N/A | 1.40 (6 steps) | N/A | Long-form specialist |
 | Fish Speech | 0.07-0.14 | 1.07 | 7-15x slower | Variable performance |
 | Dia | N/A | 5.77 | N/A | Very slow, native dialogue |
+
+### Audio Format Requirements
+
+Reference audio format support for voice cloning across all providers:
+
+| Model | WAV | MP3 | Recommended | Reference Duration | Notes |
+|-------|-----|-----|-------------|-------------------|-------|
+| **Chatterbox / Chatterbox Turbo** | ✅ | ✅ | **WAV** | 5-10 seconds | 24kHz sample rate or higher preferred |
+| **F5-TTS** | ✅ | ✅ | **WAV** | 5-15 seconds | Cuts off at 15s; clear audio, no background noise |
+| **Fish Speech 1.5** | ✅ | ✅ | **WAV** | 10-30 seconds | Also supports M4A, Opus; 25-40s optimal |
+| **Dia 1.6B** | ✅ | ✅ | **WAV or MP3** | 10-15+ seconds | Also supports FLAC; outputs at 44.1kHz |
+| **VibeVoice** | ✅ | ✅ | **WAV** | 10-60 seconds | 48kHz/24-bit studio quality for best results |
+
+**Key Finding:** All providers accept both WAV and MP3 for reference audio. WAV is recommended for optimal voice cloning quality (no lossy compression artifacts).
+
+**Convert MP3 to WAV:** `ffmpeg -i input.mp3 -ar 24000 -ac 1 output.wav`
 
 ---
 
@@ -874,9 +891,10 @@ Completed job 1049: 608.72s audio in 356.70s
 | 2026-01-10 | 1.1 | Added VibeVoice comprehensive analysis: RTF benchmarks, GPU utilization, Flash Attention investigation, inference steps optimization |
 | 2026-01-10 | 1.2 | Added VibeVoice 1.5B vs 7B-4bit model comparison: 7B is 78% slower (RTF 2.49 vs 1.40) |
 | 2026-01-11 | 1.3 | Added F5-TTS analysis: **NOT PRODUCTION READY** - RTF 0.20 (excellent) but prosody is over-enthusiastic and unnatural. Tested speed (0.75-1.0), CFG (1.0-2.0), NFE (16-32). Duration fixed with speed=0.75 but prosody cannot be fixed. |
+| 2026-01-11 | 1.4 | Added Audio Format Requirements table: All providers support WAV and MP3 for voice cloning reference audio. WAV recommended for optimal quality. |
 
 ---
 
-**Document Version:** 1.3
+**Document Version:** 1.4
 **Last Updated:** 2026-01-11
 **Author:** Claude Code Analysis

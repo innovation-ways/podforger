@@ -119,3 +119,17 @@ frontend/playwright-report/*
 .e2e-results/*
 .e2e-temp/*
 tts_f5/models/
+tts_fish/models/*
+tts_vibevoice/models/*
+tts_dia/models/*
+tts_chatterbox/models/*
+tts_chatterbox_turbo/models/*
+
+/tts_f5/voices/*.wav
+/tts_fish/voices/*
+/tts_vibevoice/voices/*
+/tts_dia/voices/*
+/tts_chatterbox/voices/*
+/tts_chatterbox_turbo/voices/*
+
+
