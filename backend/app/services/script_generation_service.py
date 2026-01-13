@@ -158,7 +158,8 @@ class ScriptGenerationService:
         article_duration = news_config["news_article_duration"]
 
         available_time = segment_duration_seconds - intro_duration - outro_duration
-        calculated_article_count = max(0, available_time // article_duration)
+        # Convert to int - floor division with floats returns float in Python
+        calculated_article_count = int(max(0, available_time // article_duration))
 
         # 3. Determine articles to use
         actual_article_count = min(calculated_article_count, len(articles))

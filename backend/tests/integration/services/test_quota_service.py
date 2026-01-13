@@ -695,3 +695,217 @@ async def test_podcast_calculated_duration_format_b_frontend(session, test_user,
     assert calculated_duration == 13, (
         f"Expected 13 minutes from Format B segment_mix but got {calculated_duration}"
     )
+
+
+# =============================================================================
+# Stale Episode Timeout Tests (Fix for stuck processing episodes)
+# =============================================================================
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_stale_episode_excluded(session, test_user, free_tier_config):
+    """
+    REGRESSION TEST: Stale processing episodes should NOT block new episode generation.
+
+    Scenario: User has an episode stuck in 'generating_audio' for over 2 hours.
+    Expected: User should be allowed to generate a new episode.
+
+    This was a production bug where episodes stuck in processing states would
+    permanently block users from generating new episodes.
+    """
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+    await session.flush()
+
+    # Create a STALE processing episode (updated 3 hours ago, timeout is 2 hours)
+    stale_episode = Episode(
+        episode_id=1,
+        episode_number=1,
+        podcast_id=podcast.podcast_id,
+        title="Stale Episode",
+        status="generating_audio",  # Processing status
+        updated_at=datetime.now(UTC) - timedelta(hours=3),  # 3 hours ago (> 2 hour timeout)
+    )
+    session.add(stale_episode)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    # Should be ALLOWED because the stale episode is excluded
+    assert result["allowed"] is True, (
+        f"Expected allowed=True for stale episode but got {result}. "
+        "Stale episode timeout fix may have regressed."
+    )
+    assert result["processing_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_recent_episode_blocks(session, test_user, free_tier_config):
+    """
+    Test that recent processing episodes (within timeout) still block new generation.
+
+    Scenario: User has an episode in 'script_generation' started 30 minutes ago.
+    Expected: User should NOT be allowed to generate a new episode.
+    """
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+    await session.flush()
+
+    # Create a RECENT processing episode (updated 30 minutes ago, within 2 hour timeout)
+    recent_episode = Episode(
+        episode_id=1,
+        episode_number=1,
+        podcast_id=podcast.podcast_id,
+        title="Recent Episode",
+        status="script_generation",  # Processing status
+        updated_at=datetime.now(UTC) - timedelta(minutes=30),  # 30 minutes ago (< 2 hour timeout)
+    )
+    session.add(recent_episode)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    # Should be BLOCKED because the episode is recent (within timeout)
+    assert result["allowed"] is False
+    assert "only generate one episode at a time" in result["reason"]
+    assert result["processing_count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_mixed_stale_and_recent(session, test_user, free_tier_config):
+    """
+    Test that recent episodes block even when stale episodes exist.
+
+    Scenario: User has both a stale episode (3 hours old) and a recent one (10 min old).
+    Expected: User should NOT be allowed because of the recent episode.
+    """
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+    await session.flush()
+
+    # Create a STALE processing episode
+    stale_episode = Episode(
+        episode_id=1,
+        episode_number=1,
+        podcast_id=podcast.podcast_id,
+        title="Stale Episode",
+        status="generating_audio",
+        updated_at=datetime.now(UTC) - timedelta(hours=3),  # Stale
+    )
+
+    # Create a RECENT processing episode
+    recent_episode = Episode(
+        episode_id=2,
+        episode_number=2,
+        podcast_id=podcast.podcast_id,
+        title="Recent Episode",
+        status="generating_topics",
+        updated_at=datetime.now(UTC) - timedelta(minutes=10),  # Recent
+    )
+
+    session.add_all([stale_episode, recent_episode])
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    # Should be BLOCKED because of the recent episode (stale one is excluded)
+    assert result["allowed"] is False
+    assert result["processing_count"] == 1  # Only the recent episode counts
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_all_processing_statuses(session, test_user, free_tier_config):
+    """
+    Test that all processing statuses are correctly checked with timeout.
+
+    This ensures the fix works for all the processing status types.
+    """
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+    await session.flush()
+
+    # Test each processing status with a stale timestamp
+    processing_statuses = [
+        "script_generation",
+        "audio_generation",
+        "generating_content",
+        "generating_topics",
+        "writing_script",
+        "generating_audio",
+        "processing_audio",
+        "concatenating_audio",
+    ]
+
+    for i, status in enumerate(processing_statuses):
+        # Create a stale episode with this status
+        episode = Episode(
+            episode_id=i + 1,
+            episode_number=i + 1,
+            podcast_id=podcast.podcast_id,
+            title=f"Episode {status}",
+            status=status,
+            updated_at=datetime.now(UTC) - timedelta(hours=3),  # Stale
+        )
+        session.add(episode)
+
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    # All episodes are stale, so should be ALLOWED
+    assert result["allowed"] is True
+    assert result["processing_count"] == 0
+
+
+@pytest.mark.asyncio
+async def test_check_single_episode_limit_timeout_boundary(session, test_user, free_tier_config):
+    """
+    Test the edge case at exactly the timeout boundary.
+
+    Episodes updated at exactly the timeout should be considered stale.
+    """
+    from app.core.config import settings
+
+    # Create a podcast
+    podcast = Podcast(podcast_id=1, user_id=test_user.id, title="Test Podcast")
+    session.add(podcast)
+    await session.flush()
+
+    # Create an episode at exactly the timeout boundary
+    timeout_hours = settings.EPISODE_PROCESSING_TIMEOUT_HOURS
+    boundary_episode = Episode(
+        episode_id=1,
+        episode_number=1,
+        podcast_id=podcast.podcast_id,
+        title="Boundary Episode",
+        status="generating_audio",
+        # Exactly at the boundary (should be excluded as stale)
+        updated_at=datetime.now(UTC) - timedelta(hours=timeout_hours, seconds=1),
+    )
+    session.add(boundary_episode)
+    await session.commit()
+
+    tier_service = TierService(session)
+    quota_service = QuotaService(session, tier_service)
+
+    result = await quota_service.check_single_episode_limit(test_user.id)
+
+    # Should be ALLOWED because episode is at/past the timeout boundary
+    assert result["allowed"] is True
+    assert result["processing_count"] == 0

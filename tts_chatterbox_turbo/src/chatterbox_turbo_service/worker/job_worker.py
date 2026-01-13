@@ -25,11 +25,17 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
     Extends BaseJobWorker with Chatterbox Turbo model initialization and cleanup.
 
     Lifecycle:
-        1. Initialize (connect to database, load model, preload voices)
+        1. Initialize (connect to database, load model only - no voice preload)
         2. Register in tts_workers table with tts_provider='chatterbox_turbo'
         3. Start heartbeat loop
-        4. Start job processing loop
+        4. Start job processing loop (voices loaded/unloaded per-job)
         5. Handle graceful shutdown with model cleanup
+
+    Memory management:
+        - Voices are loaded on-demand when each job starts
+        - Only job-specific voices are loaded (typically 4-5 per episode)
+        - Voices are unloaded after job completion to release GPU memory
+        - This ensures bounded GPU memory regardless of total voice library size
 
     Note: Turbo model uses single-step distilled decoder for 6x faster inference.
     """
@@ -59,12 +65,12 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
         Create Chatterbox Turbo job processor.
 
         Called by base class during initialization after database is connected.
-        This is where we load the Chatterbox Turbo model and preload voices.
+        Loads the model only - voices are loaded per-job to manage GPU memory.
 
         Returns:
             Configured ChatterboxTurboJobProcessor instance
         """
-        # Initialize Chatterbox Turbo client with voice caching
+        # Initialize Chatterbox Turbo client (model only, no voice preload)
         # If models_dir exists and contains model files, load locally (faster, no auth)
         models_dir = self.settings.MODELS_DIR if self.settings.MODELS_DIR.exists() else None
         logger.info(
@@ -77,9 +83,12 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
             models_dir=models_dir,
         )
 
-        # Preload voices
-        preload_times = await self.client.initialize()
-        logger.info(f"Preloaded {len(preload_times)} voices: {list(preload_times.keys())}")
+        # Initialize model only (voices loaded per-job for memory efficiency)
+        await self.client.initialize()
+        logger.info(
+            f"Model loaded. Voices will be loaded on-demand per job "
+            f"(available in {self.settings.VOICES_DIR})"
+        )
 
         # Create processor with initialized client
         return ChatterboxTurboJobProcessor(
@@ -132,6 +141,9 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
         """
         Get worker status for health endpoints.
 
+        Note: voices_loaded will typically be 0 when idle (per-job loading).
+        Voices are loaded when a job starts and unloaded when it completes.
+
         Returns:
             Dict with worker status details
         """
@@ -150,7 +162,8 @@ class ChatterboxTurboJobWorker(BaseJobWorker):
             "worker_id": self.worker_id,
             "provider": self.provider_name,
             "model_loaded": self.client is not None and self.client.model is not None,
-            "voices_loaded": len(self.client.voice_cache) if self.client else 0,
+            "voice_loading_mode": "per-job",  # Voices loaded/unloaded per job
+            "voices_currently_loaded": len(self.client.voice_cache) if self.client else 0,
             "cached_voices": self.client.cached_voices if self.client else [],
             "gpu_available": gpu_available,
             "gpu_memory_used_mb": round(gpu_memory_mb, 2),

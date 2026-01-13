@@ -25,9 +25,11 @@ class ChatterboxJobProcessor(BaseJobProcessor):
     Chatterbox-specific job processor.
 
     Extends BaseJobProcessor with Chatterbox model integration including:
+    - Per-job voice loading (load only voices needed for current job)
     - Script parsing for multi-speaker support
     - Audio generation using Chatterbox TTS model
     - Audio concatenation and normalization
+    - Voice unloading after job completion (releases GPU memory)
 
     Attributes:
         client: ChatterboxClient instance for TTS generation
@@ -63,10 +65,12 @@ class ChatterboxJobProcessor(BaseJobProcessor):
         Process a single TTS job using Chatterbox model.
 
         Workflow:
-        1. Parse script into segments with speaker assignments
-        2. Generate audio for each segment using cached voices
-        3. Concatenate and normalize audio
-        4. Save output and update job status
+        1. Load voices for this job (per-job voice loading)
+        2. Parse script into segments with speaker assignments
+        3. Generate audio for each segment using cached voices
+        4. Concatenate and normalize audio
+        5. Save output and update job status
+        6. Unload voices to release GPU memory
 
         Args:
             job: Job to process from poll_for_job()
@@ -75,11 +79,20 @@ class ChatterboxJobProcessor(BaseJobProcessor):
         start_time = datetime.now(timezone.utc)
 
         try:
-            # 1. Parse script into segments
+            # 1. Load voices for this job (per-job voice loading)
+            # Only loads voices needed for this specific job, releases GPU memory after
+            voice_load_times = await self.client.load_voices(job.voice_files)
+            if voice_load_times:
+                logger.info(
+                    f"Loaded {len(voice_load_times)} voices for job: "
+                    f"{list(voice_load_times.keys())}"
+                )
+
+            # 2. Parse script into segments
             segments = self.parser.parse(job.script_text, job.voice_files)
             logger.info(f"Parsed {len(segments)} segments from script")
 
-            # 2. Generate audio for each segment
+            # 3. Generate audio for each segment
             audio_segments = []
             for seg in segments:
                 voice_id = Path(seg.voice_file).stem
@@ -94,7 +107,7 @@ class ChatterboxJobProcessor(BaseJobProcessor):
                     f"in {result.generation_time_seconds:.2f}s"
                 )
 
-            # 3. Process audio (concatenate, normalize, convert)
+            # 4. Process audio (concatenate, normalize, convert)
             output_path = self.output_dir / f"job_{job.job_id}"
             final_path, metadata = await self.audio_processor.process(
                 audio_segments=audio_segments,
@@ -103,7 +116,7 @@ class ChatterboxJobProcessor(BaseJobProcessor):
                 convert_to_mp3=True,
             )
 
-            # 4. Mark job completed using base class method
+            # 5. Mark job completed using base class method
             processing_time = (datetime.now(timezone.utc) - start_time).total_seconds()
             await self.mark_completed(
                 job_id=job.job_id,
@@ -137,6 +150,13 @@ class ChatterboxJobProcessor(BaseJobProcessor):
                 error_details={"traceback": traceback.format_exc()},
                 retry=should_retry,
             )
+
+        finally:
+            # 6. Unload voices to release GPU memory (always, even on error)
+            # This ensures bounded GPU memory regardless of job success/failure
+            unloaded = await self.client.unload_voices()
+            if unloaded > 0:
+                logger.info(f"Released GPU memory: unloaded {unloaded} voices")
 
 
 # Re-export TTSJob for backwards compatibility

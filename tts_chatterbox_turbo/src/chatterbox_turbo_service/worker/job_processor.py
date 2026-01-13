@@ -85,7 +85,16 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                     f"Job requested: {job.language_code}"
                 )
 
-            # 1. Parse script into segments (with automatic coalescing)
+            # 1. Load voices for this job (per-job voice loading)
+            # Only loads voices needed for this specific job, releases GPU memory after
+            voice_load_times = await self.client.load_voices(job.voice_files)
+            if voice_load_times:
+                logger.info(
+                    f"Loaded {len(voice_load_times)} voices for job: "
+                    f"{list(voice_load_times.keys())}"
+                )
+
+            # 2. Parse script into segments (with automatic coalescing)
             # Count raw segments first for logging
             raw_count = len(list(self.parser.SPEAKER_PATTERN.finditer(job.script_text)))
             segments = self.parser.parse(job.script_text, job.voice_files)
@@ -97,7 +106,7 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
             else:
                 logger.info(f"Parsed {len(segments)} segments from script")
 
-            # 2. Generate audio for each segment (with timing)
+            # 3. Generate audio for each segment (with timing)
             tts_start = time.perf_counter()
             audio_segments = []
             total_audio_duration = 0.0
@@ -121,7 +130,7 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                 f"(RTF: {tts_rtf:.3f})"
             )
 
-            # 3. Process audio (concatenate, normalize, convert) with timing
+            # 4. Process audio (concatenate, normalize, convert) with timing
             post_start = time.perf_counter()
             output_path = self.output_dir / f"job_{job.job_id}"
             final_path, metadata = await self.audio_processor.process(
@@ -136,7 +145,7 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                 f"(normalize + MP3 encode for {metadata['duration_seconds']:.1f}s audio)"
             )
 
-            # 4. Mark job completed using base class method
+            # 5. Mark job completed using base class method
             processing_time = (datetime.now(timezone.utc) - start_time).total_seconds()
             await self.mark_completed(
                 job_id=job.job_id,
@@ -170,6 +179,13 @@ class ChatterboxTurboJobProcessor(BaseJobProcessor):
                 error_details={"traceback": traceback.format_exc()},
                 retry=should_retry,
             )
+
+        finally:
+            # 6. Unload voices to release GPU memory (always, even on error)
+            # This ensures bounded GPU memory regardless of job success/failure
+            unloaded = await self.client.unload_voices()
+            if unloaded > 0:
+                logger.info(f"Released GPU memory: unloaded {unloaded} voices")
 
 
 # Re-export TTSJob for backwards compatibility

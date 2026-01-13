@@ -131,6 +131,11 @@ class Settings(BaseSettings):
     # Tavily Search API (F086)
     TAVILY_API_KEY: str | None = None
 
+    # Episode Processing Configuration
+    # Maximum hours an episode can be in processing state before considered stale
+    # Stale episodes are excluded from single-episode-at-a-time limit check
+    EPISODE_PROCESSING_TIMEOUT_HOURS: int = 2
+
     # Rate Limiting Configuration
     RATE_LIMIT_ENABLED: bool = True
     RATE_LIMIT_DEFAULT: str = "100/minute"

@@ -14,6 +14,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.billing import Subscription
 from app.models.episode import Episode
 from app.models.podcast import Podcast
@@ -217,7 +218,10 @@ class QuotaService:
         Business Logic:
             - User can only have ONE episode in 'processing' status at a time
             - Prevents concurrent generation bypass
+            - Episodes stuck in processing for more than EPISODE_PROCESSING_TIMEOUT_HOURS
+              are considered stale and excluded from this check
             - Check: SELECT COUNT(*) FROM episodes WHERE user_id = ? AND status = 'processing'
+                     AND updated_at > (now - timeout)
 
         Performance:
             - Query time: <5ms (indexed on podcast_id, status)
@@ -233,10 +237,20 @@ class QuotaService:
             "processing_audio",
             "concatenating_audio",
         ]
+
+        # Calculate timeout threshold - episodes updated before this time are stale
+        timeout_hours = settings.EPISODE_PROCESSING_TIMEOUT_HOURS
+        stale_threshold = datetime.now(UTC) - timedelta(hours=timeout_hours)
+
+        # Only count non-stale processing episodes
         stmt = (
             select(func.count(Episode.episode_id))
             .join(Podcast, Episode.podcast_id == Podcast.podcast_id)
-            .where(Podcast.user_id == user_id, Episode.status.in_(processing_statuses))
+            .where(
+                Podcast.user_id == user_id,
+                Episode.status.in_(processing_statuses),
+                Episode.updated_at > stale_threshold,  # Exclude stale episodes
+            )
         )
         result = await self.db.execute(stmt)
         processing_count = result.scalar_one()
