@@ -162,6 +162,9 @@ services:
       # Local storage configuration for audio files
       LOCAL_STORAGE_PATH: "/output"
       LOCAL_STORAGE_BASE_URL: "http://localhost:8000/audio"
+
+      # Voice samples directory
+      VOICES_DIR: "/voices"
     ports:
       - "8000:8000"
     volumes:
@@ -171,6 +174,7 @@ services:
       - ./scripts:/app/scripts
       - audio_files:/app/audio_files
       - ./output:/output
+      - ./backend/voices:/voices:ro
     depends_on:
       postgres:
         condition: service_healthy

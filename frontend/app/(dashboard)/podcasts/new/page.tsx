@@ -26,11 +26,12 @@ import { ContentAreasStep } from '@/components/podcasts/wizard/ContentAreasStep'
 import { ReviewStep } from '@/components/podcasts/wizard/ReviewStep';
 import { toast } from 'sonner';
 
+// F108: Reordered wizard steps - Content Area first for better UX
 const STEP_TITLES: Record<WizardStepNumber, string> = {
-  1: 'Basic Info',
-  2: 'Episode Configuration',
-  3: 'Casters',
-  4: 'Content Areas',
+  1: 'Content Area',
+  2: 'Basic Info',
+  3: 'Episode Configuration',
+  4: 'Casters',
   5: 'Review & Submit',
 };
 
@@ -157,16 +158,17 @@ export default function CreatePodcastPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // F108: Render steps in new order - Content Area first
   const renderStep = () => {
     switch (currentStep) {
       case 1:
-        return <BasicInfoStep data={formData as any} onChange={handleFieldChange} errors={errors} onBlur={handleFieldBlur} />;
-      case 2:
-        return <EpisodeConfigStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
-      case 3:
-        return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
-      case 4:
         return <ContentAreasStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
+      case 2:
+        return <BasicInfoStep data={formData as any} onChange={handleFieldChange} errors={errors} onBlur={handleFieldBlur} />;
+      case 3:
+        return <EpisodeConfigStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
+      case 4:
+        return <CastersStep data={formData as any} onChange={handleFieldChange} errors={errors} />;
       case 5:
         return <ReviewStep data={formData as any} onEditStep={handleEditStep} />;
       default:

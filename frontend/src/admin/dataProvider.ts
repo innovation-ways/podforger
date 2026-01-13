@@ -170,6 +170,10 @@ const limitSortFieldResources = [
 // Resources that use offset-based pagination instead of page-based
 const offsetPaginationResources = ['feedback'];
 
+// Resources that require PATCH instead of PUT for updates
+// (when backend only supports partial updates via PATCH)
+const patchUpdateResources = ['feedback'];
+
 export const dataProvider: DataProvider = {
   // GET /api/v1/admin/rss-sources?page=1&page_size=20
   getList: (resource, params) => {
@@ -283,15 +287,19 @@ export const dataProvider: DataProvider = {
     }));
   },
 
-  // PUT /api/v1/admin/rss-sources/123
+  // PUT or PATCH /api/v1/admin/rss-sources/123
+  // Uses PATCH for resources that only support partial updates (e.g., feedback)
   update: (resource, params) => {
     // Convert to snake_case for specific resources
     const data = snakeCaseResources.includes(resource)
       ? convertKeysToSnakeCase(params.data)
       : params.data;
 
+    // Use PATCH for resources that require it (e.g., feedback)
+    const method = patchUpdateResources.includes(resource) ? 'PATCH' : 'PUT';
+
     return httpClientWithErrorHandling(`${apiUrl}/admin/${resource}/${params.id}`, {
-      method: 'PUT',
+      method,
       body: JSON.stringify(data),
     }).then(({ json }) => ({ data: addIdField(resource, json) }));
   },

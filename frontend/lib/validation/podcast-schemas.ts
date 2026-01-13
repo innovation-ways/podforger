@@ -6,7 +6,7 @@
 import { z } from 'zod';
 
 /**
- * Step 1: Basic Info Schema
+ * Basic Info Schema (F108: Now Step 2)
  */
 export const basicInfoSchema = z.object({
   title: z.string()
@@ -26,7 +26,7 @@ export const basicInfoSchema = z.object({
 });
 
 /**
- * Step 2: Episode Config Schema
+ * Episode Config Schema (F108: Still Step 3)
  */
 export const episodeConfigSchema = z.object({
   targetDurationMinutes: z.number()
@@ -76,7 +76,7 @@ export const episodeConfigSchema = z.object({
 );
 
 /**
- * Step 3: Content Areas Schema
+ * Content Areas Schema (F108: Now Step 1)
  */
 export const contentAreasSchema = z.object({
   contentAreaIds: z.array(z.number())
@@ -85,7 +85,7 @@ export const contentAreasSchema = z.object({
 });
 
 /**
- * Step 4: Casters Schema
+ * Casters Schema (F108: Now Step 4)
  */
 export const castersSchema = z.object({
   hostCasterId: z.number().positive('Please select a host caster'),
@@ -193,6 +193,7 @@ export type PodcastStatusUpdate = z.infer<typeof podcastStatusUpdateSchema>;
 
 /**
  * Validate individual wizard step
+ * F108: Updated step order - Content Areas is now Step 1
  */
 export function validateWizardStep(step: number, data: Partial<CompletePodcastFormData>): {
   success: boolean;
@@ -200,19 +201,19 @@ export function validateWizardStep(step: number, data: Partial<CompletePodcastFo
 } {
   try {
     switch (step) {
-      case 1:
-        basicInfoSchema.parse(data);
-        break;
-      case 2:
-        episodeConfigSchema.parse(data);
-        break;
-      case 3:
-        castersSchema.parse(data);
-        break;
-      case 4:
+      case 1: // F108: Content Areas is now Step 1
         contentAreasSchema.parse(data);
         break;
-      case 5:
+      case 2: // F108: Basic Info is now Step 2
+        basicInfoSchema.parse(data);
+        break;
+      case 3: // Episode Config unchanged
+        episodeConfigSchema.parse(data);
+        break;
+      case 4: // F108: Casters is now Step 4
+        castersSchema.parse(data);
+        break;
+      case 5: // Review unchanged
         completePodcastSchema.parse(data);
         break;
       default:
@@ -242,18 +243,19 @@ export function isWizardStepComplete(step: number, data: Partial<CompletePodcast
 
 /**
  * Get required fields for a wizard step
+ * F108: Updated step order - Content Areas is now Step 1
  */
 export function getRequiredFieldsForStep(step: number): string[] {
   switch (step) {
-    case 1:
-      return ['title', 'description', 'language'];
-    case 2:
-      return ['targetDurationMinutes', 'segmentMix', 'episodeFrequency'];
-    case 3:
+    case 1: // F108: Content Areas is now Step 1
       return ['contentAreaIds'];
-    case 4:
+    case 2: // F108: Basic Info is now Step 2
+      return ['title', 'description', 'language'];
+    case 3: // Episode Config unchanged
+      return ['targetDurationMinutes', 'segmentMix', 'episodeFrequency'];
+    case 4: // F108: Casters is now Step 4
       return ['hostCasterId'];
-    case 5:
+    case 5: // Review unchanged
       return []; // Review step doesn't add new required fields
     default:
       return [];

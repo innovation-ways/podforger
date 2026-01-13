@@ -43,6 +43,7 @@ interface CasterCardProps {
     avatarUrl?: string;
     voiceSampleUrl?: string;
     hasVoiceSample?: boolean;
+    profilePic?: string | null;  // F108: Profile picture filename
   };
   mode: 'host' | 'guest';
   selected: boolean;
@@ -63,10 +64,28 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
   const casterId = caster.casterId || caster.casterRefId || 0;
   const casterName = caster.casterName || caster.name || 'Unknown Caster';
 
-  // Build avatar URL - use API endpoint or fallback to default
-  const avatarUrl = imageError
-    ? DEFAULT_CASTER_AVATAR
-    : (caster.avatarUrl || castersApi.getAvatarUrl(casterId) || DEFAULT_CASTER_AVATAR);
+  // F108: Build avatar URL - prefer profilePic for direct static file access
+  // This avoids backend redirect issues where backend serves frontend static files
+  const getAvatarUrl = (): string => {
+    if (imageError) {
+      return DEFAULT_CASTER_AVATAR;
+    }
+
+    // F108: Use profilePic for direct static file access (preferred)
+    if (caster.profilePic) {
+      return `/assets/caster_pics/${caster.profilePic}`;
+    }
+
+    // Fallback: try avatarUrl from API response
+    if (caster.avatarUrl) {
+      return caster.avatarUrl;
+    }
+
+    // Final fallback: default avatar
+    return DEFAULT_CASTER_AVATAR;
+  };
+
+  const avatarUrl = getAvatarUrl();
 
   // Check if caster has a voice sample available
   // Use strict equality to ensure we only show play button when hasVoiceSample is explicitly true

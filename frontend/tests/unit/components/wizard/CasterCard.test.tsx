@@ -650,4 +650,111 @@ describe('CasterCard', () => {
       });
     });
   });
+
+  // F108: Profile Picture URL Tests
+  describe('F108: Profile Picture URL Fix', () => {
+    test('should use profilePic for avatar URL when available', () => {
+      const casterWithProfilePic = {
+        ...mockCaster,
+        profilePic: 'technology-ai_alex_johnson.jpeg',
+      };
+
+      render(
+        <CasterCard
+          caster={casterWithProfilePic}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Avatar should use the profilePic path
+      const avatar = screen.getByRole('img', { name: /Alex Johnson/i });
+      expect(avatar).toHaveAttribute('src', '/assets/caster_pics/technology-ai_alex_johnson.jpeg');
+    });
+
+    test('should fall back to default avatar when profilePic is null', () => {
+      const casterWithoutPic = {
+        ...mockCaster,
+        profilePic: null,
+        avatarUrl: undefined,
+      };
+
+      render(
+        <CasterCard
+          caster={casterWithoutPic}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Avatar should use default
+      const avatar = screen.getByRole('img', { name: /Alex Johnson/i });
+      expect(avatar).toHaveAttribute('src', '/assets/default_caster_logo.png');
+    });
+
+    test('should fall back to default avatar when profilePic is undefined', () => {
+      const casterNoPic = {
+        ...mockCaster,
+        profilePic: undefined,
+        avatarUrl: undefined,
+      };
+
+      render(
+        <CasterCard
+          caster={casterNoPic}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Avatar should use default
+      const avatar = screen.getByRole('img', { name: /Alex Johnson/i });
+      expect(avatar).toHaveAttribute('src', '/assets/default_caster_logo.png');
+    });
+
+    test('should prefer profilePic over avatarUrl when both are present', () => {
+      const casterWithBoth = {
+        ...mockCaster,
+        profilePic: 'technology-ai_alex_johnson.jpeg',
+        avatarUrl: '/api/v1/casters/1/avatar',
+      };
+
+      render(
+        <CasterCard
+          caster={casterWithBoth}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Should use profilePic, not avatarUrl
+      const avatar = screen.getByRole('img', { name: /Alex Johnson/i });
+      expect(avatar).toHaveAttribute('src', '/assets/caster_pics/technology-ai_alex_johnson.jpeg');
+    });
+
+    test('should fall back to avatarUrl if profilePic is not present but avatarUrl is', () => {
+      const casterWithAvatarUrl = {
+        ...mockCaster,
+        profilePic: undefined,
+        avatarUrl: 'https://example.com/custom-avatar.png',
+      };
+
+      render(
+        <CasterCard
+          caster={casterWithAvatarUrl}
+          mode="host"
+          selected={false}
+          onSelect={mockOnSelect}
+        />
+      );
+
+      // Should use avatarUrl
+      const avatar = screen.getByRole('img', { name: /Alex Johnson/i });
+      expect(avatar).toHaveAttribute('src', 'https://example.com/custom-avatar.png');
+    });
+  });
 });

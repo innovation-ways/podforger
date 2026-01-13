@@ -631,11 +631,12 @@ export const DURATION_PRESETS = [
 
 /**
  * Wizard step constants (supports both numeric and string formats)
+ * F108: Reordered - Content Areas is now Step 1
  */
 export const WIZARD_STEPS = {
-  BASIC_INFO: 1 as WizardStep,           // or 'basic-info'
-  EPISODE_CONFIG: 2 as WizardStep,       // or 'episode-config'
-  CONTENT_AREAS: 3 as WizardStep,        // or 'content-areas'
-  CASTERS: 4 as WizardStep,              // or 'casters'
-  REVIEW: 5 as WizardStep,               // or 'review'
+  CONTENT_AREAS: 1 as WizardStep,        // F108: Now Step 1 (was Step 4)
+  BASIC_INFO: 2 as WizardStep,           // F108: Now Step 2 (was Step 1)
+  EPISODE_CONFIG: 3 as WizardStep,       // Unchanged
+  CASTERS: 4 as WizardStep,              // F108: Now Step 4 (was Step 3)
+  REVIEW: 5 as WizardStep,               // Unchanged
 } as const;
