@@ -129,14 +129,14 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         </p>
       </div>
 
-      {/* Section 1: Basic Info */}
+      {/* Section 1: Basic Info (Step 2 in new wizard order) */}
       <Card className="p-6" data-testid="review-section-basic-info">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Basic Information</h4>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(1)}
+            onClick={() => onEditStep(2)}
             data-testid="edit-basic-info"
           >
             <Edit className="w-4 h-4 mr-1" />
@@ -178,14 +178,14 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         </div>
       </Card>
 
-      {/* Section 2: Episode Configuration */}
+      {/* Section 2: Episode Configuration (Step 3 in new wizard order) */}
       <Card className="p-6" data-testid="review-section-episode-config">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Episode Configuration</h4>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(2)}
+            onClick={() => onEditStep(3)}
             data-testid="edit-episode-config"
           >
             <Edit className="w-4 h-4 mr-1" />
@@ -222,14 +222,14 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         </div>
       </Card>
 
-      {/* Section 3: Content Areas */}
+      {/* Section 3: Content Areas (Step 1 in new wizard order) */}
       <Card className="p-6" data-testid="review-section-content-areas">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Content Areas</h4>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(4)}
+            onClick={() => onEditStep(1)}
             data-testid="edit-content-areas"
           >
             <Edit className="w-4 h-4 mr-1" />
@@ -248,14 +248,14 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
         </div>
       </Card>
 
-      {/* Section 4: Casters */}
+      {/* Section 4: Casters (Step 4 in new wizard order) */}
       <Card className="p-6" data-testid="review-section-casters">
         <div className="flex items-start justify-between mb-4">
           <h4 className="font-semibold">Casters</h4>
           <Button
             variant="outline"
             size="sm"
-            onClick={() => onEditStep(3)}
+            onClick={() => onEditStep(4)}
             data-testid="edit-casters"
           >
             <Edit className="w-4 h-4 mr-1" />

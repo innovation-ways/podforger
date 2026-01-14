@@ -1,6 +1,9 @@
 /**
  * E2E tests for Complete Podcast Wizard Flow
  * Tests full wizard navigation, data persistence, and edge cases
+ *
+ * F108: Wizard step order changed - Content Areas is now Step 1
+ * New order: 1) Content Areas, 2) Basic Info, 3) Episode Config, 4) Casters, 5) Review
  */
 
 import { test, expect } from '../fixtures';
@@ -19,21 +22,32 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should complete full wizard flow successfully', async ({ page }) => {
-    // Step 1: Basic Info
+    // Step 1: Content Areas (F108 - now first step)
     await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
+    await contentCheckboxes.nth(0).check();
+    const contentCount = await contentCheckboxes.count();
+    if (contentCount >= 2) {
+      await contentCheckboxes.nth(1).check();
+    }
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 2: Basic Info (F108 - now second step)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await page.getByLabel('Title').fill('Complete Flow Podcast');
     await page.getByLabel('Description').fill('Testing complete wizard flow from start to finish');
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 2: Episode Config
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    // Step 3: Episode Config (F108 - now third step)
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
     await page.getByLabel('Target Duration').fill('25');
     await page.getByLabel('Weekly').check();
     await page.getByLabel('Time of Day').fill('14:00');
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 3: Casters (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    // Step 4: Casters (F108 - now fourth step)
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
     const hostSection = page.getByTestId('host-caster-selection');
     const guestSection = page.getByTestId('guest-caster-selection');
 
@@ -54,16 +68,6 @@ test.describe('Podcast Wizard - Complete Flow', () => {
 
     // Select first available guest
     await guestSection.locator('input[data-testid^="guest-checkbox-"]').first().check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 4: Content Areas (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
-    const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
-    await contentCheckboxes.nth(0).check();
-    const contentCount = await contentCheckboxes.count();
-    if (contentCount >= 2) {
-      await contentCheckboxes.nth(1).check();
-    }
     await page.getByTestId('wizard-next-button').click();
 
     // Step 5: Review & Submit
@@ -98,27 +102,27 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   test('should display progress indicator showing current step', async ({ page }) => {
     const progress = page.getByTestId('wizard-progress');
 
-    // Step 1
+    // Step 1 (F108 - Content Area)
     await expect(progress).toContainText('Step 1 of 5');
+    await expect(progress).toContainText('Content Area');
+
+    // Wait for content areas to load and select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 2 (F108 - Basic Info)
+    await expect(progress).toContainText('Step 2 of 5');
     await expect(progress).toContainText('Basic Info');
 
-    // Navigate to Step 2
+    // Navigate to Step 3
     await page.getByLabel('Title').fill('Test');
     await page.getByLabel('Description').fill('Test description');
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 2
-    await expect(progress).toContainText('Step 2 of 5');
-    await expect(progress).toContainText('Episode Configuration');
-
-    // Navigate to Step 3
-    await page.getByLabel('Daily').check();
-    await page.getByLabel('Time of Day').fill('09:00');
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 3
+    // Step 3 (F108 - Episode Configuration)
     await expect(progress).toContainText('Step 3 of 5');
-    await expect(progress).toContainText('Casters');
+    await expect(progress).toContainText('Episode Configuration');
   });
 
   test('should not show Back button on Step 1', async ({ page }) => {
@@ -130,12 +134,13 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     // Step 1 - Back button not rendered
     await expect(page.getByTestId('wizard-back-button')).not.toBeVisible();
 
-    // Navigate to Step 2
-    await page.getByLabel('Title').fill('Test');
-    await page.getByLabel('Description').fill('Test description');
+    // Wait for content areas to load and select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 2 - Back should be visible and enabled
+    // Step 2 (Basic Info) - Back should be visible and enabled
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await expect(page.getByTestId('wizard-back-button')).toBeVisible();
     await expect(page.getByTestId('wizard-back-button')).toBeEnabled();
   });
@@ -210,8 +215,9 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should confirm before canceling wizard', async ({ page }) => {
-    // Fill some data
-    await page.getByLabel('Title').fill('About to Cancel');
+    // On Step 1 (Content Areas), select one and click cancel
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
 
     // Click Cancel
     await page.getByTestId('wizard-cancel-button').click();
@@ -223,8 +229,9 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should discard data and redirect when cancel confirmed', async ({ page }) => {
-    // Fill data
-    await page.getByLabel('Title').fill('Will be discarded');
+    // On Step 1 (Content Areas), select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
 
     // Click Cancel
     await page.getByTestId('wizard-cancel-button').click();
@@ -237,8 +244,9 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should not cancel wizard when cancellation declined', async ({ page }) => {
-    // Fill data
-    await page.getByLabel('Title').fill('Should be kept');
+    // On Step 1 (Content Areas), select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
 
     // Click Cancel
     await page.getByTestId('wizard-cancel-button').click();
@@ -246,33 +254,44 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     // Decline cancellation
     await page.getByTestId('cancel-confirm-no').click();
 
-    // Should stay on wizard
+    // Should stay on wizard Step 1
     await expect(page.getByTestId('wizard-step-1')).toBeVisible();
 
-    // Data should be preserved
-    await expect(page.getByLabel('Title')).toHaveValue('Should be kept');
+    // Data should be preserved (checkbox should still be checked)
+    await expect(page.locator('input[data-testid^="content-area-checkbox-"]').first()).toBeChecked();
   });
 
   test('should display Save Draft button on all steps', async ({ page }) => {
-    // Step 1
+    // Step 1 (Content Areas)
     await expect(page.getByTestId('wizard-save-draft-button')).toBeVisible();
 
-    // Navigate to Step 2
-    await page.getByLabel('Title').fill('Test');
-    await page.getByLabel('Description').fill('Test description');
+    // Wait for content areas to load and select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 2
+    // Step 2 (Basic Info)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await expect(page.getByTestId('wizard-save-draft-button')).toBeVisible();
   });
 
   test('should not allow proceeding to next step with invalid data', async ({ page }) => {
     const nextButton = page.getByTestId('wizard-next-button');
 
-    // Step 1: Empty form - Next disabled
+    // Step 1: Content Areas - Empty form - Next disabled
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
     await expect(nextButton).toBeDisabled();
 
-    // Fill title only - still disabled
+    // Select one content area - enabled
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
+    await expect(nextButton).toBeEnabled();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 2: Basic Info - empty form - Next disabled
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(nextButton).toBeDisabled();
+
+    // Fill title only - still disabled (need description too)
     await page.getByLabel('Title').fill('AB'); // Too short
     await expect(nextButton).toBeDisabled();
 
@@ -286,25 +305,28 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should handle network errors during submission', async ({ page }) => {
-    // Fill all steps
+    // Step 1: Content Areas
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 2: Basic Info
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await page.getByLabel('Title').fill('Network Error Test');
     await page.getByLabel('Description').fill('Testing error handling');
     await page.getByTestId('wizard-next-button').click();
 
+    // Step 3: Episode Config
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
     await page.getByLabel('Daily').check();
     await page.getByLabel('Time of Day').fill('09:00');
     await page.getByTestId('wizard-next-button').click();
 
-    // Step 3: Casters (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    // Step 4: Casters
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
     const hostSection = page.getByTestId('host-caster-selection');
     await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 15000 });
     await hostSection.locator('input[data-testid^="host-radio-"]').first().check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 4: Content Areas (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
-    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
     await page.getByTestId('wizard-next-button').click();
 
     // Mock network error - intercept the actual podcast creation endpoint
@@ -340,28 +362,31 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should support keyboard navigation', async ({ page }) => {
-    // Focus the first form input directly and verify it can receive focus
-    const titleInput = page.getByTestId('title-input');
-    await titleInput.focus();
-    await expect(titleInput).toBeFocused();
+    // Wait for content areas to load
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
 
-    // Tab through form - verify focus moves to SOME element (not necessarily specific order)
+    // Focus the first checkbox and verify it can receive focus
+    const firstCheckbox = page.locator('input[data-testid^="content-area-checkbox-"]').first();
+    await firstCheckbox.focus();
+
+    // Tab through form - verify focus moves to SOME element
     await page.keyboard.press('Tab');
 
-    // Verify we can still interact with keyboard after tabbing
-    // Type in whatever field is now focused
-    await page.keyboard.type('Test keyboard');
-
-    // Tab back using shift+tab and verify focus changes
+    // Tab back using shift+tab
     await page.keyboard.press('Shift+Tab');
 
-    // Verify title input can still be focused and typed into
-    await titleInput.focus();
-    await titleInput.fill('Keyboard Test Podcast');
-    await expect(titleInput).toHaveValue('Keyboard Test Podcast');
+    // Verify can still interact with checkbox
+    await firstCheckbox.check();
+    await expect(firstCheckbox).toBeChecked();
   });
 
   test('should show validation errors in real-time', async ({ page }) => {
+    // Navigate to Step 2 (Basic Info) where we have text validation
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
+    await page.getByTestId('wizard-next-button').click();
+
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     const titleInput = page.getByTestId('title-input');
 
     // Type too short title
@@ -381,9 +406,9 @@ test.describe('Podcast Wizard - Complete Flow', () => {
   });
 
   test('should handle browser refresh by staying on same page', async ({ page }) => {
-    // Fill some data
-    await page.getByLabel('Title').fill('Before Refresh');
-    await page.getByLabel('Description').fill('Testing refresh behavior');
+    // Wait for content areas to load and select one
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
 
     // Refresh page
     await page.reload();

@@ -47,7 +47,8 @@
       "Bash(openapi-spec-validator:*)",
       "Bash(.venv/bin/pytest:*)",
       "Bash(make test-integration:*)",
-      "Bash(sed:*)"
+      "Bash(sed:*)",
+      "WebSearch"
     ],
     "deny": [],
     "ask": []

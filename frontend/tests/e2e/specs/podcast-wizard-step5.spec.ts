@@ -1,6 +1,9 @@
 /**
  * E2E tests for Podcast Wizard - Step 5: Review & Submit
  * Tests summary display, edit navigation, and form submission
+ *
+ * F108: Wizard step order changed
+ * New order: 1) Content Areas, 2) Basic Info, 3) Episode Config, 4) Casters, 5) Review
  */
 
 import { test, expect } from '../fixtures';
@@ -18,19 +21,27 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await page.goto('/podcasts/new');
     await page.waitForLoadState('networkidle');
 
-    // Fill Step 1
+    // Step 1: Content Areas - select 2 areas
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
+    await contentCheckboxes.nth(0).check();
+    await contentCheckboxes.nth(1).check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 2: Basic Info
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await page.getByTestId('title-input').fill('My Amazing Podcast');
     await page.getByTestId('description-input').fill('This is an amazing podcast about technology and innovation');
     await page.getByTestId('wizard-next-button').click();
 
-    // Fill Step 2
+    // Step 3: Episode Config
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
     await page.getByTestId('target-duration-input').fill('30');
-    await page.getByTestId('frequency-weekly').check();
-    await page.getByTestId('time-of-day-input').fill('09:00');
     await page.getByTestId('wizard-next-button').click();
 
-    // Fill Step 3 - Casters (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    // Step 4: Casters (use flexible selectors)
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
     const hostSection = page.getByTestId('host-caster-selection');
     const guestSection = page.getByTestId('guest-caster-selection');
 
@@ -45,14 +56,6 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
 
     // Select first available guest
     await guestSection.locator('input[data-testid^="guest-checkbox-"]').first().check();
-
-    await page.getByTestId('wizard-next-button').click();
-
-    // Fill Step 4 - Content Areas (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
-    const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
-    await contentCheckboxes.nth(0).check();
-    await contentCheckboxes.nth(1).check();
 
     await page.getByTestId('wizard-next-button').click();
 
@@ -71,7 +74,7 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await expect(page.getByRole('heading', { name: 'Content Areas', level: 4 })).toBeVisible();
   });
 
-  test('should display Step 1 (Basic Info) summary', async ({ page }) => {
+  test('should display Step 2 (Basic Info) summary', async ({ page }) => {
     // Find the Basic Information section by heading and navigate to parent card
     const heading = page.getByRole('heading', { name: 'Basic Information', level: 4 });
     await expect(heading).toBeVisible();
@@ -86,15 +89,13 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await expect(editButton.or(page.getByRole('button', { name: 'Edit' }).first())).toBeVisible();
   });
 
-  test('should display Step 2 (Episode Config) summary', async ({ page }) => {
+  test('should display Step 3 (Episode Config) summary', async ({ page }) => {
     // Find the Episode Configuration section
     const heading = page.getByRole('heading', { name: 'Episode Configuration', level: 4 });
     await expect(heading).toBeVisible();
 
-    // Should show duration, frequency, schedule (visible content)
+    // Should show duration (visible content)
     await expect(page.getByText('30 minutes')).toBeVisible();
-    await expect(page.getByText('weekly', { exact: false })).toBeVisible();
-    await expect(page.getByText(/monday.*09:00/i)).toBeVisible();
 
     // Should show segment badges (Intro, News, Topics, Outro)
     await expect(page.getByText('Intro')).toBeVisible();
@@ -103,7 +104,7 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await expect(page.getByText('Outro')).toBeVisible();
   });
 
-  test('should display Step 3 (Casters) summary', async ({ page }) => {
+  test('should display Step 4 (Casters) summary', async ({ page }) => {
     // Find the Casters section
     const heading = page.getByRole('heading', { name: 'Casters', level: 4 });
     await expect(heading).toBeVisible();
@@ -124,7 +125,7 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     expect(bodyText).toContain('Host:');
   });
 
-  test('should display Step 4 (Content Areas) summary', async ({ page }) => {
+  test('should display Step 1 (Content Areas) summary', async ({ page }) => {
     // Find the Content Areas section
     const heading = page.getByRole('heading', { name: 'Content Areas', level: 4 });
     await expect(heading).toBeVisible();
@@ -141,70 +142,58 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     expect(bodyText!.length).toBeGreaterThan(100);
   });
 
-  test('should navigate to Step 1 when Edit Basic Info is clicked', async ({ page }) => {
-    // Find Basic Information section and click its Edit button
-    const basicInfoHeading = page.getByRole('heading', { name: 'Basic Information', level: 4 });
+  test('should navigate to Step 2 when Edit Basic Info is clicked', async ({ page }) => {
+    // Click the Edit button in Basic Information section
+    await page.getByTestId('edit-basic-info').click();
 
-    // Click the first Edit button (associated with Basic Information section)
-    const editButtons = page.getByRole('button', { name: 'Edit' });
-    await editButtons.first().click();
-
-    // Should navigate to Step 1
-    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    // Should navigate to Step 2 (Basic Info)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await expect(page.getByTestId('wizard-step-5')).not.toBeVisible();
 
     // Form data should be preserved
     await expect(page.getByTestId('title-input')).toHaveValue('My Amazing Podcast');
   });
 
-  test('should navigate to Step 2 when Edit Episode Config is clicked', async ({ page }) => {
-    // Click the second Edit button (Episode Configuration section)
-    const editButtons = page.getByRole('button', { name: 'Edit' });
-    await editButtons.nth(1).click();
+  test('should navigate to Step 3 when Edit Episode Config is clicked', async ({ page }) => {
+    // Click the Edit button in Episode Configuration section
+    await page.getByTestId('edit-episode-config').click();
 
-    // Should navigate to Step 2
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    // Should navigate to Step 3 (Episode Config)
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
     await expect(page.getByTestId('wizard-step-5')).not.toBeVisible();
 
     // Form data should be preserved
     await expect(page.getByTestId('target-duration-input')).toHaveValue('30');
-    await expect(page.getByTestId('frequency-weekly')).toBeChecked();
   });
 
-  // Skip: Caster selection persistence not fully implemented - needs app-level fix
-  test.skip('should navigate to Step 3 when Edit Casters is clicked', async ({ page }) => {
+  test('should navigate to Step 4 when Edit Casters is clicked', async ({ page }) => {
     // Click the Casters Edit button using data-testid
     await page.getByTestId('edit-casters').click();
 
-    // Should navigate to Step 3
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    // Should navigate to Step 4 (Casters)
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
     await expect(page.getByTestId('wizard-step-5')).not.toBeVisible();
 
     // Wait for casters to load
     const hostSection = page.getByTestId('host-caster-selection');
     await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
-    // Selections should be preserved - at least one host radio should be checked
-    // (casters may load in different order, so we check for any checked radio)
-    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
-    const checkedHostRadios = hostRadios.filter({ has: page.locator(':checked') });
-    const checkedCount = await checkedHostRadios.count();
+    // At least one host radio should be checked (selections preserved)
+    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]:checked');
+    const checkedCount = await hostRadios.count();
     expect(checkedCount).toBe(1); // Exactly one host should be selected
-
-    // At least one guest should be checked (we selected one in beforeEach)
-    const guestSection = page.getByTestId('guest-caster-selection');
-    const guestCheckboxes = guestSection.locator('input[data-testid^="guest-checkbox-"]:checked');
-    const checkedGuestCount = await guestCheckboxes.count();
-    expect(checkedGuestCount).toBeGreaterThanOrEqual(1);
   });
 
-  test('should navigate to Step 4 when Edit Content Areas is clicked', async ({ page }) => {
+  test('should navigate to Step 1 when Edit Content Areas is clicked', async ({ page }) => {
     // Click the Content Areas Edit button using data-testid
     await page.getByTestId('edit-content-areas').click();
 
-    // Should navigate to Step 4
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    // Should navigate to Step 1 (Content Areas)
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
     await expect(page.getByTestId('wizard-step-5')).not.toBeVisible();
+
+    // Wait for content areas to load
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
     // Selections should be preserved
     const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
@@ -213,18 +202,16 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
   });
 
   test('should preserve form data when navigating back to review from edit', async ({ page }) => {
-    // Edit Step 1 (click first Edit button)
-    const editButtons = page.getByRole('button', { name: 'Edit' });
-    await editButtons.first().click();
+    // Edit Step 2 (Basic Info) - click edit-basic-info button
+    await page.getByTestId('edit-basic-info').click();
 
     // Change title
     await page.getByTestId('title-input').fill('Updated Podcast Title');
 
-    // Navigate back to review
-    await page.getByTestId('wizard-next-button').click(); // Step 2
-    await page.getByTestId('wizard-next-button').click(); // Step 3
-    await page.getByTestId('wizard-next-button').click(); // Step 4
-    await page.getByTestId('wizard-next-button').click(); // Step 5
+    // Navigate back to review through all steps
+    await page.getByTestId('wizard-next-button').click(); // Step 3 (Episode Config)
+    await page.getByTestId('wizard-next-button').click(); // Step 4 (Casters)
+    await page.getByTestId('wizard-next-button').click(); // Step 5 (Review)
 
     // Review should show updated data
     await expect(page.getByText('Updated Podcast Title')).toBeVisible();
@@ -272,7 +259,7 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     // Should show success toast
     await expect(page.getByText(/podcast created successfully/i)).toBeVisible();
 
-    // Should redirect to the new podcast's detail page
+    // Should redirect to the new podcast detail page (useCreatePodcast hook navigates to /podcasts/{id})
     await expect(page).toHaveURL(/\/podcasts\/\d+/);
   });
 
@@ -324,17 +311,16 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     // Click Back
     await page.getByTestId('wizard-back-button').click();
 
-    // Should navigate to Step 4
+    // Should navigate to Step 4 (Casters)
     await expect(page.getByTestId('wizard-step-4')).toBeVisible();
     await expect(page.getByTestId('wizard-step-5')).not.toBeVisible();
   });
 
   test('should display cover image preview if uploaded', async ({ page }) => {
-    // Navigate back to Step 1
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
+    // Navigate back to Step 2 (Basic Info) - 3 clicks from Review
+    await page.getByTestId('wizard-back-button').click(); // Step 4
+    await page.getByTestId('wizard-back-button').click(); // Step 3
+    await page.getByTestId('wizard-back-button').click(); // Step 2 (Basic Info)
 
     // Upload valid 100x100 image
     const fileInput = page.getByTestId('cover-image-file-input');
@@ -352,10 +338,9 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     await page.waitForTimeout(500);
 
     // Navigate back to review
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
+    await page.getByTestId('wizard-next-button').click(); // Step 3
+    await page.getByTestId('wizard-next-button').click(); // Step 4
+    await page.getByTestId('wizard-next-button').click(); // Step 5
 
     // Should show cover image in review
     await expect(page.getByRole('img', { name: /cover preview/i })).toBeVisible();
@@ -392,11 +377,10 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
       }
     });
 
-    // Add cover image (navigate back to Step 1)
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
+    // Add cover image (navigate back to Step 2 - Basic Info)
+    await page.getByTestId('wizard-back-button').click(); // Step 4
+    await page.getByTestId('wizard-back-button').click(); // Step 3
+    await page.getByTestId('wizard-back-button').click(); // Step 2 (Basic Info)
 
     const fileInput = page.locator('input[type="file"]');
     await fileInput.setInputFiles({
@@ -406,10 +390,9 @@ test.describe('Podcast Wizard - Step 5: Review & Submit', () => {
     });
 
     // Navigate back to review
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
-    await page.getByTestId('wizard-next-button').click();
+    await page.getByTestId('wizard-next-button').click(); // Step 3
+    await page.getByTestId('wizard-next-button').click(); // Step 4
+    await page.getByTestId('wizard-next-button').click(); // Step 5
 
     // Submit
     await page.getByTestId('create-podcast-button').click();

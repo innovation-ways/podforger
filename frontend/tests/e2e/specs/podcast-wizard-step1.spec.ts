@@ -1,14 +1,17 @@
 /**
- * E2E tests for Podcast Wizard - Step 1: Basic Info
+ * E2E tests for Podcast Wizard - Step 2: Basic Info
  * Tests title, description, AI generation instructions (F095), language, and cover image upload
+ *
+ * F108: Wizard step order changed - Basic Info is now Step 2
+ * New order: 1) Content Areas, 2) Basic Info, 3) Episode Config, 4) Casters, 5) Review
  */
 
 import { test, expect } from '../fixtures';
 
-test.describe('Podcast Wizard - Step 1: Basic Info', () => {
+test.describe('Podcast Wizard - Step 2: Basic Info', () => {
   test.beforeEach(async ({ page, login, db }) => {
     // Create and login as test user
-    const email = `wizard-step1-${Date.now()}@test.com`;
+    const email = `wizard-step2-basicinfo-${Date.now()}@test.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'pro' });
     await login(email, password);
@@ -17,8 +20,14 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await page.goto('/podcasts/new');
     await page.waitForLoadState('networkidle');
 
-    // Should start on step 1
+    // F108: Start on Step 1 (Content Areas) - select one content area first
     await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Now on Step 2 (Basic Info)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
   });
 
   test('should display basic info form fields', async ({ page }) => {
@@ -225,7 +234,7 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await expect(nextButton).toBeEnabled();
   });
 
-  test('should navigate to Step 2 when Next is clicked with valid data', async ({ page }) => {
+  test('should navigate to Step 3 when Next is clicked with valid data', async ({ page }) => {
     // Fill valid data
     await page.getByTestId('title-input').fill('My Tech Podcast');
     await page.getByTestId('description-input').fill('A podcast about technology and innovation');
@@ -233,9 +242,9 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     // Click Next
     await page.getByTestId('wizard-next-button').click();
 
-    // Should navigate to step 2
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
-    await expect(page.getByTestId('wizard-step-1')).not.toBeVisible();
+    // Should navigate to step 3 (Episode Config - F108)
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-2')).not.toBeVisible();
   });
 
   test('should display character counters for title and description', async ({ page }) => {
@@ -295,8 +304,8 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     // Should be able to proceed to next step without AI instructions
     await page.getByTestId('wizard-next-button').click();
 
-    // Should navigate to step 2
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    // Should navigate to step 3 (Episode Config - F108)
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
   });
 
   test('AI Generation Instructions should accept up to 5000 characters - F095', async ({ page }) => {
@@ -330,20 +339,20 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await expect(page.getByText(/private instructions for ai episode generation/i)).toBeVisible();
   });
 
-  test('should persist form data when navigating back from Step 2', async ({ page }) => {
-    // Fill Step 1 data
+  test('should persist form data when navigating back from Step 3', async ({ page }) => {
+    // Fill Step 2 (Basic Info) data
     await page.getByTestId('title-input').fill('My Persistent Podcast');
     await page.getByTestId('description-input').fill('This data should persist when navigating back');
     await page.getByTestId('description-llm-input').fill('Custom AI instructions to persist');
     // Language always defaults to 'en' and can't be changed
 
-    // Navigate to Step 2
+    // Navigate to Step 3 (Episode Config - F108)
     await page.getByTestId('wizard-next-button').click();
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
 
-    // Navigate back to Step 1
+    // Navigate back to Step 2 (Basic Info)
     await page.getByTestId('wizard-back-button').click();
-    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
     // Data should be preserved
     await expect(page.getByTestId('title-input')).toHaveValue('My Persistent Podcast');
@@ -360,13 +369,13 @@ test.describe('Podcast Wizard - Step 1: Basic Info', () => {
     await page.getByTestId('title-input').fill('Test Podcast');
     await page.getByTestId('description-input').fill('A test podcast description');
 
-    // Navigate to Step 2
+    // Navigate to Step 3 (Episode Config - F108)
     await page.getByTestId('wizard-next-button').click();
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
 
-    // Navigate back to Step 1
+    // Navigate back to Step 2 (Basic Info)
     await page.getByTestId('wizard-back-button').click();
-    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
     // AI instructions should still be there
     await expect(page.getByTestId('description-llm-input')).toHaveValue('My specific AI generation preferences');

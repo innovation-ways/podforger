@@ -1,45 +1,29 @@
 /**
- * E2E tests for Podcast Wizard - Step 4: Content Areas Selection
+ * E2E tests for Podcast Wizard - Step 1: Content Areas Selection
  * Tests content area selection with 1-3 selection limit
+ *
+ * F108: Wizard step order changed - Content Areas is now Step 1
+ * New order: 1) Content Areas, 2) Basic Info, 3) Episode Config, 4) Casters, 5) Review
  */
 
 import { test, expect } from '../fixtures';
 
-test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
+test.describe('Podcast Wizard - Step 1: Content Areas Selection', () => {
   test.beforeEach(async ({ page, login, db }) => {
     // Create and login as test user with unique email
     const uniqueId = `${Date.now()}-${Math.random().toString(36).substring(7)}`;
-    const email = `wizard-step4-${uniqueId}@test.com`;
+    const email = `wizard-step1-content-${uniqueId}@test.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'pro' });
     await login(email, password);
 
-    // Navigate to create podcast wizard
+    // Navigate to create podcast wizard - starts at Step 1 (Content Areas)
     await page.goto('/podcasts/new');
     await page.waitForLoadState('networkidle');
 
-    // Fill Step 1
-    await page.getByTestId('title-input').fill('Test Podcast');
-    await page.getByTestId('description-input').fill('Test podcast description');
-    await page.getByTestId('wizard-next-button').click();
-
-    // Fill Step 2
-    await page.getByTestId('target-duration-input').fill('20');
-    await page.getByTestId('frequency-daily').check();
-    await page.getByTestId('time-of-day-input').fill('09:00');
-    await page.getByTestId('wizard-next-button').click();
-
-    // Now on Step 3 - wait for casters to load
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
-    const hostSection = page.getByTestId('host-caster-selection');
-    await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 15000 });
-
-    // Fill Step 3 - select first host dynamically
-    await hostSection.locator('input[data-testid^="host-radio-"]').first().check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Now on Step 4
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    // Now on Step 1 - wait for content areas to load
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
   });
 
   test('should display content areas selection section', async ({ page }) => {
@@ -214,7 +198,7 @@ test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
     await expect(nextButton).toBeDisabled();
   });
 
-  test('should navigate to Step 5 when Next is clicked with valid selection', async ({ page }) => {
+  test('should navigate to Step 2 when Next is clicked with valid selection', async ({ page }) => {
     const checkboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
 
     // Select content areas
@@ -223,18 +207,14 @@ test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
     // Click Next
     await page.getByTestId('wizard-next-button').click();
 
-    // Should navigate to step 5 (Review)
-    await expect(page.getByTestId('wizard-step-5')).toBeVisible();
-    await expect(page.getByTestId('wizard-step-4')).not.toBeVisible();
+    // Should navigate to step 2 (Basic Info)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-1')).not.toBeVisible();
   });
 
-  test('should navigate back to Step 3 when Back is clicked', async ({ page }) => {
-    // Click Back
-    await page.getByTestId('wizard-back-button').click();
-
-    // Should navigate to step 3
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
-    await expect(page.getByTestId('wizard-step-4')).not.toBeVisible();
+  test('should not have Back button on Step 1 (first step)', async ({ page }) => {
+    // Back button should not be visible on first step
+    await expect(page.getByTestId('wizard-back-button')).not.toBeVisible();
   });
 
   test('should persist content area selections when navigating back and forth', async ({ page }) => {
@@ -244,13 +224,16 @@ test.describe('Podcast Wizard - Step 4: Content Areas Selection', () => {
     await checkboxes.nth(0).check();
     await checkboxes.nth(1).check();
 
-    // Navigate to Step 5
+    // Navigate to Step 2 (Basic Info)
     await page.getByTestId('wizard-next-button').click();
-    await expect(page.getByTestId('wizard-step-5')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
-    // Navigate back to Step 4
+    // Navigate back to Step 1 (Content Areas)
     await page.getByTestId('wizard-back-button').click();
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+
+    // Wait for content areas to load
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 10000 });
 
     // Selections should be preserved
     const checkboxesAfter = page.locator('input[data-testid^="content-area-checkbox-"]');

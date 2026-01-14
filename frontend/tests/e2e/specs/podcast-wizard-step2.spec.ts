@@ -1,14 +1,17 @@
 /**
- * E2E tests for Podcast Wizard - Step 2: Episode Configuration
+ * E2E tests for Podcast Wizard - Step 3: Episode Configuration
  * Tests duration, segments, frequency, and schedule settings
+ *
+ * F108: Wizard step order changed - Episode Config is now Step 3
+ * New order: 1) Content Areas, 2) Basic Info, 3) Episode Config, 4) Casters, 5) Review
  */
 
 import { test, expect } from '../fixtures';
 
-test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
+test.describe('Podcast Wizard - Step 3: Episode Configuration', () => {
   test.beforeEach(async ({ page, login, db }) => {
     // Create and login as test user
-    const email = `wizard-step2-${Date.now()}@test.com`;
+    const email = `wizard-step3-episodeconfig-${Date.now()}@test.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'pro' });
     await login(email, password);
@@ -18,13 +21,19 @@ test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
     // Wait for wizard to be ready instead of networkidle (more reliable, avoids timeout on persistent connections)
     await expect(page.getByTestId('wizard-step-1')).toBeVisible({ timeout: 15000 });
 
-    // Fill Step 1 with valid data
-    await page.getByLabel('Title').fill('Test Podcast');
-    await page.getByLabel('Description').fill('Test podcast description for step 2 testing');
-
-    // Navigate to Step 2
+    // F108: Step 1 - Content Areas - select one content area
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
     await page.getByTestId('wizard-next-button').click();
+
+    // F108: Step 2 - Basic Info - fill with valid data
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await page.getByLabel('Title').fill('Test Podcast');
+    await page.getByLabel('Description').fill('Test podcast description for step 3 testing');
+    await page.getByTestId('wizard-next-button').click();
+
+    // Now on Step 3 (Episode Config)
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
   });
 
   test('should display episode configuration form fields', async ({ page }) => {
@@ -180,7 +189,7 @@ test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
     await expect(nextButton).toBeEnabled();
   });
 
-  test('should navigate to Step 3 when Next is clicked with valid data', async ({ page }) => {
+  test('should navigate to Step 4 when Next is clicked with valid data', async ({ page }) => {
     // Fill valid data
     await page.getByLabel('Target Duration').fill('25');
     await page.getByLabel('Weekly').check();
@@ -190,22 +199,22 @@ test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
     // Click Next
     await page.getByTestId('wizard-next-button').click();
 
-    // Should navigate to step 3
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
-    await expect(page.getByTestId('wizard-step-2')).not.toBeVisible();
+    // Should navigate to step 4 (Casters - F108)
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-3')).not.toBeVisible();
   });
 
-  test('should navigate back to Step 1 when Back is clicked', async ({ page }) => {
+  test('should navigate back to Step 2 when Back is clicked', async ({ page }) => {
     // Click Back
     await page.getByTestId('wizard-back-button').click();
 
-    // Should navigate to step 1
-    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
-    await expect(page.getByTestId('wizard-step-2')).not.toBeVisible();
+    // Should navigate to step 2 (Basic Info - F108)
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-3')).not.toBeVisible();
   });
 
   test('should persist form data when navigating back and forth', async ({ page }) => {
-    // Fill Step 2 data
+    // Fill Step 3 (Episode Config) data
     await page.getByLabel('Target Duration').fill('45');
     await page.getByLabel('Include Intro').uncheck();
     await page.getByLabel('Include News').check();
@@ -215,13 +224,13 @@ test.describe('Podcast Wizard - Step 2: Episode Configuration', () => {
     await page.getByLabel('Day of Week').selectOption('5'); // Friday
     await page.getByLabel('Time of Day').fill('16:00');
 
-    // Navigate to Step 3
+    // Navigate to Step 4 (Casters - F108)
     await page.getByTestId('wizard-next-button').click();
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
 
-    // Navigate back to Step 2
+    // Navigate back to Step 3 (Episode Config)
     await page.getByTestId('wizard-back-button').click();
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
 
     // Data should be preserved
     await expect(page.getByLabel('Target Duration')).toHaveValue('45');
