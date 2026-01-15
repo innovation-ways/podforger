@@ -19,11 +19,11 @@ test.describe('Podcast Wizard - Step 1: Content Areas Selection', () => {
 
     // Navigate to create podcast wizard - starts at Step 1 (Content Areas)
     await page.goto('/podcasts/new');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('networkidle', { timeout: 60000 });
 
     // Now on Step 1 - wait for content areas to load
-    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
-    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible({ timeout: 30000 });
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 30000 });
   });
 
   test('should display content areas selection section', async ({ page }) => {

@@ -11,7 +11,7 @@
 import { test, expect } from '../fixtures';
 
 test.describe('F095 - LLM Description / AI Generation Instructions', () => {
-  test.describe('Wizard Step 1 - AI Generation Instructions', () => {
+  test.describe('Wizard Step 2 (Basic Info) - AI Generation Instructions', () => {
     test.beforeEach(async ({ page, login, db }) => {
       // Create and login as test user using fixture
       const email = `llm-desc-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
@@ -21,6 +21,19 @@ test.describe('F095 - LLM Description / AI Generation Instructions', () => {
 
       // Navigate to create podcast wizard
       await page.goto('/podcasts/new');
+
+      // F108: Wizard now starts at Step 1 (Content Areas)
+      // Need to complete Step 1 and navigate to Step 2 (Basic Info) where AI instructions are
+      await expect(page.getByText(/Step 1 of 5.*Content Area/i)).toBeVisible({ timeout: 10000 });
+
+      // Select a content area to enable Next button
+      const contentAreaCard = page.locator('[data-testid^="content-area-card-"]').first();
+      await expect(contentAreaCard).toBeVisible({ timeout: 10000 });
+      await contentAreaCard.click();
+
+      // Go to Step 2: Basic Info
+      await page.getByTestId('wizard-next-button').click();
+      await expect(page.getByText(/Step 2 of 5.*Basic Info/i)).toBeVisible({ timeout: 10000 });
     });
 
     test('should display AI Generation Instructions field', async ({ page }) => {

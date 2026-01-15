@@ -715,6 +715,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
+                aria-label="Change profile picture"
                 className="absolute inset-0 rounded-full bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
               >
                 <Camera className="w-6 h-6 text-white" />

@@ -211,9 +211,9 @@ test.describe('Sample Podcasts Section', () => {
       const modal = page.locator('[data-testid="podcast-info-modal"]');
       await expect(modal).toBeVisible({ timeout: 5000 });
 
-      // Check that modal contains expected sections
-      await expect(page.getByText(/About/i)).toBeVisible();
-      await expect(page.getByText(/Hosts/i)).toBeVisible();
+      // Check that modal contains expected sections (within modal context)
+      await expect(modal.getByRole('heading', { name: /About/i })).toBeVisible();
+      await expect(modal.getByRole('heading', { name: /Hosts/i })).toBeVisible();
     } else {
       test.skip(true, 'No show more button to click');
     }
@@ -250,9 +250,9 @@ test.describe('Sample Podcasts Section', () => {
       const modal = page.locator('[data-testid="podcast-info-modal"]');
       await expect(modal).toBeVisible();
 
-      // Verify sections are present
-      await expect(page.getByText(/About/i)).toBeVisible();
-      await expect(page.getByText(/Hosts/i)).toBeVisible();
+      // Verify sections are present (within modal context)
+      await expect(modal.getByRole('heading', { name: /About/i })).toBeVisible();
+      await expect(modal.getByRole('heading', { name: /Hosts/i })).toBeVisible();
     } else {
       test.skip(true, 'No show more button to click');
     }

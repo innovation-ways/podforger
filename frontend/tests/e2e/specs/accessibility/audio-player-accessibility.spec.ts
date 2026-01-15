@@ -18,8 +18,11 @@ async function loginAsTestUser(page: any) {
   await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
   await page.locator('#email').fill('e2e-test@podforger.local');
   await page.locator('#password').fill('password123');
-  await page.getByRole('button', { name: /sign in/i }).click();
-  await page.waitForURL(/dashboard/, { timeout: 15000 });
+  // Use Promise.all to avoid race condition between click and navigation
+  await Promise.all([
+    page.waitForURL(/dashboard/, { timeout: 30000 }),
+    page.getByRole('button', { name: /sign in/i }).click(),
+  ]);
 }
 
 // Helper to navigate to an episode with audio

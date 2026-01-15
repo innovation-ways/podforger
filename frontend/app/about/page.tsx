@@ -7,8 +7,6 @@ import {
   Volume2,
   Users,
   Code2,
-  Database,
-  Zap,
   Globe,
   Lightbulb,
   ArrowRight
@@ -26,13 +24,13 @@ const PIPELINE_STEPS = [
   {
     icon: Rss,
     title: "RSS Collection",
-    description: "We aggregate content from your chosen RSS feeds and news sources",
+    description: "We aggregate content from chosen RSS feeds and news sources according to your preferences",
     color: "from-emerald-500/20 to-emerald-500/5",
   },
   {
     icon: Brain,
     title: "AI Curation",
-    description: "Advanced LLMs analyze, classify, and select the most relevant stories",
+    description: "Advanced LLMs analyze, classify, and select the most relevant stories for you",
     color: "from-primary/20 to-primary/5",
   },
   {
@@ -168,50 +166,68 @@ export default function AboutPage() {
             </div>
           </section>
 
-          {/* Technology Section */}
-          <section className="sonic-card p-8 md:p-10 animate-fade-in-up delay-300">
-            <div className="flex flex-col md:flex-row gap-8">
-              <div className="flex-1">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="p-3 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
-                    <Code2 className="w-6 h-6 text-primary" />
-                  </div>
-                  <h2 className="text-display-sm" style={{ fontFamily: 'var(--font-clash)' }}>
-                    Built with Modern Tech
-                  </h2>
-                </div>
-                <p className="text-body-md text-muted-foreground mb-6">
-                  PodForger is built on a robust, scalable architecture designed for reliability
-                  and performance. Our hybrid cloud approach combines the best of both worlds—powerful
-                  GPU infrastructure for voice synthesis with reliable cloud services for everything else.
-                </p>
+          {/* Technology Section - REDESIGNED */}
+          <section className="sonic-card p-8 md:p-10 animate-fade-in-up delay-300" data-testid="tech-section-v2">
+            {/* Header */}
+            <div className="flex items-center gap-3 mb-4">
+              <div className="p-3 rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/20">
+                <Code2 className="w-6 h-6 text-primary" />
+              </div>
+              <h2 className="text-display-sm" style={{ fontFamily: 'var(--font-clash)' }}>
+                Built with Modern Tech
+              </h2>
+            </div>
+            <p className="text-body-md text-muted-foreground mb-8">
+              PodForger is built on a robust, scalable architecture designed for reliability
+              and performance. Our hybrid cloud approach combines the best of both worlds—powerful
+              GPU infrastructure for voice synthesis with reliable cloud services for everything else.
+            </p>
 
-                <div className="grid grid-cols-2 gap-4">
-                  {TECH_STACK.map((tech) => (
-                    <div
-                      key={tech.name}
-                      className="p-4 rounded-xl bg-secondary/50 border border-border hover:border-primary/30 transition-colors"
-                    >
-                      <p className="font-semibold text-foreground mb-1">{tech.name}</p>
-                      <p className="text-sm text-muted-foreground">{tech.description}</p>
+            {/* 3-Column Layout: Tech Cards | AI Visualization | Tech Cards */}
+            <div className="grid grid-cols-2 lg:grid-cols-[1fr_auto_1fr] gap-4 lg:gap-6 items-center">
+              {/* Left Column - First 2 Tech Cards */}
+              <div className="flex flex-col gap-4">
+                {TECH_STACK.slice(0, 2).map((tech) => (
+                  <div
+                    key={tech.name}
+                    className="p-4 rounded-xl bg-secondary/50 border border-border hover:border-primary/30 transition-colors"
+                  >
+                    <p className="font-semibold text-foreground mb-1">{tech.name}</p>
+                    <p className="text-sm text-muted-foreground">{tech.description}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Center - AI Visualization (hidden on mobile, spans both columns) */}
+              <div className="hidden lg:flex items-center justify-center">
+                <div className="relative w-40 h-40">
+                  {/* Outer glow ring */}
+                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary/15 to-lime-500/10 border border-primary/20 animate-pulse" style={{ animationDuration: '3s' }} />
+                  {/* Inner card */}
+                  <div className="absolute inset-3 rounded-xl bg-gradient-to-br from-secondary to-secondary/70 border border-border/80 flex items-center justify-center backdrop-blur-sm">
+                    <div className="text-center px-2">
+                      <div className="relative">
+                        <Brain className="w-9 h-9 text-primary mx-auto mb-2" />
+                        <Sparkles className="absolute -top-1 -right-1 w-4 h-4 text-lime-400 animate-pulse" />
+                      </div>
+                      <p className="text-xs font-medium text-foreground">Self-Hosted AI</p>
+                      <p className="text-[10px] text-primary/80">Your Data, Your Control</p>
                     </div>
-                  ))}
+                  </div>
                 </div>
               </div>
 
-              <div className="flex-shrink-0 hidden lg:flex flex-col justify-center">
-                <div className="relative w-48 h-48">
-                  {/* Decorative tech visualization */}
-                  <div className="absolute inset-0 rounded-2xl bg-gradient-to-br from-primary/10 to-transparent border border-primary/20" />
-                  <div className="absolute inset-4 rounded-xl bg-gradient-to-br from-secondary to-secondary/50 border border-border flex items-center justify-center">
-                    <div className="text-center">
-                      <Database className="w-10 h-10 text-primary mx-auto mb-2" />
-                      <p className="text-xs text-muted-foreground">59 Tables</p>
-                      <p className="text-xs text-primary font-medium">Production Ready</p>
-                    </div>
+              {/* Right Column - Last 2 Tech Cards */}
+              <div className="flex flex-col gap-4">
+                {TECH_STACK.slice(2, 4).map((tech) => (
+                  <div
+                    key={tech.name}
+                    className="p-4 rounded-xl bg-secondary/50 border border-border hover:border-primary/30 transition-colors"
+                  >
+                    <p className="font-semibold text-foreground mb-1">{tech.name}</p>
+                    <p className="text-sm text-muted-foreground">{tech.description}</p>
                   </div>
-                  <Zap className="absolute -top-2 -right-2 w-6 h-6 text-lime-400 animate-pulse" />
-                </div>
+                ))}
               </div>
             </div>
           </section>
