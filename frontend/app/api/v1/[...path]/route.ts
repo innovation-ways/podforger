@@ -70,9 +70,12 @@ async function proxyToBackend(
 
   try {
     // Prepare fetch options
+    // Don't follow redirects automatically - forward them to the client
+    // This is important for endpoints that redirect to static assets
     const fetchOptions: RequestInit = {
       method: request.method,
       headers,
+      redirect: 'manual',
     };
 
     // Add body for non-GET requests
@@ -106,6 +109,7 @@ async function proxyToBackend(
       'content-type',
       'content-disposition',
       'content-length',
+      'location', // Forward redirect location for 3xx responses
       'x-request-id',
       'x-ratelimit-limit',
       'x-ratelimit-remaining',

@@ -35,8 +35,9 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('podcast detail page loads successfully', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(3000);
+    // Use domcontentloaded instead of networkidle - pages may have ongoing polling
+    await page.waitForLoadState('domcontentloaded');
+    await page.waitForTimeout(2000);
 
     // Verify page loads
     const pageContent = await page.textContent('body');
@@ -59,7 +60,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('Advanced Settings section appears in correct position', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(2000);
 
     // Try to open edit form by clicking Edit button
@@ -74,7 +75,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Wait for the edit form to appear
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);
@@ -115,7 +116,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('Advanced Settings collapsible behavior', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Try to open edit form
     const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")');
@@ -128,7 +129,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Check if Edit Podcast form appears
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);
@@ -157,7 +158,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('Advanced Settings expands to show AI Generation Instructions field', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Try to open edit form
     const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")');
@@ -170,7 +171,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Check for Edit Podcast form
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);
@@ -206,7 +207,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
 
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Try to open edit form
     const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")');
@@ -219,7 +220,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Check for Edit Podcast form
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);
@@ -261,7 +262,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     await saveButton.first().click();
 
     // Wait for save to complete
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
     await page.waitForTimeout(2000);
 
     // Test passes if no errors
@@ -271,7 +272,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('Character counter updates as user types', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Try to open edit form
     const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")');
@@ -284,7 +285,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Check for Edit Podcast form
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);
@@ -335,7 +336,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
   test('Field respects maxLength of 5000 characters', async ({ page }) => {
     // Navigate to the podcast
     await page.goto(`/dashboard/library/podcasts/${podcastId}`);
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Try to open edit form
     const editButton = page.locator('button:has-text("Edit"), a:has-text("Edit")');
@@ -348,7 +349,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
     }
 
     await editButton.first().click();
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
 
     // Check for Edit Podcast form
     const hasEditForm = await page.locator('text=Edit Podcast').isVisible({ timeout: 5000 }).catch(() => false);

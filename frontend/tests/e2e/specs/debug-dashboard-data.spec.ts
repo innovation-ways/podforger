@@ -131,8 +131,10 @@ test('Debug: Dashboard and My Podcasts data loading', async ({ page, login, db }
 
   // 8. Check session/auth
   console.log('\n8. Checking auth status...');
-  const sessionResponse = await page.goto('http://localhost:3000/api/auth/session');
-  const session = await sessionResponse?.json();
+  const session = await page.evaluate(async () => {
+    const response = await fetch('/api/auth/session');
+    return await response.json();
+  });
   console.log('   Session user:', session?.user?.email || 'NO SESSION');
   console.log('   Session has accessToken:', !!session?.accessToken);
 

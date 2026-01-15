@@ -7,7 +7,7 @@
 import { test, expect, createTestUser } from '../fixtures';
 import { LoginPage } from '../pages';
 
-test.skip('debug session and API calls', async ({ page, db, setupMocks }) => {
+test('debug session and API calls', async ({ page, db, setupMocks }) => {
   await setupMocks();
 
   // Create user with podcast
@@ -72,8 +72,8 @@ test.skip('debug session and API calls', async ({ page, db, setupMocks }) => {
   await page.goto(`/podcasts/${podcast.podcast_id}`);
 
   // Wait for page to settle
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(2000);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(3000);
 
   // Check what's on the page
   const pageContent = await page.evaluate(() => {

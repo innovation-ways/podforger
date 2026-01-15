@@ -17,17 +17,18 @@ test.describe("Billing Page", () => {
 
   test("should display billing page with data-testid", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
-
-    // Verify billing page container exists
+    // Wait for billing page element instead of networkidle (more reliable)
     await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
-      timeout: 10000,
+      timeout: 15000,
     });
   });
 
   test("should display current plan information", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should show tier name (Free Tier or Pro Tier)
     const hasTierName = await page
@@ -41,7 +42,10 @@ test.describe("Billing Page", () => {
 
   test("should display plan pricing", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should show a price (Free, $0, or $10)
     const hasPrice = await page
@@ -55,7 +59,10 @@ test.describe("Billing Page", () => {
 
   test("should display usage information", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should show usage text (minutes used/remaining/quota)
     const hasUsageInfo = await page
@@ -69,7 +76,10 @@ test.describe("Billing Page", () => {
 
   test("should display manage billing section", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should have manage billing heading or quick actions
     const hasManageBilling = await page
@@ -83,7 +93,10 @@ test.describe("Billing Page", () => {
 
   test("should display minute packages section", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should have buy more minutes section
     const hasBuyMinutes = await page
@@ -97,7 +110,10 @@ test.describe("Billing Page", () => {
 
   test("should show user email for receipts", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Should show receipts info
     const hasReceiptInfo = await page
@@ -111,7 +127,10 @@ test.describe("Billing Page", () => {
 
   test("should be responsive on mobile viewport", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Resize to mobile
     await page.setViewportSize({ width: 375, height: 667 });
@@ -124,7 +143,10 @@ test.describe("Billing Page", () => {
 
   test("should show upgrade button for free tier users", async ({ page }) => {
     await page.goto("/dashboard/settings/billing");
-    await page.waitForLoadState("networkidle");
+    // Wait for billing page to load
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
 
     // Free tier users should see upgrade option
     const hasUpgradeOption = await page

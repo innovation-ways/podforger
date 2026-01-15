@@ -311,6 +311,7 @@ test.describe('Public Library Subscriptions', () => {
       page,
     }) => {
       await page.goto('/library');
+      await page.waitForLoadState('networkidle');
 
       // Check for subscribed tab with potential red dot
       const subscribedTab = page.getByRole('tab', { name: /subscribed/i });

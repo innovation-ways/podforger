@@ -497,9 +497,15 @@ test.describe('Subscription & Upgrade Journeys', () => {
       await page.goto('/dashboard/upgrade');
       // Use 'load' instead of 'networkidle' to avoid timeout from polling requests
       await page.waitForLoadState('load');
-      await page.waitForTimeout(1000);
+      await page.waitForTimeout(2000); // Allow time for React Query to fetch pricing data
 
       const upgradePage = new UpgradePage(page);
+
+      // Wait for plan cards to be visible (or "no upgrades" message for top-tier users)
+      await Promise.race([
+        upgradePage.planCards.first().waitFor({ state: 'visible', timeout: 10000 }),
+        page.locator('text=/highest tier|no upgrades available/i').waitFor({ state: 'visible', timeout: 10000 }),
+      ]).catch(() => {});
 
       // Should show upgrade options (at least one plan card for pro tier)
       const planCount = await upgradePage.planCards.count();

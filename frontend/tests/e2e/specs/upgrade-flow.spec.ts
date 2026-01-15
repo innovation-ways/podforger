@@ -28,7 +28,9 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('billing toggle updates prices on upgrade page', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
+    // Wait for main content to be visible
+    await page.locator('main').waitFor({ state: 'visible', timeout: 10000 });
 
     // Check if billing toggle exists
     const billingSwitch = page.getByRole('switch').or(
@@ -85,10 +87,12 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('back button navigates away from upgrade page', async ({ page }) => {
     await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('main').waitFor({ state: 'visible', timeout: 10000 });
 
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('main').waitFor({ state: 'visible', timeout: 10000 });
 
     // Look for back button
     const backButton = page.getByRole('button', { name: /back/i }).or(
@@ -106,7 +110,8 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('user on highest tier sees no upgrade options', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
+    await page.locator('main').waitFor({ state: 'visible', timeout: 10000 });
 
     // Check for upgrade cards or "no upgrades" message
     const hasUpgradeContent = await page.getByText(/upgrade|plan|tier/i).first().isVisible().catch(() => false);

@@ -5,7 +5,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { publishEpisode, unpublishEpisode } from '@/lib/api/episodes';
+import { publishEpisode, unpublishEpisode, getCasterAvatarUrl } from '@/lib/api/episodes';
 import type { EpisodePublishResponse } from '@/lib/types/episode';
 
 // Mock the API client
@@ -202,5 +202,43 @@ describe('Episodes API F101', () => {
 
       expect(apiClient).toHaveBeenCalled();
     });
+  });
+});
+
+// ============================================================================
+// getCasterAvatarUrl Tests - Caster Profile Photo Fix
+// ============================================================================
+
+describe('getCasterAvatarUrl', () => {
+  it('should return relative URL path through frontend proxy', () => {
+    const url = getCasterAvatarUrl(42);
+
+    // Should use relative URL so requests go through the frontend proxy
+    // The proxy handles authentication for image requests
+    expect(url).toBe('/api/v1/casters/42/avatar');
+  });
+
+  it('should not return absolute URL to bypass CORS issues', () => {
+    const url = getCasterAvatarUrl(42);
+
+    // Should NOT start with http:// or https://
+    // Absolute URLs would bypass the proxy and fail due to CORS/auth
+    expect(url).not.toMatch(/^https?:\/\//);
+  });
+
+  it('should construct URL with correct caster ID', () => {
+    const url1 = getCasterAvatarUrl(1);
+    const url2 = getCasterAvatarUrl(999);
+
+    expect(url1).toContain('/casters/1/avatar');
+    expect(url2).toContain('/casters/999/avatar');
+  });
+
+  it('should handle edge case caster IDs', () => {
+    // Test with 0
+    expect(getCasterAvatarUrl(0)).toBe('/api/v1/casters/0/avatar');
+
+    // Test with large number
+    expect(getCasterAvatarUrl(999999)).toBe('/api/v1/casters/999999/avatar');
   });
 });

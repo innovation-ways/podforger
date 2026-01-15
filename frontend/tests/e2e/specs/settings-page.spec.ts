@@ -114,4 +114,57 @@ test.describe("Settings Page", () => {
     // Verify Choose Photo button exists
     await expect(page.getByRole("button", { name: "Choose Photo" })).toBeVisible();
   });
+
+  test("should display language selection dropdown", async ({ page }) => {
+    const languageSelect = page.locator('[data-testid="settings-language-select"]');
+    await expect(languageSelect).toBeVisible();
+  });
+
+  test("should display notifications section with all toggles", async ({ page }) => {
+    // Verify notifications section exists
+    await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
+
+    // Verify all notification toggles exist
+    await expect(page.locator('[data-testid="notification-episode-complete-switch"]')).toBeVisible();
+    await expect(page.locator('[data-testid="notification-episode-error-switch"]')).toBeVisible();
+    await expect(page.locator('[data-testid="notification-podcast-invite-switch"]')).toBeVisible();
+    await expect(page.locator('[data-testid="notification-weekly-digest-switch"]')).toBeVisible();
+    await expect(page.locator('[data-testid="notification-marketing-switch"]')).toBeVisible();
+  });
+
+  test("should display delete account section (danger zone)", async ({ page }) => {
+    // Scroll to bottom to find danger zone
+    await page.locator('[data-testid="delete-account-section"]').scrollIntoViewIfNeeded();
+
+    // Verify delete account section exists
+    await expect(page.locator('[data-testid="delete-account-section"]')).toBeVisible();
+    await expect(page.locator('[data-testid="delete-account-button"]')).toBeVisible();
+  });
+
+  test("should allow selecting a different language", async ({ page }) => {
+    const languageSelect = page.locator('[data-testid="settings-language-select"]');
+
+    // Click to open dropdown
+    await languageSelect.click();
+    await page.waitForTimeout(500);
+
+    // Wait for dropdown options
+    await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
+
+    // Select Spanish
+    await page.getByRole('option', { name: /Spanish/i }).click();
+
+    // Verify selection changed
+    await expect(languageSelect).toContainText('Spanish');
+  });
+
+  test("should show file input hidden behind Choose Photo button", async ({ page }) => {
+    // The file input should exist but be hidden
+    const fileInput = page.locator('input[type="file"]');
+    await expect(fileInput).toBeAttached();
+
+    // Click Choose Photo button should trigger file input
+    const choosePhotoButton = page.getByRole("button", { name: "Choose Photo" });
+    await expect(choosePhotoButton).toBeVisible();
+  });
 });

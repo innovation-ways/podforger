@@ -717,6 +717,37 @@ class TestEpisodeCastersEndpoint:
         assert "avatar_url" in first_caster
 
     @pytest.mark.asyncio
+    async def test_get_episode_casters_includes_profile_pic_field(
+        self,
+        client: AsyncClient,
+        auth_headers: dict,
+        test_episode_with_segments: dict,
+        test_casters: list,
+    ):
+        """
+        Test that caster response includes profilePic field (F105 profile photo fix).
+
+        Expected Response:
+        - 200 OK
+        - Each caster includes profilePic field (can be null or filename string)
+        """
+        episode = test_episode_with_segments["episode"]
+
+        response = await client.get(
+            f"/api/v1/episodes/{episode.episode_id}/casters",
+            headers=auth_headers,
+        )
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Verify each caster has the profilePic field
+        for caster_id_str, caster_info in data["casters"].items():
+            # profilePic should be present (even if null)
+            assert "profile_pic" in caster_info or "profilePic" in caster_info, \
+                f"Caster {caster_id_str} missing profilePic field"
+
+    @pytest.mark.asyncio
     async def test_get_episode_casters_no_segments(
         self,
         client: AsyncClient,

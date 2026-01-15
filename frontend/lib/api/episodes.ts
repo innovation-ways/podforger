@@ -241,8 +241,12 @@ export async function getEpisodeCasters(episodeId: number): Promise<EpisodeCaste
 
 /**
  * Get caster avatar URL
+ * Uses frontend proxy to handle authentication for <img> elements.
+ * The proxy forwards requests to the backend with Bearer token.
  * Uses fallback chain: caster avatar → caster_ref avatar → default
  */
 export function getCasterAvatarUrl(casterId: number): string {
-  return `${API_BASE_URL}/casters/${casterId}/avatar`;
+  // Use relative URL so it goes through the frontend proxy at /api/v1/[...path]
+  // The proxy adds authentication headers that browser image requests can't include
+  return `/api/v1/casters/${casterId}/avatar`;
 }

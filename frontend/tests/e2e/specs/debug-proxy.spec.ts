@@ -91,8 +91,8 @@ test('debug proxy API call', async ({ page, db, setupMocks }) => {
   });
 
   await page.goto(`/podcasts/${podcast.podcast_id}`);
-  await page.waitForLoadState('networkidle');
-  await page.waitForTimeout(2000);
+  await page.waitForLoadState('domcontentloaded');
+  await page.waitForTimeout(3000);
 
   console.log('API requests captured:', JSON.stringify(apiRequests, null, 2));
 

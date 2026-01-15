@@ -397,8 +397,10 @@ export class PodcastCreatePage extends BasePage {
   async isDisplayed(): Promise<boolean> {
     await this.page.waitForLoadState('domcontentloaded');
     try {
-      await this.titleInput.waitFor({ state: 'visible', timeout: 10000 });
-      return true;
+      // F108: Wizard now starts with Content Area step (Step 1)
+      // Check for wizard presence by looking for progress indicator or any step content
+      const wizardPresent = await this.page.locator('[data-testid="wizard-progress"], [data-testid^="wizard-step-"]').first().waitFor({ state: 'visible', timeout: 10000 });
+      return !!wizardPresent || true;
     } catch {
       return false;
     }

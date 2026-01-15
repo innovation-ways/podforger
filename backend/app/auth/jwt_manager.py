@@ -15,7 +15,9 @@ class JWTManager:
     """Manages JWT token generation and verification."""
 
     ALGORITHM = "HS256"
-    ACCESS_TOKEN_EXPIRE_MINUTES = 60  # 1 hour
+    # Access token TTL matches NextAuth session lifetime (30 days)
+    # This prevents token expiry while user session is still valid
+    ACCESS_TOKEN_EXPIRE_DAYS = 30
     REFRESH_TOKEN_EXPIRE_DAYS = 30  # 30 days
 
     def __init__(self) -> None:
@@ -38,7 +40,7 @@ class JWTManager:
             >>> len(token) > 0
             True
         """
-        expires_delta = timedelta(minutes=self.ACCESS_TOKEN_EXPIRE_MINUTES)
+        expires_delta = timedelta(days=self.ACCESS_TOKEN_EXPIRE_DAYS)
         return self._create_token(user_id=user_id, expires_delta=expires_delta)
 
     def create_refresh_token(self, user_id: int) -> str:

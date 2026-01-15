@@ -390,6 +390,139 @@ test.describe('Settings Persistence', () => {
       await toggleSwitch.click();
       await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
     });
+
+    test('should persist episode error notification toggle', async ({ page }) => {
+      const toggleSwitch = page.locator('[data-testid="notification-episode-error-switch"]');
+
+      // Get current state
+      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
+
+      // Toggle the switch
+      await toggleSwitch.click();
+
+      // Wait for API call
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify persistence
+      const newState = await toggleSwitch.getAttribute('data-state');
+      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
+      expect(newState).toBe(expectedState);
+
+      // Cleanup
+      await toggleSwitch.click();
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+    });
+
+    test('should persist podcast invite notification toggle', async ({ page }) => {
+      const toggleSwitch = page.locator('[data-testid="notification-podcast-invite-switch"]');
+
+      // Get current state
+      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
+
+      // Toggle the switch
+      await toggleSwitch.click();
+
+      // Wait for API call
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+
+      // Reload
+      await page.reload();
+      await page.waitForLoadState('networkidle');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Verify persistence
+      const newState = await toggleSwitch.getAttribute('data-state');
+      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
+      expect(newState).toBe(expectedState);
+
+      // Cleanup
+      await toggleSwitch.click();
+      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
+    });
+  });
+
+  test.describe('Language Selection', () => {
+    test('should persist language selection after page reload', async ({ page }) => {
+      const languageSelect = page.locator('[data-testid="settings-language-select"]');
+      const saveButton = page.locator('[data-testid="settings-save-button"]');
+
+      // Click to open language dropdown
+      await languageSelect.click();
+      await page.waitForTimeout(500);
+
+      // Wait for dropdown options
+      await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
+
+      // Select Spanish
+      await page.getByRole('option', { name: /Spanish/i }).click();
+
+      // Save the changes
+      await saveButton.click();
+
+      // Wait for success toast
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+      await page.waitForTimeout(1000);
+
+      // Reload the page
+      await page.reload();
+      await page.waitForLoadState('load');
+      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
+
+      // Wait for form data to populate
+      await page.waitForTimeout(3000);
+
+      // Verify the language persisted
+      await expect(languageSelect).toContainText('Spanish', { timeout: 10000 });
+
+      // Cleanup: restore to English
+      await languageSelect.click();
+      await page.waitForTimeout(500);
+      await page.waitForSelector('[role="option"]', { state: 'visible', timeout: 5000 });
+      await page.getByRole('option', { name: /English/i }).click();
+      await saveButton.click();
+      await expect(page.getByText(/settings updated|saved/i)).toBeVisible({ timeout: 5000 });
+    });
+  });
+
+  test.describe('Cancel Button', () => {
+    test('should reset form changes when cancel is clicked with unsaved changes', async ({ page }) => {
+      const firstNameInput = page.locator('[data-testid="settings-firstname-input"]');
+      const cancelButton = page.getByRole('button', { name: 'Cancel' });
+
+      // Wait for form to load
+      await firstNameInput.scrollIntoViewIfNeeded();
+      await page.waitForTimeout(2000);
+
+      // Get original value
+      const originalValue = await firstNameInput.inputValue();
+
+      // Modify the first name
+      await firstNameInput.clear();
+      await firstNameInput.fill('Temporary Change');
+
+      // Verify unsaved changes indicator appears
+      await expect(page.getByText('Unsaved changes')).toBeVisible({ timeout: 5000 });
+
+      // Click cancel
+      await cancelButton.click();
+
+      // Handle the unsaved changes dialog if it appears
+      const discardButton = page.getByRole('button', { name: /discard/i });
+      if (await discardButton.isVisible().catch(() => false)) {
+        await discardButton.click();
+      }
+
+      // Wait for form to reset
+      await page.waitForTimeout(1000);
+
+      // Verify the original value is restored
+      await expect(firstNameInput).toHaveValue(originalValue || '', { timeout: 5000 });
+    });
   });
 
   test.describe('Password Change', () => {

@@ -7,7 +7,7 @@
 import { test, expect, createTestUser } from '../fixtures';
 import { LoginPage } from '../pages';
 
-test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
+test('debug network connectivity', async ({ page, db, setupMocks }) => {
   await setupMocks();
 
   // Create user with podcast
@@ -37,39 +37,25 @@ test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
 
   // Test 2: Check what URL the frontend would use for API
   console.log('\n=== TEST 2: API URL configuration ===');
-  const apiUrl = await page.evaluate(() => {
-    // This is how the apiClient determines the URL
-    return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
-  });
-  console.log('API URL from env:', apiUrl);
+  // In browser context, the frontend uses the proxy endpoint /api/v1/
+  const apiUrl = '/api/v1';
+  console.log('API URL (proxy):', apiUrl);
 
-  // Test 3: Try to make a request to the backend using the same URL pattern as apiClient
-  console.log('\n=== TEST 3: Direct backend request ===');
+  // Test 3: Try to make a request to the backend using the proxy (same as frontend)
+  console.log('\n=== TEST 3: Proxy API request ===');
   const backendResult = await page.evaluate(async (podcastId) => {
-    const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
-    const url = `${apiBaseUrl}/podcasts/${podcastId}`;
+    // Use proxy URL - this is what the frontend actually uses
+    const url = `/api/v1/podcasts/${podcastId}`;
     console.log('Attempting fetch to:', url);
 
     try {
-      // First, get the session to get the access token
-      const sessionResp = await fetch('/api/auth/session');
-      const session = await sessionResp.json();
-      console.log('Session accessToken exists:', !!session?.accessToken);
-
-      // Try the preflight manually
-      const preflightUrl = url;
-      console.log('Sending preflight OPTIONS to:', preflightUrl);
-
-      const options = {
+      const response = await fetch(url, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${session?.accessToken || ''}`,
         },
-      };
-
-      console.log('Fetch options:', JSON.stringify(options));
-      const response = await fetch(url, options);
+        credentials: 'include',
+      });
       console.log('Response status:', response.status);
 
       const text = await response.text();
@@ -96,8 +82,8 @@ test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
   const xhrResult = await page.evaluate(async (podcastId) => {
     return new Promise((resolve) => {
       const xhr = new XMLHttpRequest();
-      const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8088/api/v1';
-      const url = `${apiBaseUrl}/podcasts/${podcastId}`;
+      // Use proxy URL - this is what the frontend actually uses
+      const url = `/api/v1/podcasts/${podcastId}`;
 
       xhr.onload = () => {
         resolve({
@@ -127,19 +113,8 @@ test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
 
       xhr.open('GET', url);
       xhr.timeout = 5000;
-
-      // Get session first to add auth header
-      fetch('/api/auth/session')
-        .then(r => r.json())
-        .then(session => {
-          if (session?.accessToken) {
-            xhr.setRequestHeader('Authorization', `Bearer ${session.accessToken}`);
-          }
-          xhr.send();
-        })
-        .catch(() => {
-          xhr.send();
-        });
+      xhr.withCredentials = true;
+      xhr.send();
     });
   }, podcast.podcast_id);
   console.log('XHR result:', JSON.stringify(xhrResult, null, 2));
@@ -166,7 +141,7 @@ test.skip('debug network connectivity', async ({ page, db, setupMocks }) => {
   });
 
   await page.goto(`/podcasts/${podcast.podcast_id}`);
-  await page.waitForLoadState('networkidle');
+  await page.waitForLoadState('domcontentloaded');
   await page.waitForTimeout(3000);
 
   // Filter to show only API-related requests

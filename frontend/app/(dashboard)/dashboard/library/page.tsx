@@ -13,7 +13,7 @@
 
 'use client';
 
-import { useState, Suspense, useEffect } from 'react';
+import { Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Loader2, Library as LibraryIcon, Compass, Heart, Mic2, Radio } from 'lucide-react';
@@ -38,30 +38,18 @@ function LibraryContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
 
-  // Get tab from URL or default to 'discover'
-  const tabParam = searchParams.get('tab');
-  const [activeTab, setActiveTab] = useState<TabValue>(
-    (tabParam as TabValue) || 'discover'
-  );
+  // Get tab from URL - derive directly from searchParams to stay in sync
+  const tabParam = searchParams.get('tab') as TabValue | null;
+  const validTabs: TabValue[] = ['discover', 'subscribed', 'my-podcasts', 'browse'];
+  const activeTab: TabValue = tabParam && validTabs.includes(tabParam) ? tabParam : 'discover';
 
   // Get unread count for badge
   const { data: unreadData } = useUnreadCount();
   const unreadCount = unreadData?.unreadCount ?? 0;
 
-  // Sync URL with tab state
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const currentTab = url.searchParams.get('tab');
-    if (currentTab !== activeTab) {
-      setActiveTab((currentTab as TabValue) || 'discover');
-    }
-  }, [searchParams]);
-
-  // Handle tab change
+  // Handle tab change - update URL which will update searchParams
   const handleTabChange = (value: string) => {
     const newTab = value as TabValue;
-    setActiveTab(newTab);
-
     const params = new URLSearchParams(searchParams);
     params.set('tab', newTab);
     router.push(`/dashboard/library?${params.toString()}`);

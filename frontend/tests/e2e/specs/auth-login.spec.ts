@@ -1,4 +1,4 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, createTestUser } from "../fixtures";
 
 test.describe("User Login", () => {
   test.beforeEach(async ({ page }) => {
@@ -29,7 +29,6 @@ test.describe("User Login", () => {
   test("should validate required fields", async ({ page }) => {
     // HTML5 validation will prevent form submission if fields are empty
     // The form uses required attribute, so we check for browser-native validation
-    const emailInput = page.getByLabel(/email/i);
     await page.getByRole("button", { name: /sign in/i }).click();
 
     // Check that we're still on the signin page (form didn't submit)
@@ -47,27 +46,51 @@ test.describe("User Login", () => {
   });
 });
 
-// Tests that require database access - these need the full E2E stack
 test.describe("User Login - With Database", () => {
-  // Skip these tests when running in dev mode without E2E database
-  test.skip(
-    () => !process.env.E2E_DATABASE_URL,
-    "Skipped in dev mode - requires E2E database"
-  );
+  test("should successfully log in existing user", async ({ page, db, setupMocks }) => {
+    await setupMocks();
 
-  test.beforeEach(async ({ page }) => {
+    // Create a test user
+    const { email, password } = await createTestUser(db);
+
+    // Navigate to signin
     await page.goto("/auth/signin");
+
+    // Fill credentials
+    await page.getByLabel(/email/i).fill(email);
+    await page.getByLabel(/password/i).fill(password);
+    await page.getByRole("button", { name: /sign in/i }).click();
+
+    // Should redirect to dashboard
+    await expect(page).toHaveURL(/dashboard/, { timeout: 15000 });
+    await expect(page.locator("h1")).toContainText("Hello,");
   });
 
-  test("should successfully log in existing user", async ({ page }) => {
-    // This test requires a pre-seeded demo user
-    // In full E2E mode, the database fixture creates this user
-    // For now, skip if we can't access the database
-    test.skip();
-  });
+  test("should be keyboard accessible", async ({ page, db, setupMocks }) => {
+    await setupMocks();
 
-  test("should be keyboard accessible", async ({ page }) => {
-    // This test requires a pre-seeded user
-    test.skip();
+    // Create a test user
+    const { email, password } = await createTestUser(db);
+
+    // Navigate to signin
+    await page.goto("/auth/signin");
+
+    // Focus email field and type using keyboard
+    const emailInput = page.getByLabel(/email/i);
+    await emailInput.focus();
+    await page.keyboard.type(email);
+
+    // Tab order is: Email → "Forgot password?" link → Password → Submit
+    // So we need to Tab twice to reach password field
+    await page.keyboard.press("Tab"); // Skip "Forgot password?" link
+    await page.keyboard.press("Tab"); // Now on password field
+    await page.keyboard.type(password);
+
+    // Tab to submit button and press Enter
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+
+    // Should redirect to dashboard
+    await expect(page).toHaveURL(/dashboard/, { timeout: 15000 });
   });
 });

@@ -280,6 +280,76 @@ export class DatabaseFixture {
   }
 
   /**
+   * Create an unverified user directly in database (email_verified = false)
+   * Use this to test email verification banner and related features
+   */
+  async createUnverifiedUser(
+    email: string,
+    password: string,
+    options: {
+      firstName?: string;
+      lastName?: string;
+      tier?: string;
+      role?: 'user' | 'admin';
+    } = {}
+  ): Promise<TestUser> {
+    const { firstName = 'Test', lastName = 'User', tier = 'free', role = 'user' } = options;
+
+    // In dev mode, prefix email to identify test users for cleanup
+    const effectiveEmail = this.isDevMode && !email.startsWith('e2e-dev-')
+      ? `e2e-dev-${email}`
+      : email;
+
+    // Hash password using bcrypt format (same as backend uses)
+    const passwordHash = await this.hashPassword(password);
+
+    // Check if user already exists (in dev mode, reuse existing test users)
+    if (this.isDevMode) {
+      const existing = await this.getUserByEmail(effectiveEmail);
+      if (existing) {
+        // Update to unverified and update role if needed
+        await this.execute(`UPDATE users SET is_verified = false WHERE email = $1`, [effectiveEmail]);
+        if (role === 'admin') {
+          await this.execute(`UPDATE users SET role = 'admin' WHERE email = $1`, [effectiveEmail]);
+        }
+        return { ...existing, tier, email_verified: false };
+      }
+    }
+
+    // Create user with is_verified = false
+    const result = await this.query<TestUser>(
+      `INSERT INTO users (
+        email, hashed_password, first_name, last_name, role,
+        is_verified, is_active, timezone, country, preferred_language, created_date, updated_date
+      ) VALUES ($1, $2, $3, $4, $5, false, true, 'UTC', NULL, 'en', NOW(), NOW())
+      RETURNING user_id, email, first_name, last_name`,
+      [effectiveEmail, passwordHash, firstName, lastName, role]
+    );
+
+    const user = result[0];
+
+    // Create user_preferences record with default values
+    await this.execute(
+      `INSERT INTO user_preferences (
+        user_id, theme, timezone,
+        email_on_episode_complete, email_on_episode_error,
+        email_on_podcast_invite, email_weekly_digest, email_marketing,
+        created_date, updated_date
+      ) VALUES ($1, 'dark', 'UTC', true, true, true, false, false, NOW(), NOW())
+      ON CONFLICT (user_id) DO NOTHING`,
+      [user.user_id]
+    );
+
+    // If tier is specified and not free, create a subscription record
+    if (tier && tier !== 'free') {
+      await this.setUserTier(effectiveEmail, tier);
+    }
+
+    // Return user with tier and email_verified for test convenience
+    return { ...user, tier, email_verified: false };
+  }
+
+  /**
    * Hash password using bcrypt (compatible with backend)
    */
   private async hashPassword(password: string): Promise<string> {
@@ -443,6 +513,7 @@ export class DatabaseFixture {
       status?: string;
       description_llm?: string | null;
       landing_page_eligible?: boolean;
+      is_public?: boolean;
     } = {}
   ): Promise<TestPodcast> {
     const user = await this.getUserByEmail(userEmail);
@@ -456,6 +527,7 @@ export class DatabaseFixture {
       status = 'active',
       description_llm = null,
       landing_page_eligible = false,
+      is_public = false,
     } = options;
 
     console.log(`[DB] Creating podcast for user: ${userEmail} (user_id: ${user.user_id})`);
@@ -464,11 +536,11 @@ export class DatabaseFixture {
     const result = await this.query<TestPodcast>(
       `INSERT INTO podcasts (
         user_id, title, description, status,
-        language_code, description_llm, landing_page_eligible,
+        language_code, description_llm, landing_page_eligible, is_public,
         created_date, updated_at
-      ) VALUES ($1, $2, $3, $4, 'en', $5, $6, NOW(), NOW())
+      ) VALUES ($1, $2, $3, $4, 'en', $5, $6, $7, NOW(), NOW())
       RETURNING podcast_id, user_id, title, description, status, description_llm, landing_page_eligible`,
-      [user.user_id, title, description, status, description_llm, landing_page_eligible]
+      [user.user_id, title, description, status, description_llm, landing_page_eligible, is_public]
     );
 
     const podcast = result[0];
@@ -525,6 +597,7 @@ export class DatabaseFixture {
       episodeNumber?: number;
       description?: string;
       audioDurationSeconds?: number;
+      is_public?: boolean;
     } = {}
   ): Promise<TestEpisode> {
     const {
@@ -533,6 +606,7 @@ export class DatabaseFixture {
       episodeNumber,
       description,
       audioDurationSeconds,
+      is_public = false,
     } = options;
 
     // Get next episode number if not provided
@@ -549,10 +623,10 @@ export class DatabaseFixture {
     const insertResult = await this.query<TestEpisode>(
       `INSERT INTO episodes (
         podcast_id, title, status, episode_number, description, audio_duration_seconds,
-        created_date, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+        is_public, created_date, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
       RETURNING episode_id, podcast_id, title, status, episode_number, description, audio_duration_seconds`,
-      [podcastId, title, status, epNumber, description || null, audioDurationSeconds || null]
+      [podcastId, title, status, epNumber, description || null, audioDurationSeconds || null, is_public]
     );
 
     return insertResult[0];
@@ -685,6 +759,56 @@ export class DatabaseFixture {
 
     // Add podcast_id to each result for convenience
     return results.map((s) => ({ ...s, podcast_id: podcastId }));
+  }
+
+  // =========================================================
+  // Feedback Management
+  // =========================================================
+
+  /**
+   * Create a test feedback submission
+   */
+  async createFeedbackSubmission(options: {
+    email: string;
+    feedbackType?: string;
+    message?: string;
+    subject?: string;
+    status?: string;
+    userId?: string;
+    ipAddress?: string;
+  }): Promise<{
+    feedback_id: number;
+    email: string;
+    feedback_type: string;
+    status: string;
+    message: string;
+  }> {
+    const {
+      email,
+      feedbackType = 'feedback',
+      message = 'Test feedback message for E2E testing',
+      subject = 'Test Subject',
+      status = 'new',
+      userId = null,
+      ipAddress = '127.0.0.1',
+    } = options;
+
+    const result = await this.query<{
+      feedback_id: number;
+      email: string;
+      feedback_type: string;
+      status: string;
+      message: string;
+    }>(
+      `INSERT INTO feedback_submissions (
+        user_id, feedback_type, email, subject, message, status,
+        ip_address, created_date, updated_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
+      RETURNING feedback_id, email, feedback_type, status, message`,
+      [userId, feedbackType, email, subject, message, status, ipAddress]
+    );
+
+    return result[0];
   }
 
   // =========================================================

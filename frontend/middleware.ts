@@ -166,6 +166,7 @@ function isPublicPath(pathname: string): boolean {
     '/auth/signout',
     '/auth/error',
     '/auth/reset-password',
+    '/auth/verify', // Email verification page - users click link from email
     '/forgot-password',
     '/reset-password',
     '/verify-email',
@@ -176,6 +177,7 @@ function isPublicPath(pathname: string): boolean {
     // Company pages - publicly accessible
     '/about',
     '/contact',
+    '/pricing', // Pricing page - public for conversion
   ];
 
   if (publicPaths.includes(pathname)) {

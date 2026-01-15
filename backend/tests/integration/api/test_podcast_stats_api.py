@@ -8,7 +8,10 @@ import pytest
 from httpx import AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from datetime import UTC, datetime, timedelta
+
 from app.models.associations import UserPodcast
+from app.models.billing import Subscription, SubscriptionPlan
 from app.models.episode import Episode
 from app.models.podcast import Podcast
 from app.models.user import User
@@ -156,7 +159,45 @@ class TestGetPodcastStatsEndpoint:
 
 
 class TestGetMyPublicPodcastsStatsEndpoint:
-    """Tests for GET /api/v1/podcasts/my-public/stats"""
+    """Tests for GET /api/v1/podcasts/my-public/stats
+
+    Note: This endpoint requires Pro tier or higher subscription.
+    """
+
+    @pytest.fixture(autouse=True)
+    async def pro_subscription(self, db_session: AsyncSession, test_user: User):
+        """Give test user a Pro subscription for these tests."""
+        from sqlalchemy import select
+
+        # Get or create a pro plan
+        result = await db_session.execute(
+            select(SubscriptionPlan).where(SubscriptionPlan.name == "pro")
+        )
+        pro_plan = result.scalar_one_or_none()
+        if not pro_plan:
+            pro_plan = SubscriptionPlan(
+                name="pro",
+                display_name="Pro",
+                price_cents=999,
+                monthly_minutes=240,
+                is_active=True,
+            )
+            db_session.add(pro_plan)
+            await db_session.flush()
+
+        # Create the subscription (used by TierService)
+        subscription = Subscription(
+            user_id=test_user.user_id,
+            plan_id=pro_plan.plan_id,
+            stripe_customer_id=f"cus_test_{test_user.user_id}",
+            status="active",
+            tier="pro",
+            current_period_start=datetime.now(UTC),
+            current_period_end=datetime.now(UTC) + timedelta(days=30),
+        )
+        db_session.add(subscription)
+        await db_session.commit()
+        return subscription
 
     @pytest.mark.asyncio
     async def test_get_my_public_stats(
@@ -198,6 +239,23 @@ class TestGetMyPublicPodcastsStatsEndpoint:
         response = await client.get("/api/v1/podcasts/my-public/stats")
 
         assert response.status_code == 401
+
+
+class TestGetMyPublicPodcastsStatsFreeTier:
+    """Tests for free tier users accessing GET /api/v1/podcasts/my-public/stats"""
+
+    @pytest.mark.asyncio
+    async def test_get_my_public_stats_free_tier_denied(
+        self,
+        authenticated_client: AsyncClient,
+    ):
+        """Test that free tier users get 403 for my-public stats."""
+        response = await authenticated_client.get("/api/v1/podcasts/my-public/stats")
+
+        assert response.status_code == 403
+        data = response.json()
+        assert data["detail"]["error"] == "PRO_TIER_REQUIRED"
+        assert data["detail"]["upgrade_required"] is True
 
 
 class TestGetEpisodeStatsEndpoint:

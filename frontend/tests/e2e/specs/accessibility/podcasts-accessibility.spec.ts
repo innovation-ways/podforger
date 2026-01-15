@@ -30,6 +30,65 @@ async function loginAsTestUser(page: any) {
   await page.waitForURL(/dashboard/, { timeout: 15000 });
 }
 
+/**
+ * F108: Wizard step order was changed to:
+ * Step 1: Content Areas
+ * Step 2: Basic Info
+ * Step 3: Episode Configuration
+ * Step 4: Casters
+ * Step 5: Review
+ *
+ * Helper to navigate through wizard steps in the new order.
+ */
+async function navigateWizardToStep(page: any, targetStep: number) {
+  const nextButton = page.locator('[data-testid="wizard-next-button"]');
+
+  // Step 1: Content Areas - select at least one content area
+  if (targetStep >= 1) {
+    await page.waitForLoadState('networkidle');
+    // Wait for content area checkboxes to load
+    const contentCheckboxes = page.locator('[data-testid^="content-area-checkbox-"]');
+    await contentCheckboxes.first().waitFor({ state: 'visible', timeout: 15000 });
+    await contentCheckboxes.first().check();
+    await page.waitForTimeout(300);
+  }
+
+  // Step 2: Basic Info - fill title and description
+  if (targetStep >= 2) {
+    await nextButton.click();
+    await page.waitForLoadState('networkidle');
+    const titleInput = page.locator('[data-testid="title-input"]');
+    const descInput = page.locator('[data-testid="description-input"]');
+    await titleInput.waitFor({ state: 'visible', timeout: 10000 });
+    await titleInput.fill('Accessibility Test Podcast');
+    await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
+  }
+
+  // Step 3: Episode Configuration - defaults are fine, just click next
+  if (targetStep >= 3) {
+    await nextButton.click();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(300);
+  }
+
+  // Step 4: Casters - select a host
+  if (targetStep >= 4) {
+    await nextButton.click();
+    await page.waitForLoadState('networkidle');
+    const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
+    await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
+    await hostRadioButtons.first().check();
+    await page.waitForTimeout(300);
+  }
+
+  // Step 5: Review
+  if (targetStep >= 5) {
+    await nextButton.click();
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(300);
+  }
+}
+
 test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   // ============================================================================
   // PODCAST LIST PAGE ACCESSIBILITY
@@ -206,14 +265,15 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   });
 
   // ============================================================================
-  // CREATE WIZARD - STEP 1: BASIC INFO
+  // CREATE WIZARD - BASIC INFO (F108: Now Step 2, was Step 1)
   // ============================================================================
 
   test.describe('Wizard Step 1 - Basic Info', () => {
     test.beforeEach(async ({ page }) => {
       await loginAsTestUser(page);
       await page.goto('/podcasts/new');
-      await page.waitForLoadState('networkidle');
+      // F108: Navigate to Step 2 (Basic Info) - need to complete Step 1 (Content Areas) first
+      await navigateWizardToStep(page, 2);
     });
 
     test('should have no accessibility violations', async ({ page }) => {
@@ -260,8 +320,8 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
     });
 
     test('should support keyboard navigation through form fields', async ({ page }) => {
-      // Focus on the wizard step content
-      const wizardContent = page.locator('[data-testid="wizard-step-1"]');
+      // Focus on the wizard step content (F108: Basic Info is now step 2)
+      const wizardContent = page.locator('[data-testid="wizard-step-2"]');
       await expect(wizardContent).toBeVisible();
 
       // Tab to first focusable element
@@ -276,7 +336,8 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
       const titleInput = page.locator('[data-testid="title-input"]');
 
       if (await titleInput.count() > 0) {
-        // Trigger validation error
+        // Clear pre-filled content and trigger validation error
+        await titleInput.fill('');
         await titleInput.fill('AB'); // Too short
         await titleInput.blur();
 
@@ -322,22 +383,15 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   });
 
   // ============================================================================
-  // CREATE WIZARD - STEP 2: EPISODE CONFIGURATION
+  // CREATE WIZARD - EPISODE CONFIGURATION (F108: Now Step 3, was Step 2)
   // ============================================================================
 
   test.describe('Wizard Step 2 - Episode Configuration', () => {
     test.beforeEach(async ({ page }) => {
       await loginAsTestUser(page);
       await page.goto('/podcasts/new');
-
-      // Fill Step 1 and navigate to Step 2
-      const titleInput = page.locator('[data-testid="title-input"]');
-      const descInput = page.locator('[data-testid="description-input"]');
-
-      await titleInput.fill('Accessibility Test Podcast');
-      await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
-      await page.click('[data-testid="wizard-next-button"]');
-      await page.waitForLoadState('networkidle');
+      // F108: Navigate to Step 3 (Episode Configuration) - complete Steps 1-2 first
+      await navigateWizardToStep(page, 3);
     });
 
     test('should have no accessibility violations', async ({ page }) => {
@@ -423,23 +477,22 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   });
 
   // ============================================================================
-  // CREATE WIZARD - STEP 3: CASTERS
+  // CREATE WIZARD - CASTERS (F108: Now Step 4, was Step 3)
   // ============================================================================
 
   test.describe('Wizard Step 3 - Casters', () => {
     test.beforeEach(async ({ page }) => {
       await loginAsTestUser(page);
       await page.goto('/podcasts/new');
-
-      // Navigate to Step 3
-      const titleInput = page.locator('[data-testid="title-input"]');
-      const descInput = page.locator('[data-testid="description-input"]');
-
-      await titleInput.fill('Accessibility Test Podcast');
-      await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
-      await page.click('[data-testid="wizard-next-button"]');
+      // F108: Navigate to Step 4 (Casters) - complete Steps 1-3 first
+      // Note: navigateWizardToStep(4) selects a host, but we want to test the step itself
+      // So navigate to step 3 and then click next manually
+      await navigateWizardToStep(page, 3);
       await page.click('[data-testid="wizard-next-button"]');
       await page.waitForLoadState('networkidle');
+      // Wait for casters to load
+      const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
+      await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
     });
 
     test('should have no accessibility violations', async ({ page }) => {
@@ -516,7 +569,7 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   });
 
   // ============================================================================
-  // CREATE WIZARD - STEP 4: CONTENT AREAS
+  // CREATE WIZARD - CONTENT AREAS (F108: Now Step 1, was Step 4)
   // ============================================================================
 
   test.describe('Wizard Step 4 - Content Areas', () => {
@@ -524,36 +577,10 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
       await loginAsTestUser(page);
       await page.goto('/podcasts/new');
       await page.waitForLoadState('networkidle');
-
-      // Navigate through wizard steps
-      // Step 1: Basic Info
-      const titleInput = page.locator('[data-testid="title-input"]');
-      const descInput = page.locator('[data-testid="description-input"]');
-
-      await titleInput.fill('Accessibility Test Podcast');
-      await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
-
-      // Step 1 -> Step 2
-      const nextButton = page.locator('[data-testid="wizard-next-button"]');
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-
-      // Step 2 -> Step 3
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-
-      // Wait for casters to load (explicit wait for radio buttons to appear)
-      const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
-      await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
-
-      // Select first host caster
-      await hostRadioButtons.first().check();
-      await page.waitForTimeout(500);
-
-      // Step 3 -> Step 4
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(500);
+      // F108: Content Areas is now Step 1, so we're already on it!
+      // Just wait for content area checkboxes to load
+      const contentCheckboxes = page.locator('[data-testid^="content-area-checkbox-"]');
+      await contentCheckboxes.first().waitFor({ state: 'visible', timeout: 15000 });
     });
 
     test('should have no accessibility violations', async ({ page }) => {
@@ -619,46 +646,15 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
   });
 
   // ============================================================================
-  // CREATE WIZARD - STEP 5: REVIEW
+  // CREATE WIZARD - REVIEW (Still Step 5)
   // ============================================================================
 
   test.describe('Wizard Step 5 - Review', () => {
     test.beforeEach(async ({ page }) => {
       await loginAsTestUser(page);
       await page.goto('/podcasts/new');
-      await page.waitForLoadState('networkidle');
-
-      // Complete all steps
-      const titleInput = page.locator('[data-testid="title-input"]');
-      const descInput = page.locator('[data-testid="description-input"]');
-      const nextButton = page.locator('[data-testid="wizard-next-button"]');
-
-      // Step 1: Basic Info
-      await titleInput.fill('Accessibility Test Podcast');
-      await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-
-      // Step 2: Episode Config
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-
-      // Step 3: Casters - wait for radio buttons to be visible
-      const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
-      await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
-      await hostRadioButtons.first().check();
-      await page.waitForTimeout(500);
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-
-      // Step 4: Content Areas - wait for checkboxes to be visible
-      const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
-      await contentCheckboxes.first().waitFor({ state: 'visible', timeout: 10000 });
-      await contentCheckboxes.first().check();
-      await page.waitForTimeout(300);
-      await nextButton.click();
-      await page.waitForLoadState('networkidle');
-      await page.waitForTimeout(500);
+      // F108: Navigate to Step 5 (Review) - complete all previous steps
+      await navigateWizardToStep(page, 5);
     });
 
     test('should have no accessibility violations', async ({ page }) => {

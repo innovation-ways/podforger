@@ -13,8 +13,36 @@ import { test, expect } from '../fixtures';
 test.describe('Admin Feedback Management', () => {
   test.describe('Feedback Status Update', () => {
     test.beforeEach(async ({ page, login, db }) => {
+      // Create admin user dynamically
+      const email = `admin-feedback-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+
+      // Create some feedback submissions for testing
+      await db.createFeedbackSubmission({
+        email: 'user1@example.com',
+        feedbackType: 'feedback',
+        message: 'This is test feedback 1',
+        subject: 'Test Feedback 1',
+        status: 'new',
+      });
+      await db.createFeedbackSubmission({
+        email: 'user2@example.com',
+        feedbackType: 'issue',
+        message: 'This is test feedback 2',
+        subject: 'Test Issue Report',
+        status: 'new',
+      });
+      await db.createFeedbackSubmission({
+        email: 'user3@example.com',
+        feedbackType: 'feature',
+        message: 'This is test feedback 3',
+        subject: 'Feature Request',
+        status: 'in_review',
+      });
+
       // Login as admin user
-      await login('sergio.gaspar@innovation-ways.com', 'Jobe.4ever.123');
+      await login(email, password);
     });
 
     test('should update feedback status successfully using PATCH', async ({ page }) => {
@@ -25,8 +53,11 @@ test.describe('Admin Feedback Management', () => {
       // Wait for feedback list to load
       await expect(page.getByRole('table')).toBeVisible({ timeout: 10000 });
 
-      // Find a feedback item and click on it
-      const feedbackRow = page.getByRole('row').filter({ hasText: '@' }).first();
+      // Find a feedback item with "New" status to ensure we can change it
+      const feedbackRow = page
+        .getByRole('row')
+        .filter({ has: page.getByText('New').first() })
+        .first();
       await expect(feedbackRow).toBeVisible({ timeout: 5000 });
       await feedbackRow.click();
 
@@ -50,12 +81,12 @@ test.describe('Admin Feedback Management', () => {
       await expect(statusCombobox).toBeVisible({ timeout: 5000 });
       await statusCombobox.click();
 
-      // Select "In Review" status
+      // Select "In Review" status (different from "New")
       const inReviewOption = page.getByRole('option', { name: 'In Review' });
       await expect(inReviewOption).toBeVisible({ timeout: 5000 });
       await inReviewOption.click();
 
-      // Verify the Save button is enabled
+      // Verify the Save button is enabled (should be enabled since status changed)
       const saveButton = page.getByRole('button', { name: /Save/i });
       await expect(saveButton).toBeEnabled({ timeout: 5000 });
 
@@ -180,8 +211,30 @@ test.describe('Admin Feedback Management', () => {
   });
 
   test.describe('Feedback List', () => {
-    test.beforeEach(async ({ page, login }) => {
-      await login('sergio.gaspar@innovation-ways.com', 'Jobe.4ever.123');
+    test.beforeEach(async ({ page, login, db }) => {
+      // Create admin user dynamically
+      const email = `admin-feedback-list-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+
+      // Create some feedback submissions for testing
+      await db.createFeedbackSubmission({
+        email: 'listuser1@example.com',
+        feedbackType: 'feedback',
+        message: 'List test feedback 1',
+        subject: 'List Test 1',
+        status: 'new',
+      });
+      await db.createFeedbackSubmission({
+        email: 'listuser2@example.com',
+        feedbackType: 'contact',
+        message: 'List test feedback 2',
+        subject: 'Contact Request',
+        status: 'new',
+      });
+
+      // Login as admin user
+      await login(email, password);
     });
 
     test('should display feedback list with correct columns', async ({ page }) => {

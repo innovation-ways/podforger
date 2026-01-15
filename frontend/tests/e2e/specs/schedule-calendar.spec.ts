@@ -179,130 +179,119 @@ test.describe('Schedule Calendar View (F099)', () => {
   });
 
   test.describe('Side Panel', () => {
-    test('should open side panel when event is clicked', async ({ page }) => {
+    // Store user email for creating test data
+    let testUserEmail: string;
+
+    test.beforeEach(async ({ db }) => {
+      const email = `schedule-panel-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+      const password = 'password123';
+      const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
+      testUserEmail = user.email;
+
+      // Create a podcast with a schedule
+      const podcast = await db.createPodcast(testUserEmail, { title: 'Side Panel Test Podcast' });
+      await db.createSchedule(podcast.podcast_id, {
+        name: 'Daily Schedule',
+        cron_expression: '0 9 * * *',
+        is_active: true,
+      });
+    });
+
+    test('should open side panel when event is clicked', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       // Find and click an event card
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
-
-      if (eventVisible) {
-        await eventCard.click();
-        // Side panel should open
-        await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
-      } else {
-        // No events - test passes (new user with no schedules)
-        test.skip(true, 'No schedule events available for testing');
-      }
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
+      // Side panel should open
+      await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
     });
 
-    test('should close side panel when backdrop is clicked', async ({ page }) => {
+    test('should close side panel when backdrop is clicked', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
+      await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
 
-      if (eventVisible) {
-        await eventCard.click();
-        await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
-
-        // Click backdrop
-        const backdrop = page.getByTestId('side-panel-backdrop');
-        if (await backdrop.isVisible()) {
-          await backdrop.click();
-          await expect(page.getByTestId('schedule-side-panel')).not.toBeVisible({ timeout: 3000 });
-        }
-      } else {
-        test.skip(true, 'No schedule events available for testing');
-      }
+      // Click backdrop
+      const backdrop = page.getByTestId('side-panel-backdrop');
+      await expect(backdrop).toBeVisible({ timeout: 5000 });
+      await backdrop.click();
+      await expect(page.getByTestId('schedule-side-panel')).not.toBeVisible({ timeout: 3000 });
     });
 
-    test('should display schedule details in side panel', async ({ page }) => {
+    test('should display schedule details in side panel', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
 
-      if (eventVisible) {
-        await eventCard.click();
-
-        // Check side panel content
-        const sidePanel = page.getByTestId('schedule-side-panel');
-        await expect(sidePanel).toBeVisible({ timeout: 5000 });
-      } else {
-        test.skip(true, 'No schedule events available for testing');
-      }
+      // Check side panel content
+      const sidePanel = page.getByTestId('schedule-side-panel');
+      await expect(sidePanel).toBeVisible({ timeout: 5000 });
     });
 
-    test('should show Generate Episode Now button in side panel', async ({ page }) => {
+    test('should show Generate Episode Now button in side panel', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
+      await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
 
-      if (eventVisible) {
-        await eventCard.click();
-        await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
-
-        // Generate button should be visible
-        const generateBtn = page.getByTestId('generate-episode-btn');
-        const btnVisible = await generateBtn.isVisible().catch(() => false);
-        expect(btnVisible).toBe(true);
-      } else {
-        test.skip(true, 'No schedule events available for testing');
-      }
+      // Generate button should be visible
+      const generateBtn = page.getByTestId('generate-episode-btn');
+      await expect(generateBtn).toBeVisible({ timeout: 5000 });
     });
 
-    test('should show Podcast Settings link in side panel', async ({ page }) => {
+    test('should show Podcast Settings link in side panel', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
+      await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
 
-      if (eventVisible) {
-        await eventCard.click();
-        await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
-
-        // Settings link should be visible
-        const settingsLink = page.getByTestId('settings-link');
-        const linkVisible = await settingsLink.isVisible().catch(() => false);
-        expect(linkVisible).toBe(true);
-      } else {
-        test.skip(true, 'No schedule events available for testing');
-      }
+      // Settings link should be visible
+      const settingsLink = page.getByTestId('settings-link');
+      await expect(settingsLink).toBeVisible({ timeout: 5000 });
     });
 
-    test('should show confirmation dialog when Generate Episode is clicked', async ({ page }) => {
+    test('should show confirmation dialog when Generate Episode is clicked', async ({ page, login }) => {
+      await login(testUserEmail, 'password123');
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
       await page.waitForTimeout(2000);
 
       const eventCard = page.locator('[data-testid="schedule-event-card"]').first();
-      const eventVisible = await eventCard.isVisible().catch(() => false);
+      await expect(eventCard).toBeVisible({ timeout: 10000 });
+      await eventCard.click();
+      await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
 
-      if (eventVisible) {
-        await eventCard.click();
-        await expect(page.getByTestId('schedule-side-panel')).toBeVisible({ timeout: 5000 });
-
-        const generateBtn = page.getByTestId('generate-episode-btn');
-        if (await generateBtn.isVisible()) {
-          await generateBtn.click();
-          // Confirmation dialog should appear
-          await expect(page.getByTestId('generate-confirm-dialog')).toBeVisible({ timeout: 5000 });
-        }
-      } else {
-        test.skip(true, 'No schedule events available for testing');
-      }
+      const generateBtn = page.getByTestId('generate-episode-btn');
+      await expect(generateBtn).toBeVisible({ timeout: 5000 });
+      await generateBtn.click();
+      // Confirmation dialog should appear
+      await expect(page.getByTestId('generate-confirm-dialog')).toBeVisible({ timeout: 5000 });
     });
   });
 

@@ -15,11 +15,16 @@ import { UpgradeCTA } from './UpgradeCTA';
 
 /**
  * Check if error is a 403 Forbidden (Free tier)
+ * ApiError has status as a direct property, not nested under response
  */
 function is403Error(error: unknown): boolean {
   if (!error) return false;
-  const err = error as { response?: { status?: number } };
-  return err.response?.status === 403;
+  // Handle ApiError format (status is a direct property)
+  const apiError = error as { status?: number };
+  if (apiError.status === 403) return true;
+  // Fallback: check response.status format (axios-style)
+  const axiosError = error as { response?: { status?: number } };
+  return axiosError.response?.status === 403;
 }
 
 /**

@@ -2,7 +2,7 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2026-01-07
+**Last Updated**: 2026-01-15
 **Status**: Pre-Launch Phase - Core features functional, final polish before production
 **Current Phase**: Phases 1-4 Complete (~85% overall)
 **Recent Milestones**:
@@ -11,7 +11,7 @@
 - **Phase 3: 80% Complete** (12/15 tasks)
 - **Phase 4: 100% Complete** (16/16 tasks)
 - **Phase 5: 80% Complete** (8/10 tasks)
-- **Features F080-F107**: ✅ All implemented (Feedback, Credits, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates)
+- **Features F080-F109**: ✅ All implemented (Feedback, Credits, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates, Fish Speech, Dia TTS)
 
 **Go-Live Blockers** (3 remaining):
 1. ✅ ~~Tavily Search API~~ (complete)
@@ -61,26 +61,26 @@
 
 ---
 
-## 📊 Codebase Verification Summary (2026-01-07)
+## 📊 Codebase Verification Summary (2026-01-15)
 
 **Major Finding**: Implementation is **substantially complete** and production-ready.
 
 ### Key Discoveries
 
-**Backend Achievements** (as of 2026-01-07):
+**Backend Achievements** (as of 2026-01-15):
 - ✅ **51 API endpoint files** in backend/app/api/v1/
-- ✅ **92 service classes** in backend/app/services/
+- ✅ **94 service classes** in backend/app/services/
 - ✅ **34 ORM models** across 59 database tables
 - ✅ **442 backend test files** with comprehensive coverage
-- ✅ **73 Alembic migrations** (including F080-F107)
+- ✅ **77 Alembic migrations** (including F080-F109)
 - ✅ **Phase 1: 100% COMPLETE** (all 40/40 tasks)
 - ✅ **Phase 4 (Payments): 100% COMPLETE** - Stripe, Tiers, Quota, Subscriptions, Packages
-- ✅ **Recent Features F080-F107**: Feedback, Credit Consumption, Annual Subs, Public Library, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Tests Enhancement, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates
+- ✅ **Recent Features F080-F109**: Feedback, Credit Consumption, Annual Subs, Public Library, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Tests Enhancement, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates, Fish Speech, Dia TTS
 
-**Frontend Achievements** (as of 2026-01-07):
-- ✅ **213 UI components** in frontend/components/
-- ✅ **46 page files** in frontend/app/
-- ✅ **214 frontend test files** (E2E + unit)
+**Frontend Achievements** (as of 2026-01-15):
+- ✅ **214 UI components** in frontend/components/
+- ✅ **64 page files** in frontend/app/
+- ✅ **220 frontend test files** (E2E + unit)
 - ✅ **34 custom hooks** for API integration
 - ✅ Episode Detail Page with segment enhancement (F093)
 - ✅ Settings page with usage history (F094)
@@ -119,20 +119,20 @@
 **Overall Progress**:
 - **Phase 0**: ✅ Complete (8/8 tasks - 100%)
 - **Phase 1**: ✅ Complete (40/40 tasks - 100%)
-  - **92 service classes** covering all core functionality
-  - **73 Alembic migrations** successfully deployed
+  - **94 service classes** covering all core functionality
+  - **77 Alembic migrations** successfully deployed
   - **442 backend test files** with comprehensive coverage
   - Advanced features: Async TTS (DD-16), Langfuse integration, Multi-LLM support
   - Admin CRUD endpoints complete with advanced analytics
   - **TTS Service**: ✅ Multi-provider (VibeVoice + Chatterbox) - generating MP3 episodes
   - **Email System**: ✅ Brevo integration complete (verification, notifications, episode completion)
 - **Phase 2**: ✅ Near Complete (28/30 tasks - 93%)
-  - **213 UI components** implemented
-  - **46 page files** created with full routing
+  - **214 UI components** implemented
+  - **64 page files** created with full routing
   - **34 custom API hooks** with real backend integration
   - ✅ **Authentication**: NextAuth.js with httpOnly cookies (F070 complete)
   - Dashboard, Library, Admin interfaces fully functional
-  - **214 frontend test files** (E2E + unit)
+  - **220 frontend test files** (E2E + unit)
   - **Schedule Calendar View** (F099) ✅ complete
   - **Episode Detail Page** with segment enhancement (F093) ✅ complete
   - **GAPS**: Real-time WebSocket updates (optional), some mobile polish
@@ -232,10 +232,10 @@
 **Status**: All major UI components implemented with **~95% real backend API integration**.
 
 **Verified Implementation Details** (2026-01-07 codebase analysis):
-- ✅ **213 UI components** in frontend/components/
-- ✅ **46 page files** with complete routing
+- ✅ **214 UI components** in frontend/components/
+- ✅ **64 page files** with complete routing
 - ✅ **34 custom API hooks** with real backend integration
-- ✅ **214 frontend test files** (E2E + unit)
+- ✅ **220 frontend test files** (E2E + unit)
 - ✅ **12 React Admin resources** (exceeds 7+ claimed)
 - ✅ DD-F004: 5-Step Podcast Creation Wizard (fully integrated with backend)
 - ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)

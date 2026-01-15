@@ -1,116 +1,109 @@
 import { test, expect } from '../fixtures';
 
-test('Admin Dashboard - Check all views', async ({ page, login, db }) => {
-  console.log('=== ADMIN DASHBOARD COMPREHENSIVE CHECK ===\n');
+test.describe('Admin Dashboard Comprehensive Check', () => {
+  test.beforeEach(async ({ page, login, db }) => {
+    const email = `admin-check-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
+    const password = 'password123';
+    await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
+    await login(email, password);
 
-  const errors: Array<{ view: string; error: string; status?: number }> = [];
-  const apiCalls: Array<{ url: string; status: number; view: string }> = [];
-
-  // Track console errors
-  page.on('console', msg => {
-    if (msg.type() === 'error') {
-      const text = msg.text();
-      if (text.includes('API') || text.includes('Failed') || text.includes('401') || text.includes('403')) {
-        console.log(`  ❌ Console Error: ${text}`);
-      }
-    }
+    await page.goto('/admin');
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(2000);
   });
 
-  // Track API calls
-  page.on('response', async response => {
-    const url = response.url();
-    const status = response.status();
+  test('should load admin dashboard successfully', async ({ page }) => {
+    // Verify we're on admin panel
+    const url = page.url();
+    expect(url).toContain('/admin');
 
-    if (url.includes('localhost:8000')) {
-      const currentView = await page.title().catch(() => 'Unknown');
-      apiCalls.push({ url, status, view: currentView });
-
-      if (status >= 400) {
-        console.log(`  ❌ API Error [${status}]: ${url}`);
-        errors.push({ view: currentView, error: `HTTP ${status}`, status });
-      }
-    }
+    // Dashboard should display heading or main content area
+    const dashboardHeading = page.getByRole('heading', { name: /Dashboard/i });
+    await expect(dashboardHeading).toBeVisible({ timeout: 10000 });
   });
 
-  // Login as admin
-  console.log('1. Logging in to admin dashboard...');
-  const email = `admin-test-${Date.now()}-${Math.random().toString(36).substring(7)}@test.com`;
-  const password = 'password123';
-  await db.createVerifiedUser(email, password, { tier: 'pro', role: 'admin' });
-  await login(email, password);
+  test('should display main navigation menu items', async ({ page }) => {
+    // Key menu items should be visible in the sidebar
+    // Users
+    await expect(page.locator('a[href="#/users"]')).toBeVisible({ timeout: 5000 });
+    // Podcasts
+    await expect(page.locator('a[href="#/podcasts"]')).toBeVisible({ timeout: 5000 });
+    // Episodes
+    await expect(page.locator('a[href="#/episodes"]')).toBeVisible({ timeout: 5000 });
+  });
 
-  await page.goto('/admin');
-  await page.waitForTimeout(2000);
+  test('should navigate to Users view', async ({ page }) => {
+    await page.click('a[href="#/users"]');
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole('heading', { name: /Users/i })).toBeVisible({ timeout: 5000 });
+  });
 
-  // Should now be on admin dashboard
-  const finalUrl = page.url();
-  console.log(`   → Current URL: ${finalUrl}`);
+  test('should navigate to Podcasts view', async ({ page }) => {
+    await page.click('a[href="#/podcasts"]');
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole('heading', { name: /Podcasts/i })).toBeVisible({ timeout: 5000 });
+  });
 
-  // Wait for page to load
-  await page.waitForTimeout(2000);
+  test('should navigate to Episodes view', async ({ page }) => {
+    await page.click('a[href="#/episodes"]');
+    await page.waitForTimeout(1000);
+    await expect(page.getByRole('heading', { name: /Episodes/i })).toBeVisible({ timeout: 5000 });
+  });
 
-  // List of admin views to check (based on typical React Admin menu structure)
-  const viewsToCheck = [
-    { name: 'Dashboard', selector: 'a[href="#/"]' },
-    { name: 'Users', selector: 'a[href="#/admin_users"]' },
-    { name: 'Podcasts', selector: 'a[href="#/admin_podcasts"]' },
-    { name: 'Episodes', selector: 'a[href="#/admin_episodes"]' },
-    { name: 'Casters', selector: 'a[href="#/admin_casters"]' },
-    { name: 'RSS Sources', selector: 'a[href="#/admin_rss_sources"]' },
-    { name: 'LLM Configs', selector: 'a[href="#/admin_llm_configs"]' },
-    { name: 'Analytics', selector: 'a[href="#/admin_analytics"]' },
-    { name: 'Task Queue', selector: 'a[href="#/admin_task_queue"]' },
-  ];
+  test('should not have authentication errors on page load', async ({ page }) => {
+    const errors: string[] = [];
 
-  console.log('\n2. Checking each admin view:\n');
-
-  for (const view of viewsToCheck) {
-    console.log(`   Checking: ${view.name}...`);
-
-    try {
-      // Try to find and click the menu item
-      const menuItem = await page.locator(view.selector).first();
-      const isVisible = await menuItem.isVisible().catch(() => false);
-
-      if (isVisible) {
-        await menuItem.click();
-        await page.waitForTimeout(2000);
-
-        // Check for error messages on the page
-        const errorText = await page.locator('text=/error|Error|failed|Failed/i').first().textContent().catch(() => null);
-        if (errorText) {
-          console.log(`     ❌ Page shows error: ${errorText}`);
-          errors.push({ view: view.name, error: errorText });
-        } else {
-          console.log(`     ✅ ${view.name} loaded`);
+    // Track console errors
+    page.on('console', msg => {
+      if (msg.type() === 'error') {
+        const text = msg.text();
+        if (
+          text.includes('401') ||
+          text.includes('403') ||
+          text.includes('Unauthorized')
+        ) {
+          errors.push(text);
         }
-      } else {
-        console.log(`     ⚠️  Menu item not found: ${view.selector}`);
       }
-    } catch (error) {
-      console.log(`     ❌ Failed to check ${view.name}: ${error}`);
-      errors.push({ view: view.name, error: String(error) });
+    });
+
+    // Navigate to a few key views and check for auth errors
+    const views = ['#/users', '#/podcasts', '#/episodes'];
+
+    for (const view of views) {
+      await page.goto(`/admin${view}`);
+      await page.waitForTimeout(1500);
     }
-  }
 
-  // Summary
-  console.log('\n=== SUMMARY ===');
-  console.log(`Total views checked: ${viewsToCheck.length}`);
-  console.log(`Errors found: ${errors.length}`);
-  console.log(`Failed API calls: ${apiCalls.filter(c => c.status >= 400).length}`);
+    // No auth errors should have occurred
+    expect(errors).toHaveLength(0);
+  });
 
-  if (errors.length > 0) {
-    console.log('\n❌ ERRORS FOUND:');
-    errors.forEach(e => console.log(`  - ${e.view}: ${e.error}`));
-  }
+  test('should track API responses for errors', async ({ page }) => {
+    const apiErrors: Array<{ url: string; status: number }> = [];
 
-  if (apiCalls.filter(c => c.status >= 400).length > 0) {
-    console.log('\n❌ FAILED API CALLS:');
-    apiCalls.filter(c => c.status >= 400).forEach(c =>
-      console.log(`  - [${c.status}] ${c.url} (${c.view})`)
-    );
-  }
+    // Track API responses
+    page.on('response', async response => {
+      const url = response.url();
+      const status = response.status();
 
-  // Take screenshot
-  await page.screenshot({ path: 'test-results/admin-dashboard.png', fullPage: true });
+      // Only track backend API calls that are actual errors (not 404 for missing data)
+      if (url.includes('localhost:8000') || url.includes('localhost:8088')) {
+        if (status === 401 || status === 403 || status === 500) {
+          apiErrors.push({ url, status });
+        }
+      }
+    });
+
+    // Navigate to key views
+    await page.click('a[href="#/users"]');
+    await page.waitForTimeout(1500);
+    await page.click('a[href="#/podcasts"]');
+    await page.waitForTimeout(1500);
+    await page.click('a[href="#/episodes"]');
+    await page.waitForTimeout(1500);
+
+    // No critical API errors should have occurred
+    expect(apiErrors).toHaveLength(0);
+  });
 });

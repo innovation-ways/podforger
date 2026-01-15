@@ -145,31 +145,11 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     await expect(page.getByTestId('wizard-back-button')).toBeEnabled();
   });
 
-  // Skip: Caster selection persistence not fully implemented - needs app-level fix
-  test.skip('should preserve all form data when navigating back and forth', async ({ page }) => {
-    // Fill all steps
-    await page.getByLabel('Title').fill('Persistence Test');
-    await page.getByLabel('Description').fill('Testing data persistence');
-    await page.getByTestId('wizard-next-button').click();
-
-    await page.getByLabel('Target Duration').fill('35');
-    await page.getByLabel('Manual').check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 3: Casters (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
-    const hostSection = page.getByTestId('host-caster-selection');
-    await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 15000 });
-
-    // Select third host if available, otherwise first
-    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
-    const hostCount = await hostRadios.count();
-    const selectedHostIndex = hostCount >= 3 ? 2 : 0;
-    await hostRadios.nth(selectedHostIndex).check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 4: Content Areas (use flexible selectors)
-    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+  // F108: Updated test to use new wizard step order
+  test('should preserve all form data when navigating back and forth', async ({ page }) => {
+    // Step 1: Content Areas - select 2 areas
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
     const contentCheckboxes = page.locator('input[data-testid^="content-area-checkbox-"]');
     await contentCheckboxes.nth(0).check();
     const contentCount = await contentCheckboxes.count();
@@ -178,36 +158,65 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     }
     await page.getByTestId('wizard-next-button').click();
 
-    // Now on Review - navigate all the way back to Step 1
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
-    await page.getByTestId('wizard-back-button').click();
+    // Step 2: Basic Info
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
+    await page.getByLabel('Title').fill('Persistence Test');
+    await page.getByLabel('Description').fill('Testing data persistence');
+    await page.getByTestId('wizard-next-button').click();
 
-    // Verify Step 1 data
+    // Step 3: Episode Config
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
+    await page.getByLabel('Target Duration').fill('35');
+    await page.getByLabel('Manual').check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 4: Casters
+    await expect(page.getByTestId('wizard-step-4')).toBeVisible();
+    const hostSection = page.getByTestId('host-caster-selection');
+    await hostSection.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 15000 });
+
+    // Select first available host
+    const hostRadios = hostSection.locator('input[data-testid^="host-radio-"]');
+    await hostRadios.first().check();
+    await page.getByTestId('wizard-next-button').click();
+
+    // Step 5: Review - navigate all the way back to Step 1
+    await expect(page.getByTestId('wizard-step-5')).toBeVisible();
+    await page.getByTestId('wizard-back-button').click(); // Back to Step 4
+    await page.getByTestId('wizard-back-button').click(); // Back to Step 3
+    await page.getByTestId('wizard-back-button').click(); // Back to Step 2
+    await page.getByTestId('wizard-back-button').click(); // Back to Step 1
+
+    // Verify Step 1 (Content Areas) data
+    await expect(page.getByTestId('wizard-step-1')).toBeVisible();
+    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    const contentCheckboxesAfter = page.locator('input[data-testid^="content-area-checkbox-"]');
+    await expect(contentCheckboxesAfter.nth(0)).toBeChecked();
+    if (contentCount >= 2) {
+      await expect(contentCheckboxesAfter.nth(1)).toBeChecked();
+    }
+
+    // Navigate forward and verify Step 2 (Basic Info) data
+    await page.getByTestId('wizard-next-button').click();
+    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
     await expect(page.getByLabel('Title')).toHaveValue('Persistence Test');
     await expect(page.getByLabel('Description')).toHaveValue('Testing data persistence');
 
-    // Navigate forward
+    // Navigate forward and verify Step 3 (Episode Config) data
     await page.getByTestId('wizard-next-button').click();
+    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
     await expect(page.getByLabel('Target Duration')).toHaveValue('35');
     await expect(page.getByLabel('Manual')).toBeChecked();
 
-    // Step 3: Verify caster selection is preserved
-    await page.getByTestId('wizard-next-button').click();
-    await expect(page.getByTestId('wizard-step-3')).toBeVisible();
-    const hostSectionAfter = page.getByTestId('host-caster-selection');
-    await hostSectionAfter.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 10000 });
-    // Verify at least one host is checked (casters may load in different order)
-    const checkedHostRadios = hostSectionAfter.locator('input[data-testid^="host-radio-"]:checked');
-    const checkedCount = await checkedHostRadios.count();
-    expect(checkedCount).toBe(1); // Exactly one host should be selected
-
-    // Step 4: Verify content area selections are preserved
+    // Navigate forward and verify Step 4 (Casters) data
     await page.getByTestId('wizard-next-button').click();
     await expect(page.getByTestId('wizard-step-4')).toBeVisible();
-    const contentCheckboxesAfter = page.locator('input[data-testid^="content-area-checkbox-"]');
-    await expect(contentCheckboxesAfter.nth(0)).toBeChecked();
+    const hostSectionAfter = page.getByTestId('host-caster-selection');
+    await hostSectionAfter.locator('input[data-testid^="host-radio-"]').first().waitFor({ state: 'visible', timeout: 10000 });
+    // Verify exactly one host is checked (persistence)
+    const checkedHostRadios = hostSectionAfter.locator('input[data-testid^="host-radio-"]:checked');
+    const checkedCount = await checkedHostRadios.count();
+    expect(checkedCount).toBe(1);
   });
 
   test('should show Cancel button on all steps', async ({ page }) => {

@@ -272,7 +272,7 @@ python podforger_cli.py status    # Check status
 
 The project is in active development with core features functional, preparing for production.
 
-### Phase Overview (as of 2026-01-07)
+### Phase Overview (as of 2026-01-15)
 
 | Phase    | Focus                 | Status         | Progress           |
 |---------|------------------------|----------------|--------------------|
@@ -313,6 +313,8 @@ The project is in active development with core features functional, preparing fo
 | F105 | Caster profile picture refactor | ✅ Complete |
 | F106 | Scheduled episode visibility | ✅ Complete |
 | F107 | TTS providers update | ✅ Complete |
+| F108 | Fish Speech TTS provider | ✅ Complete |
+| F109 | Dia TTS provider | ✅ Complete |
 
 See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 
@@ -321,13 +323,13 @@ See `docs/LAUNCH_CRITICAL_PATH.md` for detailed requirements.
 | Component | Count | Details |
 |-----------|-------|---------|
 | API Endpoints | 51 files | backend/app/api/v1/ |
-| Services | 92 files | Business logic in backend/app/services/ |
+| Services | 94 files | Business logic in backend/app/services/ |
 | Database Tables | 59 | Across 8 categories |
-| Alembic Migrations | 73 | Full schema history |
+| Alembic Migrations | 77 | Full schema history |
 | Backend Tests | 442 files | pytest with 80%+ coverage target |
-| Frontend Tests | 214 files | Playwright E2E + unit tests |
-| UI Components | 213 | shadcn/ui + custom components |
-| Page Files | 46 | Next.js App Router pages |
+| Frontend Tests | 220 files | Playwright E2E + unit tests |
+| UI Components | 214 | shadcn/ui + custom components |
+| Page Files | 64 | Next.js App Router pages |
 | Custom Hooks | 34 | TanStack Query hooks + utilities |
 | TTS Services | 4 dirs | tts_common, tts_vibevoice, tts_chatterbox, tts_service |
 
@@ -761,6 +763,6 @@ Copyright (c) 2024 Innovation Ways. All rights reserved.
 
 ---
 
-**Document Version**: 2.3
-**Last Updated**: 2026-01-07
+**Document Version**: 2.4
+**Last Updated**: 2026-01-15
 **Maintainer**: PodForger Team

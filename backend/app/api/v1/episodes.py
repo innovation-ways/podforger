@@ -651,6 +651,11 @@ async def get_episode_casters(
         if expertise_areas and isinstance(expertise_areas, str):
             expertise_areas = [area.strip() for area in expertise_areas.split(",")]
 
+        # F105: Get profile_pic with fallback to caster_ref
+        profile_pic = caster.profile_pic
+        if not profile_pic and caster.caster_ref:
+            profile_pic = caster.caster_ref.profile_pic
+
         casters_dict[str(caster.caster_id)] = {
             "casterId": caster.caster_id,
             "casterName": caster.caster_name,
@@ -660,6 +665,7 @@ async def get_episode_casters(
             "expertiseAreas": expertise_areas,
             "avatarUrl": avatar_url,
             "languageCode": caster.language_code,
+            "profilePic": profile_pic,  # F105: Profile picture filename for static assets
         }
 
     logger.info(

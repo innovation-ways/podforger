@@ -43,30 +43,30 @@ services:
         compress: "true"
 
   # PostgreSQL Test - Test Database
-  postgres-test:
-    image: postgres:15-alpine
-    container_name: podforger-postgres-test
-    environment:
-      POSTGRES_USER: podforger
-      POSTGRES_PASSWORD: test
-      POSTGRES_DB: podforger_test
-    ports:
-      - "5433:5432"
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U podforger -d podforger_test"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    tmpfs:
-      - /var/lib/postgresql/data
-    networks:
-      - podforger-network
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-        compress: "true"
+  # postgres-test:
+  #   image: postgres:15-alpine
+  #   container_name: podforger-postgres-test
+  #   environment:
+  #     POSTGRES_USER: podforger
+  #     POSTGRES_PASSWORD: test
+  #     POSTGRES_DB: podforger_test
+  #   ports:
+  #     - "5433:5432"
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U podforger -d podforger_test"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   tmpfs:
+  #     - /var/lib/postgresql/data
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: json-file
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
 
   # MinIO - S3-compatible storage for audio files
   minio:
@@ -424,11 +424,12 @@ services:
 
   # Chatterbox Turbo TTS Worker (6x faster, English only)
   # Processes jobs from tts_jobs table where tts_provider='chatterbox_turbo'
+  # NOTE: container_name commented out to allow scaling with --scale
   chatterbox-turbo:
     build:
       context: .
       dockerfile: tts_chatterbox_turbo/Dockerfile
-    container_name: podforger-chatterbox-turbo
+    # container_name: podforger-chatterbox-turbo  # Disabled to allow scaling
     restart: unless-stopped
     runtime: nvidia
     shm_size: "4gb"
@@ -455,8 +456,9 @@ services:
 
       # Models directory for local model loading (preferred over HuggingFace download)
       MODELS_DIR: /models
+    # Port range to allow scaling multiple workers
     ports:
-      - "8002:8000"
+      - "8002-8010:8000"
     volumes:
       - ./tts_chatterbox_turbo/voices:/voices:ro
       - ./tts_chatterbox_turbo/models:/models:ro

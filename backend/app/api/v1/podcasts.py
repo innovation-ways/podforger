@@ -610,10 +610,31 @@ async def get_my_public_podcasts_stats(
 
     Pro tier feature that shows aggregate stats across all
     user's public podcasts including subscriber counts and play counts.
+
+    Returns 403 for Free tier users.
     """
     from app.services.podcast_stats_service import PodcastStatsService
 
     logger.info("get_my_public_podcasts_stats_request", user_id=current_user.user_id)
+
+    # Check if user is on Free tier - return 403 if so
+    tier_service = TierService(session)
+    user_tier = await tier_service.get_user_tier(current_user.user_id)
+
+    if user_tier == "free":
+        logger.info(
+            "my_public_stats_denied_free_tier",
+            user_id=current_user.user_id,
+            tier=user_tier,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail={
+                "error": "PRO_TIER_REQUIRED",
+                "message": "Upgrade to Pro to access podcast analytics.",
+                "upgrade_required": True,
+            },
+        )
 
     stats_service = PodcastStatsService(session)
     result = await stats_service.get_my_public_podcasts_stats(user_id=current_user.user_id)

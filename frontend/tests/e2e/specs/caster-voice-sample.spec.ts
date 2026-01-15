@@ -18,28 +18,34 @@ test.describe('Caster Voice Sample - Play Button Behavior', () => {
     // Navigate to create podcast wizard (under dashboard route)
     await page.goto('/dashboard/podcasts/new');
 
-    // Wait for wizard to load - Step 1 is "Basic Info"
-    await expect(page.getByText(/Step 1 of 5|Basic Info/i)).toBeVisible({ timeout: 15000 });
+    // Wait for wizard to load - Step 1 is now "Content Area" (F108 redesign)
+    await expect(page.getByText(/Step 1 of 5.*Content Area/i)).toBeVisible({ timeout: 15000 });
 
-    // Fill Step 1: Basic Info
+    // Step 1: Select a content area
+    const contentAreaCard = page.locator('[data-testid^="content-area-card-"]').first();
+    await expect(contentAreaCard).toBeVisible({ timeout: 10000 });
+    await contentAreaCard.click();
+
+    // Click Next to go to Step 2: Basic Info
+    await page.getByTestId('wizard-next-button').click();
+    await expect(page.getByText(/Step 2 of 5.*Basic Info/i)).toBeVisible({ timeout: 10000 });
+
+    // Step 2: Fill Basic Info
     const titleInput = page.locator('input[name="title"], #title, [data-testid="title-input"]').first();
     await titleInput.fill('Test Podcast for Voice Sample');
 
     const descInput = page.locator('textarea[name="description"], #description, [data-testid="description-input"]').first();
     await descInput.fill('Testing voice sample behavior');
 
-    // Click Next
-    await page.getByRole('button', { name: /next|continue/i }).click();
+    // Click Next to go to Step 3: Episode Configuration
+    await page.getByTestId('wizard-next-button').click();
+    await expect(page.getByText(/Step 3 of 5.*Episode Configuration/i)).toBeVisible({ timeout: 10000 });
 
-    // Wait for Step 2: Episode Configuration
-    await expect(page.getByText(/Step 2 of 5|Episode Configuration/i)).toBeVisible({ timeout: 10000 });
+    // Click Next on Step 3 (defaults are fine) to go to Step 4: Casters
+    await page.getByTestId('wizard-next-button').click();
 
-    // Click Next on Step 2 (defaults are fine)
-    await page.getByRole('button', { name: /next|continue/i }).click();
-
-    // Wait for Step 3: Casters (this is where voice samples are tested)
-    // Use more specific regex to avoid matching "Loading casters..."
-    await expect(page.getByText(/Step 3 of 5.*Casters/i)).toBeVisible({ timeout: 10000 });
+    // Wait for Step 4: Casters (this is where voice samples are tested)
+    await expect(page.getByText(/Step 4 of 5.*Casters/i)).toBeVisible({ timeout: 10000 });
   });
 
   test('should NOT show play button on hover when caster has no voice sample', async ({ authenticatedPage }) => {

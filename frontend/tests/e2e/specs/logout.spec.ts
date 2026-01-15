@@ -1,126 +1,202 @@
-import { test, expect } from "../fixtures";
+import { test, expect, createTestUser } from "../fixtures";
 
-// Skip: Logout functionality UI structure changed - user menu selectors don't match current implementation
-test.describe.skip("Logout Functionality", () => {
-  test.beforeEach(async ({ page }) => {
-    // Login first
-    await page.goto("/login");
-    await page.getByTestId('email-input').fill("test@example.com");
-    await page.getByTestId('password-input').fill("password123");
-    await page.getByTestId('login-button').click();
+test.describe("Logout Functionality", () => {
+  test("should logout successfully from signout page", async ({ page, db, setupMocks }) => {
+    await setupMocks();
 
-    // Wait for redirect to dashboard
-    await expect(page).toHaveURL("/dashboard", { timeout: 10000 });
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
+
+    // Verify we're logged in
+    await expect(page).toHaveURL(/dashboard/);
+
+    // Navigate to signout page
+    await page.goto("/auth/signout");
+
+    // Verify signout page elements - CardTitle is "Sign out" (exact)
+    await expect(page.getByText("Sign out", { exact: true })).toBeVisible();
+    await expect(page.getByText(/are you sure.*want to sign out/i)).toBeVisible();
+
+    // Confirm signout - button is "Yes, sign me out"
+    await Promise.all([
+      page.waitForURL(/^http:\/\/localhost.*\/$/),  // Redirects to home page
+      page.getByRole("button", { name: /yes.*sign.*out/i }).click(),
+    ]);
+
+    // Verify redirected away from dashboard
+    await expect(page).not.toHaveURL(/dashboard/);
   });
 
-  test("should logout successfully from desktop user menu", async ({ page }) => {
-    // Open user dropdown menu
-    const userMenu = page.getByRole("button", { name: /test@example.com/i });
-    await userMenu.click();
+  test("should cancel logout and stay logged in", async ({ page, db, setupMocks }) => {
+    await setupMocks();
 
-    // Click logout button
-    const logoutButton = page.getByRole("menuitem", { name: /Log Out/i });
-    await logoutButton.click();
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
 
-    // Verify success toast
-    await expect(page.getByText("Logged out successfully")).toBeVisible({ timeout: 5000 });
+    // Navigate to signout page
+    await page.goto("/auth/signout");
 
-    // Verify redirect to login page
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
-  });
+    // Click cancel button
+    await page.getByRole("button", { name: /cancel/i }).click();
 
-  test("should logout successfully from mobile menu", async ({ page }) => {
-    // Resize to mobile
-    await page.setViewportSize({ width: 375, height: 667 });
-
-    // Open mobile menu
-    const mobileMenuButton = page.getByLabel("Toggle menu");
-    await mobileMenuButton.click();
-
-    // Click logout button in mobile menu
-    const logoutButton = page.getByRole("button", { name: /Log Out/i });
-    await logoutButton.click();
-
-    // Verify success toast
-    await expect(page.getByText("Logged out successfully")).toBeVisible({ timeout: 5000 });
-
-    // Verify redirect to login page
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
-  });
-
-  test("should clear authentication state after logout", async ({ page }) => {
-    // Logout
-    const userMenu = page.getByRole("button", { name: /test@example.com/i });
-    await userMenu.click();
-    const logoutButton = page.getByRole("menuitem", { name: /Log Out/i });
-    await logoutButton.click();
-
-    // Wait for redirect to login
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
-
-    // Try to access protected route
+    // Should navigate away from signout page (browser back)
+    // Try to access dashboard - should still be authenticated
     await page.goto("/dashboard");
-
-    // Should redirect back to login
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
+    await expect(page).toHaveURL(/dashboard/);
   });
 
-  test("should handle logout API errors gracefully", async ({ page }) => {
-    // Intercept logout request to simulate error
-    await page.route("**/auth/jwt/logout", async (route) => {
-      await route.fulfill({
-        status: 500,
-        contentType: "application/json",
-        body: JSON.stringify({ detail: "Server error" }),
-      });
+  test("should clear session and redirect to signin after logout", async ({ page, db, setupMocks }) => {
+    await setupMocks();
+
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
+
+    // Logout via signout page
+    await page.goto("/auth/signout");
+    await Promise.all([
+      page.waitForURL(/auth\/signin|\/$/),
+      page.getByRole("button", { name: /yes.*sign.*out/i }).click(),
+    ]);
+
+    // Try to access protected route - should redirect to signin
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/auth\/signin/);
+  });
+
+  test("should use httpOnly cookies for session (not localStorage)", async ({ page, db, setupMocks }) => {
+    await setupMocks();
+
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
+
+    // Verify no sensitive tokens in localStorage
+    // Note: nextauth.message is a non-sensitive UI message key used for toast notifications
+    const localStorageTokens = await page.evaluate(() => {
+      const items: string[] = [];
+      const sensitivePatterns = ["token", "jwt", "access_token", "refresh_token", "session"];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && sensitivePatterns.some(p => key.toLowerCase().includes(p))) {
+          items.push(key);
+        }
+      }
+      return items;
     });
 
-    // Try to logout
-    const userMenu = page.getByRole("button", { name: /test@example.com/i });
-    await userMenu.click();
-    const logoutButton = page.getByRole("menuitem", { name: /Log Out/i });
-    await logoutButton.click();
+    expect(localStorageTokens).toHaveLength(0);
 
-    // Verify error toast (but user should still be logged out locally)
-    await expect(page.getByText("Failed to log out")).toBeVisible({ timeout: 5000 });
+    // Verify no sensitive tokens in sessionStorage
+    const sessionStorageTokens = await page.evaluate(() => {
+      const items: string[] = [];
+      const sensitivePatterns = ["token", "jwt", "access_token", "refresh_token", "session"];
+      for (let i = 0; i < sessionStorage.length; i++) {
+        const key = sessionStorage.key(i);
+        if (key && sensitivePatterns.some(p => key.toLowerCase().includes(p))) {
+          items.push(key);
+        }
+      }
+      return items;
+    });
+
+    expect(sessionStorageTokens).toHaveLength(0);
+
+    // Verify session exists via cookie (NextAuth session cookie)
+    const cookies = await page.context().cookies();
+    const sessionCookie = cookies.find(c => c.name.includes("next-auth.session-token"));
+    expect(sessionCookie).toBeDefined();
+    expect(sessionCookie?.httpOnly).toBe(true);
   });
 
-  test("should be accessible via keyboard navigation", async ({ page }) => {
-    // Tab to user menu
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab");
-    await page.keyboard.press("Tab"); // May need to adjust based on page structure
+  test("should be keyboard accessible", async ({ page, db, setupMocks }) => {
+    await setupMocks();
 
-    // Open user menu with Enter
-    const userMenu = page.getByRole("button", { name: /test@example.com/i });
-    await userMenu.focus();
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
+
+    // Navigate to signout page
+    await page.goto("/auth/signout");
+
+    // Focus on first button and tab through
+    const signOutButton = page.getByRole("button", { name: /yes.*sign.*out/i });
+    const cancelButton = page.getByRole("button", { name: /cancel/i });
+
+    // Verify both buttons are keyboard focusable
+    await signOutButton.focus();
+    await expect(signOutButton).toBeFocused();
+
+    await page.keyboard.press("Tab");
+    await expect(cancelButton).toBeFocused();
+
+    // Press Enter on cancel button to stay logged in
     await page.keyboard.press("Enter");
 
-    // Navigate to logout and press Enter
-    await page.keyboard.press("ArrowDown");
-    await page.keyboard.press("ArrowDown"); // Navigate to logout
-    await page.keyboard.press("Enter");
-
-    // Verify logout happened
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
+    // Should be able to access dashboard still
+    await page.goto("/dashboard");
+    await expect(page).toHaveURL(/dashboard/);
   });
 
-  test("should remove access token from localStorage on logout", async ({ page }) => {
-    // Check that access token exists
-    const tokenBefore = await page.evaluate(() => localStorage.getItem("access_token"));
-    expect(tokenBefore).toBeTruthy();
+  test("should work on mobile viewport", async ({ page, db, setupMocks }) => {
+    await setupMocks();
+    await page.setViewportSize({ width: 375, height: 667 });
 
-    // Logout
-    const userMenu = page.getByRole("button", { name: /test@example.com/i });
-    await userMenu.click();
-    const logoutButton = page.getByRole("menuitem", { name: /Log Out/i });
-    await logoutButton.click();
+    // Create and login as test user
+    const { email, password } = await createTestUser(db);
+    await page.goto("/auth/signin");
+    await page.locator("#email").fill(email);
+    await page.locator("#password").fill(password);
+    await Promise.all([
+      page.waitForURL(/dashboard/, { timeout: 15000 }),
+      page.getByRole("button", { name: /sign in/i }).click(),
+    ]);
 
-    // Wait for redirect
-    await expect(page).toHaveURL("/login", { timeout: 10000 });
+    // Navigate to signout page
+    await page.goto("/auth/signout");
 
-    // Check that access token is removed
-    const tokenAfter = await page.evaluate(() => localStorage.getItem("access_token"));
-    expect(tokenAfter).toBeNull();
+    // Signout page should be visible and functional on mobile
+    await expect(page.getByText("Sign out", { exact: true })).toBeVisible();
+
+    // Confirm signout - button is "Yes, sign me out"
+    await Promise.all([
+      page.waitForURL(/^http:\/\/localhost.*\/$/),  // Redirects to home page
+      page.getByRole("button", { name: /yes.*sign.*out/i }).click(),
+    ]);
+
+    // Verify logged out
+    await expect(page).not.toHaveURL(/dashboard/);
   });
 });

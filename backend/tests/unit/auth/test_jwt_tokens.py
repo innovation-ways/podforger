@@ -42,12 +42,13 @@ class TestJWTTokenGeneration:
         exp_datetime = datetime.fromtimestamp(exp_timestamp, tz=UTC)
         now = datetime.now(UTC)
         assert exp_datetime > now
-        # Should expire in ~1 hour (60 minutes)
+        # Should expire in 30 days (matches NextAuth session lifetime)
         time_diff = (exp_datetime - now).total_seconds()
-        assert 3500 < time_diff < 3700  # 58-62 minutes tolerance
+        expected_seconds = 30 * 24 * 60 * 60  # 30 days
+        assert expected_seconds - 300 < time_diff < expected_seconds + 300
 
-    def test_create_refresh_token_longer_expiration(self):
-        """Should create refresh token with longer expiration (30 days)."""
+    def test_create_refresh_token_expiration(self):
+        """Should create refresh token with 30-day expiration."""
         jwt_manager = JWTManager()
 
         token = jwt_manager.create_refresh_token(user_id=123)

@@ -29,19 +29,21 @@ test.describe('Podcast Settings - Caster Editing', () => {
 
     // Login and navigate to the podcast settings page
     await login(email, password);
-    await page.goto(`/dashboard/library/podcasts/${podcastId}`);
+    await page.goto(`/dashboard/podcasts/${podcastId}`);
     // Use 'load' instead of 'networkidle' to avoid timeout from polling requests
     await page.waitForLoadState('load');
   });
 
   test.describe('Host Caster Display', () => {
-    test.skip('should display current host caster section', async ({ page }) => {
-      // TODO: Page not loading - investigate route /dashboard/library/podcasts/${podcastId}
+    test('should display current host caster section', async ({ page }) => {
       // Wait for the page to load
       await page.waitForLoadState('load');
 
       // Wait for content to appear (page may still be rendering)
       await page.waitForTimeout(2000);
+
+      // Wait for podcast detail page to load
+      await expect(page.locator('[data-testid="podcast-detail-page"]')).toBeVisible({ timeout: 10000 });
 
       // Host section should be visible or the podcast page should load
       const pageLoaded = await page.locator('h1, h2').first().isVisible({ timeout: 10000 });

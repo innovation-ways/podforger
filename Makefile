@@ -489,14 +489,13 @@ e2e-auth: ## Run authentication tests (login, registration, password reset, emai
 		tests/e2e/specs/cover-auth-test.spec.ts \
 		tests/e2e/specs/journeys/auth.spec.ts
 
-e2e-billing: ## Run billing and payment tests (packages, subscriptions, Stripe, upgrade flow)
+e2e-billing: ## Run billing and payment tests (packages, subscriptions, upgrade flow)
 	@echo "$(BLUE)Running billing & payment tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/billing*.spec.ts \
 		tests/e2e/specs/*package*.spec.ts \
 		tests/e2e/specs/*subscription*.spec.ts \
 		tests/e2e/specs/*pricing*.spec.ts \
-		tests/e2e/specs/stripe-checkout-complete.spec.ts \
 		tests/e2e/specs/upgrade-flow.spec.ts \
 		tests/e2e/specs/tier.spec.ts \
 		tests/e2e/specs/journeys/subscription-upgrade.spec.ts
@@ -530,7 +529,8 @@ e2e-library: ## Run library, discovery, and subscription tests
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/library*.spec.ts \
 		tests/e2e/specs/*discover*.spec.ts \
-		tests/e2e/specs/*browse*.spec.ts
+		tests/e2e/specs/*browse*.spec.ts \
+		tests/e2e/specs/subscriptions.spec.ts
 
 e2e-dashboard: ## Run dashboard tests (overview, interactions, loading states)
 	@echo "$(BLUE)Running dashboard tests...$(NC)"
@@ -567,13 +567,16 @@ e2e-admin: ## Run admin panel tests (dashboard, users, task queue)
 		tests/e2e/specs/admin*.spec.ts \
 		tests/e2e/specs/task-queue*.spec.ts
 
-e2e-landing: ## Run landing page and public tests (homepage, legal, sample podcasts)
+e2e-landing: ## Run landing page and public tests (homepage, legal, about, contact, pricing, sample podcasts)
 	@echo "$(BLUE)Running landing & public tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/landing*.spec.ts \
 		tests/e2e/specs/public*.spec.ts \
 		tests/e2e/specs/sample*.spec.ts \
-		tests/e2e/specs/legal-pages.spec.ts
+		tests/e2e/specs/legal-pages.spec.ts \
+		tests/e2e/specs/about-page.spec.ts \
+		tests/e2e/specs/contact-page.spec.ts \
+		tests/e2e/specs/pricing-page.spec.ts
 
 e2e-journeys: ## Run complete user journey tests (full workflows)
 	@echo "$(BLUE)Running user journey tests...$(NC)"
@@ -590,12 +593,11 @@ e2e-accessibility: ## Run accessibility compliance tests (WCAG 2.1 AA)
 e2e-mobile: ## Run mobile viewport tests (responsive design)
 	@echo "$(BLUE)Running mobile viewport tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
-		tests/e2e/specs/mobile-header.spec.ts \
 		--grep "mobile|Mobile|viewport|responsive"
 
 e2e-visual: ## Run visual regression tests
 	@echo "$(BLUE)Running visual regression tests...$(NC)"
-	cd frontend && npx playwright test --project=chromium tests/e2e/specs/visual/
+	cd frontend && ENABLE_VISUAL_TESTS=true npx playwright test --project=chromium tests/e2e/specs/visual/
 
 e2e-theme: ## Run UI/theme tests (styling, theme switching, design consistency)
 	@echo "$(BLUE)Running UI/theme tests...$(NC)"
@@ -618,10 +620,11 @@ e2e-debug-specs: ## Run debug/diagnostic tests (API, network, session - typicall
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/debug*.spec.ts
 
-e2e-misc: ## Run miscellaneous tests (cover image, quick checks)
+e2e-misc: ## Run miscellaneous tests (cover image, error pages, quick checks)
 	@echo "$(BLUE)Running miscellaneous tests...$(NC)"
 	cd frontend && npx playwright test --project=chromium \
 		tests/e2e/specs/cover-image-proxy.spec.ts \
+		tests/e2e/specs/error-pages.spec.ts \
 		tests/e2e/specs/quick-error-check.spec.ts
 
 # --- Quick Test Suites ---

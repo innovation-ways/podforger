@@ -33,8 +33,10 @@ test('Debug: Test actual login flow', async ({ page, login, db }) => {
 
   // Check session
   console.log('5. Checking session...');
-  const sessionResponse = await page.goto('http://localhost:3000/api/auth/session');
-  const sessionData = await sessionResponse?.json();
+  const sessionData = await page.evaluate(async () => {
+    const response = await fetch('/api/auth/session');
+    return await response.json();
+  });
   console.log('   Session:', JSON.stringify(sessionData, null, 2));
 
   // Take screenshot

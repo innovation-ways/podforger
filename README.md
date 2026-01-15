@@ -150,7 +150,7 @@ PodForger pioneers an **AI-agent-driven development workflow** where the vast ma
 ### Testing
 - **Unit**: pytest (Python), Jest/Vitest (TypeScript)
 - **Integration**: pytest with async support
-- **E2E**: Playwright (214 frontend tests, 442 backend tests)
+- **E2E**: Playwright (220 frontend tests, 442 backend tests)
 - **Coverage**: 80%+ backend target
 
 ### Observability
@@ -285,7 +285,7 @@ After running `deploy`, you'll have:
 
 **Current Status**: Pre-Launch (~85% complete)
 
-### Phase Overview (as of 2026-01-07)
+### Phase Overview (as of 2026-01-15)
 
 | Phase | Focus | Status | Progress |
 |-------|-------|--------|----------|

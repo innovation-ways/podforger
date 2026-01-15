@@ -37,12 +37,20 @@ test.describe("Dashboard Empty States", () => {
   });
 
   test("should navigate to create podcast page when clicking empty state CTA", async ({ page }) => {
+    // Wait for empty state to be visible first
     const emptyState = page.locator('[data-testid="no-episodes-empty-state-no-podcasts"]');
+    await expect(emptyState).toBeVisible({ timeout: 10000 });
+
     const ctaLink = emptyState.getByRole("link", { name: /Create Your First Podcast/i });
+    await expect(ctaLink).toBeVisible();
 
-    await ctaLink.click();
+    // Click and wait for navigation
+    await Promise.all([
+      page.waitForURL(/\/dashboard\/podcasts\/new|\/podcasts\/new/, { timeout: 10000 }),
+      ctaLink.click()
+    ]);
 
-    // Should navigate to create podcast page (correct route is /dashboard/podcasts/new)
+    // Verify we're on the create podcast page
     await expect(page).toHaveURL(/\/dashboard\/podcasts\/new|\/podcasts\/new/);
   });
 });

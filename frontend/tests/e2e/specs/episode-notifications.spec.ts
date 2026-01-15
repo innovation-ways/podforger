@@ -182,8 +182,11 @@ test.describe('Episode Notification Settings', () => {
     });
 
     test('notification section is visually organized', async ({ page }) => {
-      // Check that notifications section exists
-      const notificationsSection = page.locator('text=Notifications').first();
+      // Wait for the settings page to fully load (not just the selector to exist, but content to render)
+      await page.waitForSelector('[data-testid="notification-episode-complete"]', { timeout: 15000 });
+
+      // Check that notifications section title exists in the section header
+      const notificationsSection = page.locator('h2:has-text("Notifications")').first();
       await expect(notificationsSection).toBeVisible();
 
       // All toggles should be present

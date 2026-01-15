@@ -93,11 +93,15 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout);
 
       await expect(page).toHaveScreenshot('dashboard-main.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
+        // Dashboard has dynamic content - use ratio threshold
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
         // Mask dynamic content
         mask: [
           page.locator('[data-testid="usage-percentage"]'),
           page.locator('[data-testid="episode-count"]'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
           page.locator('time'),
         ],
       });
@@ -118,10 +122,14 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout);
 
       await expect(page).toHaveScreenshot('dashboard-pro-user.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
+        // Pro user dashboard has more dynamic content (tier badge, usage stats)
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
         mask: [
           page.locator('[data-testid="usage-percentage"]'),
           page.locator('[data-testid="episode-count"]'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
           page.locator('time'),
         ],
       });
@@ -146,7 +154,14 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout * 2);
 
       await expect(page).toHaveScreenshot('library-empty.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
+        // Library page with dynamic sidebar/header content
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
+        mask: [
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+          page.locator('time'),
+        ],
       });
     });
 
@@ -170,7 +185,13 @@ test.describe('Visual Regression Tests', () => {
       await expect(page).toHaveScreenshot('library-with-podcasts.png', {
         // Full-page screenshots with dynamic content - use ratio threshold
         maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
-        mask: [page.locator('time'), page.locator('[data-testid="episode-count"]')],
+        mask: [
+          page.locator('time'),
+          page.locator('[data-testid="episode-count"]'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+        ],
       });
     });
   });
@@ -310,8 +331,13 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout);
 
       await expect(page).toHaveScreenshot('dashboard-mobile.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
-        mask: [page.locator('time')],
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
+        mask: [
+          page.locator('time'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+        ],
       });
     });
 
@@ -331,8 +357,13 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout);
 
       await expect(page).toHaveScreenshot('dashboard-tablet.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
-        mask: [page.locator('time')],
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
+        mask: [
+          page.locator('time'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+        ],
       });
     });
 
@@ -371,8 +402,13 @@ test.describe('Visual Regression Tests', () => {
       await page.waitForTimeout(VISUAL_CONFIG.animationTimeout);
 
       await expect(page).toHaveScreenshot('dashboard-high-contrast.png', {
-        maxDiffPixels: VISUAL_CONFIG.maxDiffPixels,
-        mask: [page.locator('time')],
+        maxDiffPixelRatio: VISUAL_CONFIG.maxDiffPixelRatio,
+        mask: [
+          page.locator('time'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+        ],
       });
     });
 
@@ -395,7 +431,12 @@ test.describe('Visual Regression Tests', () => {
         // Full-page dashboard screenshots have significant dynamic content
         // This test validates reduced motion is respected, not pixel-perfect layout
         maxDiffPixelRatio: 0.25,
-        mask: [page.locator('time')],
+        mask: [
+          page.locator('time'),
+          page.locator('[data-testid="user-avatar"]'),
+          page.locator('[data-testid="notification-badge"]'),
+          page.locator('.avatar'),
+        ],
       });
     });
   });

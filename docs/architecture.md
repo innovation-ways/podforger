@@ -2,19 +2,19 @@
 
 **Purpose**: Complete system architecture documentation including components, data flows, and technology decisions
 
-**Last Updated**: 2026-01-07
+**Last Updated**: 2026-01-15
 **Status**: Pre-Launch (~85% complete) - Core features functional, preparing for production
-**Version**: 1.5
+**Version**: 1.6
 **Recent Changes**:
-- ✅ Phase 1 Complete: 51 API files, 92 services, 34 models
-- ✅ Phase 2: 93% complete with 213 UI components, 46 pages
+- ✅ Phase 1 Complete: 51 API files, 94 services, 34 models
+- ✅ Phase 2: 93% complete with 214 UI components, 64 pages
 - ✅ DD-16: Async TTS Job Architecture (production-ready)
 - ✅ DD-F004: Podcast Creation Wizard (fully integrated)
 - ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)
 - ✅ F085/F090: Multi-provider TTS architecture (tts_common, tts_vibevoice, tts_chatterbox)
 - ✅ F070: NextAuth.js authentication with httpOnly cookies (secure)
-- ✅ F098: Tests Enhancement (442 backend tests, 214 frontend tests)
-- ✅ F103-F107: Article summary, news segment refactor, caster profile pics, scheduled visibility, TTS updates
+- ✅ F098: Tests Enhancement (442 backend tests, 220 frontend tests)
+- ✅ F103-F109: Article summary, news segment refactor, caster profile pics, scheduled visibility, TTS updates, Fish Speech, Dia TTS
 
 ---
 
@@ -46,9 +46,9 @@
 │  │   (Next.js 16)   │  HTTPS  │   (FastAPI)      │                 │
 │  │   (React 19)     │         │                  │                 │
 │  │  - User UI ✅    │         │  - 51 API files  │                 │
-│  │  - Admin UI ✅   │         │  - 92 Services   │                 │
+│  │  - Admin UI ✅   │         │  - 94 Services   │                 │
 │  │  - Audio Player  │         │  - Auth/RBAC     │                 │
-│  │  - 213 components│         │  - Multi-LLM     │                 │
+│  │  - 214 components│         │  - Multi-LLM     │                 │
 │  └──────────────────┘         └────────┬─────────┘                 │
 │                                         │                            │
 │                                         │                            │
@@ -58,7 +58,7 @@
 │  │                  │         │                  │                 │
 │  │  - RSS Fetch     │         │  - 34 Models     │◄────────────┐   │
 │  │  - Classification│         │  - Task Queue    │             │   │
-│  │  - Episode Gen   │         │  - 73 Migrations │             │   │
+│  │  - Episode Gen   │         │  - 77 Migrations │             │   │
 │  └──────────────────┘         └──────────────────┘             │   │
 │                                                                  │   │
 │                                                                  │   │
@@ -259,10 +259,10 @@ Key Libraries:
   - playwright: E2E testing
 
 Implementation Status:
-  - 213 UI components implemented
-  - 46 page files created
+  - 214 UI components implemented
+  - 64 page files created
   - 34 custom hooks for API integration
-  - 214 frontend test files
+  - 220 frontend test files
   - ✅ ~95% connected to backend APIs (F070 auth migration complete)
 ```
 
@@ -1514,8 +1514,8 @@ External:
 ---
 
 **Document Control**:
-- Version: 1.4
-- Last Updated: 2025-12-28
-- Previous Review: Phase 2 near completion ✅ (52 API files, 88 services, 34 models, 208 components)
+- Version: 1.6
+- Last Updated: 2026-01-15
+- Previous Review: Phase 2 near completion ✅ (51 API files, 94 services, 34 models, 214 components)
 - Next Review: After production launch
 - Owner: Development Team

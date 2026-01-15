@@ -206,4 +206,63 @@ describe('CasterPopover', () => {
       expect(screen.getByTestId('caster-avatar-1')).toBeInTheDocument();
     });
   });
+
+  describe('Profile Picture URL Resolution (F105)', () => {
+    test('should use profilePic URL when available', () => {
+      const casterWithProfilePic = {
+        ...mockCaster,
+        profilePic: 'alex-johnson-avatar.png',
+      };
+
+      render(<CasterPopover caster={casterWithProfilePic} />);
+
+      const img = screen.getByRole('img', { name: 'Alex Johnson' });
+      // Should use the static asset path for profilePic
+      expect(img).toHaveAttribute('src', expect.stringContaining('/assets/caster_pics/alex-johnson-avatar.png'));
+    });
+
+    test('should fallback to avatar endpoint when profilePic is null', () => {
+      const casterNoProfilePic = {
+        ...mockCaster,
+        profilePic: null,
+      };
+
+      render(<CasterPopover caster={casterNoProfilePic} />);
+
+      const img = screen.getByRole('img', { name: 'Alex Johnson' });
+      // Should use the avatar endpoint (relative URL through proxy)
+      expect(img).toHaveAttribute('src', expect.stringContaining('/api/v1/casters/1/avatar'));
+    });
+
+    test('should fallback to avatar endpoint when profilePic is undefined', () => {
+      const casterUndefinedProfilePic = {
+        ...mockCaster,
+        profilePic: undefined,
+      };
+
+      render(<CasterPopover caster={casterUndefinedProfilePic} />);
+
+      const img = screen.getByRole('img', { name: 'Alex Johnson' });
+      // Should use the avatar endpoint
+      expect(img).toHaveAttribute('src', expect.stringContaining('/api/v1/casters/1/avatar'));
+    });
+
+    test('should use default avatar after image error with profilePic', async () => {
+      const casterWithProfilePic = {
+        ...mockCaster,
+        profilePic: 'nonexistent-avatar.png',
+      };
+
+      render(<CasterPopover caster={casterWithProfilePic} />);
+
+      const img = screen.getByRole('img', { name: 'Alex Johnson' });
+      fireEvent.error(img);
+
+      // After error, should fall back to default avatar
+      await waitFor(() => {
+        const updatedImg = screen.getByRole('img', { name: 'Alex Johnson' });
+        expect(updatedImg).toHaveAttribute('src', expect.stringContaining('default_caster_logo.png'));
+      });
+    });
+  });
 });
