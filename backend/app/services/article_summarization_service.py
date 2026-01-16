@@ -12,6 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
+from app.core.config import settings
 from app.models.classification import RSSArticleClassification
 from app.models.podcast import Podcast
 from app.models.rss import RSSArticle
@@ -203,7 +204,7 @@ class ArticleSummarizationService:
         if not self.llm_client:
             self.llm_client = OllamaClient(
                 model_name="gemma3:12b",
-                api_endpoint="http://iw-dev-01:11434",
+                api_endpoint=settings.OLLAMA_URL,
             )
 
         # Generate summary

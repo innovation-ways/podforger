@@ -12,7 +12,8 @@ import { formatDistanceToNow, format } from "date-fns";
 import { cronToHuman } from "@/components/schedules/CronPresetSelect";
 import { ScheduleStatusBadge } from "@/components/schedules/ScheduleStatusBadge";
 import { useAllUserSchedules, type UserScheduleWithPodcast } from "@/lib/hooks/useSchedules";
-import { podcastSchedules } from "@/lib/api/schedules";
+import { useGenerateEpisode } from "@/lib/hooks/useEpisodes";
+import { useEpisodeGeneration } from "@/lib/contexts/EpisodeGenerationContext";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { NoScheduledEpisodeEmptyState } from "./NoScheduledEpisodeEmptyState";
@@ -25,8 +26,11 @@ import { getCoverImageUrl } from "@/lib/utils/cover-image";
 export function NextScheduledPodcastCard() {
   const queryClient = useQueryClient();
   const { data: schedules, isLoading, error } = useAllUserSchedules();
-  const [isTriggering, setIsTriggering] = useState(false);
   const [imageError, setImageError] = useState(false);
+
+  // F107: Episode generation progress tracking
+  const { startTracking } = useEpisodeGeneration();
+  const generateEpisode = useGenerateEpisode();
 
   // Find the next scheduled active schedule (soonest nextRun)
   const nextSchedule = useMemo(() => {
@@ -47,23 +51,40 @@ export function NextScheduledPodcastCard() {
     })[0];
   }, [schedules]);
 
-  const handleTrigger = async (schedule: UserScheduleWithPodcast) => {
-    setIsTriggering(true);
-    try {
-      await podcastSchedules.trigger(schedule.podcastId, schedule.scheduleId);
-      queryClient.invalidateQueries({ queryKey: ["all-user-schedules"] });
-      queryClient.invalidateQueries({ queryKey: ["schedule-history", schedule.scheduleId] });
-      toast.success("Episode generation started! Check the episode list for progress.");
-    } catch (error: unknown) {
-      const errMsg = error instanceof Error ? error.message : "Unknown error";
-      if (errMsg.includes("429") || errMsg.includes("wait")) {
-        toast.error("Please wait at least 1 minute between manual triggers");
-      } else {
-        toast.error(`Failed to trigger schedule: ${errMsg}`);
+  /**
+   * Handle Generate Now click - triggers episode generation with progress tracking
+   * F107: Uses useGenerateEpisode and startTracking for floating card display
+   */
+  const handleTrigger = (schedule: UserScheduleWithPodcast) => {
+    generateEpisode.mutate(
+      { podcastId: schedule.podcastId },
+      {
+        onSuccess: (response) => {
+          // F107: Start tracking episode generation progress for floating card
+          if (response.episodeId && response.episodeNumber) {
+            startTracking(
+              response.episodeId,
+              schedule.podcastId,
+              schedule.podcastTitle,
+              response.episodeNumber
+            );
+          }
+          // Invalidate schedule queries to refresh the UI
+          queryClient.invalidateQueries({ queryKey: ["all-user-schedules"] });
+          queryClient.invalidateQueries({ queryKey: ["schedule-history", schedule.scheduleId] });
+        },
+        onError: (error: Error) => {
+          const errMsg = error.message;
+          if (errMsg.includes("429") || errMsg.includes("wait") || errMsg.includes("EPISODE_GENERATION_IN_PROGRESS")) {
+            toast.error("Episode generation already in progress. Please wait.");
+          } else if (errMsg.includes("PODCAST_READONLY")) {
+            toast.error("This podcast is read-only. Upgrade to Pro to generate episodes.");
+          } else {
+            toast.error(`Failed to generate episode: ${errMsg}`);
+          }
+        },
       }
-    } finally {
-      setIsTriggering(false);
-    }
+    );
   };
 
   // Loading state
@@ -193,10 +214,10 @@ export function NextScheduledPodcastCard() {
           <Button
             size="sm"
             onClick={() => handleTrigger(nextSchedule)}
-            disabled={isTriggering}
+            disabled={generateEpisode.isPending}
             className="gap-1.5"
           >
-            {isTriggering ? (
+            {generateEpisode.isPending ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
                 Generating...

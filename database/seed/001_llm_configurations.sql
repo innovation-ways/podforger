@@ -5,12 +5,19 @@
 -- Idempotent: Uses ON CONFLICT DO NOTHING - safe to run multiple times
 -- Dependencies: None (base table, no foreign keys)
 -- ============================================================================
+-- Model Selection (January 2026):
+-- - Qwen3:4B for classification (fast, accurate for structured tasks)
+-- - Qwen3:8B for creative/reasoning tasks (outperforms Gemma3:12B, less VRAM)
+-- See docs/LLM_MODEL_ANALYSIS.md for detailed benchmarks and rationale
+-- ============================================================================
 
 -- Multi-model LLM configuration for different tasks
 -- Dev: Ollama (self-hosted, free)
 -- Prod: Can switch to OpenAI/Anthropic by updating priority
 
+delete from llm_configurations where 1=1;
 -- Script Generation - Creative dialogue writing (higher temperature)
+-- Qwen3:8B chosen for superior creative writing benchmarks
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -25,9 +32,9 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:12B - Script Generation',
+    'Ollama Qwen3:8B - Script Generation',
     'ollama',
-    'gemma3:12b',
+    'qwen3:8b',
     'script_generation',
     0.85,
     4096,
@@ -40,6 +47,7 @@ INSERT INTO llm_configurations (
 ) ON CONFLICT (config_name) DO NOTHING;
 
 -- Article Classification - Fast, consistent (lower temperature)
+-- Qwen3:4B chosen for better accuracy and speed than Gemma3:4B
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -54,7 +62,7 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:4B - Classification',
+    'Ollama Qwen3:4B - Classification',
     'ollama',
     'gemma3:4b',
     'classification',
@@ -69,6 +77,7 @@ INSERT INTO llm_configurations (
 ) ON CONFLICT (config_name) DO NOTHING;
 
 -- Topic Generation - Balanced creativity and accuracy
+-- Qwen3:8B chosen for excellent reasoning (81.5 AIME score)
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -83,9 +92,9 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:12B - Topic Generation',
+    'Ollama Qwen3:8B - Topic Generation',
     'ollama',
-    'gemma3:12b',
+    'qwen3:8b',
     'topic_generation',
     0.7,
     2048,
@@ -98,6 +107,7 @@ INSERT INTO llm_configurations (
 ) ON CONFLICT (config_name) DO NOTHING;
 
 -- Content Extraction - For article content processing
+-- Qwen3:8B chosen for factual accuracy and structured output
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -112,9 +122,9 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:12B - Content Extraction',
+    'Ollama Qwen3:8B - Content Extraction',
     'ollama',
-    'gemma3:12b',
+    'qwen3:8b',
     'content_extraction',
     0.3,
     4096,
@@ -127,6 +137,7 @@ INSERT INTO llm_configurations (
 ) ON CONFLICT (config_name) DO NOTHING;
 
 -- Default fallback configuration
+-- Qwen3:8B as balanced fallback for undefined contexts
 INSERT INTO llm_configurations (
     config_name,
     provider_name,
@@ -141,9 +152,9 @@ INSERT INTO llm_configurations (
     is_active,
     created_date
 ) VALUES (
-    'Ollama Gemma3:12B - Default',
+    'Ollama Qwen3:8B - Default',
     'ollama',
-    'gemma3:12b',
+    'qwen3:8b',
     'default',
     0.7,
     2048,

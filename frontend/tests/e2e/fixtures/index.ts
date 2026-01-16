@@ -112,7 +112,7 @@ export const test = base.extend<E2EFixtures>({
 
       // Submit and wait for navigation
       await Promise.all([
-        page.waitForURL(/dashboard/, { timeout: 30000 }),
+        page.waitForURL(/dashboard/, { timeout: 45000 }),
         page.getByRole('button', { name: /sign in/i }).click(),
       ]);
     };

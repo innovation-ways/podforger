@@ -15,6 +15,7 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from structlog import get_logger
 
+from app.core.config import settings
 from app.core.langfuse_client import langfuse_client
 from app.models.llm_extended import TopicResearchJob, TopicSearchResult
 from app.models.topic import Topic
@@ -381,7 +382,7 @@ class TopicResearchService:
             # Use Ollama for summarization (cost-effective)
             client = OllamaClient(
                 model_name="gemma3:12b",
-                api_endpoint="http://iw-dev-01:11434",
+                api_endpoint=settings.OLLAMA_URL,
             )
 
             response = await client.chat_completion(

@@ -786,7 +786,7 @@ Respond in JSON format:
         if config.provider_name == "ollama":
             return OllamaClient(
                 model_name=config.model_name,
-                api_endpoint="http://iw-dev-01:11434",
+                api_endpoint=settings.OLLAMA_URL,
             )
         elif config.provider_name == "openai":
             return OpenAIClient(

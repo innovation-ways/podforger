@@ -218,39 +218,25 @@ class ArticleClassificationService:
         except Exception as e:
             logger.exception("classification_error", article_id=article_id, error=str(e))
 
-            # Rollback any failed transaction state before attempting new operations
+            # Rollback any failed transaction state
+            # Note: We don't attempt to store error classifications here because
+            # the session may be in a corrupted greenlet state after certain errors
+            # (e.g., connection failures, JSON decode errors). The article will
+            # remain unclassified and can be retried in a future run.
             try:
                 await self.session.rollback()
-            except Exception:
-                pass  # Ignore rollback errors
-
-            # Store failed classification
-            try:
-                classification = RSSArticleClassification(
+            except Exception as rollback_error:
+                logger.debug(
+                    "rollback_after_classification_error",
                     article_id=article_id,
-                    podcast_id=podcast_id,
-                    status="error",
-                    llm_config_id=llm_config_id,
-                    is_relevant=False,
-                    confidence_score=0,
-                    llm_model=llm_config.model_name if llm_config else None,
-                    llm_provider=llm_config.provider_name if llm_config else None,
+                    rollback_error=str(rollback_error),
                 )
-                self.session.add(classification)
-                await self.session.commit()
-            except Exception as store_error:
-                logger.warning(
-                    "failed_to_store_error_classification",
-                    article_id=article_id,
-                    error=str(store_error),
-                )
-                try:
-                    await self.session.rollback()
-                except Exception:
-                    pass
 
             if trace:
-                trace.update(level="ERROR", status_message=str(e))
+                try:
+                    trace.update(level="ERROR", status_message=str(e))
+                except Exception:
+                    pass  # Ignore Langfuse update errors
 
             return {"status": "failed", "error": str(e)}
 
@@ -286,7 +272,7 @@ class ArticleClassificationService:
         if config.provider_name == "ollama":
             return OllamaClient(
                 model_name=config.model_name,
-                api_endpoint="http://iw-dev-01:11434",
+                api_endpoint=settings.OLLAMA_URL,
             )
         elif config.provider_name == "openai":
             return OpenAIClient(
