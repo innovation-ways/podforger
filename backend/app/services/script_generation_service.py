@@ -281,13 +281,28 @@ class ScriptGenerationService:
             intro_script=intro_script, article_scripts=article_scripts, outro_script=outro_script
         )
 
-        # 10. Create and save segment
+        # 10. Count actual speakers used in assembled script and validate/fix if needed
+        speakers_in_script = self._count_speakers_in_script(full_script)
+        # If LLM generated more speakers than we have casters, remap speakers to fit
+        if speakers_in_script > len(casters):
+            logger.warning(
+                "news_segment_speaker_mismatch",
+                episode_id=episode_id,
+                speakers_in_script=speakers_in_script,
+                available_casters=len(casters),
+                message="LLM generated more speakers than available casters. Remapping speakers.",
+            )
+            full_script = self._remap_speakers_in_script(full_script, len(casters))
+            speakers_in_script = len(casters)  # After remapping, we use all available casters
+        casters_used = min(speakers_in_script, len(casters)) if speakers_in_script > 0 else len(casters)
+
+        # 11. Create and save segment
         segment = EpisodeSegment(
             episode_id=episode_id,
             segment_order=self._segment_order,
             segment_type=SegmentType.NEWS,
             script_text=full_script,
-            participating_casters=[c.caster_id for c in casters[: min(len(casters), 2)]],
+            participating_casters=[c.caster_id for c in casters[:casters_used]],
             status="pending",
             llm_cost=total_cost,
             llm_config_id=None,  # Multiple LLM calls, not tracking individual config
@@ -646,7 +661,8 @@ class ScriptGenerationService:
         Format caster information for prompts in natural English.
 
         Example output:
-        "John Smith identified as Speaker 1 has the role of host, his traits are enthusiastic, energetic"
+        "IMPORTANT: Use ONLY Speaker 1 and Speaker 2. Do NOT introduce additional speakers.
+        John Smith identified as Speaker 1 has the role of host, his traits are enthusiastic, energetic"
         """
         lines = []
         for i, caster in enumerate(casters, 1):
@@ -678,7 +694,57 @@ class ScriptGenerationService:
                 f"{caster.caster_name} identified as Speaker {i} has the role of {caster.role}, "
                 f"their traits are {traits_str}"
             )
-        return "\n".join(lines)
+
+        # Add explicit constraint about speaker count to prevent LLM from inventing additional speakers
+        speaker_labels = " and ".join([f"Speaker {i}" for i in range(1, len(casters) + 1)])
+        constraint = f"IMPORTANT: Use ONLY {speaker_labels}. Do NOT introduce or mention any additional speakers, hosts, or guests."
+
+        return constraint + "\n\n" + "\n".join(lines)
+
+    def _count_speakers_in_script(self, script: str) -> int:
+        """
+        Count the number of unique speakers used in a script.
+
+        Parses "Speaker N:" patterns and returns the maximum speaker number found.
+        """
+        import re
+
+        speaker_numbers = []
+        for line in script.split("\n"):
+            match = re.search(r"Speaker\s+(\d+)\s*:", line)
+            if match:
+                speaker_numbers.append(int(match.group(1)))
+
+        return max(speaker_numbers) if speaker_numbers else 0
+
+    def _remap_speakers_in_script(self, script: str, max_speakers: int) -> str:
+        """
+        Remap speaker numbers in script to fit within available speakers.
+
+        If the script has more speakers than max_speakers, remaps higher speaker
+        numbers to cycle through available speakers (e.g., Speaker 3 -> Speaker 1
+        when max_speakers=2).
+
+        Args:
+            script: The script text with "Speaker N:" patterns
+            max_speakers: Maximum number of speakers allowed
+
+        Returns:
+            Script with remapped speaker numbers
+        """
+        import re
+
+        if max_speakers <= 0:
+            return script
+
+        def remap_speaker(match: re.Match) -> str:
+            speaker_num = int(match.group(1))
+            # Remap to 1-based index within available speakers
+            # Speaker 3 with max_speakers=2 becomes Speaker 1 (3 % 2 = 1, but we want 1-indexed)
+            remapped = ((speaker_num - 1) % max_speakers) + 1
+            return f"Speaker {remapped}:"
+
+        return re.sub(r"Speaker\s+(\d+)\s*:", remap_speaker, script)
 
     async def _call_llm_for_script(
         self, prompt: str, casters: list[Caster], context: dict[Any, Any] | None = None
