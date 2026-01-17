@@ -48,18 +48,14 @@ interface CasterDisplayCardProps {
 
 /**
  * Get caster avatar URL with fallback logic.
- * F105: Prioritizes profilePic field, falls back to API endpoint.
+ * F105: Uses profilePic field from static assets, falls back to default avatar.
  */
 function getAvatarUrl(caster: CasterReference | null | undefined, imageError: boolean): string {
   if (imageError || !caster) {
     return DEFAULT_CASTER_AVATAR;
   }
-  // F105: Use profilePic if available (new pattern)
-  if (caster.profilePic) {
-    return getCasterImageUrl(caster.profilePic);
-  }
-  // Fallback: Use API endpoint (handles redirect to profile_pic or default)
-  return castersApi.getAvatarUrl(caster.casterRefId);
+  // F105: Use profilePic if available, otherwise default avatar
+  return getCasterImageUrl(caster.profilePic);
 }
 
 // Mini avatar for guest list

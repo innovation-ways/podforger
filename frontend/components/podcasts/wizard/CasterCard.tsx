@@ -64,8 +64,8 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
   const casterId = caster.casterId || caster.casterRefId || 0;
   const casterName = caster.casterName || caster.name || 'Unknown Caster';
 
-  // F108: Build avatar URL - prefer profilePic for direct static file access
-  // This avoids backend redirect issues where backend serves frontend static files
+  // F108: Build avatar URL - use profilePic for direct static file access
+  // This avoids CORS issues with backend API endpoints
   const getAvatarUrl = (): string => {
     if (imageError) {
       return DEFAULT_CASTER_AVATAR;
@@ -76,12 +76,7 @@ export function CasterCard({ caster, mode, selected, disabled, onSelect }: Caste
       return `/assets/caster_pics/${caster.profilePic}`;
     }
 
-    // Fallback: try avatarUrl from API response
-    if (caster.avatarUrl) {
-      return caster.avatarUrl;
-    }
-
-    // Final fallback: default avatar
+    // Fall back to default avatar (avoid avatarUrl from API as it causes CORS issues)
     return DEFAULT_CASTER_AVATAR;
   };
 

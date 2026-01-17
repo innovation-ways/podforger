@@ -19,10 +19,34 @@ import {
 } from '@/lib/types/caster';
 
 /**
- * Fetch all available casters with optional filters
+ * Caster Reference type as returned by the /podcasts/casters/references endpoint.
+ * This matches the backend CasterReferenceResponse schema.
+ */
+export interface CasterReference {
+  casterRefId: number;
+  contentAreaSlug: string;
+  casterName: string;
+  casterBio: string;
+  personalityTraits: string | null;
+  expertiseAreas: string[] | null;
+  voiceFilename: string;
+  languageCode: string;
+  isActive: boolean;
+  hasAvatar: boolean;
+  hasVoiceSample: boolean;
+  avatarUrl: string | null;
+  voiceSampleUrl: string | null;
+  profilePic: string | null;
+}
+
+/**
+ * Fetch all available caster references.
+ *
+ * Note: The endpoint /podcasts/casters/references returns a plain array of CasterReference,
+ * NOT a paginated CasterList object.
  */
 export function useCasters(filters?: CasterFilters) {
-  return useQuery<CasterList>({
+  return useQuery<CasterReference[]>({
     queryKey: ['casters', filters],
     queryFn: async () => {
       const params = new URLSearchParams();
@@ -44,7 +68,7 @@ export function useCasters(filters?: CasterFilters) {
         ? `${CASTER_ENDPOINTS.LIST}?${params}`
         : CASTER_ENDPOINTS.LIST;
 
-      return apiClient<CasterList>(endpoint);
+      return apiClient<CasterReference[]>(endpoint);
     },
     staleTime: 5 * 60 * 1000, // 5 minutes
   });

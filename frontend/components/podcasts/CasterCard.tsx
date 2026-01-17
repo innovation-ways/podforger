@@ -13,6 +13,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import type { Caster } from '@/lib/types/wizard';
 import { getPersonalityTraitsText } from '@/lib/utils/personality-traits';
+import { getCasterImageUrl } from '@/lib/utils/caster-image';
 
 interface CasterCardProps {
   caster: Caster;
@@ -74,18 +75,19 @@ export function CasterCard({ caster, isSelected, onToggle }: CasterCardProps) {
 
         {/* Caster info */}
         <div className="flex items-start gap-3 mb-3">
-          {/* Avatar */}
+          {/* Avatar - use profilePic from static assets to avoid CORS issues */}
           <div className="flex-shrink-0">
             <div className="w-12 h-12 rounded-full bg-gradient-to-br from-purple-500 to-pink-500 flex items-center justify-center overflow-hidden">
-              {caster.avatarUrl ? (
-                <img
-                  src={caster.avatarUrl}
-                  alt={caster.casterName || caster.name || ''}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <User className="w-6 h-6 text-white" />
-              )}
+              <img
+                src={getCasterImageUrl(caster.profilePic)}
+                alt={caster.casterName || caster.name || ''}
+                className="w-full h-full object-cover"
+                onError={(e) => {
+                  // Hide broken image and show fallback icon
+                  (e.target as HTMLImageElement).style.display = 'none';
+                }}
+              />
+              <User className="w-6 h-6 text-white absolute" />
             </div>
           </div>
 

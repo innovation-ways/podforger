@@ -15,6 +15,9 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth-config';
 
+// Force dynamic rendering - disable Next.js route caching
+export const dynamic = 'force-dynamic';
+
 // Get the backend API URL from environment
 // BACKEND_URL is for server-side calls (inside Docker containers)
 // NEXT_PUBLIC_API_URL is for client-side calls (browser)

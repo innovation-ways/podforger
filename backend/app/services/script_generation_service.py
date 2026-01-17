@@ -706,14 +706,16 @@ class ScriptGenerationService:
         Count the number of unique speakers used in a script.
 
         Parses "Speaker N:" patterns and returns the maximum speaker number found.
+        Uses findall to capture all speaker numbers per line (not just the first).
         """
         import re
 
         speaker_numbers = []
         for line in script.split("\n"):
-            match = re.search(r"Speaker\s+(\d+)\s*:", line)
-            if match:
-                speaker_numbers.append(int(match.group(1)))
+            # Use findall to get ALL speaker numbers on each line, not just the first
+            matches = re.findall(r"Speaker\s+(\d+)\s*:", line)
+            for match in matches:
+                speaker_numbers.append(int(match))
 
         return max(speaker_numbers) if speaker_numbers else 0
 

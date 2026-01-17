@@ -18,16 +18,10 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Mic, Users, User, Sparkles, Award, Volume2 } from 'lucide-react';
-import { useCasters } from '@/lib/hooks/useCasters';
+import { useCasters, CasterReference } from '@/lib/hooks/useCasters';
 import { Podcast } from '@/lib/types/wizard';
 import { Skeleton } from '@/components/ui/skeleton';
-import { CASTER_ENDPOINTS } from '@/lib/api/endpoints';
-
-// Default caster avatar
-const DEFAULT_CASTER_AVATAR = '/assets/default_caster_logo.png';
-
-// Base URL for API (used for avatar URLs)
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api/v1';
+import { getCasterImageUrl, DEFAULT_CASTER_AVATAR } from '@/lib/utils/caster-image';
 
 interface CastersDisplayProps {
   podcast: Podcast;
@@ -42,6 +36,7 @@ interface DisplayCaster {
   expertise?: string[] | null;
   languageCode?: string | null;
   voiceFilename?: string | null;
+  profilePic?: string | null;
 }
 
 interface CasterCardProps {
@@ -53,10 +48,10 @@ function CasterCard({ caster, isHost }: CasterCardProps) {
   const [imageError, setImageError] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
 
-  // Construct avatar URL using the API endpoint
+  // Get avatar URL from profile pic (static file) or default
   const avatarUrl = imageError
     ? DEFAULT_CASTER_AVATAR
-    : `${API_BASE_URL}${CASTER_ENDPOINTS.AVATAR(caster.id)}`;
+    : getCasterImageUrl(caster.profilePic);
 
   return (
     <Popover open={isOpen} onOpenChange={setIsOpen}>
@@ -317,7 +312,7 @@ function CasterNotFoundCard({ casterId, isHost }: { casterId: number; isHost: bo
   );
 }
 
-// Helper to normalize caster data from API response
+// Helper to normalize caster data from API response (generic Record)
 function normalizeCaster(caster: Record<string, unknown>): DisplayCaster {
   // Handle both CasterResponse (casterId) and CasterReferenceSummary (casterRefId)
   const id = (caster.casterId as number) || (caster.casterRefId as number) || 0;
@@ -330,44 +325,48 @@ function normalizeCaster(caster: Record<string, unknown>): DisplayCaster {
     expertise: (caster.expertiseAreas as string[]) || (caster.expertise as string[]) || null,
     languageCode: (caster.languageCode as string) || null,
     voiceFilename: (caster.voiceFilename as string) || null,
+    profilePic: (caster.profilePic as string) || null,
+  };
+}
+
+// Helper to normalize CasterReference type to DisplayCaster
+function normalizeCasterRef(caster: CasterReference): DisplayCaster {
+  return {
+    id: caster.casterRefId,
+    name: caster.casterName,
+    bio: caster.casterBio,
+    personality: caster.personalityTraits,
+    expertise: caster.expertiseAreas,
+    languageCode: caster.languageCode,
+    voiceFilename: caster.voiceFilename,
+    profilePic: caster.profilePic,
   };
 }
 
 export function CastersDisplay({ podcast }: CastersDisplayProps) {
-  // Fetch all caster references
+  // Fetch all caster references (returns array of CasterReference)
   const { data: allCasters, isLoading } = useCasters();
 
   // Memoize finding casters by ID
   const { hostCaster, guestCasters } = useMemo(() => {
-    // Handle both `items` (CasterList) and `casters` property names
-    const casterItems = (allCasters as Record<string, unknown>)?.items as Record<string, unknown>[]
-                     || (allCasters as Record<string, unknown>)?.casters as Record<string, unknown>[]
-                     || [];
-
-    if (!casterItems || casterItems.length === 0) {
+    // allCasters is now properly typed as CasterReference[] | undefined
+    if (!allCasters || allCasters.length === 0) {
       return { hostCaster: null, guestCasters: [] };
     }
 
-    // Find host caster by ID (check both casterId and casterRefId for compatibility)
+    // Find host caster by casterRefId
     const host = podcast.hostCasterId
-      ? casterItems.find(
-          (c) => (c.casterId as number) === podcast.hostCasterId ||
-                 (c.casterRefId as number) === podcast.hostCasterId
-        )
+      ? allCasters.find((c) => c.casterRefId === podcast.hostCasterId)
       : null;
 
-    // Find guest casters by IDs
+    // Find guest casters by casterRefId
     const guests = podcast.guestCasterIds
-      .map((id) =>
-        casterItems.find(
-          (c) => (c.casterId as number) === id || (c.casterRefId as number) === id
-        )
-      )
-      .filter((c): c is Record<string, unknown> => c !== undefined);
+      .map((id) => allCasters.find((c) => c.casterRefId === id))
+      .filter((c): c is CasterReference => c !== undefined);
 
     return {
-      hostCaster: host ? normalizeCaster(host) : null,
-      guestCasters: guests.map(normalizeCaster),
+      hostCaster: host ? normalizeCasterRef(host) : null,
+      guestCasters: guests.map(normalizeCasterRef),
     };
   }, [allCasters, podcast.hostCasterId, podcast.guestCasterIds]);
 

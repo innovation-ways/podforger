@@ -18,9 +18,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 // Mock the useCasters hook (note: component uses useCasters, not useCaster)
 vi.mock('@/lib/hooks/useCasters', () => ({
   useCasters: vi.fn(),
+  CasterReference: {},
 }));
 
-import { useCasters } from '@/lib/hooks/useCasters';
+import { useCasters, CasterReference } from '@/lib/hooks/useCasters';
 import { CastersDisplay } from '@/components/podcasts/CastersDisplay';
 
 const mockedUseCasters = vi.mocked(useCasters);
@@ -63,56 +64,66 @@ describe('CastersDisplay', () => {
     updatedDate: '2025-01-01T00:00:00Z',
   };
 
-  const mockHostCaster = {
-    casterId: 1,
+  // Mock CasterReference objects - note: uses casterRefId (not casterId)
+  // This matches the backend CasterReferenceResponse schema returned by /podcasts/casters/references
+  const mockHostCaster: CasterReference = {
+    casterRefId: 1,
+    contentAreaSlug: 'tech',
     casterName: 'Alex Chen',
     casterBio: 'Tech journalist with 10 years of experience covering AI and emerging technologies.',
     personalityTraits: 'Analytical, curious, articulate',
     expertiseAreas: ['Artificial Intelligence', 'Machine Learning', 'Tech Policy'],
     languageCode: 'EN',
-    voiceProvider: 'vibevoice',
     voiceFilename: 'alex_voice.wav',
     isActive: true,
-    createdDate: '2025-01-01T00:00:00Z',
-    updatedDate: '2025-01-01T00:00:00Z',
+    hasAvatar: true,
+    hasVoiceSample: true,
+    avatarUrl: null,
+    voiceSampleUrl: null,
+    profilePic: null,
   };
 
-  const mockGuestCaster1 = {
-    casterId: 2,
+  const mockGuestCaster1: CasterReference = {
+    casterRefId: 2,
+    contentAreaSlug: 'tech',
     casterName: 'Jordan Rivera',
     casterBio: 'Software engineer and open source advocate.',
     personalityTraits: 'Enthusiastic, technical, friendly',
     expertiseAreas: ['Software Development', 'Open Source', 'DevOps', 'Cloud Computing'],
     languageCode: 'EN',
-    voiceProvider: 'vibevoice',
     voiceFilename: 'jordan_voice.wav',
     isActive: true,
-    createdDate: '2025-01-01T00:00:00Z',
-    updatedDate: '2025-01-01T00:00:00Z',
+    hasAvatar: true,
+    hasVoiceSample: true,
+    avatarUrl: null,
+    voiceSampleUrl: null,
+    profilePic: null,
   };
 
-  const mockGuestCaster2 = {
-    casterId: 3,
+  const mockGuestCaster2: CasterReference = {
+    casterRefId: 3,
+    contentAreaSlug: 'tech',
     casterName: 'Sam Taylor',
     casterBio: 'Product manager focusing on user experience.',
     personalityTraits: 'Empathetic, strategic, collaborative',
     expertiseAreas: ['Product Management', 'UX Design'],
     languageCode: 'EN',
-    voiceProvider: 'vibevoice',
     voiceFilename: 'sam_voice.wav',
     isActive: true,
-    createdDate: '2025-01-01T00:00:00Z',
-    updatedDate: '2025-01-01T00:00:00Z',
+    hasAvatar: true,
+    hasVoiceSample: true,
+    avatarUrl: null,
+    voiceSampleUrl: null,
+    profilePic: null,
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Setup default mock behavior - returns all casters in items array
+    // Setup default mock behavior - returns plain array of CasterReference
+    // FIX: The useCasters hook now returns CasterReference[] (plain array),
+    // not CasterList with { items, total } structure
     mockedUseCasters.mockReturnValue({
-      data: {
-        items: [mockHostCaster, mockGuestCaster1, mockGuestCaster2],
-        total: 3,
-      },
+      data: [mockHostCaster, mockGuestCaster1, mockGuestCaster2],
       isLoading: false,
       error: null,
       isError: false,
@@ -171,8 +182,10 @@ describe('CastersDisplay', () => {
       });
 
       await waitFor(() => {
-        // Should have "Host" label in the section header
-        expect(screen.getByText('Host')).toBeInTheDocument();
+        // Should have "Host" labels - section header and badge
+        // Use getAllByText since "Host" appears in both the section header and badge
+        const hostElements = screen.getAllByText('Host');
+        expect(hostElements.length).toBeGreaterThanOrEqual(1);
       });
     });
 
@@ -295,12 +308,10 @@ describe('CastersDisplay', () => {
 
   describe('Caster Not Found Fallback', () => {
     it('should show fallback card when caster is not in the casters list', () => {
-      // Return empty items - casters won't be found
+      // Return empty array - casters won't be found
+      // FIX: Now returns empty array instead of { items: [], total: 0 }
       mockedUseCasters.mockReturnValue({
-        data: {
-          items: [],
-          total: 0,
-        },
+        data: [],
         isLoading: false,
         error: null,
         isError: false,
@@ -373,6 +384,78 @@ describe('CastersDisplay', () => {
       await waitFor(() => {
         expect(screen.getByTestId('guest-casters')).toBeInTheDocument();
       });
+    });
+  });
+
+  describe('Bug Fix Regression Tests', () => {
+    /**
+     * This test documents the fix for a bug where casters were displayed as
+     * "Caster #ID" instead of their actual names.
+     *
+     * Root cause: The useCasters hook was typed to return CasterList (with .items property)
+     * but the backend /podcasts/casters/references endpoint returns a plain array of
+     * CasterReference objects.
+     *
+     * Fix: Updated useCasters hook return type to CasterReference[] and updated
+     * CastersDisplay to properly access the array directly (not via .items).
+     */
+    it('should display caster names from CasterReference array, not fallback IDs', async () => {
+      // This test verifies that when the API returns casters, they display with
+      // actual names, not the "Caster #ID" fallback format
+      render(<CastersDisplay podcast={basePodcast} />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        // Should display actual caster names
+        expect(screen.getByText('Alex Chen')).toBeInTheDocument();
+        expect(screen.getByText('Jordan Rivera')).toBeInTheDocument();
+        expect(screen.getByText('Sam Taylor')).toBeInTheDocument();
+
+        // Should NOT display fallback format
+        expect(screen.queryByText('Caster #1')).not.toBeInTheDocument();
+        expect(screen.queryByText('Caster #2')).not.toBeInTheDocument();
+        expect(screen.queryByText('Caster #3')).not.toBeInTheDocument();
+      });
+    });
+
+    it('should correctly match casters by casterRefId, not casterId', async () => {
+      // The backend returns casterRefId, which must be used for matching
+      // with podcast.hostCasterId and podcast.guestCasterIds
+      render(<CastersDisplay podcast={basePodcast} />, {
+        wrapper: createWrapper(),
+      });
+
+      await waitFor(() => {
+        // Host caster (hostCasterId: 1) should match mockHostCaster (casterRefId: 1)
+        const hostCard = screen.getByTestId('host-caster');
+        expect(hostCard).toHaveTextContent('Alex Chen');
+
+        // Guest casters (guestCasterIds: [2, 3]) should match mockGuestCaster1 and 2
+        const guestsSection = screen.getByTestId('guest-casters');
+        expect(guestsSection).toHaveTextContent('Jordan Rivera');
+        expect(guestsSection).toHaveTextContent('Sam Taylor');
+      });
+    });
+
+    it('should handle array response with length check, not undefined items check', async () => {
+      // Verify the component handles empty array correctly (not undefined.items error)
+      mockedUseCasters.mockReturnValue({
+        data: [],
+        isLoading: false,
+        error: null,
+        isError: false,
+        isFetching: false,
+        isSuccess: true,
+        refetch: vi.fn(),
+      } as ReturnType<typeof useCasters>);
+
+      // This should NOT throw a TypeError about accessing .items on undefined
+      expect(() => {
+        render(<CastersDisplay podcast={basePodcast} />, {
+          wrapper: createWrapper(),
+        });
+      }).not.toThrow();
     });
   });
 });

@@ -147,31 +147,42 @@ async def get_podcast_with_access_check(
 
     # Fetch casters for this podcast to get caster_ref_ids for frontend display
     # The frontend expects caster_ref_ids (from casters_ref table) to match against
-    # the caster references list for display. We need to look up the casters and
-    # return their caster_ref_id values.
+    # the caster references list for display.
+    #
+    # Query the casters table directly by podcast_id to find all active casters,
+    # regardless of whether eligible_host_casters/eligible_guest_casters arrays are populated.
+    # This handles cases where casters were created directly in the casters table.
     host_caster_ref_id = None
     guest_caster_ref_ids = []
 
-    if podcast.eligible_host_casters:
-        # Fetch host caster to get its caster_ref_id
-        host_caster_query = select(Caster).where(
-            Caster.caster_id.in_(podcast.eligible_host_casters),
-            Caster.podcast_id == podcast.podcast_id,
-        )
-        host_result = await session.execute(host_caster_query)
-        host_caster = host_result.scalars().first()
-        if host_caster and host_caster.caster_ref_id:
-            host_caster_ref_id = host_caster.caster_ref_id
+    # Query all active casters for this podcast
+    from sqlalchemy import and_
 
-    if podcast.eligible_guest_casters:
-        # Fetch guest casters to get their caster_ref_ids
-        guest_casters_query = select(Caster).where(
-            Caster.caster_id.in_(podcast.eligible_guest_casters),
+    all_casters_query = select(Caster).where(
+        and_(
             Caster.podcast_id == podcast.podcast_id,
+            Caster.is_active == True,  # noqa: E712
         )
-        guest_result = await session.execute(guest_casters_query)
-        guest_casters = guest_result.scalars().all()
-        guest_caster_ref_ids = [c.caster_ref_id for c in guest_casters if c.caster_ref_id]
+    )
+    all_casters_result = await session.execute(all_casters_query)
+    all_casters = all_casters_result.scalars().all()
+
+    # Debug logging - using print for immediate visibility
+    print(f"DEBUG CASTERS: podcast_id={podcast.podcast_id}, count={len(all_casters)}, details={([(c.caster_id, c.caster_name, c.role, c.caster_ref_id) for c in all_casters])}")
+    logger.info(
+        "casters_query_debug",
+        podcast_id=podcast.podcast_id,
+        all_casters_count=len(all_casters),
+        caster_details=[(c.caster_id, c.caster_name, c.role, c.caster_ref_id) for c in all_casters],
+    )
+
+    # Separate host and guest casters by role
+    for caster in all_casters:
+        if caster.caster_ref_id:
+            if caster.role == "host" and host_caster_ref_id is None:
+                host_caster_ref_id = caster.caster_ref_id
+            elif caster.role == "guest":
+                guest_caster_ref_ids.append(caster.caster_ref_id)
 
     podcast_dict = {
         "podcast_id": podcast.podcast_id,

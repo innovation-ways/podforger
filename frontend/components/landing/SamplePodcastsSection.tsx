@@ -474,7 +474,9 @@ interface CasterAvatarProps {
 function CasterAvatar({ caster }: CasterAvatarProps) {
   const [imageError, setImageError] = useState(false);
   const defaultAvatar = '/assets/default_caster_logo.png';
-  const avatarUrl = imageError ? defaultAvatar : (caster.avatarUrl || defaultAvatar);
+  // Use default avatar directly to avoid CORS issues with backend avatarUrl
+  // Backend avatarUrl points to http://localhost:8000 which causes CSP violations
+  const avatarUrl = imageError ? defaultAvatar : defaultAvatar;
 
   return (
     <Popover>

@@ -718,29 +718,32 @@ async def build_podcast_response(db: AsyncSession, podcast: Podcast) -> PodcastR
 
     # Look up caster_ref_ids from casters table for frontend display
     # The frontend expects caster_ref_ids to match against the caster references list
+    #
+    # Query the casters table directly by podcast_id to find all active casters,
+    # regardless of whether eligible_host_casters/eligible_guest_casters arrays are populated.
+    # This handles cases where the arrays contain caster_ref_id values instead of caster_id values.
     host_caster_ref_id = None
     guest_caster_ref_ids = []
 
-    if podcast.eligible_host_casters:
-        # Fetch host caster to get its caster_ref_id
-        host_caster_query = select(Caster).where(
-            Caster.caster_id.in_(podcast.eligible_host_casters),
-            Caster.podcast_id == podcast.podcast_id,
-        )
-        host_result = await db.execute(host_caster_query)
-        host_caster = host_result.scalars().first()
-        if host_caster and host_caster.caster_ref_id:
-            host_caster_ref_id = host_caster.caster_ref_id
+    # Query all active casters for this podcast directly
+    from sqlalchemy import and_
 
-    if podcast.eligible_guest_casters:
-        # Fetch guest casters to get their caster_ref_ids
-        guest_casters_query = select(Caster).where(
-            Caster.caster_id.in_(podcast.eligible_guest_casters),
+    all_casters_query = select(Caster).where(
+        and_(
             Caster.podcast_id == podcast.podcast_id,
+            Caster.is_active == True,  # noqa: E712
         )
-        guest_result = await db.execute(guest_casters_query)
-        guest_casters = guest_result.scalars().all()
-        guest_caster_ref_ids = [c.caster_ref_id for c in guest_casters if c.caster_ref_id]
+    )
+    all_casters_result = await db.execute(all_casters_query)
+    all_casters = all_casters_result.scalars().all()
+
+    # Separate host and guest casters by role
+    for caster in all_casters:
+        if caster.caster_ref_id:
+            if caster.role == "host" and host_caster_ref_id is None:
+                host_caster_ref_id = caster.caster_ref_id
+            elif caster.role == "guest":
+                guest_caster_ref_ids.append(caster.caster_ref_id)
 
     # Add cache-busting parameter using updated_at timestamp
     cache_buster = int(podcast.updated_at.timestamp()) if podcast.updated_at else ""
