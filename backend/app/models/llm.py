@@ -28,6 +28,7 @@ class LLMProvider(str, enum.Enum):
     OLLAMA = "ollama"
     OPENAI = "openai"
     ANTHROPIC = "anthropic"
+    OPENAI_COMPATIBLE = "openai_compatible"  # F110: Generic OpenAI-compatible providers
 
 
 class LLMUsageContext(str, enum.Enum):
@@ -85,7 +86,7 @@ class LLMConfiguration(Base):
     # Constraints
     __table_args__ = (
         CheckConstraint(
-            "provider_name IN ('ollama', 'openai', 'anthropic')",
+            "provider_name IN ('ollama', 'openai', 'anthropic', 'openai_compatible')",
             name="ck_llm_configurations_ck_llm_provider",
         ),
         CheckConstraint(

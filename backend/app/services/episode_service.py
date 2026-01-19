@@ -1469,7 +1469,7 @@ class EpisodeService:
                 LLMConfiguration.usage_context == "classification",
                 LLMConfiguration.is_active == True,  # noqa: E712
             )
-            .order_by(LLMConfiguration.priority.desc())
+            .order_by(LLMConfiguration.priority.asc())  # Lower priority number = higher priority
             .limit(1)
         )
 

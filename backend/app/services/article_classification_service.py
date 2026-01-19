@@ -17,9 +17,7 @@ from app.models.classification import RSSArticleClassification
 from app.models.llm import LLMConfiguration
 from app.models.podcast import Podcast
 from app.models.rss import RSSArticle
-from app.services.llm_clients.anthropic_client import AnthropicClient
-from app.services.llm_clients.ollama_client import OllamaClient
-from app.services.llm_clients.openai_client import OpenAIClient
+from app.services.llm_client_factory import create_llm_client
 from app.services.prompt_injection_validator import PromptInjectionValidator
 from app.services.prompt_template_service import PromptTemplateService
 
@@ -268,21 +266,5 @@ class ArticleClassificationService:
         return prompt
 
     def _create_llm_client(self, config: LLMConfiguration) -> Any:
-        """Create LLM client based on provider."""
-        if config.provider_name == "ollama":
-            return OllamaClient(
-                model_name=config.model_name,
-                api_endpoint=settings.OLLAMA_URL,
-            )
-        elif config.provider_name == "openai":
-            return OpenAIClient(
-                model_name=config.model_name,
-                api_key_env_var="OPENAI_API_KEY",
-            )
-        elif config.provider_name == "anthropic":
-            return AnthropicClient(
-                model_name=config.model_name,
-                api_key_env_var="ANTHROPIC_API_KEY",
-            )
-        else:
-            raise ValueError(f"Unsupported provider: {config.provider_name}")
+        """Create LLM client based on provider using centralized factory."""
+        return create_llm_client(config)

@@ -57,6 +57,15 @@ npm run build                          # Production build
 
 # Database
 docker compose exec postgres psql -U podforger
+
+# Podforger
+cd scripts && trigger_episode_generation.sh --podcast-id 13     # Trigger episode generation for podcast_id = 13
+
+# Tests
+make allure-unit            # Run unit tests
+make allure-integration     # Run Integration tests
+make allure-all             # Run Unit and integration tests
+make e2e                    # Run end to end tests
 ```
 
 ---
