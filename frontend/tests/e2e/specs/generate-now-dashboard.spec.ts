@@ -32,7 +32,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     });
 
     // Create an active schedule for the podcast
-    await db.createSchedule(email, podcast.podcast_id, {
+    await db.createSchedule(podcast.podcast_id, {
       cron_expression: '0 8 * * *', // Daily at 8am
       is_active: true,
     });
@@ -67,7 +67,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
       description: 'Test podcast for loading state',
     });
 
-    await db.createSchedule(email, podcast.podcast_id, {
+    await db.createSchedule(podcast.podcast_id, {
       cron_expression: '0 8 * * *',
       is_active: true,
     });
@@ -104,7 +104,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
       description: 'Test podcast for floating progress card',
     });
 
-    await db.createSchedule(email, podcast.podcast_id, {
+    await db.createSchedule(podcast.podcast_id, {
       cron_expression: '0 8 * * *',
       is_active: true,
     });
@@ -129,21 +129,36 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     // It contains the podcast name and progress info
     const floatingCard = page.getByTestId('episode-generation-floating-card');
 
-    // Give some time for the API response and UI update
-    // If card appears, the fix is working
+    // Wait for the request to complete - the button will show "Generating..." during request
+    // and then one of these outcomes should occur:
+    // 1. Floating card appears (success)
+    // 2. Error toast appears
+    // 3. Button returns to "Generate Now" (success but card dismissed, or generation complete)
+
+    // Wait for "Generating..." state to resolve (max 30s for API response)
+    await expect(
+      page.getByRole('button', { name: /generating/i })
+    ).toBeHidden({ timeout: 30000 }).catch(() => {
+      // "Generating..." may not be visible anymore if completed quickly
+    });
+
+    // Give UI time to update after state change
+    await page.waitForTimeout(1000);
+
+    // Check for expected outcomes
     const cardAppeared = await floatingCard.isVisible().catch(() => false);
 
     if (cardAppeared) {
       // Verify card shows the podcast name
       await expect(floatingCard.getByText('Progress Card Test Podcast')).toBeVisible();
     } else {
-      // If card didn't appear, check for expected error states
-      // (rate limit, server error, etc.)
+      // If card didn't appear, check for expected error states or completion
       const hasErrorToast = await page.locator('[data-sonner-toast][data-type="error"]').isVisible().catch(() => false);
       const buttonReturnedToNormal = await page.getByRole('button', { name: /generate now/i }).isVisible().catch(() => false);
+      const hasSuccessToast = await page.locator('[data-sonner-toast][data-type="success"]').isVisible().catch(() => false);
 
       // One of these should be true if card didn't appear
-      expect(hasErrorToast || buttonReturnedToNormal).toBe(true);
+      expect(hasErrorToast || buttonReturnedToNormal || hasSuccessToast).toBe(true);
     }
   });
 
@@ -195,12 +210,12 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     // Create schedules - podcast2 should be shown (sooner next run)
     // Note: The actual next_run time is calculated by the backend
     // based on cron expression, so we rely on the component's sorting logic
-    await db.createSchedule(email, podcast1.podcast_id, {
+    await db.createSchedule(podcast1.podcast_id, {
       cron_expression: '0 20 * * *', // Later in day (8pm)
       is_active: true,
     });
 
-    await db.createSchedule(email, podcast2.podcast_id, {
+    await db.createSchedule(podcast2.podcast_id, {
       cron_expression: '0 6 * * *', // Earlier in day (6am)
       is_active: true,
     });

@@ -66,12 +66,11 @@ async def f104_prompt_templates(db_session: AsyncSession):
         PromptTemplate(
             template_name="script_news_intro",
             template_type="script",
-            description="F104: News intro generation template",
-            system_prompt="You are a podcast host generating a news intro.",
+            description="F104: News intro - welcome to news, preview headlines, brief caster reference",
+            system_prompt="You are a podcast host generating a news segment intro.",
             user_prompt_template=(
-                "Generate a news intro for target duration of {target_duration} seconds "
-                "({target_words} words). Caster info: {caster_info}. "
-                "Preview articles: {preview_articles}. "
+                "Generate a news intro. Target duration: {target_duration} seconds ({target_words} words). "
+                "Caster info: {caster_info}. Preview articles (headlines): {preview_articles}. "
                 "Instructions: {podcast_llm_instructions}"
             ),
             variables={
@@ -399,17 +398,23 @@ class TestScriptGenerationServiceF104:
         f104_prompt_templates,
     ):
         """
-        Test news intro generation with article preview.
+        Test news intro generation focused on news headlines and brief caster reference.
+
+        Note: Podcast introduction, guest introductions, and episode title reveal
+        are now handled in script_intro. This news intro focuses on:
+        - Welcoming to the news segment
+        - Teasing top headlines
+        - Brief caster reference
 
         Expected:
         - Calls LLM with script_news_intro template
-        - Includes top N articles in preview
+        - Includes top N articles in preview (headlines)
         - Returns valid script string
         - Duration matches config
         """
         service = ScriptGenerationService(db_session)
 
-        # Prepare parameters for actual method signature
+        # Prepare parameters for actual method signature (simplified - no podcast context)
         preview_articles = sample_article_tuples[:5]
         caster_info = service._format_casters_for_prompt(sample_casters)
         podcast_llm_instructions = sample_episode.podcast.description_llm or "Keep it professional."
@@ -417,7 +422,7 @@ class TestScriptGenerationServiceF104:
         # Mock LLM call
         with patch.object(service, "_call_llm_for_script") as mock_llm:
             mock_llm.return_value = {
-                "script": "Speaker 1: Welcome! Here are today's top stories...",
+                "script": "Speaker 1: Welcome to the news! Here are today's top stories...",
                 "usage": {"prompt_tokens": 200, "completion_tokens": 100},
                 "llm_config_id": 1,
                 "cost": 0.005,

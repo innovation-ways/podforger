@@ -676,6 +676,7 @@ export class DatabaseFixture {
 
   /**
    * Create a test schedule for a podcast
+   * Sets next_run to a time in the near future for proper frontend detection
    */
   async createSchedule(
     podcastId: number,
@@ -693,12 +694,16 @@ export class DatabaseFixture {
       is_active = true,
     } = options;
 
+    // Calculate next_run time (1 hour from now for active schedules)
+    // This ensures the frontend component recognizes the schedule as valid
+    const nextRun = is_active ? new Date(Date.now() + 60 * 60 * 1000) : null;
+
     // Use the correct scheduled_tasks table with payload_template for podcast_id
     const result = await this.query<TestSchedule>(
       `INSERT INTO scheduled_tasks (
         task_type, payload_template, cron_expression, description,
-        is_active, user_timezone, created_date, updated_date
-      ) VALUES ($1, $2, $3, $4, $5, $6, NOW(), NOW())
+        is_active, user_timezone, next_run, created_date, updated_date
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())
       RETURNING schedule_id, task_type, cron_expression, description as name, is_active, user_timezone as timezone`,
       [
         'scheduled_episode_creation',
@@ -707,6 +712,7 @@ export class DatabaseFixture {
         name,
         is_active,
         timezone,
+        nextRun,
       ]
     );
 

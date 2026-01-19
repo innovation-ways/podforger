@@ -6,6 +6,7 @@ These tests follow TDD - they should FAIL initially until implementation is comp
 """
 
 import json
+from datetime import date, datetime
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -17,7 +18,10 @@ from app.models.episode import Episode, EpisodeSegment, SegmentType
 from app.models.podcast import Podcast
 from app.models.rss import RSSArticle, RSSSource
 from app.models.topic import EpisodeArticle
-from app.services.script_generation_service import ScriptGenerationService
+from app.services.script_generation_service import (
+    ScriptGenerationService,
+    format_date_conversational,
+)
 
 
 # ============================================================================
@@ -43,6 +47,7 @@ def mock_podcast():
     podcast = Podcast(
         podcast_id=1,
         title="Test Podcast",
+        description="A daily news podcast covering the latest tech developments.",
         description_llm="Keep it professional and engaging.",
     )
     return podcast
@@ -114,6 +119,43 @@ def script_service(mock_db_session):
 
 
 # ============================================================================
+# TEST CASE 0: format_date_conversational Helper Function
+# ============================================================================
+
+@pytest.mark.parametrize("test_date,expected", [
+    (date(2026, 1, 18), "Sunday, January 18th"),
+    (date(2026, 1, 1), "Thursday, January 1st"),
+    (date(2026, 1, 2), "Friday, January 2nd"),
+    (date(2026, 1, 3), "Saturday, January 3rd"),
+    (date(2026, 1, 11), "Sunday, January 11th"),
+    (date(2026, 1, 12), "Monday, January 12th"),
+    (date(2026, 1, 13), "Tuesday, January 13th"),
+    (date(2026, 1, 21), "Wednesday, January 21st"),
+    (date(2026, 1, 22), "Thursday, January 22nd"),
+    (date(2026, 1, 23), "Friday, January 23rd"),
+])
+def test_format_date_conversational_with_date(test_date, expected):
+    """Test format_date_conversational with various date ordinal suffixes."""
+    result = format_date_conversational(test_date)
+    assert result == expected
+
+
+def test_format_date_conversational_with_datetime():
+    """Test format_date_conversational accepts datetime objects."""
+    test_datetime = datetime(2026, 1, 18, 14, 30, 0)
+    result = format_date_conversational(test_datetime)
+    assert result == "Sunday, January 18th"
+
+
+def test_format_date_conversational_with_none_uses_today():
+    """Test format_date_conversational uses today's date when None is passed."""
+    result = format_date_conversational(None)
+    # Result should be a valid format (day of week, month, day with suffix)
+    assert ", " in result
+    assert any(suffix in result for suffix in ["st", "nd", "rd", "th"])
+
+
+# ============================================================================
 # TEST CASE 1: Article Count Calculation
 # ============================================================================
 
@@ -142,13 +184,20 @@ async def test_calculate_article_count(segment_duration, intro, outro, article_d
 
 @pytest.mark.asyncio
 async def test_generate_news_intro(script_service, mock_episode, mock_casters, mock_articles):
-    """Test news intro generation with article previews."""
+    """Test news intro generation focusing on headlines and brief caster reference.
+
+    Note: Podcast intro, guest introductions, and episode title reveal are now
+    handled in script_intro. This news intro focuses on:
+    - Welcoming to the news segment
+    - Teasing top headlines
+    - Brief caster reference
+    """
     # Arrange
     with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
         return_value="Generate intro with preview articles"
-    )):
+    )) as mock_get_prompt:
         with patch.object(script_service, '_call_llm_for_script', new=AsyncMock(return_value={
-            "script": "Speaker 1: Welcome! Speaker 2: Thanks!",
+            "script": "Speaker 1: Welcome to the news! Speaker 2: Let's dive in!",
             "casters_used": 2,
             "llm_config_id": 1,
             "cost": 0.01
@@ -164,6 +213,20 @@ async def test_generate_news_intro(script_service, mock_episode, mock_casters, m
             # Assert
             assert "Speaker 1:" in intro_script
             assert len(intro_script) > 20
+
+            # Verify variables are passed to prompt (no longer includes podcast_name, etc.)
+            mock_get_prompt.assert_called_once()
+            call_kwargs = mock_get_prompt.call_args[1]
+            assert "caster_info" in call_kwargs["variables"]
+            assert "preview_articles" in call_kwargs["variables"]
+            assert "podcast_llm_instructions" in call_kwargs["variables"]
+            assert "target_duration" in call_kwargs["variables"]
+            assert "target_words" in call_kwargs["variables"]
+            # Verify podcast intro variables are NOT included (moved to script_intro)
+            assert "podcast_name" not in call_kwargs["variables"]
+            assert "podcast_description" not in call_kwargs["variables"]
+            assert "current_date" not in call_kwargs["variables"]
+            assert "episode_title" not in call_kwargs["variables"]
 
 
 # ============================================================================
@@ -510,3 +573,192 @@ def test_assemble_news_segment_script():
     assert "Goodbye!" in full_script
     # Should have sections separated
     assert full_script.count("\n\n") >= 3  # intro, 2 articles, outro = 3 separators
+
+
+# ============================================================================
+# TEST CASE 12: Script Intro with New Variables
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_build_intro_prompt_with_new_variables(script_service, mock_episode, mock_casters):
+    """Test script_intro prompt includes podcast name, date, description, episode title."""
+    # Arrange
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generated intro prompt"
+    )) as mock_get_prompt:
+        # Act
+        await script_service._build_intro_prompt(
+            episode=mock_episode,
+            casters=mock_casters,
+            topics_preview="Tech news, AI developments, Industry trends",
+            target_duration_seconds=45
+        )
+
+        # Assert
+        mock_get_prompt.assert_called_once()
+        call_kwargs = mock_get_prompt.call_args[1]
+        variables = call_kwargs["variables"]
+
+        # Verify all new variables are present
+        assert variables["podcast_name"] == "Test Podcast"
+        assert variables["podcast_description"] == "A daily news podcast covering the latest tech developments."
+        assert "current_date" in variables  # Format checked elsewhere
+        assert variables["episode_title"] == "Test Episode"
+        assert variables["topics_preview"] == "Tech news, AI developments, Industry trends"
+        assert variables["target_duration"] == 45
+        assert variables["target_words"] == 112  # (45/60) * 150 = 112.5 -> 112
+
+
+# ============================================================================
+# TEST CASE 13: Transition Prompts with Topic Context
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_build_main_transition_prompt_with_topic_context(script_service, mock_casters):
+    """Test main transition prompt includes previous/next topic titles."""
+    # Arrange
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generated transition prompt"
+    )) as mock_get_prompt:
+        # Act
+        await script_service._build_transition_prompt(
+            transition_type="main_transition",
+            from_type="news",
+            to_type="topic",
+            casters=mock_casters,
+            podcast_llm_instructions="Keep it engaging",
+            previous_topic_title="AI in Healthcare",
+            next_topic_title="Climate Tech Innovations"
+        )
+
+        # Assert
+        mock_get_prompt.assert_called_once()
+        call_kwargs = mock_get_prompt.call_args[1]
+        variables = call_kwargs["variables"]
+
+        assert variables["previous_topic_title"] == "AI in Healthcare"
+        assert variables["next_topic_title"] == "Climate Tech Innovations"
+        assert variables["from_type"] == "news"
+        assert variables["to_type"] == "topic"
+
+
+@pytest.mark.asyncio
+async def test_build_quick_transition_prompt_with_topic_context(script_service, mock_casters):
+    """Test quick transition prompt includes previous/next topic titles."""
+    # Arrange
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generated quick transition prompt"
+    )) as mock_get_prompt:
+        # Act
+        await script_service._build_transition_prompt(
+            transition_type="quick_transition",
+            from_type="topic1",
+            to_type="topic2",
+            casters=mock_casters,
+            podcast_llm_instructions="Keep it brief",
+            previous_topic_title="Market Trends",
+            next_topic_title="Startup News"
+        )
+
+        # Assert
+        mock_get_prompt.assert_called_once()
+        call_kwargs = mock_get_prompt.call_args[1]
+        variables = call_kwargs["variables"]
+
+        assert variables["previous_topic_title"] == "Market Trends"
+        assert variables["next_topic_title"] == "Startup News"
+
+
+@pytest.mark.asyncio
+async def test_transition_defaults_when_no_topic_titles(script_service, mock_casters):
+    """Test transition prompts have sensible defaults when no topic titles provided."""
+    # Arrange
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generated transition prompt"
+    )) as mock_get_prompt:
+        # Act - no previous_topic_title or next_topic_title
+        await script_service._build_transition_prompt(
+            transition_type="main_transition",
+            from_type="news",
+            to_type="topic",
+            casters=mock_casters,
+        )
+
+        # Assert - should have defaults
+        call_kwargs = mock_get_prompt.call_args[1]
+        variables = call_kwargs["variables"]
+
+        # Default should include segment type
+        assert "news" in variables["previous_topic_title"].lower()
+        assert "topic" in variables["next_topic_title"].lower()
+
+
+# ============================================================================
+# TEST CASE 14: Outro Prompt with Discussion Summary
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_build_outro_prompt_with_discussion_summary(script_service, mock_episode, mock_casters):
+    """Test outro prompt includes topics discussed and podcast name."""
+    # Arrange
+    with patch.object(script_service.prompt_service, 'get_prompt', new=AsyncMock(
+        return_value="Generated outro prompt"
+    )) as mock_get_prompt:
+        # Act
+        await script_service._build_outro_prompt(
+            episode=mock_episode,
+            casters=mock_casters,
+            topics_discussed="AI in Healthcare, Climate Tech, Startup Funding",
+            target_duration_seconds=30
+        )
+
+        # Assert
+        mock_get_prompt.assert_called_once()
+        call_kwargs = mock_get_prompt.call_args[1]
+        variables = call_kwargs["variables"]
+
+        assert variables["podcast_name"] == "Test Podcast"
+        assert variables["topics_discussed"] == "AI in Healthcare, Climate Tech, Startup Funding"
+        assert variables["episode_title"] == "Test Episode"
+        assert variables["target_duration"] == 30
+        assert variables["target_words"] == 75  # (30/60) * 150 = 75
+
+
+# ============================================================================
+# TEST CASE 15: Generate Transition Segment with Topic Titles
+# ============================================================================
+
+@pytest.mark.asyncio
+async def test_generate_transition_segment_passes_topic_titles(
+    script_service, mock_db_session, mock_episode, mock_casters
+):
+    """Test generate_transition_segment passes topic titles to prompt builder."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+
+    with patch.object(script_service, '_build_transition_prompt', new=AsyncMock(
+        return_value="Generated transition prompt"
+    )) as mock_build_prompt:
+        with patch.object(script_service, '_call_llm_for_script', new=AsyncMock(return_value={
+            "script": "Speaker 1: Moving on to our next topic...",
+            "casters_used": 1,
+            "llm_config_id": 1,
+            "cost": 0.01
+        })):
+            # Act
+            await script_service.generate_transition_segment(
+                episode_id=1,
+                transition_type="main_transition",
+                from_segment_type="news",
+                to_segment_type="topic",
+                casters=mock_casters,
+                previous_topic_title="Breaking Tech News",
+                next_topic_title="AI Ethics Deep Dive"
+            )
+
+            # Assert
+            mock_build_prompt.assert_called_once()
+            call_kwargs = mock_build_prompt.call_args[1]
+
+            assert call_kwargs.get("previous_topic_title") == "Breaking Tech News"
+            assert call_kwargs.get("next_topic_title") == "AI Ethics Deep Dive"

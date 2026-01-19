@@ -99,41 +99,16 @@ test.describe('Schedule Management Journeys', () => {
     });
 
     test('user can create a new schedule', async ({ page, db, login }) => {
-      // Capture ALL browser console for debugging
-      page.on('console', msg => {
-        console.log(`[BROWSER ${msg.type().toUpperCase()}] ${msg.text()}`);
-      });
-
-      // Listen for ALL failed responses from the START
-      page.on('response', async response => {
-        if (!response.ok()) {
-          console.log(`[RESPONSE FAIL] ${response.status()} ${response.request().method()} ${response.url()}`);
-          try {
-            const body = await response.text();
-            if (body.length < 500) {
-              console.log(`[RESPONSE FAIL BODY] ${body}`);
-            }
-          } catch { /* ignore */ }
-        }
-      });
-
-      // Intercept ALL POST requests from the START
-      await page.route('**/api/v1/**', async (route) => {
-        const request = route.request();
-        if (request.method() === 'POST') {
-          console.log(`[INTERCEPT POST] ${request.url()}`);
-          console.log(`[INTERCEPT BODY] ${request.postData()}`);
-        }
-        await route.continue();
-      });
-
       // Create user with podcast
       const { email, password } = await createTestUser(db);
-      const podcast = await db.createPodcast(email, { title: 'Schedulable Podcast' });
+      await db.createPodcast(email, { title: 'Schedulable Podcast' });
 
       await login(email, password);
       await page.goto('/dashboard/schedules');
       await page.waitForLoadState('load');
+
+      // Wait for calendar to load
+      await expect(page.getByText(/total/i).first()).toBeVisible({ timeout: 10000 });
 
       const schedulesPage = new SchedulesPage(page);
       await schedulesPage.clickCreateSchedule();
@@ -143,46 +118,19 @@ test.describe('Schedule Management Journeys', () => {
       // Step 1: Select podcast by clicking on it
       await dialog.selectPodcastByName('Schedulable Podcast');
 
-      // Step 2: Configure and submit (default daily schedule is fine)
-      // Listen for alert dialog
-      page.on('dialog', async dialog => {
-        console.log(`[DIALOG] ${dialog.type()}: ${dialog.message()}`);
-        await dialog.accept();
-      });
-
-      // Debug: What buttons are in the dialog?
-      const buttons = await page.locator('[role="dialog"] button').all();
-      console.log(`[DEBUG] Found ${buttons.length} buttons in dialog:`);
-      for (let i = 0; i < buttons.length; i++) {
-        const text = await buttons[i].textContent();
-        const isVisible = await buttons[i].isVisible();
-        console.log(`[DEBUG] Button ${i}: "${text}" (visible: ${isVisible})`);
-      }
-
-      // Get HTML of the Create Schedule button for debugging
-      const createBtn = page.locator('[role="dialog"]').getByRole('button', { name: /create schedule/i });
-      const createBtnHtml = await createBtn.evaluate(el => el.outerHTML);
-      console.log(`[DEBUG] Create button HTML: ${createBtnHtml}`);
-
+      // Step 2: Create the schedule
       await dialog.create();
 
-      // Wait for API response
+      // Wait for dialog to close or success indication
       await page.waitForTimeout(2000);
 
-      // Check for error toast
-      const errorToast = page.locator('[data-sonner-toast][data-type="error"]');
-      if (await errorToast.isVisible()) {
-        const toastText = await errorToast.textContent();
-        console.log(`Toast error: ${toastText}`);
-      }
-
-      // Verify dialog closed (or skip if API fails due to test environment)
+      // Verify dialog closed (or success toast appeared)
       const isDialogVisible = await dialog.isDisplayed();
       if (isDialogVisible) {
         // In test environment, the API might fail - check for success toast instead
         const successToast = page.locator('[data-sonner-toast][data-type="success"]');
         if (await successToast.isVisible()) {
-          // Schedule was created, but dialog hasn't closed yet - acceptable
+          // Schedule was created successfully
           return;
         }
       }

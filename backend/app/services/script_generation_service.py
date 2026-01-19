@@ -6,6 +6,7 @@ LLM-based script generation for all episode segment types with multi-caster dial
 
 import json
 import random
+from datetime import date, datetime
 from typing import Any
 
 import structlog
@@ -42,6 +43,32 @@ TRANSITION_STYLE_INSTRUCTIONS = {
     "timeline": "Use temporal transition (e.g., 'Earlier this week...')",
     "expert_angle": "Introduce expert perspective (e.g., 'Experts are saying...')",
 }
+
+
+def format_date_conversational(d: date | datetime | None = None) -> str:
+    """
+    Format a date in conversational style for podcast intros.
+
+    Args:
+        d: Date to format (defaults to today if None)
+
+    Returns:
+        Formatted string like "Saturday, January 18th"
+    """
+    if d is None:
+        d = date.today()
+    elif isinstance(d, datetime):
+        d = d.date()
+
+    # Get ordinal suffix for day
+    day = d.day
+    if 11 <= day <= 13:
+        suffix = "th"
+    else:
+        suffix = {1: "st", 2: "nd", 3: "rd"}.get(day % 10, "th")
+
+    # Format: "Saturday, January 18th"
+    return d.strftime(f"%A, %B {day}{suffix}")
 
 
 class ScriptGenerationService:
@@ -182,12 +209,14 @@ class ScriptGenerationService:
         # 5. Get podcast context
         episode = await self.db.get(Episode, episode_id)
         podcast_llm_instructions = "N/A"
-        if episode and hasattr(episode, "podcast") and episode.podcast:
-            podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+
+        if episode:
+            if hasattr(episode, "podcast") and episode.podcast:
+                podcast_llm_instructions = episode.podcast.description_llm or "N/A"
 
         caster_info = self._format_casters_for_prompt(casters)
 
-        # 6. Generate intro
+        # 6. Generate intro (now focused on news headlines only)
         preview_count = min(news_config["news_intro_preview_count"], len(selected_articles))
         intro_script = await self._generate_news_intro(
             preview_articles=selected_articles[:preview_count],
@@ -387,6 +416,8 @@ class ScriptGenerationService:
         from_segment_type: str,
         to_segment_type: str,
         casters: list[Caster],
+        previous_topic_title: str = "",
+        next_topic_title: str = "",
     ) -> EpisodeSegment:
         """
         Generate transition segment.
@@ -397,6 +428,8 @@ class ScriptGenerationService:
             from_segment_type: Previous segment type
             to_segment_type: Next segment type
             casters: List of casters (usually 1 for transitions)
+            previous_topic_title: Title of the topic just discussed
+            next_topic_title: Title of the upcoming topic
 
         Returns:
             EpisodeSegment with transition script
@@ -408,6 +441,8 @@ class ScriptGenerationService:
             "Generating transition segment",
             episode_id=episode_id,
             transition_type=transition_type,
+            previous_topic=previous_topic_title,
+            next_topic=next_topic_title,
         )
 
         # F095: Get podcast LLM instructions from episode's podcast
@@ -422,6 +457,8 @@ class ScriptGenerationService:
             to_segment_type,
             casters,
             podcast_llm_instructions=podcast_llm_instructions,
+            previous_topic_title=previous_topic_title,
+            next_topic_title=next_topic_title,
         )
         script_data = await self._call_llm_for_script(
             prompt,
@@ -492,21 +529,51 @@ class ScriptGenerationService:
 
         return segment
 
-    async def _build_intro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
-        """Build prompt for intro segment from database template (DD-18)."""
+    async def _build_intro_prompt(
+        self,
+        episode: Episode,
+        casters: list[Caster],
+        topics_preview: str = "",
+        target_duration_seconds: int = 45,
+    ) -> str:
+        """
+        Build prompt for intro segment from database template (DD-18).
+
+        Args:
+            episode: Episode object
+            casters: List of casters
+            topics_preview: Brief preview of topics to be discussed
+            target_duration_seconds: Target duration for intro segment
+        """
         caster_info = self._format_casters_for_prompt(casters)
 
-        # F095: Get podcast LLM instructions
+        # F095: Get podcast LLM instructions and podcast info
         podcast_llm_instructions = "N/A"
+        podcast_name = "The Podcast"
+        podcast_description = ""
         if hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+            podcast_name = episode.podcast.title or "The Podcast"
+            podcast_description = episode.podcast.description or ""
+
+        # Get current date in conversational format
+        current_date = format_date_conversational()
+
+        # Calculate target words (150 words per minute)
+        target_words = int((target_duration_seconds / 60) * 150)
 
         return await self.prompt_service.get_prompt(
             template_name="script_intro",
             variables={
-                "episode_title": episode.title,
+                "target_duration": target_duration_seconds,
+                "target_words": target_words,
+                "podcast_name": podcast_name,
+                "current_date": current_date,
+                "podcast_description": podcast_description,
+                "episode_title": episode.title or "Today's Episode",
                 "caster_info": caster_info,
-                "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                "topics_preview": topics_preview or "Various interesting topics",
+                "podcast_llm_instructions": podcast_llm_instructions,
             },
         )
 
@@ -614,9 +681,22 @@ class ScriptGenerationService:
         from_type: str,
         to_type: str,
         casters: list[Caster],
-        podcast_llm_instructions: str = "N/A",  # F095
+        podcast_llm_instructions: str = "N/A",
+        previous_topic_title: str = "",
+        next_topic_title: str = "",
     ) -> str:
-        """Build prompt for transition from database template (DD-18)."""
+        """
+        Build prompt for transition from database template (DD-18).
+
+        Args:
+            transition_type: 'main_transition' or 'quick_transition'
+            from_type: Previous segment type
+            to_type: Next segment type
+            casters: List of casters
+            podcast_llm_instructions: LLM generation instructions
+            previous_topic_title: Title of the topic just discussed
+            next_topic_title: Title of the upcoming topic
+        """
         caster_info = self._format_casters_for_prompt(casters[:1])
 
         if transition_type == "main_transition":
@@ -625,34 +705,61 @@ class ScriptGenerationService:
                 variables={
                     "from_type": from_type,
                     "to_type": to_type,
+                    "previous_topic_title": previous_topic_title or f"the {from_type} segment",
+                    "next_topic_title": next_topic_title or f"the {to_type} segment",
                     "caster_info": caster_info,
-                    "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                    "podcast_llm_instructions": podcast_llm_instructions,
                 },
             )
         else:  # quick_transition
             return await self.prompt_service.get_prompt(
                 template_name="script_quick_transition",
                 variables={
+                    "previous_topic_title": previous_topic_title or "the previous topic",
+                    "next_topic_title": next_topic_title or "our next topic",
                     "caster_info": caster_info,
-                    "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                    "podcast_llm_instructions": podcast_llm_instructions,
                 },
             )
 
-    async def _build_outro_prompt(self, episode: Episode, casters: list[Caster]) -> str:
-        """Build prompt for outro segment from database template (DD-18)."""
+    async def _build_outro_prompt(
+        self,
+        episode: Episode,
+        casters: list[Caster],
+        topics_discussed: str = "",
+        target_duration_seconds: int = 30,
+    ) -> str:
+        """
+        Build prompt for outro segment from database template (DD-18).
+
+        Args:
+            episode: Episode object
+            casters: List of casters
+            topics_discussed: Summary of topics that were discussed in the episode
+            target_duration_seconds: Target duration for outro segment
+        """
         caster_info = self._format_casters_for_prompt(casters)
 
-        # F095: Get podcast LLM instructions
+        # F095: Get podcast LLM instructions and podcast name
         podcast_llm_instructions = "N/A"
+        podcast_name = "The Podcast"
         if hasattr(episode, "podcast") and episode.podcast:
             podcast_llm_instructions = episode.podcast.description_llm or "N/A"
+            podcast_name = episode.podcast.title or "The Podcast"
+
+        # Calculate target words (150 words per minute)
+        target_words = int((target_duration_seconds / 60) * 150)
 
         return await self.prompt_service.get_prompt(
             template_name="script_outro",
             variables={
-                "episode_title": episode.title,
+                "target_duration": target_duration_seconds,
+                "target_words": target_words,
+                "episode_title": episode.title or "Today's Episode",
+                "podcast_name": podcast_name,
                 "caster_info": caster_info,
-                "podcast_llm_instructions": podcast_llm_instructions,  # F095
+                "topics_discussed": topics_discussed or "various interesting topics",
+                "podcast_llm_instructions": podcast_llm_instructions,
             },
         )
 
@@ -971,7 +1078,24 @@ class ScriptGenerationService:
         podcast_llm_instructions: str,
         target_duration_seconds: int,
     ) -> str:
-        """Generate news segment intro with article previews."""
+        """
+        Generate news segment intro focusing on top headlines and brief caster reference.
+
+        Note: Podcast introduction, guest introductions, and episode title reveal
+        are now handled in script_intro. This news intro focuses on:
+        - Welcoming to the news segment
+        - Teasing top headlines
+        - Brief caster reference
+
+        Args:
+            preview_articles: List of (article, classification) tuples to preview
+            caster_info: Formatted string with caster/speaker information
+            podcast_llm_instructions: LLM generation instructions from podcast config
+            target_duration_seconds: Target duration for the intro segment
+
+        Returns:
+            Generated intro script string
+        """
         # Format preview articles (titles + brief RSS summary)
         preview_text = "\n".join(
             [

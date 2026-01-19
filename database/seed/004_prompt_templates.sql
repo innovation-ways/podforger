@@ -223,35 +223,50 @@ INSERT INTO prompt_templates (
 ) VALUES (
     'script_intro',
     'script',
-    'Generate podcast episode intro segment',
-    NULL,
-    'Generate a podcast intro for "{episode_title}".
+    'Generate podcast episode intro - welcome, podcast presentation, guest introductions, episode title reveal',
+    'You are a skilled podcast scriptwriter. Generate an engaging intro that welcomes listeners, introduces the show and guests, and reveals the episode title.',
+    'Generate a podcast intro (~{target_duration} seconds, ~{target_words} words).
 
-**Available speakers for this episode** (for your reference only):
+**Podcast Information**:
+- Podcast Name: {podcast_name}
+- Current Date: {current_date}
+- Podcast Description: {podcast_description}
+- Episode Title: {episode_title}
+
+**Available Speakers** (use their names in the dialogue when introducing guests):
 {caster_info}
 
-**Podcast Generation Instructions** (if provided):
+**Topics to Preview**:
+{topics_preview}
+
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Use these instructions to guide the tone, style, language level, and content focus of the dialogue.
+**REQUIRED INTRO FLOW** (follow this sequence):
+1. WELCOME: The host (Speaker 1) warmly welcomes listeners to "{podcast_name}" and mentions today''s date ({current_date})
+2. PODCAST PRESENTATION: Briefly explain what the podcast is about based on the description
+3. GUEST INTRODUCTION: The host introduces the co-hosts/guests by name 
+4. TOPIC TEASERS: Build anticipation by briefly mentioning what topics will be discussed
+5. EPISODE TITLE REVEAL: End the intro enthusiastically by revealing "Today''s episode is named {episode_title}"
 
-Create a warm, welcoming intro (30-45 seconds) where the casters:
-- Welcome the audience
-- Briefly preview today''s topics
-- Set an engaging tone
+**OUTPUT FORMAT**:
+Speaker 1: [Welcome to the podcast, mention date, what the show is about]
+Speaker 2: [Excited greeting, acknowledge the audience]
+Speaker 1: [Introduce the guests by name]
+Speaker 2: [Brief response showing enthusiasm]
+Speaker 1: [Tease the topics coming up]
+Speaker 2: [Build excitement about the content]
+Speaker 1: [Enthusiastic reveal: "Today''s episode is named..." followed by the episode title]
 
-CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
-Speaker 1: [First caster''s line]
-Speaker 2: [Second caster''s response]
-
-STRICT REQUIREMENTS:
-- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
-- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
-- No stage directions, no sound effects, no parentheticals
-- Pure dialogue only
+**REQUIREMENTS**:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels (never put caster names in the labels)
+- DO include caster/guest names IN THE SPOKEN DIALOGUE when introducing them
+- Pure dialogue only - no stage directions, sound effects, or parentheticals
+- Keep energy warm and welcoming
+- MUST end with the episode title reveal
 - Keep it natural and conversational
 - Match the personality traits of each speaker',
-    '{"episode_title": "string", "caster_info": "string", "podcast_llm_instructions": "string"}'::json,
+    '{"target_duration": "int", "target_words": "int", "podcast_name": "string", "current_date": "string", "podcast_description": "string", "episode_title": "string", "caster_info": "string", "topics_preview": "string", "podcast_llm_instructions": "string"}'::json,
     1,
     1
 ) ON CONFLICT (template_name) DO UPDATE SET
@@ -321,34 +336,36 @@ INSERT INTO prompt_templates (
 ) VALUES (
     'script_main_transition',
     'script',
-    'Generate main transition between segments',
-    NULL,
-    'Generate a transition from {from_type} to {to_type} segment.
+    'Generate main transition between segments with topic context',
+    'You are a skilled podcast scriptwriter. Generate smooth transitions that acknowledge the previous topic and introduce the next one.',
+    'Generate a transition from {from_type} to {to_type} segment (~10-15 seconds).
+
+**Context**:
+- Previous Topic: {previous_topic_title}
+- Next Topic: {next_topic_title}
 
 **Available speaker for this transition** (for your reference only):
 {caster_info}
 
-**Podcast Generation Instructions** (if provided):
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Use these instructions to guide the tone and style.
+Create a smooth transition that:
+- Briefly acknowledges what was just discussed ("{previous_topic_title}")
+- Builds anticipation for what''s coming next ("{next_topic_title}")
+- Maintains energy and flow between segments
 
-Create a brief, smooth transition (10-15 seconds) that:
-- Concludes the previous segment
-- Introduces what''s coming next
-- Maintains energy and flow
+**OUTPUT FORMAT**:
+Speaker 1: [Transition that wraps up previous topic and introduces next]
 
-CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
-Speaker 1: [Transition line]
-
-STRICT REQUIREMENTS:
+**REQUIREMENTS**:
 - Use ONLY "Speaker 1:" label
-- NEVER include caster name in the output unless the name is part of the spoken dialogue
-- No stage directions, no sound effects
-- Pure dialogue only
-- Keep it brief and natural
+- NEVER include caster name in the label
+- Pure dialogue only - no stage directions, sound effects, or parentheticals
+- Reference both previous and next topics naturally
+- Keep it brief and engaging
 - Match the personality traits of the speaker',
-    '{"from_type": "string", "to_type": "string", "caster_info": "string", "podcast_llm_instructions": "string"}'::json,
+    '{"from_type": "string", "to_type": "string", "previous_topic_title": "string", "next_topic_title": "string", "caster_info": "string", "podcast_llm_instructions": "string"}'::json,
     1,
     1
 ) ON CONFLICT (template_name) DO UPDATE SET
@@ -364,31 +381,34 @@ INSERT INTO prompt_templates (
 ) VALUES (
     'script_quick_transition',
     'script',
-    'Generate quick transition between topics',
-    NULL,
-    'Generate a quick transition between topics.
+    'Generate quick transition between topics with context',
+    'You are a skilled podcast scriptwriter. Generate brief, punchy transitions between topics.',
+    'Generate a quick transition between topics (~5-8 seconds).
+
+**Context**:
+- Previous Topic: {previous_topic_title}
+- Next Topic: {next_topic_title}
 
 **Available speaker for this transition** (for your reference only):
 {caster_info}
 
-**Podcast Generation Instructions** (if provided):
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Use these instructions to guide the tone and style.
+Create a very brief segue that naturally connects "{previous_topic_title}" to "{next_topic_title}".
 
-Create a very brief segue (5-8 seconds).
+**OUTPUT FORMAT**:
+Speaker 1: [Quick, punchy transition]
 
-CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
-Speaker 1: [Quick transition]
-
-STRICT REQUIREMENTS:
+**REQUIREMENTS**:
 - Use ONLY "Speaker 1:" label
-- NEVER include caster name in the output unless the name is part of the spoken dialogue
-- No stage directions, no sound effects
-- Pure dialogue only
+- NEVER include caster name in the label
+- Pure dialogue only - no stage directions or sound effects
+- Keep it very brief (one or two sentences)
+- Reference the topics naturally when possible
 - Match the personality traits of the speaker
-- Examples: "Next up...", "Moving on...", "Let''s talk about..."',
-    '{"caster_info": "string", "podcast_llm_instructions": "string"}'::json,
+- Examples: "Speaking of X, let''s move to Y...", "Now shifting gears to...", "That brings us to..."',
+    '{"previous_topic_title": "string", "next_topic_title": "string", "caster_info": "string", "podcast_llm_instructions": "string"}'::json,
     1,
     1
 ) ON CONFLICT (template_name) DO UPDATE SET
@@ -404,36 +424,45 @@ INSERT INTO prompt_templates (
 ) VALUES (
     'script_outro',
     'script',
-    'Generate podcast episode outro segment',
-    NULL,
-    'Generate a podcast outro for "{episode_title}".
+    'Generate podcast episode outro - discussion summary, thank casters by name, and sign-off',
+    'You are a skilled podcast scriptwriter. Generate a warm closing that summarizes the discussion, thanks the guests by name, and signs off.',
+    'Generate a podcast outro (~{target_duration} seconds, ~{target_words} words).
 
-**Available speakers for this episode** (for your reference only):
+**Episode Information**:
+- Episode Title: {episode_title}
+- Podcast Name: {podcast_name}
+
+**Available Speakers** (thank them by name in the dialogue):
 {caster_info}
 
-**Podcast Generation Instructions** (if provided):
+**Topics Discussed** (for summary):
+{topics_discussed}
+
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Use these instructions to guide the tone, style, and sign-off approach.
+**REQUIRED OUTRO FLOW**:
+1. DISCUSSION SUMMARY: The host briefly recaps the main points or takeaways from the topics discussed
+2. THANK CASTERS: The host thanks the co-hosts/guests BY NAME for their contributions 
+3. AUDIENCE THANKS: Thank the listeners for tuning in
+4. SIGN-OFF: Warm, friendly sign-off with personality
 
-Create a warm closing (20-30 seconds) where casters:
-- Recap key points briefly
-- Thank listeners
-- Sign off with personality
+**OUTPUT FORMAT**:
+Speaker 1: [Brief summary of what was discussed]
+Speaker 2: [Add a final thought or reflection]
+Speaker 1: [Thank the guests by name for joining]
+Speaker 2: [Express gratitude for being part of the show]
+Speaker 1: [Thank the audience and warm sign-off]
+Speaker 2: [Final farewell]
 
-CRITICAL OUTPUT FORMAT - You MUST follow this EXACTLY:
-Speaker 1: [Recap]
-Speaker 2: [Thanks/sign-off]
-Speaker 1: [Final farewell]
-
-STRICT REQUIREMENTS:
-- Use ONLY "Speaker 1:", "Speaker 2:", "Speaker 3:" labels
-- NEVER include caster names in the output (e.g., "Alex:", "Sam:") unless the name is part of the spoken dialogue
-- No stage directions, no sound effects
-- Pure dialogue only
+**REQUIREMENTS**:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels (never put caster names in the labels)
+- DO include caster/guest names IN THE SPOKEN DIALOGUE when thanking them
+- Pure dialogue only - no stage directions, sound effects, or parentheticals
+- Keep the summary brief - highlight key takeaways, not details
 - Natural and friendly tone
 - Match the personality traits of each speaker',
-    '{"episode_title": "string", "caster_info": "string", "podcast_llm_instructions": "string"}'::json,
+    '{"target_duration": "int", "target_words": "int", "episode_title": "string", "podcast_name": "string", "caster_info": "string", "topics_discussed": "string", "podcast_llm_instructions": "string"}'::json,
     1,
     1
 ) ON CONFLICT (template_name) DO UPDATE SET
@@ -449,36 +478,38 @@ INSERT INTO prompt_templates (
 ) VALUES (
     'script_news_intro',
     'script',
-    'News segment intro - welcome, guest introduction, preview top stories',
-    'You are a skilled podcast scriptwriter. Generate engaging intro dialogue for a news segment.',
+    'News segment intro - welcome to news, preview top headlines, brief caster mention',
+    'You are a skilled podcast scriptwriter. Generate a focused news segment intro that previews the top headlines.',
     'Generate a news segment intro (~{target_duration} seconds, ~{target_words} words).
 
-Available speakers: {caster_info}
+**Available Speakers** (for your reference only):
+{caster_info}
 
-Top Stories Preview (brief titles only):
+**Top Stories Preview** (headlines to tease):
 {preview_articles}
 
-Production Guidelines:
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Create dialogue where hosts:
-- Welcome listeners warmly
-- Briefly introduce themselves (if this is the start of a show)
-- Tease the upcoming stories with enthusiasm
-- Build anticipation for the news coverage
+**REQUIRED NEWS INTRO FLOW** (follow this sequence):
+1. NEWS WELCOME: The host (Speaker 1) welcomes listeners to the news segment with energy (e.g., "Welcome to the news segment! Here are today''s top stories...")
+2. HEADLINE TEASERS: Briefly tease 2-3 of the top news headlines to build anticipation
+3. CASTER REFERENCE: Briefly mention the co-hosts who will help present the news 
 
-OUTPUT FORMAT:
-Speaker 1: [Welcome and intro]
-Speaker 2: [Response or co-host intro]
-Speaker 1: [Story preview teaser]
-Speaker 2: [Additional story teaser or excitement]
+**OUTPUT FORMAT**:
+Speaker 1: [Welcome to news segment, introduce what''s coming]
+Speaker 2: [Excited acknowledgment]
+Speaker 1: [Tease the top headlines briefly]
+Speaker 2: [React to the headlines with interest]
+Speaker 1: [Brief caster reference - "I''m joined by..." with their names]
 
-REQUIREMENTS:
-- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
-- NEVER include caster names in labels
+**REQUIREMENTS**:
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels (never put caster names in the labels)
+- DO include caster names IN THE SPOKEN DIALOGUE when referencing them
+- Focus on NEWS HEADLINES - do NOT introduce the podcast or reveal episode title (that''s done in script_intro)
 - Pure dialogue only - no stage directions or sound effects
-- Keep energy high and engaging
-- This is just the intro - do NOT discuss article details yet
+- Keep energy high and news-focused
+- This is just the news intro - do NOT discuss article details yet
 - Keep it brief and punchy',
     '{"target_duration": "int", "target_words": "int", "caster_info": "string", "preview_articles": "string", "podcast_llm_instructions": "string"}'::json,
     1,
@@ -497,46 +528,47 @@ INSERT INTO prompt_templates (
     'script_news_article',
     'script',
     'Individual news article discussion - one article at a time with transitions',
-    'You are a skilled podcast scriptwriter. Generate focused discussion for a single news story with natural transitions.',
-    E'Generate news coverage for ONE article (~{target_duration} seconds, ~{target_words} words).
+    'You are a skilled podcast scriptwriter. Generate focused discussion for a single news story with natural transitions. CRITICAL: Output ONLY pure dialogue text - never include bracketed instructions, stage directions, or formatting hints in your output.',
+    'Generate news coverage for ONE article (~{target_duration} seconds, ~{target_words} words).
 
-Available speakers: {caster_info}
+**Available Speakers** (for your reference only):
+{caster_info}
 
-TRANSITION CONTEXT:
+**Transition Context**:
 {transition_instruction}
 
-ARTICLE TO DISCUSS:
-Title: {article_title}
-Source: {article_source}
-Summary:
-{article_summary}
+**Article to Discuss**:
+- Title: {article_title}
+- Source: {article_source}
+- Summary: {article_summary}
 
-Previously covered stories (for context only - do NOT repeat these):
+**Previously Covered Stories** (for context only - do NOT repeat these):
 {previous_articles}
 
-Production Guidelines:
+**Production Guidelines**:
 {podcast_llm_instructions}
 
-Create dialogue where hosts:
-- Start with a smooth transition from the previous topic
-- Present the key facts from the article clearly
-- Provide context, analysis, or interesting angles
-- Have natural back-and-forth conversation
-- Stay focused on THIS article only
+**Dialogue Structure** (5 exchanges total):
+1. Speaker 1 opens with a {transition_style_hint} transition and introduces the story
+2. Speaker 2 reacts with a question or initial insight
+3. Speaker 1 presents the key facts and details from the article
+4. Speaker 2 provides analysis or a different perspective
+5. Speaker 1 adds final context or wraps up this story
 
-OUTPUT FORMAT:
-Speaker 1: [{transition_style_hint} transition and story introduction]
-Speaker 2: [Initial reaction, question, or insight]
-Speaker 1: [Key details and facts from article]
-Speaker 2: [Analysis, perspective, or follow-up]
-Speaker 1: [Additional context or wrap-up of this story]
+**OUTPUT FORMAT**:
+Speaker 1: Actual dialogue here...
+Speaker 2: Actual dialogue here...
+Speaker 1: Actual dialogue here...
+Speaker 2: Actual dialogue here...
+Speaker 1: Actual dialogue here...
 
-REQUIREMENTS:
-- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels
-- NEVER include caster names in labels
-- Pure dialogue only - no stage directions
+**CRITICAL REQUIREMENTS**:
+- Output ONLY the "Speaker N:" labels followed by actual spoken dialogue
+- NEVER output bracketed instructions like "[transition]" or "[analysis]"
+- NEVER include stage directions, sound effects, or parentheticals
+- Use ONLY "Speaker 1:", "Speaker 2:", etc. labels - never caster names in labels
 - Stay factual to the article content
-- Match personality traits of speakers
+- Match personality traits of each speaker
 - Do NOT introduce the podcast (already done in intro)
 - Do NOT wrap up the entire segment (handled in outro)
 - Keep the conversation natural and engaging',

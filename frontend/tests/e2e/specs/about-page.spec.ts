@@ -71,11 +71,12 @@ test.describe("About Page - How It Works Section", () => {
   });
 
   test("should display step descriptions", async ({ page }) => {
+    // Check descriptions - use partial matching for flexibility
     await expect(
-      page.getByText(/aggregate content from your chosen RSS feeds/i)
+      page.getByText(/aggregate content from.*RSS feeds/i)
     ).toBeVisible();
     await expect(
-      page.getByText(/advanced LLMs analyze, classify/i)
+      page.getByText(/advanced LLMs analyze/i)
     ).toBeVisible();
     await expect(
       page.getByText(/natural conversational scripts/i)

@@ -52,18 +52,39 @@ test.describe('Task Queue Page Rendering', () => {
   });
 
   test('should display empty state when no tasks exist', async ({ page }) => {
+    // Mock the task-queue API to return an empty list
+    // This ensures we're testing the empty state UI, not database state
+    // The API URL is http://localhost:8000/api/v1/admin/task-queue
+    await page.route('**/admin/task-queue**', async (route) => {
+      const url = route.request().url();
+      // Only mock GET requests for the list (not POST, PUT, etc.)
+      if (route.request().method() === 'GET' && !url.includes('/show/')) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([]),
+          headers: {
+            'Content-Range': 'task-queue 0-0/0',
+          },
+        });
+      } else {
+        await route.continue();
+      }
+    });
+
     // Navigate to the admin task queue page
     await page.goto('/admin#/task-queue');
 
-    // Wait for the page to load
-    await page.waitForLoadState('networkidle');
+    // Wait for the page to load (don't use networkidle since we're mocking API)
+    await page.waitForLoadState('load');
 
     // Wait for React Admin to fully initialize
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(3000);
 
-    // Check for the empty state message - React Admin shows "No Task Queue found" or similar
-    // when the list is empty. Use .first() to handle multiple matches (e.g., snackbar notifications)
-    const emptyState = page.getByText(/No Task Queue found/i).first();
+    // Check for the empty state message - React Admin shows "No task-queue found" or similar
+    // when the list is empty. The resource name is "task-queue" not "Task Queue".
+    // Use flexible pattern to match both formats. Use .first() to handle multiple matches.
+    const emptyState = page.getByText(/No.*task.*queue.*found/i).first();
     await expect(emptyState).toBeVisible({ timeout: 15000 });
   });
 
