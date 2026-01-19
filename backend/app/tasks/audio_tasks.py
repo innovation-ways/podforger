@@ -138,8 +138,9 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
             )
             return
 
-        # Get S3 URIs
-        segment_uris = [seg.audio_file_path for seg in segments if seg.audio_file_path]
+        # Build mapping of raw URI → segment for later update
+        segments_with_audio = [seg for seg in segments if seg.audio_file_path]
+        segment_uris = [seg.audio_file_path for seg in segments_with_audio]
 
         # Process all segments
         processor = AudioProcessingService()
@@ -147,11 +148,59 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
         try:
             processed_uris = await processor.process_all_segments(segment_uris)
 
+            # Replace raw files with processed versions (same filename, normalized audio)
+            # This keeps segment.audio_file_path unchanged while serving processed audio
+            from pathlib import Path
+
+            replaced_count = 0
+            space_saved_bytes = 0
+
+            for segment, raw_uri, processed_uri in zip(
+                segments_with_audio, segment_uris, processed_uris
+            ):
+                try:
+                    # Get file paths (strip file:// prefix if present)
+                    raw_path = Path(raw_uri.replace("file://", "") if raw_uri.startswith("file://") else raw_uri)
+                    processed_path = Path(processed_uri.replace("file://", "") if processed_uri.startswith("file://") else processed_uri)
+
+                    if raw_path.exists() and processed_path.exists():
+                        # Track space saved (raw file size)
+                        raw_size = raw_path.stat().st_size
+                        space_saved_bytes += raw_size
+
+                        # Delete raw, rename processed to raw's name
+                        raw_path.unlink()
+                        processed_path.rename(raw_path)
+                        replaced_count += 1
+
+                        logger.debug(
+                            "segment_audio_replaced_with_processed",
+                            segment_id=segment.segment_id,
+                            file_path=str(raw_path),
+                        )
+                    elif processed_path.exists() and not raw_path.exists():
+                        # Raw already deleted, just rename processed
+                        processed_path.rename(raw_path)
+                        replaced_count += 1
+                except Exception as e:
+                    # Log but don't fail - this is best-effort optimization
+                    logger.warning(
+                        "segment_audio_replace_failed",
+                        segment_id=segment.segment_id,
+                        raw_uri=raw_uri,
+                        processed_uri=processed_uri,
+                        error=str(e),
+                    )
+
+            # No need to commit - segment.audio_file_path unchanged
+
             logger.info(
                 "episode_audio_processing_task_completed",
                 episode_id=episode_id,
                 job_id=job_id,
                 segments_processed=len(processed_uris),
+                segments_replaced=replaced_count,
+                space_saved_mb=round(space_saved_bytes / 1024 / 1024, 2),
             )
 
         except Exception as e:

@@ -1025,13 +1025,19 @@ class TestCreateLLMClient:
     """Test _create_llm_client method"""
 
     def test_create_ollama_client(self):
-        """Test Ollama client creation"""
+        """Test Ollama client creation via centralized factory"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(spec=LLMConfiguration, provider_name="ollama", model_name="llama3.2")
+        config = Mock(
+            spec=LLMConfiguration,
+            provider_name="ollama",
+            model_name="llama3.2",
+            api_endpoint="http://iw-dev-01:11434",
+        )
 
-        with patch("app.services.topic_discovery_service.OllamaClient") as mock_ollama:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.OllamaClient") as mock_ollama:
             client = service._create_llm_client(config)
 
             mock_ollama.assert_called_once_with(
@@ -1039,13 +1045,19 @@ class TestCreateLLMClient:
             )
 
     def test_create_openai_client(self):
-        """Test OpenAI client creation"""
+        """Test OpenAI client creation via centralized factory"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(spec=LLMConfiguration, provider_name="openai", model_name="gpt-4o-mini")
+        config = Mock(
+            spec=LLMConfiguration,
+            provider_name="openai",
+            model_name="gpt-4o-mini",
+            api_key_env_var="OPENAI_API_KEY",
+        )
 
-        with patch("app.services.topic_discovery_service.OpenAIClient") as mock_openai:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.OpenAIClient") as mock_openai:
             client = service._create_llm_client(config)
 
             mock_openai.assert_called_once_with(
@@ -1053,13 +1065,19 @@ class TestCreateLLMClient:
             )
 
     def test_create_anthropic_client(self):
-        """Test Anthropic client creation"""
+        """Test Anthropic client creation via centralized factory"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
-        config = Mock(spec=LLMConfiguration, provider_name="anthropic", model_name="claude-3-haiku")
+        config = Mock(
+            spec=LLMConfiguration,
+            provider_name="anthropic",
+            model_name="claude-3-haiku",
+            api_key_env_var="ANTHROPIC_API_KEY",
+        )
 
-        with patch("app.services.topic_discovery_service.AnthropicClient") as mock_anthropic:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.AnthropicClient") as mock_anthropic:
             client = service._create_llm_client(config)
 
             mock_anthropic.assert_called_once_with(
@@ -1067,7 +1085,7 @@ class TestCreateLLMClient:
             )
 
     def test_create_client_unsupported_provider(self):
-        """Test error for unsupported provider"""
+        """Test error for unsupported provider from centralized factory"""
         mock_db = AsyncMock()
         service = TopicDiscoveryService(mock_db)
 
@@ -1075,7 +1093,7 @@ class TestCreateLLMClient:
             spec=LLMConfiguration, provider_name="unknown_provider", model_name="unknown-model"
         )
 
-        with pytest.raises(ValueError, match="Unsupported provider: unknown_provider"):
+        with pytest.raises(ValueError, match="Unsupported LLM provider: unknown_provider"):
             service._create_llm_client(config)
 
 

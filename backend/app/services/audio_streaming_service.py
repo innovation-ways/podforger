@@ -43,10 +43,11 @@ class AudioStreamingService:
 
     def parse_file_uri(self, file_uri: str) -> Path:
         """
-        Parse file:// URI to absolute path.
+        Parse file:// URI or absolute path to Path object.
 
         Args:
-            file_uri: File URI (file:///output/episodes/ep42/final.mp3)
+            file_uri: File URI (file:///output/episodes/ep42/final.mp3) or
+                     absolute path (/output/segments/123/456.mp3)
 
         Returns:
             Absolute Path object
@@ -54,11 +55,16 @@ class AudioStreamingService:
         Raises:
             ValueError: If URI is invalid or path traversal detected
         """
-        if not file_uri.startswith("file://"):
-            raise ValueError(f"Invalid file URI: {file_uri}")
+        # Handle both file:// URIs and plain absolute paths
+        if file_uri.startswith("file://"):
+            # Remove file:// prefix
+            file_path_str = file_uri[7:]  # Skip "file://"
+        elif file_uri.startswith("/"):
+            # Plain absolute path (used by segment audio paths)
+            file_path_str = file_uri
+        else:
+            raise ValueError(f"Invalid file URI or path: {file_uri}")
 
-        # Remove file:// prefix
-        file_path_str = file_uri[7:]  # Skip "file://"
         file_path = Path(file_path_str)
 
         # Security: Resolve path and check it's within base_path

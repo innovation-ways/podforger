@@ -38,10 +38,33 @@ class TestAudioStreamingServiceParseFileUri:
         assert result.exists()
         assert result == test_file
 
+    def test_parse_file_uri_valid_absolute_path(self, tmp_path):
+        """
+        GIVEN a valid absolute path without file:// prefix (segment audio format)
+        WHEN parse_file_uri() is called
+        THEN returns resolved Path object
+        """
+        from app.services.audio_streaming_service import AudioStreamingService
+
+        # Create test file
+        test_file = tmp_path / "segments" / "123" / "456.mp3"
+        test_file.parent.mkdir(parents=True, exist_ok=True)
+        test_file.write_text("fake audio")
+
+        service = AudioStreamingService(base_path=str(tmp_path))
+        # Plain absolute path (as stored for segment audio)
+        absolute_path = str(test_file)
+
+        result = service.parse_file_uri(absolute_path)
+
+        assert isinstance(result, Path)
+        assert result.exists()
+        assert result == test_file
+
     def test_parse_file_uri_invalid_scheme_raises_error(self, tmp_path):
         """
         🔴 RED Phase
-        GIVEN a URI without file:// scheme
+        GIVEN a URI without file:// scheme or absolute path
         WHEN parse_file_uri() is called
         THEN raises ValueError
         """
@@ -49,8 +72,21 @@ class TestAudioStreamingServiceParseFileUri:
 
         service = AudioStreamingService(base_path=str(tmp_path))
 
-        with pytest.raises(ValueError, match="Invalid file URI"):
+        with pytest.raises(ValueError, match="Invalid file URI or path"):
             service.parse_file_uri("https://example.com/audio.mp3")
+
+    def test_parse_file_uri_relative_path_raises_error(self, tmp_path):
+        """
+        GIVEN a relative path (not starting with / or file://)
+        WHEN parse_file_uri() is called
+        THEN raises ValueError
+        """
+        from app.services.audio_streaming_service import AudioStreamingService
+
+        service = AudioStreamingService(base_path=str(tmp_path))
+
+        with pytest.raises(ValueError, match="Invalid file URI or path"):
+            service.parse_file_uri("relative/path/to/audio.mp3")
 
     def test_parse_file_uri_path_traversal_raises_error(self, tmp_path):
         """
@@ -119,6 +155,35 @@ class TestAudioStreamingServiceStreamAudioFile:
         assert response.headers["Accept-Ranges"] == "bytes"
         assert "Cache-Control" in response.headers
 
+    async def test_stream_audio_file_absolute_path_success(self, tmp_path):
+        """
+        GIVEN a valid audio file with absolute path (segment audio format)
+        WHEN stream_audio_file() is called with plain absolute path
+        THEN returns StreamingResponse with correct headers
+
+        This tests the fix for segment audio download where paths are stored
+        without the file:// prefix (e.g., /output/segments/123/456.mp3)
+        """
+        from app.services.audio_streaming_service import AudioStreamingService
+
+        # Create test segment audio file (mimics segment audio path structure)
+        segments_dir = tmp_path / "segments" / "727"
+        segments_dir.mkdir(parents=True, exist_ok=True)
+        audio_file = segments_dir / "2178.mp3"
+        audio_file.write_bytes(b"fake segment audio content" * 1000)
+
+        service = AudioStreamingService(base_path=str(tmp_path))
+        # Plain absolute path without file:// prefix (as stored for segments)
+        absolute_path = str(audio_file)
+
+        response = await service.stream_audio_file(absolute_path)
+
+        assert isinstance(response, StreamingResponse)
+        assert response.media_type == "audio/mpeg"
+        assert "Accept-Ranges" in response.headers
+        assert response.headers["Accept-Ranges"] == "bytes"
+        assert "Cache-Control" in response.headers
+
     async def test_stream_audio_file_not_found_raises_404(self, tmp_path):
         """
         🔴 RED Phase
@@ -153,7 +218,7 @@ class TestAudioStreamingServiceStreamAudioFile:
             await service.stream_audio_file(invalid_uri)
 
         assert exc_info.value.status_code == 400
-        assert "Invalid file URI" in exc_info.value.detail
+        assert "Invalid file URI or path" in exc_info.value.detail
 
     async def test_stream_audio_file_path_traversal_raises_400(self, tmp_path):
         """

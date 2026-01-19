@@ -336,14 +336,15 @@ class TestArticleClassificationService:
         assert variables["podcast_topics"] == "N/A"
 
     def test_create_llm_client_ollama(self, service):
-        """Test _create_llm_client creates OllamaClient."""
+        """Test _create_llm_client creates OllamaClient via centralized factory."""
         # Arrange
         config = MagicMock(spec=LLMConfiguration)
         config.provider_name = "ollama"
         config.model_name = "qwen2.5:14b"
+        config.api_endpoint = "http://iw-dev-01:11434"
 
-        # Act
-        with patch("app.services.article_classification_service.OllamaClient") as mock_ollama:
+        # Act - patch in the centralized factory module
+        with patch("app.services.llm_client_factory.OllamaClient") as mock_ollama:
             client = service._create_llm_client(config)
 
             # Assert
@@ -353,14 +354,15 @@ class TestArticleClassificationService:
             )
 
     def test_create_llm_client_openai(self, service):
-        """Test _create_llm_client creates OpenAIClient."""
+        """Test _create_llm_client creates OpenAIClient via centralized factory."""
         # Arrange
         config = MagicMock(spec=LLMConfiguration)
         config.provider_name = "openai"
         config.model_name = "gpt-4"
+        config.api_key_env_var = "OPENAI_API_KEY"
 
-        # Act
-        with patch("app.services.article_classification_service.OpenAIClient") as mock_openai:
+        # Act - patch in the centralized factory module
+        with patch("app.services.llm_client_factory.OpenAIClient") as mock_openai:
             client = service._create_llm_client(config)
 
             # Assert
@@ -370,14 +372,15 @@ class TestArticleClassificationService:
             )
 
     def test_create_llm_client_anthropic(self, service):
-        """Test _create_llm_client creates AnthropicClient."""
+        """Test _create_llm_client creates AnthropicClient via centralized factory."""
         # Arrange
         config = MagicMock(spec=LLMConfiguration)
         config.provider_name = "anthropic"
         config.model_name = "claude-3-opus"
+        config.api_key_env_var = "ANTHROPIC_API_KEY"
 
-        # Act
-        with patch("app.services.article_classification_service.AnthropicClient") as mock_anthropic:
+        # Act - patch in the centralized factory module
+        with patch("app.services.llm_client_factory.AnthropicClient") as mock_anthropic:
             client = service._create_llm_client(config)
 
             # Assert
@@ -393,8 +396,8 @@ class TestArticleClassificationService:
         config.provider_name = "unknown"
         config.model_name = "model"
 
-        # Act & Assert
-        with pytest.raises(ValueError, match="Unsupported provider"):
+        # Act & Assert - error message from centralized factory
+        with pytest.raises(ValueError, match="Unsupported LLM provider"):
             service._create_llm_client(config)
 
     @pytest.mark.asyncio

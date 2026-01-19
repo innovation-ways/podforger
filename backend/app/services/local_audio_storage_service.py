@@ -193,6 +193,58 @@ class LocalAudioStorageService:
         file_path = Path(file_uri[7:])
         return file_path.exists()
 
+    def get_file_size(
+        self,
+        file_uri: str,
+    ) -> int:
+        """
+        Get file size in bytes
+
+        Args:
+            file_uri: File URI (file:///output/path/to/file.wav)
+
+        Returns:
+            File size in bytes
+
+        Raises:
+            FileNotFoundError: If file doesn't exist
+            ValueError: If file URI is invalid
+        """
+        if not file_uri.startswith("file://"):
+            raise ValueError(f"Invalid file URI: {file_uri}")
+
+        file_path = Path(file_uri[7:])
+        if not file_path.exists():
+            raise FileNotFoundError(f"File not found: {file_uri}")
+
+        return file_path.stat().st_size
+
+    def delete_file(
+        self,
+        file_uri: str,
+    ) -> bool:
+        """
+        Delete audio file from local storage
+
+        Args:
+            file_uri: File URI (file:///output/path/to/file.wav)
+
+        Returns:
+            True if file was deleted, False if it didn't exist
+
+        Raises:
+            ValueError: If file URI is invalid
+        """
+        if not file_uri.startswith("file://"):
+            raise ValueError(f"Invalid file URI: {file_uri}")
+
+        file_path = Path(file_uri[7:])
+        if file_path.exists():
+            file_path.unlink()
+            logger.debug("file_deleted", file_uri=file_uri)
+            return True
+        return False
+
     def generate_public_url(
         self,
         file_uri: str,

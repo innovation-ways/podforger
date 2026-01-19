@@ -216,6 +216,73 @@ class AudioStorageService:
         except ClientError:
             return False
 
+    def get_file_size(
+        self,
+        s3_uri: str,
+    ) -> int:
+        """
+        Get file size in bytes from S3
+
+        Args:
+            s3_uri: S3 URI (s3://bucket/key)
+
+        Returns:
+            File size in bytes
+
+        Raises:
+            FileNotFoundError: If file doesn't exist
+            ValueError: If S3 URI is invalid
+        """
+        if not s3_uri.startswith("s3://"):
+            raise ValueError(f"Invalid S3 URI: {s3_uri}")
+
+        parts = s3_uri[5:].split("/", 1)
+        if len(parts) != 2:
+            raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+
+        bucket, key = parts
+
+        try:
+            response = self.s3_client.head_object(Bucket=bucket, Key=key)
+            return response["ContentLength"]
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "404":
+                raise FileNotFoundError(f"File not found: {s3_uri}") from e
+            raise
+
+    def delete_file(
+        self,
+        s3_uri: str,
+    ) -> bool:
+        """
+        Delete audio file from S3
+
+        Args:
+            s3_uri: S3 URI (s3://bucket/key)
+
+        Returns:
+            True if file was deleted
+
+        Raises:
+            ValueError: If S3 URI is invalid
+        """
+        if not s3_uri.startswith("s3://"):
+            raise ValueError(f"Invalid S3 URI: {s3_uri}")
+
+        parts = s3_uri[5:].split("/", 1)
+        if len(parts) != 2:
+            raise ValueError(f"Invalid S3 URI format: {s3_uri}")
+
+        bucket, key = parts
+
+        try:
+            self.s3_client.delete_object(Bucket=bucket, Key=key)
+            logger.debug("s3_file_deleted", s3_uri=s3_uri)
+            return True
+        except ClientError as e:
+            logger.warning("s3_delete_failed", s3_uri=s3_uri, error=str(e))
+            raise
+
     def generate_public_url(
         self,
         s3_uri: str,

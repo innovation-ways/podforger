@@ -198,21 +198,9 @@ class AudioConcatenationService:
                     f"Segment {segment.segment_id} has invalid audio URI: {error}"
                 )
 
-            # Check for processed version (supports both .wav and .mp3)
-            final_uri = None
-            for ext in [".wav", ".mp3"]:
-                if audio_uri.endswith(ext):
-                    processed_uri = audio_uri.replace(ext, f"_processed{ext}")
-                    normalized_processed_uri = self._normalize_uri(processed_uri)
-                    if self.storage.file_exists(normalized_processed_uri):
-                        final_uri = normalized_processed_uri
-                    else:
-                        final_uri = self._normalize_uri(audio_uri)
-                    break
-
-            if final_uri is None:
-                # No extension found, use as-is
-                final_uri = self._normalize_uri(audio_uri)
+            # segment.audio_file_path already points to the processed file
+            # (updated by execute_episode_processing task after normalization)
+            final_uri = self._normalize_uri(audio_uri)
 
             segment_infos.append(SegmentInfo(uri=final_uri, segment_type=segment.segment_type))
 
@@ -269,6 +257,10 @@ class AudioConcatenationService:
                 final_duration_seconds=final_duration,
                 final_size_bytes=len(final_audio_mp3),
             )
+
+            # Note: Segment files are kept for frontend download functionality
+            # Raw TTS files were already replaced with processed versions
+            # in execute_episode_processing task
 
             return final_uri
 

@@ -67,9 +67,25 @@ class TestAudioStreamingService:
         assert result.exists()
         assert result.name == "test.mp3"
 
+    async def test_parse_file_uri_absolute_path(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
+        """Test parsing plain absolute path (segment audio format)."""
+        # Create the test file in segment path structure
+        segment_file = temp_audio_dir / "segments" / "727" / "2178.mp3"
+        segment_file.parent.mkdir(parents=True, exist_ok=True)
+        segment_file.write_bytes(b"test segment data")
+
+        # Plain absolute path without file:// prefix
+        absolute_path = str(segment_file)
+        result = audio_service.parse_file_uri(absolute_path)
+
+        assert result.exists()
+        assert result.name == "2178.mp3"
+
     async def test_parse_file_uri_invalid_scheme(self, audio_service: AudioStreamingService):
         """Test parsing URI with invalid scheme raises ValueError."""
-        with pytest.raises(ValueError, match="Invalid file URI"):
+        with pytest.raises(ValueError, match="Invalid file URI or path"):
             audio_service.parse_file_uri("http://example.com/file.mp3")
 
     async def test_parse_file_uri_path_traversal_blocked(
@@ -177,7 +193,30 @@ class TestAudioStreamingService:
             await audio_service.stream_audio_file("http://invalid.com/file.mp3", request=None)
 
         assert exc_info.value.status_code == 400
-        assert "Invalid file URI" in exc_info.value.detail
+        assert "Invalid file URI or path" in exc_info.value.detail
+
+    async def test_stream_audio_file_absolute_path(
+        self, audio_service: AudioStreamingService, temp_audio_dir: Path
+    ):
+        """Test streaming segment audio with plain absolute path (no file:// prefix).
+
+        This tests the fix for segment audio download where paths are stored
+        without the file:// prefix (e.g., /output/segments/123/456.mp3)
+        """
+        # Create segment audio file
+        segment_file = temp_audio_dir / "segments" / "727" / "2178.mp3"
+        segment_file.parent.mkdir(parents=True, exist_ok=True)
+        segment_file.write_bytes(b"ID3" + b"\x00" * 1021)  # Fake MP3 content
+
+        # Plain absolute path without file:// prefix
+        absolute_path = str(segment_file)
+
+        response = await audio_service.stream_audio_file(absolute_path, request=None)
+
+        assert response.status_code == 200
+        assert response.media_type == "audio/mpeg"
+        assert "Accept-Ranges" in response.headers
+        assert response.headers["Accept-Ranges"] == "bytes"
 
     async def test_stream_audio_file_invalid_range(
         self, audio_service: AudioStreamingService, sample_mp3_file: Path

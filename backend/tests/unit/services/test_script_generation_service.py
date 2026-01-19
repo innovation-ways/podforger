@@ -1098,8 +1098,10 @@ class TestScriptGenerationService:
         config = Mock(spec=LLMConfiguration)
         config.provider_name = "ollama"
         config.model_name = "llama3.1"
+        config.api_endpoint = "http://iw-dev-01:11434"
 
-        with patch("app.services.script_generation_service.OllamaClient") as mock_ollama:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.OllamaClient") as mock_ollama:
             client = service._create_llm_client(config)
 
             mock_ollama.assert_called_once_with(
@@ -1108,7 +1110,7 @@ class TestScriptGenerationService:
 
     def test_create_llm_client_openai(self, mock_db_session):
         """
-        Test creating OpenAI client.
+        Test creating OpenAI client via centralized factory.
 
         Expected behavior:
         - Returns OpenAIClient instance
@@ -1119,8 +1121,10 @@ class TestScriptGenerationService:
         config = Mock(spec=LLMConfiguration)
         config.provider_name = "openai"
         config.model_name = "gpt-4o-mini"
+        config.api_key_env_var = "OPENAI_API_KEY"
 
-        with patch("app.services.script_generation_service.OpenAIClient") as mock_openai:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.OpenAIClient") as mock_openai:
             client = service._create_llm_client(config)
 
             mock_openai.assert_called_once_with(
@@ -1129,7 +1133,7 @@ class TestScriptGenerationService:
 
     def test_create_llm_client_anthropic(self, mock_db_session):
         """
-        Test creating Anthropic client.
+        Test creating Anthropic client via centralized factory.
 
         Expected behavior:
         - Returns AnthropicClient instance
@@ -1140,8 +1144,10 @@ class TestScriptGenerationService:
         config = Mock(spec=LLMConfiguration)
         config.provider_name = "anthropic"
         config.model_name = "claude-3-haiku"
+        config.api_key_env_var = "ANTHROPIC_API_KEY"
 
-        with patch("app.services.script_generation_service.AnthropicClient") as mock_anthropic:
+        # Patch in centralized factory module
+        with patch("app.services.llm_client_factory.AnthropicClient") as mock_anthropic:
             client = service._create_llm_client(config)
 
             mock_anthropic.assert_called_once_with(
@@ -1153,14 +1159,14 @@ class TestScriptGenerationService:
         Test error handling for unsupported provider.
 
         Expected behavior:
-        - Raises ValueError for unknown provider
+        - Raises ValueError for unknown provider (from centralized factory)
         """
         service = ScriptGenerationService(mock_db_session)
 
         config = Mock(spec=LLMConfiguration)
         config.provider_name = "unknown_provider"
 
-        with pytest.raises(ValueError, match="Unsupported provider: unknown_provider"):
+        with pytest.raises(ValueError, match="Unsupported LLM provider: unknown_provider"):
             service._create_llm_client(config)
 
     @pytest.mark.asyncio
