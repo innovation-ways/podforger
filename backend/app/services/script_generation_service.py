@@ -19,6 +19,7 @@ from app.models.caster import Caster
 from app.models.classification import RSSArticleClassification
 from app.models.podforger_config import PodforgerConfig
 from app.models.episode import Episode, EpisodeSegment, SegmentType
+from app.models.episode_sub_segment import EpisodeSubSegment, SubSegmentType
 from app.models.llm import LLMConfiguration
 from app.models.rss import RSSArticle
 from app.models.topic import EpisodeArticle, Topic
@@ -224,7 +225,9 @@ class ScriptGenerationService:
         )
 
         # 7. Generate individual article scripts
+        # F111: Track scripts with article references for sub-segment creation
         article_scripts: list[str] = []
+        article_script_data: list[tuple[str, int | None]] = []  # (script, article_id)
         covered_titles: list[str] = []
         transition_styles = self._select_transition_styles(
             len(selected_articles), news_config["news_transition_styles"]
@@ -250,6 +253,7 @@ class ScriptGenerationService:
                     target_duration_seconds=article_duration,
                 )
                 article_scripts.append(article_script)
+                article_script_data.append((article_script, article.article_id))
                 covered_titles.append(article.title)
                 total_cost += cost
 
@@ -278,6 +282,7 @@ class ScriptGenerationService:
                         target_duration_seconds=article_duration,
                     )
                     article_scripts.append(article_script)
+                    article_script_data.append((article_script, article.article_id))
                     covered_titles.append(article.title)
                     total_cost += cost
 
@@ -338,11 +343,21 @@ class ScriptGenerationService:
         self.db.add(segment)
         await self.db.flush()
 
+        # 12. F111: Create sub-segments for parallel TTS processing
+        # Each LLM-generated script becomes a sub-segment with its own TTS job
+        await self._create_news_sub_segments(
+            segment_id=segment.segment_id,
+            intro_script=intro_script,
+            article_script_data=article_script_data,
+            outro_script=outro_script,
+        )
+
         logger.info(
             "f104_news_segment_complete",
             episode_id=episode_id,
             articles_used=len(article_scripts),
             total_cost=total_cost,
+            sub_segments_created=1 + len(article_script_data) + (1 if outro_script else 0),
         )
 
         return segment
@@ -1068,6 +1083,88 @@ class ScriptGenerationService:
             style_index += 1
 
         return selected
+
+    async def _create_news_sub_segments(
+        self,
+        segment_id: int,
+        intro_script: str,
+        article_script_data: list[tuple[str, int | None]],
+        outro_script: str,
+    ) -> list[EpisodeSubSegment]:
+        """
+        Create sub-segments for parallel TTS processing (F111).
+
+        Creates EpisodeSubSegment records for each component of the news segment:
+        - news_intro: The intro script
+        - article: Each article's script (with article_id reference)
+        - news_outro: The outro script
+
+        This enables parallel TTS processing where each sub-segment gets its own
+        TTS job, and the resulting audio files are concatenated in order.
+
+        Args:
+            segment_id: Parent segment ID
+            intro_script: Generated intro script text
+            article_script_data: List of (script_text, article_id) tuples
+            outro_script: Generated outro script text
+
+        Returns:
+            List of created EpisodeSubSegment instances
+        """
+        sub_segments: list[EpisodeSubSegment] = []
+        sub_segment_order = 0
+
+        # Create intro sub-segment
+        if intro_script:
+            intro_sub = EpisodeSubSegment(
+                segment_id=segment_id,
+                sub_segment_order=sub_segment_order,
+                sub_segment_type=SubSegmentType.NEWS_INTRO.value,
+                script_text=intro_script,
+                status="pending",
+            )
+            sub_segments.append(intro_sub)
+            sub_segment_order += 1
+
+        # Create article sub-segments
+        for script_text, article_id in article_script_data:
+            article_sub = EpisodeSubSegment(
+                segment_id=segment_id,
+                sub_segment_order=sub_segment_order,
+                sub_segment_type=SubSegmentType.ARTICLE.value,
+                script_text=script_text,
+                article_id=article_id,
+                status="pending",
+            )
+            sub_segments.append(article_sub)
+            sub_segment_order += 1
+
+        # Create outro sub-segment
+        if outro_script:
+            outro_sub = EpisodeSubSegment(
+                segment_id=segment_id,
+                sub_segment_order=sub_segment_order,
+                sub_segment_type=SubSegmentType.NEWS_OUTRO.value,
+                script_text=outro_script,
+                status="pending",
+            )
+            sub_segments.append(outro_sub)
+
+        # Persist to database
+        if sub_segments:
+            self.db.add_all(sub_segments)
+            await self.db.flush()
+
+            logger.info(
+                "f111_news_sub_segments_created",
+                segment_id=segment_id,
+                sub_segment_count=len(sub_segments),
+                intro_created=bool(intro_script),
+                article_count=len(article_script_data),
+                outro_created=bool(outro_script),
+            )
+
+        return sub_segments
 
     async def _generate_news_intro(
         self,

@@ -896,3 +896,338 @@ class TestScriptGenerationServiceF104:
         assert intro_pos < article1_pos < article2_pos < outro_pos
         assert intro_pos >= 0
         assert outro_pos >= 0
+
+
+# =============================================================================
+# F111 Integration Tests - Sub-Segment Creation During Script Generation
+# =============================================================================
+
+
+@pytest.mark.asyncio
+class TestScriptGenerationServiceF111:
+    """Integration tests for F111 sub-segment creation during script generation."""
+
+    async def test_news_segment_creates_sub_segments_in_database(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that generate_news_segment creates sub-segments in the database.
+
+        Expected:
+        - Intro sub-segment created with NEWS_INTRO type
+        - Article sub-segments created with ARTICLE type and article_id references
+        - Outro sub-segment created with NEWS_OUTRO type
+        - All sub-segments have correct segment_id reference
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment, SubSegmentType
+
+        service = ScriptGenerationService(db_session)
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.side_effect = [
+                # Intro
+                {"script": "Speaker 1: Intro script", "llm_config_id": 1, "cost": 0.005},
+                # Article 1
+                {"script": "Speaker 1: Article 1 script", "llm_config_id": 1, "cost": 0.007},
+                # Article 2
+                {"script": "Speaker 1: Article 2 script", "llm_config_id": 1, "cost": 0.007},
+                # Outro
+                {"script": "Speaker 1: Outro script", "llm_config_id": 1, "cost": 0.004},
+            ]
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:2],
+                casters=sample_casters,
+                target_duration_minutes=5
+            )
+
+        # Query sub-segments from database
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment.segment_id)
+            .order_by(EpisodeSubSegment.sub_segment_order)
+        )
+        sub_segments = result.scalars().all()
+
+        # Should have: 1 intro + 2 articles + 1 outro = 4 sub-segments
+        assert len(sub_segments) == 4
+
+        # Verify intro
+        intro_sub = sub_segments[0]
+        assert intro_sub.sub_segment_type == SubSegmentType.NEWS_INTRO.value
+        assert intro_sub.sub_segment_order == 0
+        assert "Intro script" in intro_sub.script_text
+        assert intro_sub.article_id is None
+
+        # Verify articles
+        article1_sub = sub_segments[1]
+        assert article1_sub.sub_segment_type == SubSegmentType.ARTICLE.value
+        assert article1_sub.sub_segment_order == 1
+        assert "Article 1 script" in article1_sub.script_text
+        assert article1_sub.article_id is not None
+
+        article2_sub = sub_segments[2]
+        assert article2_sub.sub_segment_type == SubSegmentType.ARTICLE.value
+        assert article2_sub.sub_segment_order == 2
+        assert "Article 2 script" in article2_sub.script_text
+        assert article2_sub.article_id is not None
+
+        # Verify outro
+        outro_sub = sub_segments[3]
+        assert outro_sub.sub_segment_type == SubSegmentType.NEWS_OUTRO.value
+        assert outro_sub.sub_segment_order == 3
+        assert "Outro script" in outro_sub.script_text
+
+    async def test_sub_segments_have_correct_article_ids(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that article sub-segments have correct article_id references.
+
+        Expected:
+        - Each article sub-segment has the correct article_id
+        - Article IDs match the input articles in order
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment, SubSegmentType
+
+        service = ScriptGenerationService(db_session)
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.return_value = {
+                "script": "Generic script",
+                "llm_config_id": 1,
+                "cost": 0.005,
+            }
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:3],
+                casters=sample_casters,
+                target_duration_minutes=7
+            )
+
+        # Query article sub-segments from database
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(
+                EpisodeSubSegment.segment_id == segment.segment_id,
+                EpisodeSubSegment.sub_segment_type == SubSegmentType.ARTICLE.value,
+            )
+            .order_by(EpisodeSubSegment.sub_segment_order)
+        )
+        article_subs = result.scalars().all()
+
+        # Verify article IDs match input order
+        expected_article_ids = [article.article_id for article, _ in sample_article_tuples[:3]]
+        actual_article_ids = [sub.article_id for sub in article_subs]
+
+        assert len(article_subs) == 3
+        assert actual_article_ids == expected_article_ids
+
+    async def test_sub_segments_status_is_pending(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that all sub-segments have status 'pending' after creation.
+
+        Expected:
+        - All sub-segments have status='pending'
+        - Ready for TTS processing
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment
+
+        service = ScriptGenerationService(db_session)
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.return_value = {
+                "script": "Generic script",
+                "llm_config_id": 1,
+                "cost": 0.005,
+            }
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:2],
+                casters=sample_casters,
+                target_duration_minutes=5
+            )
+
+        # Query sub-segments from database
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment.segment_id)
+        )
+        sub_segments = result.scalars().all()
+
+        # All should have pending status
+        for sub in sub_segments:
+            assert sub.status == "pending"
+
+    async def test_sub_segments_script_text_matches_llm_output(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that sub-segment script_text matches individual LLM call outputs.
+
+        Expected:
+        - Intro sub-segment script matches intro LLM output
+        - Article sub-segment scripts match individual article LLM outputs
+        - Outro sub-segment script matches outro LLM output
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment, SubSegmentType
+
+        service = ScriptGenerationService(db_session)
+
+        intro_script = "Speaker 1: INTRO - Today's headlines!"
+        article1_script = "Speaker 1: ARTICLE 1 - Breaking news!"
+        outro_script = "Speaker 1: OUTRO - Stay informed!"
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.side_effect = [
+                {"script": intro_script, "llm_config_id": 1, "cost": 0.005},
+                {"script": article1_script, "llm_config_id": 1, "cost": 0.007},
+                {"script": outro_script, "llm_config_id": 1, "cost": 0.004},
+            ]
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:1],
+                casters=sample_casters,
+                target_duration_minutes=3
+            )
+
+        # Query sub-segments
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment.segment_id)
+            .order_by(EpisodeSubSegment.sub_segment_order)
+        )
+        sub_segments = result.scalars().all()
+
+        assert len(sub_segments) == 3
+
+        # Verify each script matches exactly
+        assert sub_segments[0].script_text == intro_script
+        assert sub_segments[1].script_text == article1_script
+        assert sub_segments[2].script_text == outro_script
+
+    async def test_headlines_mode_does_not_create_sub_segments(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that headlines-only mode (very short duration) doesn't create sub-segments.
+
+        Headlines mode uses a single LLM call and returns immediately without
+        calling _create_news_sub_segments.
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment
+
+        service = ScriptGenerationService(db_session)
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.return_value = {
+                "script": "Quick headlines: Story 1, Story 2.",
+                "llm_config_id": 1,
+                "cost": 0.003,
+            }
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:3],
+                casters=sample_casters,
+                target_duration_minutes=0.5  # Very short - headlines mode
+            )
+
+        # Query sub-segments
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment.segment_id)
+        )
+        sub_segments = result.scalars().all()
+
+        # Headlines mode should not create sub-segments
+        # (because _generate_headlines_only_segment doesn't call _create_news_sub_segments)
+        assert len(sub_segments) == 0
+
+    async def test_sub_segments_survive_rollback_scenarios(
+        self,
+        db_session: AsyncSession,
+        sample_episode: Episode,
+        sample_casters: list[Caster],
+        sample_article_tuples: list[tuple[RSSArticle, RSSArticleClassification]],
+        f104_config_entries,
+        f104_prompt_templates,
+        f104_llm_config,
+    ):
+        """
+        Test that sub-segments are created atomically with the segment.
+
+        The flush() in _create_news_sub_segments should persist sub-segments
+        within the same transaction as the parent segment.
+        """
+        from app.models.episode_sub_segment import EpisodeSubSegment
+
+        service = ScriptGenerationService(db_session)
+
+        with patch.object(service, "_call_llm_for_script") as mock_llm:
+            mock_llm.return_value = {
+                "script": "Generic script",
+                "llm_config_id": 1,
+                "cost": 0.005,
+            }
+
+            segment = await service.generate_news_segment(
+                episode_id=sample_episode.episode_id,
+                articles=sample_article_tuples[:2],
+                casters=sample_casters,
+                target_duration_minutes=5
+            )
+
+            # Commit to ensure everything is persisted
+            await db_session.commit()
+
+        # Query sub-segments after commit
+        result = await db_session.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment.segment_id)
+        )
+        sub_segments = result.scalars().all()
+
+        # Should have 4 sub-segments: intro + 2 articles + outro
+        assert len(sub_segments) == 4

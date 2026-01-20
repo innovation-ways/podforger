@@ -762,3 +762,321 @@ async def test_generate_transition_segment_passes_topic_titles(
 
             assert call_kwargs.get("previous_topic_title") == "Breaking Tech News"
             assert call_kwargs.get("next_topic_title") == "AI Ethics Deep Dive"
+
+
+# ============================================================================
+# TEST CASE 16: F111 Sub-Segment Creation During Script Generation
+# ============================================================================
+
+
+@pytest.fixture
+def mock_db_session_with_add_all():
+    """Mock database session with add_all tracking."""
+    session = AsyncMock(spec=AsyncSession)
+    session.execute = AsyncMock()
+    session.get = AsyncMock()
+    session.add = MagicMock()
+    session.add_all = MagicMock()
+    session.flush = AsyncMock()
+    session.commit = AsyncMock()
+    session.refresh = AsyncMock()
+    return session
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_creates_intro(mock_db_session_with_add_all):
+    """Test that intro sub-segment is created with correct type and order."""
+    from app.models.episode_sub_segment import SubSegmentType
+
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="Speaker 1: Welcome to the news!",
+        article_script_data=[],
+        outro_script="",
+    )
+
+    # Assert
+    assert len(sub_segments) == 1
+    assert sub_segments[0].sub_segment_type == SubSegmentType.NEWS_INTRO.value
+    assert sub_segments[0].sub_segment_order == 0
+    assert sub_segments[0].script_text == "Speaker 1: Welcome to the news!"
+    assert sub_segments[0].segment_id == 1
+    assert sub_segments[0].status == "pending"
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_creates_articles_with_ids(mock_db_session_with_add_all):
+    """Test that article sub-segments are created with correct article_id references."""
+    from app.models.episode_sub_segment import SubSegmentType
+
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    article_data = [
+        ("Speaker 1: Article 1 content", 101),
+        ("Speaker 2: Article 2 content", 102),
+        ("Speaker 1: Article 3 content", 103),
+    ]
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=5,
+        intro_script="Intro",
+        article_script_data=article_data,
+        outro_script="Outro",
+    )
+
+    # Assert - Check article sub-segments specifically
+    article_subs = [s for s in sub_segments if s.sub_segment_type == SubSegmentType.ARTICLE.value]
+    assert len(article_subs) == 3
+
+    # Verify each article has correct article_id
+    assert article_subs[0].article_id == 101
+    assert article_subs[0].script_text == "Speaker 1: Article 1 content"
+    assert article_subs[1].article_id == 102
+    assert article_subs[1].script_text == "Speaker 2: Article 2 content"
+    assert article_subs[2].article_id == 103
+    assert article_subs[2].script_text == "Speaker 1: Article 3 content"
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_creates_outro(mock_db_session_with_add_all):
+    """Test that outro sub-segment is created with correct type."""
+    from app.models.episode_sub_segment import SubSegmentType
+
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="",
+        article_script_data=[],
+        outro_script="Speaker 1: That's all the news for today!",
+    )
+
+    # Assert
+    assert len(sub_segments) == 1
+    assert sub_segments[0].sub_segment_type == SubSegmentType.NEWS_OUTRO.value
+    assert sub_segments[0].script_text == "Speaker 1: That's all the news for today!"
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_correct_ordering(mock_db_session_with_add_all):
+    """Test that sub-segments are created in correct order: intro -> articles -> outro."""
+    from app.models.episode_sub_segment import SubSegmentType
+
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    article_data = [
+        ("Article 1 script", 101),
+        ("Article 2 script", 102),
+    ]
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="Intro script",
+        article_script_data=article_data,
+        outro_script="Outro script",
+    )
+
+    # Assert - Check order
+    assert len(sub_segments) == 4
+    assert sub_segments[0].sub_segment_order == 0
+    assert sub_segments[0].sub_segment_type == SubSegmentType.NEWS_INTRO.value
+    assert sub_segments[1].sub_segment_order == 1
+    assert sub_segments[1].sub_segment_type == SubSegmentType.ARTICLE.value
+    assert sub_segments[2].sub_segment_order == 2
+    assert sub_segments[2].sub_segment_type == SubSegmentType.ARTICLE.value
+    assert sub_segments[3].sub_segment_order == 3
+    assert sub_segments[3].sub_segment_type == SubSegmentType.NEWS_OUTRO.value
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_handles_empty_scripts(mock_db_session_with_add_all):
+    """Test that empty intro/outro scripts don't create sub-segments."""
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    article_data = [("Article script", 101)]
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="",  # Empty
+        article_script_data=article_data,
+        outro_script="",  # Empty
+    )
+
+    # Assert - Only article sub-segment created
+    assert len(sub_segments) == 1
+    assert sub_segments[0].article_id == 101
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_persists_to_database(mock_db_session_with_add_all):
+    """Test that sub-segments are persisted via add_all and flush."""
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    article_data = [("Article script", 101)]
+
+    # Act
+    await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="Intro",
+        article_script_data=article_data,
+        outro_script="Outro",
+    )
+
+    # Assert - add_all and flush called
+    mock_db_session_with_add_all.add_all.assert_called_once()
+    mock_db_session_with_add_all.flush.assert_called()
+
+    # Verify the objects passed to add_all
+    added_objects = mock_db_session_with_add_all.add_all.call_args[0][0]
+    assert len(added_objects) == 3  # intro + 1 article + outro
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_handles_none_article_ids(mock_db_session_with_add_all):
+    """Test that article sub-segments can handle None article_id."""
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    article_data = [
+        ("Article 1 script", 101),
+        ("Article 2 script - no ID", None),  # Missing article_id
+        ("Article 3 script", 103),
+    ]
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="",
+        article_script_data=article_data,
+        outro_script="",
+    )
+
+    # Assert
+    assert len(sub_segments) == 3
+    assert sub_segments[0].article_id == 101
+    assert sub_segments[1].article_id is None
+    assert sub_segments[2].article_id == 103
+
+
+@pytest.mark.asyncio
+async def test_create_news_sub_segments_returns_empty_list_when_all_empty(mock_db_session_with_add_all):
+    """Test that empty list returned when no scripts provided."""
+    service = ScriptGenerationService(mock_db_session_with_add_all)
+
+    # Act
+    sub_segments = await service._create_news_sub_segments(
+        segment_id=1,
+        intro_script="",
+        article_script_data=[],
+        outro_script="",
+    )
+
+    # Assert
+    assert len(sub_segments) == 0
+    mock_db_session_with_add_all.add_all.assert_not_called()
+
+
+# ============================================================================
+# TEST CASE 17: F111 Integration - News Segment Creates Sub-Segments
+# ============================================================================
+
+
+@pytest.mark.asyncio
+async def test_generate_news_segment_creates_sub_segments(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test that generate_news_segment calls _create_news_sub_segments with correct data."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast"]
+    }):
+        with patch.object(script_service, '_generate_news_intro', return_value="INTRO SCRIPT"):
+            with patch.object(script_service, '_generate_news_article_script', return_value=("ARTICLE SCRIPT", 0.01)):
+                with patch.object(script_service, '_generate_news_outro', return_value="OUTRO SCRIPT"):
+                    with patch.object(script_service, '_update_article_presentation_order'):
+                        with patch.object(script_service, '_get_next_segment_order', return_value=1):
+                            with patch.object(
+                                script_service, '_create_news_sub_segments', new=AsyncMock()
+                            ) as mock_create_subs:
+                                # Act
+                                await script_service.generate_news_segment(
+                                    episode_id=1,
+                                    articles=mock_articles[:3],
+                                    casters=mock_casters,
+                                    target_duration_minutes=10
+                                )
+
+                                # Assert
+                                mock_create_subs.assert_called_once()
+                                call_args = mock_create_subs.call_args
+
+                                # Verify intro script passed
+                                assert call_args[1]["intro_script"] == "INTRO SCRIPT"
+                                # Verify outro script passed
+                                assert call_args[1]["outro_script"] == "OUTRO SCRIPT"
+                                # Verify article_script_data contains tuples with article_ids
+                                article_data = call_args[1]["article_script_data"]
+                                assert len(article_data) == 3
+                                # Each tuple should be (script, article_id)
+                                for script, article_id in article_data:
+                                    assert script == "ARTICLE SCRIPT"
+                                    assert article_id is not None
+
+
+@pytest.mark.asyncio
+async def test_generate_news_segment_sub_segments_match_article_count(
+    script_service, mock_db_session, mock_episode, mock_casters, mock_articles
+):
+    """Test that sub-segment article count matches generated article scripts."""
+    # Arrange
+    mock_db_session.get.return_value = mock_episode
+
+    generated_articles = 0
+
+    async def track_article_generation(*args, **kwargs):
+        nonlocal generated_articles
+        generated_articles += 1
+        return (f"ARTICLE {generated_articles}", 0.01)
+
+    with patch.object(script_service, '_get_news_config', return_value={
+        "news_article_duration": 90,
+        "news_intro_duration": 30,
+        "news_outro_duration": 20,
+        "news_intro_preview_count": 5,
+        "news_transition_styles": ["contrast"]
+    }):
+        with patch.object(script_service, '_generate_news_intro', return_value="INTRO"):
+            with patch.object(
+                script_service, '_generate_news_article_script', side_effect=track_article_generation
+            ):
+                with patch.object(script_service, '_generate_news_outro', return_value="OUTRO"):
+                    with patch.object(script_service, '_update_article_presentation_order'):
+                        with patch.object(script_service, '_get_next_segment_order', return_value=1):
+                            with patch.object(
+                                script_service, '_create_news_sub_segments', new=AsyncMock()
+                            ) as mock_create_subs:
+                                # Act - use 5 articles
+                                await script_service.generate_news_segment(
+                                    episode_id=1,
+                                    articles=mock_articles[:5],
+                                    casters=mock_casters,
+                                    target_duration_minutes=10
+                                )
+
+                                # Assert
+                                call_args = mock_create_subs.call_args
+                                article_data = call_args[1]["article_script_data"]
+                                # Should have generated 5 articles
+                                assert len(article_data) == generated_articles

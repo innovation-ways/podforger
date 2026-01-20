@@ -24,12 +24,14 @@ show_usage() {
     echo "  clean-volumes        Remove all volumes (WARNING: data loss)"
     echo "  shell <service>      Open shell in service container"
     echo "  rebuild [service]    Rebuild and restart service"
+    echo "  scale <service> <n>  Scale service to n instances (e.g., scale chatterbox-turbo 2)"
     echo ""
     echo "Examples:"
     echo "  $0 start"
     echo "  $0 logs frontend"
     echo "  $0 restart api"
     echo "  $0 shell api"
+    echo "  $0 scale chatterbox-turbo 2"
 }
 
 ensure_network() {
@@ -137,6 +139,23 @@ case "$1" in
             docker-compose -f "$COMPOSE_FILE" up -d --build
             echo "✅ All services rebuilt and started"
         fi
+        ;;
+
+    scale)
+        if [ -z "$2" ] || [ -z "$3" ]; then
+            echo "❌ Error: Service name and instance count required"
+            echo "Usage: $0 scale <service> <count>"
+            echo "Example: $0 scale chatterbox-turbo 2"
+            exit 1
+        fi
+        SERVICE="$2"
+        COUNT="$3"
+        echo "📈 Scaling $SERVICE to $COUNT instance(s)..."
+        docker-compose -f "$COMPOSE_FILE" up -d --scale "$SERVICE=$COUNT"
+        echo "✅ $SERVICE scaled to $COUNT instance(s)"
+        echo ""
+        echo "📊 Current status:"
+        docker-compose -f "$COMPOSE_FILE" ps "$SERVICE"
         ;;
 
     help|--help|-h)

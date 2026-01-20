@@ -54,6 +54,11 @@ from app.models.email_change_request import EmailChangeRequest
 from app.models.email_verification_event import EmailVerificationEvent
 from app.models.episode import Episode, EpisodeSegment, EpisodeStatus, SegmentType
 from app.models.episode_status_mapping import EpisodeStatusMapping
+from app.models.episode_sub_segment import (
+    EpisodeSubSegment,
+    SubSegmentStatus,
+    SubSegmentType,
+)
 
 # Feedback models (F080)
 from app.models.feedback_submission import FeedbackSubmission
@@ -112,6 +117,10 @@ __all__ = [
     "EpisodeStatus",
     "SegmentType",
     "EpisodeStatusMapping",
+    # F111: Sub-segments for parallel TTS
+    "EpisodeSubSegment",
+    "SubSegmentStatus",
+    "SubSegmentType",
     "User",
     "UserStatus",
     "UserPreference",

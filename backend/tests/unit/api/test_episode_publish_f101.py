@@ -12,6 +12,7 @@ Tests the episode publish/unpublish endpoints with automatic podcast visibility 
 
 import pytest
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from fastapi import status
@@ -30,6 +31,7 @@ class TestPublishEpisodeF101:
         mock_episode.public_published_date = datetime.now(timezone.utc)
         mock_episode.podcast.is_public = True
         mock_episode.podcast.user_id = 1
+        mock_episode.podcast_id = 1
         mock_episode.status = "completed"
         mock_episode.title = "Test Episode"
 
@@ -44,16 +46,16 @@ class TestPublishEpisodeF101:
             mock_tier_service.check_feature_access = AsyncMock(return_value=True)
             mock_tier_service.get_user_tier = AsyncMock(return_value="pro")
 
-            # Mock service method
+            # Mock service method - use SimpleNamespace for attribute access
             mock_service.publish_episode_with_podcast_check = AsyncMock(
-                return_value={
-                    "success": True,
-                    "requires_podcast_public": False,
-                    "podcast_visibility_changed": False,
-                    "podcast_is_public": True,
-                    "episode": mock_episode,
-                    "message": "Episode published successfully",
-                }
+                return_value=SimpleNamespace(
+                    success=True,
+                    requires_podcast_public=False,
+                    podcast_visibility_changed=False,
+                    podcast_is_public=True,
+                    episode=mock_episode,
+                    message="Episode published successfully",
+                )
             )
 
             # Act
@@ -84,16 +86,16 @@ class TestPublishEpisodeF101:
 
             mock_tier_service.check_feature_access = AsyncMock(return_value=True)
 
-            # Mock service to return requires_podcast_public
+            # Mock service to return requires_podcast_public - use SimpleNamespace
             mock_service.publish_episode_with_podcast_check = AsyncMock(
-                return_value={
-                    "success": False,
-                    "requires_podcast_public": True,
-                    "podcast_visibility_changed": False,
-                    "podcast_is_public": False,
-                    "episode": None,
-                    "message": "Podcast is private. Confirm to make it public.",
-                }
+                return_value=SimpleNamespace(
+                    success=False,
+                    requires_podcast_public=True,
+                    podcast_visibility_changed=False,
+                    podcast_is_public=False,
+                    episode=None,
+                    message="Podcast is private. Confirm to make it public.",
+                )
             )
 
             response = await client.post(
@@ -117,6 +119,8 @@ class TestPublishEpisodeF101:
         mock_episode.is_public = True
         mock_episode.public_published_date = datetime.now(timezone.utc)
         mock_episode.podcast.is_public = True
+        mock_episode.podcast_id = 1
+        mock_episode.title = "Test Episode"
 
         with (
             patch("app.api.v1.episodes.EpisodeService") as MockService,
@@ -127,16 +131,16 @@ class TestPublishEpisodeF101:
 
             mock_tier_service.check_feature_access = AsyncMock(return_value=True)
 
-            # Mock service to return success with podcast changed
+            # Mock service to return success with podcast changed - use SimpleNamespace
             mock_service.publish_episode_with_podcast_check = AsyncMock(
-                return_value={
-                    "success": True,
-                    "requires_podcast_public": False,
-                    "podcast_visibility_changed": True,
-                    "podcast_is_public": True,
-                    "episode": mock_episode,
-                    "message": "Episode and podcast published successfully",
-                }
+                return_value=SimpleNamespace(
+                    success=True,
+                    requires_podcast_public=False,
+                    podcast_visibility_changed=True,
+                    podcast_is_public=True,
+                    episode=mock_episode,
+                    message="Episode and podcast published successfully",
+                )
             )
 
             response = await client.post(
@@ -165,19 +169,20 @@ class TestUnpublishEpisodeF101:
         mock_episode.is_public = False
         mock_episode.public_published_date = None
         mock_episode.podcast_id = 1
+        mock_episode.title = "Test Episode"
 
         with patch("app.api.v1.episodes.EpisodeService") as MockService:
             mock_service = MockService.return_value
 
-            # Mock service to return podcast became private
+            # Mock service to return podcast became private - use SimpleNamespace
             mock_service.unpublish_episode_with_podcast_check = AsyncMock(
-                return_value={
-                    "success": True,
-                    "podcast_visibility_changed": True,
-                    "podcast_is_public": False,
-                    "episode": mock_episode,
-                    "message": "Episode unpublished. Podcast is now private.",
-                }
+                return_value=SimpleNamespace(
+                    success=True,
+                    podcast_visibility_changed=True,
+                    podcast_is_public=False,
+                    episode=mock_episode,
+                    message="Episode unpublished. Podcast is now private.",
+                )
             )
 
             response = await client.post(
@@ -201,19 +206,20 @@ class TestUnpublishEpisodeF101:
         mock_episode.is_public = False
         mock_episode.public_published_date = None
         mock_episode.podcast_id = 1
+        mock_episode.title = "Test Episode"
 
         with patch("app.api.v1.episodes.EpisodeService") as MockService:
             mock_service = MockService.return_value
 
-            # Mock service to return podcast stayed public
+            # Mock service to return podcast stayed public - use SimpleNamespace
             mock_service.unpublish_episode_with_podcast_check = AsyncMock(
-                return_value={
-                    "success": True,
-                    "podcast_visibility_changed": False,
-                    "podcast_is_public": True,
-                    "episode": mock_episode,
-                    "message": "Episode unpublished successfully",
-                }
+                return_value=SimpleNamespace(
+                    success=True,
+                    podcast_visibility_changed=False,
+                    podcast_is_public=True,
+                    episode=mock_episode,
+                    message="Episode unpublished successfully",
+                )
             )
 
             response = await client.post(

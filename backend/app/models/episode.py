@@ -233,6 +233,14 @@ class EpisodeSegment(Base):
         cascade="all, delete-orphan",
         passive_deletes=True,
     )
+    # F111: Sub-segments for parallel news article TTS processing
+    sub_segments = relationship(
+        "EpisodeSubSegment",
+        back_populates="segment",
+        order_by="EpisodeSubSegment.sub_segment_order",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+    )
 
     def __repr__(self) -> str:
         return f"<EpisodeSegment(id={self.segment_id}, episode_id={self.episode_id}, type={self.segment_type}, order={self.segment_order})>"

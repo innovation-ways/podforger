@@ -19,6 +19,7 @@ collect_ignore = [
     "test_article_classification_service.py",  # Requires prompt_templates seed data
     "test_caster_service.py",  # Mixed mock/real DB tests; missing required FK content_area_slug
     "test_classification_job_service.py",  # Depends on ArticleClassificationService requiring prompt_templates
+    "test_parallel_tts_integration.py",  # F111: Uses testcontainers which requires Docker-in-Docker access
 ]
 
 import pytest

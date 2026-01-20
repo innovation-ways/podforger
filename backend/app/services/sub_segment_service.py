@@ -1,0 +1,479 @@
+"""
+Sub-Segment Service for F111 - TTS Parallelization.
+
+Handles management of sub-segments and audio concatenation for parallel TTS processing.
+
+Sub-segment Creation:
+- **New episodes (F111+)**: Sub-segments are created during script generation in
+  ScriptGenerationService._create_news_sub_segments(), which preserves individual
+  LLM-generated scripts for each article/intro/outro.
+- **Legacy episodes**: The create_news_sub_segments() method falls back to parsing
+  the concatenated script using markers. This is kept for backward compatibility
+  but typically results in a single sub-segment for unmarked scripts.
+
+This service provides:
+- get_sub_segments(): Retrieve existing sub-segments for a segment
+- create_news_sub_segments(): Legacy fallback for parsing older scripts
+- update_sub_segment_status(): Update status of a sub-segment
+- concatenate_audio_files(): Combine sub-segment audio into segment audio
+"""
+
+import re
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+import structlog
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.models.episode import EpisodeSegment
+from app.models.episode_sub_segment import (
+    EpisodeSubSegment,
+    SubSegmentStatus,
+    SubSegmentType,
+)
+
+logger = structlog.get_logger(__name__)
+
+
+class SubSegmentCreationError(Exception):
+    """Raised when sub-segment creation fails."""
+
+    pass
+
+
+class AudioConcatenationError(Exception):
+    """Raised when audio concatenation fails."""
+
+    pass
+
+
+class SubSegmentService:
+    """
+    Service for managing episode sub-segments.
+
+    F111: Enables parallel TTS processing for news segments by splitting
+    them into sub-segments (intro, articles, transitions, outro) that
+    can be processed concurrently.
+    """
+
+    def __init__(self, db_session: AsyncSession):
+        """
+        Initialize sub-segment service.
+
+        Args:
+            db_session: Database session
+        """
+        self.db = db_session
+
+    def parse_news_script(self, script: str) -> dict[str, Any]:
+        """
+        Parse news segment script into sections.
+
+        .. deprecated::
+            This method is kept for backward compatibility with episodes created
+            before F111 (sub-segment creation during script generation). New episodes
+            have sub-segments created directly in ScriptGenerationService._create_news_sub_segments()
+            with the individual LLM-generated scripts preserved.
+
+            For legacy episodes without pre-created sub-segments, this method falls back
+            to parsing the concatenated script using markers. However, since older episodes
+            don't have markers, this typically creates a single sub-segment with the full script.
+
+            Consider re-generating scripts for old episodes to benefit from parallel TTS.
+
+        Expected markers in script (legacy format):
+        - [INTRO] - Opening of news segment
+        - [ARTICLE_N] - Individual article content
+        - [TRANSITION] - Transition between articles
+        - [OUTRO] - Closing of news segment
+
+        Args:
+            script: Full news segment script text
+
+        Returns:
+            Dictionary with keys: intro, articles, transitions, outro
+        """
+        result: dict[str, Any] = {
+            "intro": "",
+            "articles": [],
+            "transitions": [],
+            "outro": "",
+        }
+
+        if not script:
+            return result
+
+        # Split by markers
+        # Pattern matches [INTRO], [ARTICLE_1], [TRANSITION], [OUTRO], etc.
+        pattern = r"\[(INTRO|ARTICLE_\d+|TRANSITION|OUTRO)\]"
+
+        parts = re.split(pattern, script)
+
+        current_section = None
+        current_content = ""
+
+        for part in parts:
+            part = part.strip()
+            if not part:
+                continue
+
+            # Check if this is a marker
+            if part == "INTRO":
+                if current_section:
+                    self._store_section(result, current_section, current_content)
+                current_section = "intro"
+                current_content = ""
+            elif part.startswith("ARTICLE_"):
+                if current_section:
+                    self._store_section(result, current_section, current_content)
+                current_section = "article"
+                current_content = ""
+            elif part == "TRANSITION":
+                if current_section:
+                    self._store_section(result, current_section, current_content)
+                current_section = "transition"
+                current_content = ""
+            elif part == "OUTRO":
+                if current_section:
+                    self._store_section(result, current_section, current_content)
+                current_section = "outro"
+                current_content = ""
+            else:
+                # This is content
+                current_content += part
+
+        # Store last section
+        if current_section:
+            self._store_section(result, current_section, current_content)
+
+        return result
+
+    def _store_section(
+        self, result: dict[str, Any], section: str, content: str
+    ) -> None:
+        """Store parsed content in result dictionary."""
+        content = content.strip()
+        if not content:
+            return
+
+        if section == "intro":
+            result["intro"] = content
+        elif section == "article":
+            result["articles"].append(content)
+        elif section == "transition":
+            result["transitions"].append(content)
+        elif section == "outro":
+            result["outro"] = content
+
+    async def create_news_sub_segments(
+        self,
+        segment: EpisodeSegment,
+        articles: list[Any] | None = None,
+    ) -> list[EpisodeSubSegment]:
+        """
+        Create sub-segments from a news segment by parsing script markers.
+
+        .. deprecated::
+            This method is now a legacy fallback for episodes created before F111.
+            New episodes have sub-segments created directly during script generation
+            via ScriptGenerationService._create_news_sub_segments(), which preserves
+            the individual LLM-generated scripts for each sub-segment.
+
+            This method is only used when processing older episodes that don't have
+            pre-existing sub-segments in the database. It attempts to parse the
+            concatenated script using markers, but legacy scripts without markers
+            will result in a single sub-segment containing the full script.
+
+        Parses the segment script and creates individual sub-segments
+        for intro, each article, transitions, and outro.
+
+        Args:
+            segment: News segment to split
+            articles: Optional list of article objects with article_id
+
+        Returns:
+            List of created EpisodeSubSegment instances
+
+        Raises:
+            SubSegmentCreationError: If segment is not a news segment
+        """
+        if segment.segment_type != "news":
+            raise SubSegmentCreationError(
+                f"Cannot create sub-segments for non-news segment type: {segment.segment_type}"
+            )
+
+        articles = articles or []
+        parsed = self.parse_news_script(segment.script_text)
+        sub_segments: list[EpisodeSubSegment] = []
+        order = 0
+
+        # Create intro sub-segment
+        if parsed["intro"]:
+            intro_sub = EpisodeSubSegment(
+                segment_id=segment.segment_id,
+                sub_segment_order=order,
+                sub_segment_type=SubSegmentType.NEWS_INTRO.value,
+                script_text=parsed["intro"],
+                status=SubSegmentStatus.PENDING.value,
+            )
+            sub_segments.append(intro_sub)
+            order += 1
+
+        # Create article sub-segments
+        for i, article_content in enumerate(parsed["articles"]):
+            # Get article_id if available
+            article_id = None
+            if i < len(articles):
+                article_id = getattr(articles[i], "article_id", None)
+
+            article_sub = EpisodeSubSegment(
+                segment_id=segment.segment_id,
+                sub_segment_order=order,
+                sub_segment_type=SubSegmentType.ARTICLE.value,
+                script_text=article_content,
+                article_id=article_id,
+                status=SubSegmentStatus.PENDING.value,
+            )
+            sub_segments.append(article_sub)
+            order += 1
+
+            # Add transition after article (except last one)
+            if i < len(parsed["articles"]) - 1:
+                # Use parsed transition if available
+                transition_content = ""
+                if i < len(parsed["transitions"]):
+                    transition_content = parsed["transitions"][i]
+
+                if transition_content:
+                    transition_sub = EpisodeSubSegment(
+                        segment_id=segment.segment_id,
+                        sub_segment_order=order,
+                        sub_segment_type=SubSegmentType.ARTICLE_TRANSITION.value,
+                        script_text=transition_content,
+                        status=SubSegmentStatus.PENDING.value,
+                    )
+                    sub_segments.append(transition_sub)
+                    order += 1
+
+        # Create outro sub-segment
+        if parsed["outro"]:
+            outro_sub = EpisodeSubSegment(
+                segment_id=segment.segment_id,
+                sub_segment_order=order,
+                sub_segment_type=SubSegmentType.NEWS_OUTRO.value,
+                script_text=parsed["outro"],
+                status=SubSegmentStatus.PENDING.value,
+            )
+            sub_segments.append(outro_sub)
+
+        # If no markers found, create single sub-segment with all content
+        if not sub_segments and segment.script_text:
+            single_sub = EpisodeSubSegment(
+                segment_id=segment.segment_id,
+                sub_segment_order=0,
+                sub_segment_type=SubSegmentType.ARTICLE.value,
+                script_text=segment.script_text,
+                status=SubSegmentStatus.PENDING.value,
+            )
+            sub_segments.append(single_sub)
+
+        # Persist to database
+        if sub_segments:
+            self.db.add_all(sub_segments)
+            await self.db.commit()
+            for sub in sub_segments:
+                await self.db.refresh(sub)
+
+        logger.info(
+            "news_sub_segments_created",
+            segment_id=segment.segment_id,
+            sub_segment_count=len(sub_segments),
+            article_count=len([s for s in sub_segments if s.sub_segment_type == "article"]),
+        )
+
+        return sub_segments
+
+    async def get_sub_segments(self, segment_id: int) -> list[EpisodeSubSegment]:
+        """
+        Get all sub-segments for a segment, ordered by sub_segment_order.
+
+        Args:
+            segment_id: Parent segment ID
+
+        Returns:
+            List of sub-segments in order
+        """
+        result = await self.db.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment_id)
+            .order_by(EpisodeSubSegment.sub_segment_order)
+        )
+        return list(result.scalars().all())
+
+    async def get_pending_sub_segments(self, segment_id: int) -> list[EpisodeSubSegment]:
+        """
+        Get pending sub-segments for a segment.
+
+        Args:
+            segment_id: Parent segment ID
+
+        Returns:
+            List of pending sub-segments
+        """
+        result = await self.db.execute(
+            select(EpisodeSubSegment)
+            .where(EpisodeSubSegment.segment_id == segment_id)
+            .where(EpisodeSubSegment.status == SubSegmentStatus.PENDING.value)
+            .order_by(EpisodeSubSegment.sub_segment_order)
+        )
+        return list(result.scalars().all())
+
+    async def mark_as_generating(self, sub_segment_id: int) -> None:
+        """Mark sub-segment as generating audio."""
+        sub_segment = await self.db.get(EpisodeSubSegment, sub_segment_id)
+        if sub_segment:
+            sub_segment.mark_as_generating()
+            await self.db.commit()
+
+    async def mark_as_completed(
+        self,
+        sub_segment_id: int,
+        audio_file_path: str,
+        audio_duration_seconds: float,
+    ) -> None:
+        """
+        Mark sub-segment as completed with audio metadata.
+
+        Args:
+            sub_segment_id: Sub-segment ID
+            audio_file_path: Path to generated audio
+            audio_duration_seconds: Audio duration in seconds
+        """
+        sub_segment = await self.db.get(EpisodeSubSegment, sub_segment_id)
+        if sub_segment:
+            sub_segment.mark_as_completed(audio_file_path, audio_duration_seconds)
+            await self.db.commit()
+
+    async def mark_as_failed(self, sub_segment_id: int, error_message: str) -> None:
+        """
+        Mark sub-segment as failed.
+
+        Args:
+            sub_segment_id: Sub-segment ID
+            error_message: Error description
+        """
+        sub_segment = await self.db.get(EpisodeSubSegment, sub_segment_id)
+        if sub_segment:
+            sub_segment.mark_as_failed(error_message)
+            await self.db.commit()
+
+    async def concatenate_sub_segment_audio(
+        self,
+        sub_segments: list[EpisodeSubSegment],
+        output_path: str,
+    ) -> str:
+        """
+        Concatenate audio files from sub-segments into single file.
+
+        Uses FFmpeg to concatenate audio files in sub_segment_order.
+
+        Args:
+            sub_segments: List of sub-segments with audio
+            output_path: Output file path for concatenated audio
+
+        Returns:
+            Path to concatenated audio file
+
+        Raises:
+            AudioConcatenationError: If concatenation fails
+        """
+        if not sub_segments:
+            raise AudioConcatenationError("No sub-segments to concatenate")
+
+        # Sort by sub_segment_order
+        sorted_subs = sorted(sub_segments, key=lambda s: s.sub_segment_order)
+
+        # Validate all have audio files
+        for sub in sorted_subs:
+            if not sub.audio_file_path:
+                raise AudioConcatenationError(
+                    f"Sub-segment {sub.sub_segment_id} is missing audio file path"
+                )
+
+        # Create temp file for FFmpeg concat list
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
+            concat_list_path = f.name
+            for sub in sorted_subs:
+                # FFmpeg concat format: file 'path'
+                f.write(f"file '{sub.audio_file_path}'\n")
+
+        try:
+            # Ensure output directory exists
+            output_dir = Path(output_path).parent
+            output_dir.mkdir(parents=True, exist_ok=True)
+
+            # Run FFmpeg concatenation
+            cmd = [
+                "ffmpeg",
+                "-y",  # Overwrite output
+                "-f", "concat",
+                "-safe", "0",  # Allow absolute paths
+                "-i", concat_list_path,
+                "-c", "copy",  # Copy codec (no re-encoding)
+                output_path,
+            ]
+
+            subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+
+            logger.info(
+                "sub_segment_audio_concatenated",
+                segment_count=len(sorted_subs),
+                output_path=output_path,
+            )
+
+            return output_path
+
+        except subprocess.CalledProcessError as e:
+            error_msg = f"FFmpeg concatenation failed: {e.stderr}"
+            logger.error(
+                "audio_concatenation_failed",
+                error=error_msg,
+                stderr=e.stderr,
+            )
+            raise AudioConcatenationError(error_msg) from e
+        except Exception as e:
+            error_msg = f"Audio concatenation failed: {e}"
+            logger.error("audio_concatenation_failed", error=str(e))
+            raise AudioConcatenationError(error_msg) from e
+        finally:
+            # Clean up temp file
+            try:
+                Path(concat_list_path).unlink()
+            except Exception:
+                pass
+
+    async def get_total_duration(
+        self, sub_segments: list[EpisodeSubSegment]
+    ) -> float:
+        """
+        Calculate total audio duration from sub-segments.
+
+        Args:
+            sub_segments: List of sub-segments with audio
+
+        Returns:
+            Total duration in seconds
+        """
+        return sum(
+            sub.audio_duration_seconds or 0.0
+            for sub in sub_segments
+            if sub.status == SubSegmentStatus.AUDIO_GENERATED.value
+        )

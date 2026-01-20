@@ -2,10 +2,10 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2026-01-03
-**Status**: ✅ Aligned with Alembic migrations (F104: News segment LLM refactor)
+**Last Updated**: 2026-01-20
+**Status**: ✅ Aligned with Alembic migrations (F111: TTS Parallelization)
 
-**Table Count**: 59 tables (excluding alembic_version) across 8 categories:
+**Table Count**: 60 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
 - Configuration: 1 table (podforger_config)
 - Authentication & User Management: 12 tables (users, user_preferences, user_sessions, **password_reset_tokens [F070]**, user_api_keys, user_roles, email_verification_events, email_change_requests, **user_notifications**, **feedback_submissions [F080]**, **user_podcast_subscriptions [F083]**, **user_episode_views [F083]**)
@@ -13,7 +13,7 @@
 - Task Processing & Queue: 2 tables
 - Audit & Security: 3 tables
 - RSS & Content: 5 tables
-- Episodes & Audio: 11 tables (includes tts_workers for DD-F007 Phase 2, episode_status_mappings for F056)
+- Episodes & Audio: 12 tables (includes tts_workers for DD-F007 Phase 2, episode_status_mappings for F056, **episode_sub_segments [F111]**)
 - LLM & Classification: 5 tables
 - Topics & Research: 3 tables
 
@@ -474,6 +474,7 @@ None - used via LEFT JOIN in queries
 |------------------------------|--------------------------|----------|-------------------|------------------------------------------------|
 | job_id                       | INTEGER (PK)             | NO       | auto              | Primary key                                    |
 | segment_id                   | INTEGER (FK)             | NO       | -                 | Foreign key to episode_segments                |
+| sub_segment_id               | INTEGER (FK)             | YES      | NULL              | **[F111]** Foreign key to episode_sub_segments for news article TTS |
 | status                       | VARCHAR(50)              | NO       | 'pending'         | Job status (pending/processing/completed/failed) |
 | script_text                  | TEXT                     | NO       | -                 | Script text to synthesize                      |
 | voice_files                  | JSONB                    | NO       | -                 | Array of voice file configurations             |
@@ -502,6 +503,7 @@ None - used via LEFT JOIN in queries
 - PRIMARY KEY: `pk_tts_jobs` on (job_id)
 - INDEX: `idx_tts_jobs_status` on (status) - Query jobs by status
 - INDEX: `idx_tts_jobs_segment_id` on (segment_id) - Lookup jobs by segment
+- INDEX: `idx_tts_jobs_sub_segment_id` on (sub_segment_id) WHERE sub_segment_id IS NOT NULL **[F111]** - Lookup jobs by sub-segment
 - INDEX: `idx_tts_jobs_submitted_at` on (submitted_at) - Time-based queries
 - INDEX: `idx_tts_jobs_priority_queue` on (status, priority, submitted_at) WHERE status='pending' **[DD-F007 Phase 2]** - Priority-based job polling
 - INDEX: `idx_tts_jobs_provider_status_submitted` on (tts_provider, status, submitted_at) WHERE status='pending' **[F085]** - Provider-based job polling
@@ -517,6 +519,7 @@ None - used via LEFT JOIN in queries
 
 **Foreign Keys**:
 - segment_id → episode_segments(segment_id) ON DELETE CASCADE
+- sub_segment_id → episode_sub_segments(sub_segment_id) ON DELETE CASCADE **[F111]**
 - worker_id → tts_workers(worker_id) ON DELETE SET NULL **[DD-F007 Phase 2]**
 
 **Triggers**:
@@ -539,6 +542,62 @@ pending → processing → completed
 - Job lifecycle fully tracked with timestamps and metrics
 - **[DD-F007 Phase 2]** Priority queue enables urgent jobs to jump ahead of background jobs
 - **[DD-F007 Phase 2]** Validation retry mechanism with validation_attempts tracking
+- **[F111]** Optional sub_segment_id enables parallel TTS processing for news article sub-segments
+
+---
+
+#### Table: `episode_sub_segments`
+- **Type**: Table
+- **Description**: **[F111]** Sub-segments for parallel TTS processing of news segments
+
+**Fields**:
+| Field                  | Type                     | Nullable | Default           | Description                                              |
+|------------------------|--------------------------|----------|-------------------|----------------------------------------------------------|
+| sub_segment_id         | INTEGER (PK)             | NO       | auto              | Primary key                                              |
+| segment_id             | INTEGER (FK)             | NO       | -                 | Foreign key to parent episode_segment                    |
+| sub_segment_order      | INTEGER                  | NO       | -                 | Order within parent segment (0, 1, 2...)                 |
+| sub_segment_type       | VARCHAR(50)              | NO       | -                 | Type: news_intro, article, article_transition, news_outro|
+| script_text            | TEXT                     | NO       | -                 | Script text for this sub-segment                         |
+| article_id             | INTEGER (FK)             | YES      | NULL              | Reference to source article (for article type)           |
+| audio_file_path        | VARCHAR(500)             | YES      | NULL              | Path to generated audio file                             |
+| audio_duration_seconds | FLOAT                    | YES      | NULL              | Audio duration in seconds                                |
+| status                 | VARCHAR(20)              | NO       | 'pending'         | Status: pending, audio_generating, audio_generated, failed|
+| error_message          | TEXT                     | YES      | NULL              | Error message if failed                                  |
+| created_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                                       |
+| updated_at             | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp                                    |
+
+**Indexes**:
+- PRIMARY KEY: on (sub_segment_id)
+- INDEX: `idx_sub_segments_segment_id` on (segment_id) - Lookup sub-segments by parent
+- INDEX: `idx_sub_segments_status` on (status) - Query by status
+- INDEX: `idx_sub_segments_article_id` on (article_id) - Lookup by source article
+- UNIQUE: `uq_sub_segment_order` on (segment_id, sub_segment_order) - No duplicate orders per segment
+
+**Constraints**:
+- CHECK: `ck_sub_segment_type` - sub_segment_type IN ('news_intro', 'article', 'article_transition', 'news_outro')
+- CHECK: `ck_sub_segment_status` - status IN ('pending', 'audio_generating', 'audio_generated', 'failed')
+
+**Foreign Keys**:
+- segment_id → episode_segments(segment_id) ON DELETE CASCADE
+- article_id → rss_articles(article_id) ON DELETE SET NULL
+
+**Referenced By**:
+- `tts_jobs` (sub_segment_id)
+
+**Triggers**:
+- `trg_update_sub_segments_updated_at` - Auto-update updated_at timestamp on UPDATE
+
+**Notes**:
+- **[F111]** Enables parallel TTS processing for news segments by splitting into sub-segments
+- Each news article becomes a separate sub-segment with its own TTS job
+- Sub-segments are processed concurrently using asyncio.gather()
+- After all sub-segments complete, audio is concatenated via FFmpeg
+- Sub-segment types:
+  - `news_intro`: Opening of the news segment
+  - `article`: Individual news article content (has article_id FK)
+  - `article_transition`: Brief transition between articles
+  - `news_outro`: Closing of the news segment
+- Feature flag controlled via podforger_config (module='parallel_tts', key='enabled')
 
 ---
 

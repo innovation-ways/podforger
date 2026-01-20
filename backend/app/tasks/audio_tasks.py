@@ -150,6 +150,7 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
 
             # Replace raw files with processed versions (same filename, normalized audio)
             # This keeps segment.audio_file_path unchanged while serving processed audio
+            import shutil
             from pathlib import Path
 
             replaced_count = 0
@@ -168,9 +169,13 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
                         raw_size = raw_path.stat().st_size
                         space_saved_bytes += raw_size
 
-                        # Delete raw, rename processed to raw's name
+                        # Use shutil.move() to handle cross-filesystem moves
+                        # (Path.rename() fails with "Invalid cross-device link" across filesystems)
+                        # Move processed file to raw's location first, then delete raw
+                        temp_path = raw_path.with_suffix(".processed_temp")
+                        shutil.move(str(processed_path), str(temp_path))
                         raw_path.unlink()
-                        processed_path.rename(raw_path)
+                        temp_path.rename(raw_path)
                         replaced_count += 1
 
                         logger.debug(
@@ -179,8 +184,9 @@ async def execute_episode_processing(episode_id: int, job_id: str) -> None:
                             file_path=str(raw_path),
                         )
                     elif processed_path.exists() and not raw_path.exists():
-                        # Raw already deleted, just rename processed
-                        processed_path.rename(raw_path)
+                        # Raw already deleted, move processed to raw's location
+                        # Use shutil.move() for cross-filesystem compatibility
+                        shutil.move(str(processed_path), str(raw_path))
                         replaced_count += 1
                 except Exception as e:
                     # Log but don't fail - this is best-effort optimization

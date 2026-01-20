@@ -2,6 +2,8 @@
 Audio Generation Service
 
 Handles segment-by-segment TTS audio generation with multi-speaker support.
+
+F111: Added parallel TTS processing integration with feature flag control.
 """
 
 import asyncio
@@ -17,6 +19,7 @@ from app.models.caster import Caster
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
 from app.services.audio_storage_service import AudioStorageService
+from app.services.config_service import get_config_value
 from app.services.local_audio_storage_service import LocalAudioStorageService
 from app.services.storage_factory import create_storage_service
 from app.services.vibevoice_client import VibeVoiceClient
@@ -402,13 +405,141 @@ class AudioGenerationService:
             "Use generate_segment_audio_async() for the async job pattern (DD-16/F090)."
         )
 
+    async def _is_parallel_tts_enabled(self) -> bool:
+        """Check if parallel TTS processing is enabled via feature flag."""
+        try:
+            value = await get_config_value(
+                self.db, "parallel_tts", "enabled", "true"
+            )
+            return str(value).lower() in ("true", "1", "yes")
+        except Exception as e:
+            logger.warning("parallel_tts_config_check_failed", error=str(e))
+            return True
+
     async def generate_all_segments(
         self,
         episode_id: int,
         progress_callback: Callable[[int, int], None] | None = None,
     ) -> list[str]:
         """
-        Generate audio for all episode segments in parallel
+        Generate audio for all episode segments.
+
+        F111: Uses parallel TTS processing if enabled via feature flag.
+        Falls back to sequential processing for backward compatibility.
+
+        Args:
+            episode_id: Episode database ID
+            progress_callback: Optional callback(segment_id, progress_percent)
+
+        Returns:
+            List of S3 URIs for generated audio
+
+        Raises:
+            ValueError: If episode not found
+            RuntimeError: If any generation fails
+        """
+        # Check feature flag for parallel processing
+        use_parallel = await self._is_parallel_tts_enabled()
+
+        if use_parallel:
+            return await self._generate_all_segments_parallel(
+                episode_id, progress_callback
+            )
+        else:
+            return await self._generate_all_segments_sequential(
+                episode_id, progress_callback
+            )
+
+    async def _generate_all_segments_parallel(
+        self,
+        episode_id: int,
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[str]:
+        """
+        Generate audio for all segments using parallel TTS processing (F111).
+
+        Uses ParallelTTSService for concurrent job submission and polling.
+
+        Args:
+            episode_id: Episode database ID
+            progress_callback: Optional callback(segment_id, progress_percent)
+
+        Returns:
+            List of audio file paths in segment order
+        """
+        from app.services.parallel_tts_service import ParallelTTSService
+
+        logger.info(
+            "parallel_tts_generation_starting",
+            episode_id=episode_id,
+        )
+
+        # Update episode status
+        episode = await self.db.get(Episode, episode_id)
+        if episode:
+            episode.status = "generating_audio"
+            await self.db.commit()
+
+        try:
+            # Create parallel TTS service
+            parallel_service = ParallelTTSService(
+                db_session=self.db,
+                tts_client=self.tts_client,
+            )
+
+            # Progress wrapper
+            def parallel_progress(percent: int, stage: str) -> None:
+                if progress_callback:
+                    # Map parallel progress to segment-based callback
+                    progress_callback(episode_id, percent)
+
+            # Process all segments in parallel
+            audio_paths = await parallel_service.process_episode_parallel(
+                episode_id=episode_id,
+                progress_callback=parallel_progress,
+            )
+
+            logger.info(
+                "parallel_tts_generation_completed",
+                episode_id=episode_id,
+                segment_count=len(audio_paths),
+            )
+
+            return audio_paths
+
+        except Exception as e:
+            if episode:
+                from app.services.episode_service import EpisodeService
+                from app.services.episode_state_machine import EpisodeStatus
+
+                episode_service = EpisodeService(self.db)
+                try:
+                    await episode_service.transition_state(
+                        episode_id=episode_id, new_state=EpisodeStatus.FAILED.value
+                    )
+                except Exception as transition_error:
+                    logger.warning(
+                        "transition_state_failed_fallback_to_direct",
+                        episode_id=episode_id,
+                        error=str(transition_error),
+                    )
+                    episode.status = "failed"
+                    await self.db.commit()
+
+            logger.error(
+                "parallel_tts_generation_failed",
+                episode_id=episode_id,
+                error=str(e),
+            )
+            raise
+
+    async def _generate_all_segments_sequential(
+        self,
+        episode_id: int,
+        progress_callback: Callable[[int, int], None] | None = None,
+    ) -> list[str]:
+        """
+        Generate audio for all episode segments sequentially (legacy behavior).
 
         Args:
             episode_id: Episode database ID

@@ -61,6 +61,8 @@ Commands:
     seed            Load seed data
     clean           Stop and remove all containers and volumes
     rebuild         Rebuild and restart all services
+    scale [n]       Scale TTS workers (chatterbox-turbo) to n instances (default: 2)
+    restart-scaled [n]  Restart all services with n TTS workers (default: 2)
     help            Show this help message
 
 Examples:
@@ -68,6 +70,8 @@ Examples:
     ./dev.sh logs api           # View API logs
     ./dev.sh shell postgres     # Open PostgreSQL shell
     ./dev.sh test               # Run all tests
+    ./dev.sh scale 2            # Run 2 TTS workers in parallel
+    ./dev.sh restart-scaled 2   # Restart everything with 2 TTS workers
 
 EOF
 }
@@ -294,6 +298,71 @@ rebuild_services() {
     print_success "Rebuild complete!"
 }
 
+# Scale TTS workers
+scale_tts() {
+    local count=${1:-2}
+
+    check_docker
+
+    print_info "Scaling chatterbox-turbo to $count instance(s)..."
+    docker-compose -f "$COMPOSE_FILE" up -d --scale chatterbox-turbo="$count"
+
+    print_success "TTS workers scaled to $count instance(s)"
+    print_info ""
+    print_info "Running TTS containers:"
+    docker-compose -f "$COMPOSE_FILE" ps chatterbox-turbo
+
+    if [ "$count" -gt 1 ]; then
+        print_warning ""
+        print_warning "Note: Multiple TTS workers share the same GPU."
+        print_warning "If you see CUDA OOM errors, scale back: ./dev.sh scale 1"
+    fi
+}
+
+# Restart all services with scaled TTS workers
+restart_scaled() {
+    local count=${1:-2}
+
+    print_info "Restarting PodForger with $count TTS worker(s)..."
+    check_docker
+
+    # Stop all services
+    print_info "Stopping all services..."
+    docker-compose -f "$COMPOSE_FILE" down
+
+    # Stop Fish Speech TTS if running
+    if [ -f "tts_fish/docker-compose.yml" ]; then
+        (cd tts_fish && docker compose down 2>/dev/null || true)
+    fi
+
+    sleep 2
+
+    # Start all services with scaled TTS
+    print_info "Starting services with $count TTS worker(s)..."
+    docker-compose -f "$COMPOSE_FILE" up -d --scale chatterbox-turbo="$count"
+
+    # Start Fish Speech TTS if available
+    if [ -f "tts_fish/docker-compose.yml" ]; then
+        print_info "Starting Fish Speech TTS service..."
+        (cd tts_fish && docker compose up -d)
+    fi
+
+    print_success "Services restarted with $count TTS worker(s)!"
+    print_info ""
+    print_info "Running TTS containers:"
+    docker-compose -f "$COMPOSE_FILE" ps chatterbox-turbo
+
+    if [ "$count" -gt 1 ]; then
+        print_warning ""
+        print_warning "Note: Multiple TTS workers share the same GPU."
+        print_warning "If you see CUDA OOM errors, scale back: ./dev.sh scale 1"
+    fi
+
+    print_info "\nAccess points:"
+    print_info "  Frontend:    http://localhost:3000"
+    print_info "  Backend API: http://localhost:8000/docs"
+}
+
 # Main command router
 case "${1:-help}" in
     start)
@@ -331,6 +400,12 @@ case "${1:-help}" in
         ;;
     rebuild)
         rebuild_services
+        ;;
+    scale)
+        scale_tts "$2"
+        ;;
+    restart-scaled)
+        restart_scaled "$2"
         ;;
     help|--help|-h)
         usage

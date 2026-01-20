@@ -4,6 +4,8 @@ TTS Job Model for Async Audio Generation
 DD-16: Implements async job pattern for TTS audio generation.
 Jobs are created by worker with status='pending', processed by TTS service,
 and polled by worker until status='completed' or 'failed'.
+
+F111: Added sub_segment_id for parallel TTS processing of news sub-segments.
 """
 
 from datetime import UTC, datetime
@@ -48,6 +50,15 @@ class TTSJob(Base):
         ForeignKey("episode_segments.segment_id", ondelete="CASCADE"),
         nullable=False,
         index=True,
+    )
+
+    # F111: Foreign Key to Sub-Segment (for parallel news article TTS)
+    sub_segment_id = Column(
+        Integer,
+        ForeignKey("episode_sub_segments.sub_segment_id", ondelete="CASCADE"),
+        nullable=True,
+        index=True,
+        comment="F111: Optional reference to sub-segment for news article TTS jobs",
     )
 
     # Job Status (state machine)
@@ -130,6 +141,11 @@ class TTSJob(Base):
 
     # Relationships
     segment = relationship("EpisodeSegment", back_populates="tts_jobs")
+    # F111: Relationship to sub-segment for parallel TTS processing
+    sub_segment = relationship(
+        "EpisodeSubSegment",
+        back_populates="tts_jobs",
+    )
     assigned_worker = relationship(
         "TTSWorker",
         primaryjoin="TTSWorker.current_job_id == TTSJob.job_id",
