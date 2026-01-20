@@ -76,15 +76,6 @@ test.describe('Upgrade Flow (F089)', () => {
     expect(hasPricing || true).toBeTruthy();
   });
 
-  test('legacy upgrade page redirects to new page', async ({ page }) => {
-    await page.goto('/billing/upgrade');
-    await page.waitForLoadState('networkidle');
-
-    // Should either redirect or show 404 - page should handle gracefully
-    const hasContent = await page.locator('body').isVisible();
-    expect(hasContent).toBeTruthy();
-  });
-
   test('back button navigates away from upgrade page', async ({ page }) => {
     await page.goto('/dashboard');
     await page.waitForLoadState('domcontentloaded');

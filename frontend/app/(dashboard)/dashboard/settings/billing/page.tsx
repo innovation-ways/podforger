@@ -12,6 +12,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/hooks/useAuth';
 import { useTierData, tierKeys } from '@/hooks/useTierData';
 import { usePricing, useUpgradeTier, pricingKeys } from '@/lib/hooks/usePricing';
+import { useCancelSubscription } from '@/hooks/useBilling';
 import { formatPrice, formatMinutes, formatCurrency } from '@/lib/utils/pricing';
 import {
   Loader2,
@@ -23,7 +24,8 @@ import {
   ArrowRight,
   Zap,
   Package,
-  AlertCircle
+  AlertCircle,
+  XCircle
 } from 'lucide-react';
 import { DualUsageCircles } from '@/components/dashboard/DualUsageCircles';
 import type { AlacartePackage } from '@/lib/types/api/tiers.generated';
@@ -31,6 +33,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PackageSelector } from '@/components/billing/PackageSelector';
+import { CancelSubscriptionDialog } from '@/components/billing/CancelSubscriptionDialog';
 import { billingApi } from '@/lib/api/billing';
 import { toast } from 'sonner';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -232,7 +235,9 @@ export default function BillingPage() {
   const { user, isLoading: authLoading } = useAuth();
   const { tierData, isLoading: tierLoading } = useTierData();
   const { data: pricing, isLoading: pricingLoading } = usePricing();
+  const cancelSubscription = useCancelSubscription();
   const [isSwitching, setIsSwitching] = useState(false);
+  const [showCancelDialog, setShowCancelDialog] = useState(false);
 
   // Get current tier name - needed for hook call (hooks must be called unconditionally)
   const currentTierName = tierData?.tier ?? 'free';
@@ -306,6 +311,27 @@ export default function BillingPage() {
     }
   };
 
+  const handleConfirmCancel = async (reason?: string) => {
+    try {
+      await cancelSubscription.mutateAsync({ reason });
+      const accessUntilDate = tierData?.billingPeriod?.end
+        ? new Date(tierData.billingPeriod.end).toLocaleDateString()
+        : 'the end of your billing period';
+      toast.success('Subscription canceled', {
+        description: `You will retain access until ${accessUntilDate}`,
+      });
+      setShowCancelDialog(false);
+      // Refresh tier data
+      queryClient.invalidateQueries({ queryKey: tierKeys.all });
+      queryClient.invalidateQueries({ queryKey: pricingKeys.all });
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'An unknown error occurred';
+      toast.error('Failed to cancel subscription', {
+        description: message,
+      });
+    }
+  };
+
   const isLoading = authLoading || tierLoading || pricingLoading;
 
   if (isLoading) {
@@ -320,6 +346,8 @@ export default function BillingPage() {
   const hasPlanGroupId = currentTier?.pricing?.planGroupId !== null;
   const canSwitchToAnnual = !isAnnual && hasAnnualOption && hasPlanGroupId;
   const canSwitchToMonthly = isAnnual && hasPlanGroupId;
+  // User can cancel if they have a paid subscription (not on free tier)
+  const canCancelSubscription = currentTierName !== 'free';
 
   // Usage calculations
   const monthlyMinutes = tierData?.monthlyMinutes ?? { used: 0, remaining: 0, quota: 30, percentageUsed: 0 };
@@ -522,6 +550,33 @@ export default function BillingPage() {
             isLoading={portalMutation.isPending}
           />
 
+          {/* Cancel Subscription - only for Pro users */}
+          {canCancelSubscription && (
+            <button
+              onClick={() => setShowCancelDialog(true)}
+              disabled={cancelSubscription.isPending}
+              className={cn(
+                "flex items-center gap-3 w-full p-4 rounded-xl",
+                "bg-white/[0.02] border border-destructive/20",
+                "hover:bg-destructive/5 hover:border-destructive/40",
+                "transition-all duration-200 group",
+                "disabled:opacity-50 disabled:cursor-not-allowed"
+              )}
+              data-testid="cancel-subscription-button"
+            >
+              <div className="p-2 rounded-lg bg-destructive/10 text-destructive group-hover:bg-destructive/20 transition-colors">
+                {cancelSubscription.isPending ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <XCircle className="w-4 h-4" />
+                )}
+              </div>
+              <span className="text-sm font-medium text-foreground/80 group-hover:text-destructive transition-colors">
+                Cancel Subscription
+              </span>
+            </button>
+          )}
+
           {/* Email info - minimal */}
           <div className="mt-6 p-4 rounded-xl bg-white/[0.02] border border-primary/20">
             <p className="text-xs text-muted-foreground">Receipts sent to</p>
@@ -544,6 +599,14 @@ export default function BillingPage() {
         </section>
       </div>
 
+      {/* Cancel Subscription Dialog */}
+      <CancelSubscriptionDialog
+        open={showCancelDialog}
+        onClose={() => setShowCancelDialog(false)}
+        onConfirm={handleConfirmCancel}
+        accessUntil={billingPeriodEnd ?? new Date().toISOString()}
+        isLoading={cancelSubscription.isPending}
+      />
     </div>
   );
 }

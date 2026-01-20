@@ -1064,7 +1064,7 @@ export default function SettingsPage() {
               proFeature={isFree}
             />
 
-            {/* Episode Error - Email (Pro Feature) */}
+{/*             Episode Error - Email (Pro Feature)
             <NotificationRow
               id="emailOnEpisodeError"
               label="Episode Error"
@@ -1078,10 +1078,10 @@ export default function SettingsPage() {
               disabled={updatePreferences.isPending || isFree}
               testId="notification-episode-error"
               proFeature={isFree}
-            />
+            /> */}
 
             {/* Podcast Invite - Email (Pro Feature) */}
-            <NotificationRow
+           {/*  <NotificationRow
               id="emailOnPodcastInvite"
               label="Podcast Invite"
               description={
@@ -1094,10 +1094,10 @@ export default function SettingsPage() {
               disabled={updatePreferences.isPending || isFree}
               testId="notification-podcast-invite"
               proFeature={isFree}
-            />
+            /> */}
 
             {/* Weekly Digest - Email (Pro Feature) */}
-            <NotificationRow
+           {/*  <NotificationRow
               id="emailWeeklyDigest"
               label="Weekly Digest"
               description={
@@ -1110,7 +1110,7 @@ export default function SettingsPage() {
               disabled={updatePreferences.isPending || isFree}
               testId="notification-weekly-digest"
               proFeature={isFree}
-            />
+            /> */}
 
             {/* Marketing - Available to all users */}
             <NotificationRow
