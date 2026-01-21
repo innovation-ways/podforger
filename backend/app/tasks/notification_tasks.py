@@ -8,10 +8,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 import structlog
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import async_session_maker
-from app.models import Episode
+from app.models import Episode, Podcast
 from app.services.episode_notification_service import EpisodeNotificationService
 from app.tasks.registry import register_task
 
@@ -58,11 +57,24 @@ async def send_episode_notification_task(payload: dict) -> dict[str, Any]:
             )
             return {"status": "skipped", "message": "Episode not completed"}
 
+        # Fetch podcast for title
+        podcast = await session.get(Podcast, episode.podcast_id)
+        if not podcast:
+            logger.warning(
+                "notification_podcast_not_found",
+                episode_id=episode_id,
+                podcast_id=episode.podcast_id,
+            )
+            return {"status": "error", "message": "Podcast not found"}
+
         # Send notification
         notification_service = EpisodeNotificationService(session)
         await notification_service.notify_episode_completed(
-            episode_id=episode_id,
             user_id=user_id,
+            podcast_id=podcast.podcast_id,
+            podcast_title=podcast.title,
+            episode_id=episode_id,
+            episode_title=episode.title or f"Episode {episode.episode_id}",
         )
 
         logger.info(

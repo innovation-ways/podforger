@@ -525,6 +525,96 @@ async def _send_schedule_paused_email(
     )
 
 
+# ==================== Admin Full Episode Generation Task ====================
+
+
+@register_task("episode_full_generation")
+async def episode_full_generation_task(payload: dict) -> dict[str, Any]:
+    """
+    Admin task: Creates and generates episode for a podcast from a date.
+
+    This task is called by admin endpoints and handles:
+    1. Verify podcast exists and is active
+    2. Create episode (pending state)
+    3. Enqueue episode_generation task with episode_id
+
+    Payload:
+        podcast_id (int): Podcast to generate episode for
+        date (str): Publication date (ISO format)
+
+    Returns:
+        dict: {status, episode_id, message}
+    """
+    from app.services.task_queue_service import TaskQueueService
+
+    podcast_id = payload.get("podcast_id")
+    date_str = payload.get("date")
+
+    if not podcast_id:
+        raise ValueError("podcast_id is required in payload")
+
+    async with async_session_maker() as session:
+        try:
+            # 1. Validate podcast
+            podcast = await session.get(Podcast, podcast_id)
+
+            if not podcast:
+                logger.error("episode_full_generation_podcast_not_found", podcast_id=podcast_id)
+                return {"status": "error", "message": "Podcast not found"}
+
+            if podcast.status != "active":
+                logger.warning(
+                    "episode_full_generation_podcast_inactive",
+                    podcast_id=podcast_id,
+                    status=podcast.status,
+                )
+                return {"status": "skipped", "message": f"Podcast is {podcast.status}"}
+
+            # 2. Create episode
+            service = EpisodeService(session)
+            published_date = None
+            if date_str:
+                from datetime import datetime
+
+                published_date = datetime.fromisoformat(date_str)
+
+            result = await service.trigger_episode_generation(
+                podcast_id=podcast_id,
+                published_date=published_date,
+            )
+            episode_id = result["episode_id"]
+
+            # 3. Enqueue episode_generation task
+            task_queue = TaskQueueService(session)
+            task_id = await task_queue.enqueue(
+                task_type="episode_generation",
+                payload={"episode_id": episode_id},
+                priority=3,
+            )
+
+            logger.info(
+                "episode_full_generation_queued",
+                podcast_id=podcast_id,
+                episode_id=episode_id,
+                task_id=task_id,
+            )
+
+            return {
+                "status": "success",
+                "episode_id": episode_id,
+                "task_id": task_id,
+                "message": f"Episode {episode_id} created and generation queued",
+            }
+
+        except Exception as e:
+            logger.exception(
+                "episode_full_generation_failed",
+                podcast_id=podcast_id,
+                error=str(e),
+            )
+            return {"status": "error", "message": str(e)}
+
+
 # ==================== Existing Episode Generation Task ====================
 
 

@@ -23,7 +23,7 @@ import structlog
 from openai import AsyncOpenAI
 from openai import RateLimitError as OpenAIRateLimitError
 
-from app.services.llm_clients.rate_limiter import RateLimiter
+from app.services.llm_clients.rate_limiter_registry import get_rate_limiter
 
 logger = structlog.get_logger(__name__)
 
@@ -133,8 +133,12 @@ class OpenAICompatibleClient:
             base_url=base_url,
         )
 
-        # Initialize rate limiter
-        self.rate_limiter = RateLimiter(rpm=rate_limit_rpm)
+        # Initialize rate limiter from global registry (F112)
+        # This ensures all clients for the same provider share a rate limiter
+        self.rate_limiter = get_rate_limiter(
+            provider_name=provider_name,
+            rpm=rate_limit_rpm,
+        )
 
         logger.info(
             "openai_compatible_client_initialized",

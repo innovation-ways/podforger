@@ -609,7 +609,7 @@ class TestNewsSegmentSubSegmentProcessing:
 
         # Assert
         mock_sub_service.create_news_sub_segments.assert_called_once_with(mock_segment)
-        assert result == "/tmp/output.wav"
+        assert result == ("/tmp/output.wav", 120.0)
 
     @pytest.mark.asyncio
     async def test_process_news_segment_uses_existing_sub_segments(
@@ -742,11 +742,11 @@ class TestProcessEpisodeParallelWithSubSegments:
 
         # Mock sub-segment enabled check
         with patch.object(service, "is_sub_segment_parallel_enabled", AsyncMock(return_value=True)):
-            # Mock process_news_segment_with_sub_segments
+            # Mock process_news_segment_with_sub_segments (returns tuple: path, duration)
             with patch.object(
                 service,
                 "process_news_segment_with_sub_segments",
-                AsyncMock(return_value="/tmp/news_audio.wav")
+                AsyncMock(return_value=("/tmp/news_audio.wav", 60.0))
             ) as mock_news_process:
                 # Mock _get_voice_files_for_segment
                 with patch.object(

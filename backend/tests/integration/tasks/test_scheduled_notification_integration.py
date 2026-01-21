@@ -569,3 +569,274 @@ class TestNotificationBellIntegration:
         assert episode_notification is not None
         assert "API Test Podcast" in episode_notification["title"]
         assert episode_notification["is_read"] is False
+
+
+class TestSendEpisodeNotificationTaskIntegration:
+    """Integration tests for send_episode_notification_task executor."""
+
+    async def test_task_sends_notification_for_completed_episode(
+        self, session: AsyncSession
+    ):
+        """
+        Test that the task executor correctly sends notification for completed episode.
+
+        This tests the actual task function that runs in the worker, ensuring:
+        1. Task fetches episode and podcast from database
+        2. Passes all required arguments to EpisodeNotificationService
+        3. Creates notification in database
+        4. Returns success result
+
+        Acceptance Criteria:
+        - Task completes successfully for completed episode
+        - Notification is created in database
+        - Correct podcast title and episode title are used
+        """
+        from app.tasks.notification_tasks import send_episode_notification_task
+
+        # Create test user
+        user = User(
+            email=f"task_test_{datetime.now().timestamp()}@example.com",
+            first_name="Task",
+            last_name="User",
+            hashed_password="hashed_password",
+            is_verified=True,
+            is_active=True,
+        )
+        session.add(user)
+        await session.flush()
+
+        # Create user preferences
+        prefs = UserPreference(
+            user_id=user.user_id,
+            email_on_episode_complete=True,
+        )
+        session.add(prefs)
+
+        # Create test podcast
+        podcast = Podcast(
+            title="Task Test Podcast",
+            user_id=user.user_id,
+            target_duration_minutes=15,
+            status="active",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        # Create completed episode
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="Task Test Episode",
+            status="completed",
+            audio_duration_seconds=900,
+        )
+        session.add(episode)
+        await session.commit()
+
+        # Execute the task with mocked session maker to use test session
+        payload = {
+            "episode_id": episode.episode_id,
+            "user_id": user.user_id,
+            "podcast_id": podcast.podcast_id,
+        }
+
+        with patch("app.tasks.notification_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = session
+            mock_maker.return_value.__aexit__.return_value = None
+
+            result = await send_episode_notification_task(payload)
+
+        # Verify task succeeded
+        assert result["status"] == "success"
+        assert result["episode_id"] == episode.episode_id
+        assert result["user_id"] == user.user_id
+
+        # Verify notification was created in database
+        stmt = select(UserNotification).where(
+            UserNotification.user_id == user.user_id,
+            UserNotification.notification_type == "episode_completed",
+        )
+        query_result = await session.execute(stmt)
+        notification = query_result.scalar_one_or_none()
+
+        assert notification is not None
+        assert "Task Test Podcast" in notification.title
+        assert "Task Test Episode" in notification.message
+
+    async def test_task_returns_error_for_missing_episode(
+        self, session: AsyncSession
+    ):
+        """
+        Test that task returns error when episode doesn't exist.
+
+        The task should gracefully handle missing episodes without raising
+        an exception, returning an error status instead.
+
+        Acceptance Criteria:
+        - Task returns status "error" for non-existent episode
+        - No exception is raised
+        - Error message indicates episode not found
+        """
+        from app.tasks.notification_tasks import send_episode_notification_task
+
+        # Execute task with non-existent episode, mocking session
+        payload = {
+            "episode_id": 999999,  # Non-existent
+            "user_id": 1,
+        }
+
+        with patch("app.tasks.notification_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = session
+            mock_maker.return_value.__aexit__.return_value = None
+
+            result = await send_episode_notification_task(payload)
+
+        assert result["status"] == "error"
+        assert result["message"] == "Episode not found"
+
+    async def test_task_returns_skipped_for_non_completed_episode(
+        self, session: AsyncSession
+    ):
+        """
+        Test that task skips notification for non-completed episodes.
+
+        If an episode is still generating, the notification should not be
+        sent yet. Task should return "skipped" status.
+
+        Acceptance Criteria:
+        - Task returns status "skipped" for non-completed episode
+        - No notification is created
+        - Status message indicates episode not completed
+        """
+        from app.tasks.notification_tasks import send_episode_notification_task
+
+        # Create test user
+        user = User(
+            email=f"skip_test_{datetime.now().timestamp()}@example.com",
+            first_name="Skip",
+            last_name="User",
+            hashed_password="hashed_password",
+            is_verified=True,
+            is_active=True,
+        )
+        session.add(user)
+        await session.flush()
+
+        # Create test podcast
+        podcast = Podcast(
+            title="Skip Test Podcast",
+            user_id=user.user_id,
+            target_duration_minutes=15,
+            status="active",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        # Create episode that's still generating
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title="In Progress Episode",
+            status="generating_audio",  # Not completed
+            audio_duration_seconds=None,
+        )
+        session.add(episode)
+        await session.commit()
+
+        # Execute the task with mocked session
+        payload = {
+            "episode_id": episode.episode_id,
+            "user_id": user.user_id,
+        }
+
+        with patch("app.tasks.notification_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = session
+            mock_maker.return_value.__aexit__.return_value = None
+
+            result = await send_episode_notification_task(payload)
+
+        # Verify task was skipped
+        assert result["status"] == "skipped"
+        assert result["message"] == "Episode not completed"
+
+    async def test_task_uses_episode_title_fallback_when_none(
+        self, session: AsyncSession
+    ):
+        """
+        Test that task uses fallback title when episode.title is None.
+
+        Some episodes may not have a title set. The task should use
+        a fallback format "Episode {episode_id}" in this case.
+
+        Acceptance Criteria:
+        - Task succeeds even with no episode title
+        - Notification uses fallback title format
+        """
+        from app.tasks.notification_tasks import send_episode_notification_task
+
+        # Create test user
+        user = User(
+            email=f"fallback_test_{datetime.now().timestamp()}@example.com",
+            first_name="Fallback",
+            last_name="User",
+            hashed_password="hashed_password",
+            is_verified=True,
+            is_active=True,
+        )
+        session.add(user)
+        await session.flush()
+
+        # Create user preferences
+        prefs = UserPreference(
+            user_id=user.user_id,
+            email_on_episode_complete=True,
+        )
+        session.add(prefs)
+
+        # Create test podcast
+        podcast = Podcast(
+            title="Fallback Test Podcast",
+            user_id=user.user_id,
+            target_duration_minutes=15,
+            status="active",
+        )
+        session.add(podcast)
+        await session.flush()
+
+        # Create completed episode with no title
+        episode = Episode(
+            podcast_id=podcast.podcast_id,
+            episode_number=1,
+            title=None,  # No title
+            status="completed",
+            audio_duration_seconds=900,
+        )
+        session.add(episode)
+        await session.commit()
+
+        # Execute the task with mocked session
+        payload = {
+            "episode_id": episode.episode_id,
+            "user_id": user.user_id,
+        }
+
+        with patch("app.tasks.notification_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = session
+            mock_maker.return_value.__aexit__.return_value = None
+
+            result = await send_episode_notification_task(payload)
+
+        # Verify task succeeded
+        assert result["status"] == "success"
+
+        # Verify notification was created with fallback title
+        stmt = select(UserNotification).where(
+            UserNotification.user_id == user.user_id,
+            UserNotification.notification_type == "episode_completed",
+        )
+        query_result = await session.execute(stmt)
+        notification = query_result.scalar_one_or_none()
+
+        assert notification is not None
+        # Should use fallback format "Episode {episode_id}"
+        assert f"Episode {episode.episode_id}" in notification.message

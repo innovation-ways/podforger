@@ -78,6 +78,15 @@ def mock_openai_response() -> MagicMock:
 class TestOpenAICompatibleClientInit:
     """Tests for OpenAICompatibleClient initialization."""
 
+    @pytest.fixture(autouse=True)
+    def reset_registry(self) -> None:
+        """Reset registry before each test to ensure clean state."""
+        from app.services.llm_clients.rate_limiter_registry import reset_all_limiters
+
+        reset_all_limiters()
+        yield
+        reset_all_limiters()
+
     def test_init_missing_api_key_raises_error(self) -> None:
         """Test that missing API key raises ValueError."""
         with pytest.raises(ValueError, match="API key not found"):
@@ -652,6 +661,100 @@ class TestOpenAICompatibleClientErrors:
                 assert "test-api-key-12345" not in str(e)
 
 
+class TestOpenAICompatibleClientSharedRateLimiter:
+    """Tests for shared rate limiter integration (F112)."""
+
+    @pytest.fixture(autouse=True)
+    def reset_registry(self) -> None:
+        """Reset registry before each test."""
+        from app.services.llm_clients.rate_limiter_registry import reset_all_limiters
+
+        reset_all_limiters()
+        yield
+        reset_all_limiters()
+
+    def test_client_uses_shared_rate_limiter(self, mock_env_vars: None) -> None:
+        """Client should use rate limiter from registry."""
+        with patch(
+            "app.services.llm_clients.openai_compatible_client.AsyncOpenAI"
+        ):
+            from app.services.llm_clients.openai_compatible_client import (
+                OpenAICompatibleClient,
+            )
+            from app.services.llm_clients.rate_limiter_registry import get_rate_limiter
+
+            client = OpenAICompatibleClient(
+                model_name="llama-3.3-70b",
+                api_key_env_var="CEREBRAS_API_KEY",
+                base_url="https://api.cerebras.ai/v1",
+                rate_limit_rpm=25,
+                provider_name="cerebras",
+            )
+
+            # Get limiter from registry
+            registry_limiter = get_rate_limiter("cerebras", 25)
+
+            # Client should use same limiter
+            assert client.rate_limiter is registry_limiter
+
+    def test_multiple_clients_share_rate_limiter(self, mock_env_vars: None) -> None:
+        """Multiple clients for same provider share rate limiter."""
+        with patch(
+            "app.services.llm_clients.openai_compatible_client.AsyncOpenAI"
+        ):
+            from app.services.llm_clients.openai_compatible_client import (
+                OpenAICompatibleClient,
+            )
+
+            client1 = OpenAICompatibleClient(
+                model_name="llama-3.3-70b",
+                api_key_env_var="CEREBRAS_API_KEY",
+                base_url="https://api.cerebras.ai/v1",
+                rate_limit_rpm=25,
+                provider_name="cerebras",
+            )
+
+            client2 = OpenAICompatibleClient(
+                model_name="llama-3.3-70b",
+                api_key_env_var="CEREBRAS_API_KEY",
+                base_url="https://api.cerebras.ai/v1",
+                rate_limit_rpm=25,
+                provider_name="cerebras",
+            )
+
+            assert client1.rate_limiter is client2.rate_limiter
+
+    def test_different_providers_get_different_limiters(self, mock_env_vars: None) -> None:
+        """Different providers should get different rate limiters."""
+        with patch(
+            "app.services.llm_clients.openai_compatible_client.AsyncOpenAI"
+        ):
+            from app.services.llm_clients.openai_compatible_client import (
+                OpenAICompatibleClient,
+            )
+
+            cerebras_client = OpenAICompatibleClient(
+                model_name="llama-3.3-70b",
+                api_key_env_var="CEREBRAS_API_KEY",
+                base_url="https://api.cerebras.ai/v1",
+                rate_limit_rpm=25,
+                provider_name="cerebras",
+            )
+
+            groq_client = OpenAICompatibleClient(
+                model_name="llama-3.1-8b-instant",
+                api_key_env_var="GROQ_API_KEY",
+                base_url="https://api.groq.com/openai/v1",
+                rate_limit_rpm=30,
+                provider_name="groq",
+            )
+
+            # Different providers = different limiters
+            assert cerebras_client.rate_limiter is not groq_client.rate_limiter
+            assert cerebras_client.rate_limiter.rpm == 25
+            assert groq_client.rate_limiter.rpm == 30
+
+
 class TestOpenAICompatibleClientProviders:
     """Tests for specific provider configurations."""
 
@@ -660,6 +763,10 @@ class TestOpenAICompatibleClientProviders:
         self, mock_env_vars: None, mock_openai_response: MagicMock
     ) -> None:
         """Test client configured for Cerebras."""
+        from app.services.llm_clients.rate_limiter_registry import reset_all_limiters
+
+        reset_all_limiters()
+
         with patch("app.services.llm_clients.openai_compatible_client.AsyncOpenAI") as mock_openai:
             mock_client = AsyncMock()
             mock_client.chat.completions.create = AsyncMock(return_value=mock_openai_response)
@@ -683,11 +790,17 @@ class TestOpenAICompatibleClientProviders:
                 base_url="https://api.cerebras.ai/v1",
             )
 
+        reset_all_limiters()
+
     @pytest.mark.asyncio
     async def test_groq_configuration(
         self, mock_env_vars: None, mock_openai_response: MagicMock
     ) -> None:
         """Test client configured for Groq."""
+        from app.services.llm_clients.rate_limiter_registry import reset_all_limiters
+
+        reset_all_limiters()
+
         with patch("app.services.llm_clients.openai_compatible_client.AsyncOpenAI") as mock_openai:
             mock_client = AsyncMock()
             mock_client.chat.completions.create = AsyncMock(return_value=mock_openai_response)
@@ -710,3 +823,5 @@ class TestOpenAICompatibleClientProviders:
                 api_key="groq-test-key",
                 base_url="https://api.groq.com/openai/v1",
             )
+
+        reset_all_limiters()

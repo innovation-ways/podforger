@@ -4,6 +4,12 @@ Unit test fixtures - NO DATABASE.
 All fixtures here provide mocks and test data builders.
 """
 
+import os
+
+# Set dummy DATABASE_URL for unit tests (required by settings validation)
+# This is set before any imports to avoid validation errors
+os.environ.setdefault("DATABASE_URL", "postgresql://test:test@localhost/test")
+
 import pytest
 from unittest.mock import AsyncMock, MagicMock
 from datetime import datetime

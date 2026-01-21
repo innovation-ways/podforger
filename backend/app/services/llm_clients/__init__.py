@@ -8,6 +8,9 @@ Exports:
     RateLimiter: Token bucket rate limiter for API requests
     RateLimitExceededError: Raised when rate limit exceeded after max retries
     ProviderError: Raised when provider returns non-retryable error
+    get_rate_limiter: Get shared rate limiter from global registry (F112)
+    reset_all_limiters: Reset all rate limiters (for testing)
+    get_limiter_stats: Get stats for all registered limiters
 """
 
 from app.services.llm_clients.anthropic_client import AnthropicClient
@@ -19,6 +22,11 @@ from app.services.llm_clients.openai_compatible_client import (
     RateLimitExceededError,
 )
 from app.services.llm_clients.rate_limiter import RateLimiter
+from app.services.llm_clients.rate_limiter_registry import (
+    get_limiter_stats,
+    get_rate_limiter,
+    reset_all_limiters,
+)
 
 __all__ = [
     "OllamaClient",
@@ -28,4 +36,7 @@ __all__ = [
     "RateLimiter",
     "RateLimitExceededError",
     "ProviderError",
+    "get_rate_limiter",
+    "reset_all_limiters",
+    "get_limiter_stats",
 ]

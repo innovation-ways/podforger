@@ -528,20 +528,21 @@ class ParallelTTSService:
 
         # Process news segments with sub-segments in parallel
         news_results: dict[int, str] = {}
+        news_durations: dict[int, float] = {}
         if news_segments:
             if progress_callback:
                 progress_callback(10, f"Processing {len(news_segments)} news segment(s) with sub-segments")
 
-            async def process_news_segment(seg: EpisodeSegment) -> tuple[int, str]:
+            async def process_news_segment(seg: EpisodeSegment) -> tuple[int, str, float]:
                 voice_files = await self._get_voice_files_for_segment(seg)
-                audio_path = await self.process_news_segment_with_sub_segments(
+                audio_path, duration = await self.process_news_segment_with_sub_segments(
                     segment=seg,
                     voice_files=voice_files,
                     language=language,
                     tts_provider=tts_provider,
                     audio_base_path=audio_base_path,
                 )
-                return (seg.segment_id, audio_path)
+                return (seg.segment_id, audio_path, duration)
 
             news_tasks = [process_news_segment(seg) for seg in news_segments]
             news_task_results = await asyncio.gather(*news_tasks, return_exceptions=True)
@@ -556,14 +557,16 @@ class ParallelTTSService:
                     raise RuntimeError(
                         f"Failed to process news segment {news_segments[i].segment_id}: {result}"
                     )
-                segment_id, audio_path = result
+                segment_id, audio_path, duration = result
                 news_results[segment_id] = audio_path
+                news_durations[segment_id] = duration
 
-            # Update news segments with audio paths
+            # Update news segments with audio paths and durations
             for seg in news_segments:
                 if seg.segment_id in news_results:
                     await self.db.refresh(seg)
                     seg.audio_file_path = news_results[seg.segment_id]
+                    seg.audio_duration_seconds = news_durations.get(seg.segment_id)
                     seg.status = "completed"
 
             await self.db.commit()
@@ -670,7 +673,7 @@ class ParallelTTSService:
         tts_provider: str,
         audio_base_path: str,
         progress_callback: Callable[[int, str], None] | None = None,
-    ) -> str:
+    ) -> tuple[str, float]:
         """
         Process a news segment by splitting into sub-segments for parallel TTS.
 
@@ -838,4 +841,4 @@ class ParallelTTSService:
             total_duration=total_duration,
         )
 
-        return concatenated_path
+        return (concatenated_path, total_duration)
