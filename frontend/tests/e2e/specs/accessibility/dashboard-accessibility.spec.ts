@@ -329,7 +329,10 @@ test.describe('Dashboard Accessibility (WCAG 2.1 AA)', () => {
     test('should have adequate touch targets on mobile', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
       await page.goto('/dashboard');
-      await page.waitForLoadState('networkidle');
+      // Use domcontentloaded instead of networkidle to avoid timeout with long-polling/slow APIs
+      await page.waitForLoadState('domcontentloaded');
+      // Wait for dashboard content to be visible
+      await page.waitForSelector('[data-testid="dashboard-content"], .dashboard-content, main', { timeout: 10000 }).catch(() => {});
 
       // Check buttons have adequate size
       const buttons = page.locator('button:visible');

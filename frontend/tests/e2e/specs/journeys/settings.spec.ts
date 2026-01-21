@@ -258,8 +258,8 @@ test.describe('Settings Journeys', () => {
       await page.waitForTimeout(1000); // Wait for auto-save
     });
 
-    test('user can toggle weekly digest', async ({ page, db }) => {
-      // Create Pro user (weekly digest is Pro-only feature)
+    test('user can toggle episode complete notification', async ({ page, db }) => {
+      // Create Pro user (episode complete email is Pro-only feature)
       const { email, password } = await createTestUser(db, { tier: 'pro' });
 
       // Login and go to notifications
@@ -274,8 +274,9 @@ test.describe('Settings Journeys', () => {
       const notificationPage = new NotificationSettingsPage(page);
       expect(await notificationPage.isDisplayed()).toBe(true);
 
-      // Toggle weekly digest - notifications auto-save (no save button needed)
-      await notificationPage.toggleWeeklyDigest(true);
+      // Toggle episode complete notification - notifications auto-save (no save button needed)
+      // Note: Weekly digest toggle has been temporarily removed from the UI
+      await notificationPage.toggleEpisodeCompleteEmail(true);
       await page.waitForTimeout(1000); // Wait for auto-save
     });
   });
@@ -381,13 +382,16 @@ test.describe('Settings Journeys', () => {
       // Create user
       const { email, password } = await createTestUser(db);
 
-      // Login and go to account
+      // Login and go to account - use fillCredentials + submit with extended wait
       const loginPage = new LoginPage(page);
       await loginPage.goto();
-      await loginPage.login(email, password);
+      await loginPage.fillCredentials(email, password);
+      await loginPage.submit();
+      // Wait for navigation with longer timeout for slow CI environments
+      await page.waitForURL(/dashboard/, { timeout: 60000 });
 
       await page.goto('/dashboard/settings');
-      await page.waitForLoadState('load');
+      await page.waitForLoadState('domcontentloaded');
 
       const accountPage = new AccountSettingsPage(page);
 

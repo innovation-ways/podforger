@@ -788,3 +788,92 @@ Track these metrics over time:
 - **Test Duration**: Should stay fast (< 5 min total)
 - **Flakiness Rate**: Should be near 0%
 - **Bug Escape Rate**: Bugs found in prod (should decrease)
+
+## 🔒 Security Scanning
+
+### Security Audit Pipeline
+
+**Status**: ✅ **INTEGRATED INTO CI/CD** (2026-01-21)
+
+The security audit is now part of the manual CI/CD pipeline, running alongside unit, integration, and E2E tests.
+
+### Trivy Security Scanner
+
+PodForger uses **Trivy** (aquasec/trivy:latest) via Docker for comprehensive vulnerability scanning.
+
+**Quick Commands**:
+```bash
+# Quick scan (dependencies only - HIGH/CRITICAL)
+make security
+
+# Scan dependencies for CVEs (HIGH/CRITICAL)
+make security-deps
+
+# All severity levels (LOW, MEDIUM, HIGH, CRITICAL)
+make security-deps-all
+
+# Scan for leaked secrets
+make security-secrets
+
+# Scan Dockerfiles and docker-compose
+make security-iac
+
+# Full scan (dependencies + IaC)
+make security-all
+
+# Generate JSON report
+make security-report
+
+# Scan Docker images
+make security-image-backend
+make security-image-frontend
+```
+
+### Security Test Coverage
+
+**Backend Security Tests** (`backend/tests/security/` and `backend/tests/unit/services/`):
+
+| Test File | Purpose | Coverage |
+|-----------|---------|----------|
+| `test_episode_security.py` | API auth, IDOR prevention, cross-podcast access | Episode endpoints |
+| `test_llm_config_security.py` | LLM configuration security | Admin endpoints |
+| `test_dd17_security.py` | DD-17 auth/authz, input validation, CORS | Core security |
+| `test_prompt_injection_security.py` | 40+ prompt injection patterns | LLM inputs |
+
+**Prompt Injection Detection**:
+- 40+ attack patterns detected
+- Unicode bypass prevention
+- DAN jailbreak detection
+- Template injection prevention
+- System prompt manipulation detection
+
+**E2E Security Tests**:
+```bash
+# Run security header validation
+make e2e-security
+```
+
+### CI/CD Pipeline Integration
+
+The recommended test execution order:
+```bash
+# 1. Unit tests
+make allure-unit
+
+# 2. Integration tests
+make allure-integration
+
+# 3. E2E tests
+make e2e
+
+# 4. Security audit
+make security-all
+```
+
+### Security Audit Report
+
+See `docs/SECURITY_AUDIT_REPORT.md` for:
+- Full audit findings and remediation status
+- Pre-launch security checklist
+- Security strengths assessment
+- Identified vulnerabilities and fixes

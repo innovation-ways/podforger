@@ -33,18 +33,18 @@ class TestPricingService:
         """Create mock tier configuration."""
         tier = MagicMock()
         tier.tier_name = "pro"
-        tier.display_name = "Pro Tier"
-        tier.description = "For serious creators"
-        tier.monthly_minutes_quota = 240
-        tier.max_podcasts = None
+        tier.display_name = "Pro"
+        tier.description = "Unlock more power. Publish to public libraries, 120 minutes of audio, longer episodes, and extended retention."
+        tier.monthly_minutes_quota = 120
+        tier.max_podcasts = 10
         tier.max_episode_duration_minutes = 60
-        tier.retention_days = 90
+        tier.retention_days = 365
         tier.can_publish_publicly = True
-        tier.has_analytics = True
+        tier.has_analytics = False
         tier.has_youtube_integration = False
         tier.has_rss_feeds = False
         tier.is_active = True
-        tier.sort_order = 1
+        tier.sort_order = 2
         return tier
 
     @pytest.fixture

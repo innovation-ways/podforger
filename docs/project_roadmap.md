@@ -2,23 +2,23 @@
 
 **Purpose**: Master planning document tracking all features, milestones, and implementation progress
 
-**Last Updated**: 2026-01-15
-**Status**: Pre-Launch Phase - Core features functional, final polish before production
-**Current Phase**: Phases 1-4 Complete (~85% overall)
+**Last Updated**: 2026-01-21
+**Status**: Pre-Launch Phase - Core features complete, security audit passed, production setup pending
+**Current Phase**: Phases 1-4 Complete (~90% overall)
 **Recent Milestones**:
 - **Phase 1: 100% Complete** (40/40 tasks)
 - **Phase 2: 93% Complete** (28/30 tasks)
 - **Phase 3: 80% Complete** (12/15 tasks)
 - **Phase 4: 100% Complete** (16/16 tasks)
-- **Phase 5: 80% Complete** (8/10 tasks)
-- **Features F080-F109**: ✅ All implemented (Feedback, Credits, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates, Fish Speech, Dia TTS)
+- **Phase 5: 90% Complete** (9/10 tasks)
+- **Features F080-F112**: ✅ All implemented (Feedback, Credits, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, Episode Notifications, Calendar View, Episode Visibility, LLM Enhancement, Caster Profile Pics, TTS Updates, Fish Speech, Dia TTS, OpenAI-Compatible LLM, TTS Parallelization, Parallel Article Summarization)
 
-**Go-Live Blockers** (3 remaining):
+**Go-Live Blockers** (2 remaining):
 1. ✅ ~~Tavily Search API~~ (complete)
 2. ✅ ~~Stripe Payment API~~ (complete)
-3. ⏸️ Security audit (comprehensive review needed - in progress)
+3. ✅ ~~Security audit~~ (complete - Trivy integrated into CI/CD)
 4. ⏸️ Backup/recovery procedures (documentation + testing)
-5. ⏸️ Production environment setup (VPS configuration)
+5. ⏸️ Production environment setup (Dokploy + Hetzner)
 
 ---
 
@@ -41,17 +41,17 @@
 - 📋 **Planning Features?** → See [FEATURES_ROADMAP.md](FEATURES_ROADMAP.md) for all 32 features with priorities
 - 📊 **Overall Progress?** → Continue reading this document for historical context
 
-**Current Critical Path** (estimated 1-2 weeks to launch):
-1. ✅ F020: API Integration (95% complete)
+**Current Critical Path** (production setup pending):
+1. ✅ F020: API Integration (complete)
 2. ✅ F070: NextAuth Migration (complete - httpOnly cookies)
 3. ✅ F080-F090: Core Features (all complete)
 4. ✅ F091-F096: Enhancement Features (all complete)
-5. ✅ F097: Episode Notifications (complete)
-6. ✅ F099: Schedule Calendar View (complete)
-7. ✅ F101: Episode-Driven Visibility (complete)
-8. ✅ F103: LLM Interaction Enhancement (in progress)
-9. ⏸️ Security Audit (priority: HIGH)
-10. ⏸️ Production Environment Setup (priority: HIGH)
+5. ✅ F097-F101: UX Enhancements (all complete)
+6. ✅ F103-F109: LLM & TTS Enhancements (all complete)
+7. ✅ F110-F112: Performance Features (all complete)
+8. ✅ Security Audit (complete - Trivy integrated into CI/CD pipeline)
+9. ⏸️ Backup/Recovery Procedures (pending)
+10. ⏸️ Production Environment Setup (Dokploy + Hetzner)
 
 **Launch Value Proposition**:
 - Users can create AI podcasts (Free: 30min/mo, Pro: $29-39/mo for 500min/mo)

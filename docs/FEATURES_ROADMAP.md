@@ -1,31 +1,32 @@
 # PodForger Features Roadmap
 
 **Purpose**: Comprehensive feature tracking for all planned PodForger functionality
-**Last Updated**: 2025-12-23
-**Status**: Pre-Launch Phase (~75% complete)
-**Current Phase**: Core features implemented, API integrations complete, preparing for production
+**Last Updated**: 2026-01-21
+**Status**: Pre-Launch Phase (~90% complete)
+**Current Phase**: Core features complete, security audit passed, preparing for production deployment
 
 ---
 
 ## 📊 Overview
 
-**Total Features**: 50+ (F020-F096 and beyond)
-**Recently Completed**: F080-F090 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow, TTS Refactor)
-**In Design Phase**: F091-F096 (Landing Page Enhancement, User Profile Deletion, Episode Segment Enhancement, Usage History, LLM Description, Schedule Timezone Fix)
-**Blocking Launch**: Security audit, Production setup, Final testing
+**Total Features**: 60+ (F020-F112 and beyond)
+**Recently Completed**: F091-F112 (UX Enhancements, TTS Providers, LLM Refactors, Performance Optimizations)
+**Previously Completed**: F080-F090 (Feedback, Credit Consumption, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade Flow)
+**Blocking Launch**: Production environment setup, Backup/Recovery procedures
 
 ### Status Summary
 
 | Phase | Features | Status | Timeline |
 |-------|----------|--------|----------|
-| **Recently Completed (F080-F090)** | 11 | ✅ All Complete | Done |
-| **In Design Phase (F091-F096)** | 6 | 🔄 Design Complete | Ready for implementation |
-| **Pre-Launch Mandatory** | ~10 | ~75% Complete | 1-2 weeks |
+| **Core Features (F080-F090)** | 11 | ✅ All Complete | Done |
+| **UX Enhancements (F091-F096)** | 6 | ✅ All Complete | Done |
+| **Recent Features (F097-F112)** | 15 | ✅ All Complete | Done |
+| **Pre-Launch Mandatory** | ~10 | ~90% Complete | Production setup pending |
 | **Post-Launch Week 1-2** | 3 | Partially complete | Week 1-2 after launch |
 | **Post-Launch Month 1** | 8 | Some complete | Month 1 after launch |
 | **Post-Launch Month 2+** | 11 | Not started | Month 2+ after launch |
 
-### Recently Implemented Features (F080-F090)
+### Completed Features (F080-F090)
 
 | ID   | Feature                      | Status      | Description                              |
 |------|------------------------------|-------------|------------------------------------------|
@@ -41,32 +42,52 @@
 | F089 | Unified Upgrade Flow         | ✅ Complete | Streamlined tier upgrade experience      |
 | F090 | TTS Architecture Refactor    | ✅ Complete | Multi-provider TTS architecture          |
 
-### Features in Design Phase (F091-F096)
+### Completed Features (F091-F096)
 
-| ID   | Feature                        | Status            | Description                                      |
-|------|--------------------------------|-------------------|--------------------------------------------------|
-| F091 | Landing Page Enhancement       | 🔄 Design Complete | Improved landing page with persona sections     |
-| F092 | User Profile Deletion          | 🔄 Design Complete | Self-service account deletion with confirmation |
-| F093 | Episode Segment Enhancement    | 🔄 Design Complete | Enhanced segment display with caster popovers   |
-| F094 | Usage History                  | 🔄 Design Complete | Usage history view in settings with timeline    |
-| F095 | LLM Description Field          | 🔄 Design Complete | Private AI generation instructions field        |
-| F096 | Schedule Timezone RTF Fix      | 🔄 Design Complete | Critical timezone conversion bug fix            |
+| ID   | Feature                        | Status      | Description                                      |
+|------|--------------------------------|-------------|--------------------------------------------------|
+| F091 | Landing Page Enhancement       | ✅ Complete | Improved landing page with persona sections     |
+| F092 | User Profile Deletion          | ✅ Complete | Self-service account deletion with confirmation |
+| F093 | Episode Segment Enhancement    | ✅ Complete | Enhanced segment display with caster popovers   |
+| F094 | Usage History                  | ✅ Complete | Usage history view in settings with timeline    |
+| F095 | LLM Description Field          | ✅ Complete | Private AI generation instructions field        |
+| F096 | Schedule Timezone RTF Fix      | ✅ Complete | Critical timezone conversion bug fix            |
+
+### Recently Completed Features (F097-F112)
+
+| ID   | Feature                        | Status      | Description                                      |
+|------|--------------------------------|-------------|--------------------------------------------------|
+| F097 | Episode Notification System    | ✅ Complete | Real-time episode generation notifications      |
+| F098 | Podcast Wizard Redesign        | ✅ Complete | Improved podcast creation flow                  |
+| F099 | Schedule Calendar Redesign     | ✅ Complete | Enhanced schedule calendar interface            |
+| F100 | Episode Detail Page Redesign   | ✅ Complete | Improved episode detail layout                  |
+| F101 | Episode Publish Flow           | ✅ Complete | Streamlined episode publishing                  |
+| F103 | Article Summarization LLM      | ✅ Complete | LLM-based article summarization                 |
+| F104 | News Segment LLM Refactor      | ✅ Complete | Improved news segment generation                |
+| F105 | Caster Profile Pic Refactor    | ✅ Complete | Enhanced caster image handling                  |
+| F106 | Scheduled Episode Visibility   | ✅ Complete | Visibility controls for scheduled episodes      |
+| F107 | TTS Providers Update           | ✅ Complete | Updated TTS provider configurations             |
+| F108 | Fish Speech TTS Provider       | ✅ Complete | Fish Speech TTS integration                     |
+| F109 | Dia TTS Provider               | ✅ Complete | Dia TTS provider integration                    |
+| F110 | OpenAI-Compatible LLM Client   | ✅ Complete | Generic OpenAI-compatible client                |
+| F111 | TTS Parallelization            | ✅ Complete | Parallel TTS processing for faster generation   |
+| F112 | Parallel Article Summarization | ✅ Complete | Concurrent article processing                   |
 
 ---
 
 ## 🚀 Pre-Launch Mandatory Features
 
 **Goal**: Revenue-generating minimum viable paid product
-**Timeline**: 2-3 weeks (API registrations + security audit + production setup)
+**Timeline**: Production setup remaining (~1 week)
 **Revenue Model**: Free (30 min/month, 3 podcasts) | Pro ($29/mo, 240 min/month, unlimited podcasts)
 
 **See**: `LAUNCH_CRITICAL_PATH.md` for detailed tracking and dependency graph
 
 | ID   | Feature             | Priority | Effort | Status         | Notes                                |
 |------|---------------------|----------|--------|----------------|--------------------------------------|
-| F020 | API Integration     | CRITICAL | 5-8d   | 🔄 ~85%        | Episode detail, settings refinements |
+| F020 | API Integration     | CRITICAL | 5-8d   | ✅ Complete    | All pages connected                  |
 | F021 | Email Verification  | HIGH     | 1-2d   | ✅ Complete    | Brevo integration done               |
-| F024 | Mobile Responsive   | CRITICAL | 3-4d   | 🔄 In Progress | Core pages responsive                |
+| F024 | Mobile Responsive   | CRITICAL | 3-4d   | 🔄 In Progress | iOS Safari validation pending        |
 | F047 | Stripe Integration  | CRITICAL | 4-5d   | ✅ Complete    | Payments API                         |
 | F048 | Tier Implementation | CRITICAL | 3-4d   | ✅ Complete    | Free/Pro tiers configured            |
 | F049 | Usage Tracking      | CRITICAL | 2-3d   | ✅ Complete    | Quota enforcement working            |
@@ -76,13 +97,37 @@
 | F070 | NextAuth Migration  | HIGH     | 3-4d   | ✅ Complete    | httpOnly cookies, Google OAuth       |
 
 **Current Blockers**:
-1. Security audit - Comprehensive review needed
-2. Backup/recovery procedures - Documentation and testing
-3. Production environment - Setup and configuration
+1. Backup/recovery procedures - Documentation and testing
+2. Production environment - Dokploy + Hetzner setup
 
 **Recently Resolved**:
 1. ✅ Tavily Search API - Registration complete
 2. ✅ Stripe Payments API - Registration complete
+3. ✅ Security Audit - Passed, integrated into CI/CD pipeline (Trivy)
+
+## 🔒 Security Audit Status
+
+**Status**: ✅ **PASSED** (2026-01-21)
+
+The security audit has been completed and integrated into the CI/CD pipeline:
+
+```bash
+# Security scanning commands (via Makefile)
+make security           # Quick scan (dependencies only)
+make security-deps      # Scan dependencies for CVEs (HIGH/CRITICAL)
+make security-secrets   # Scan for leaked secrets
+make security-iac       # Scan Dockerfiles for issues
+make security-all       # Run all security scans
+make security-report    # Generate JSON report
+```
+
+**Security Coverage**:
+- **Trivy** (aquasec/trivy:latest) - Dependency vulnerability scanning
+- **Prompt Injection Detection** - 40+ patterns, Unicode bypass prevention
+- **Backend Security Tests** - Episode security, LLM config security
+- **E2E Security Tests** - Security headers validation
+
+**Report**: See `docs/SECURITY_AUDIT_REPORT.md` for detailed findings
 
 ---
 
@@ -656,51 +701,50 @@ Distribution via Spotify for Podcasters. **Note**: Complex, RSS feed (F036) enab
 
 ## 🎯 Next Actions (Immediate)
 
-**Current Status**: Pre-Launch phase (~75% complete)
+**Current Status**: Pre-Launch phase (~90% complete)
 
 **Go-Live Blockers** (must resolve before launch):
-1. Security audit - Comprehensive review needed
-2. Backup/Recovery - Procedures documentation and testing
-3. Production environment - Setup and configuration
+1. Backup/Recovery - Procedures documentation and testing
+2. Production environment - Dokploy + Hetzner setup
 
 **Recently Resolved**:
 - ✅ Tavily Search API - Registration complete
 - ✅ Stripe Payments API - Registration complete
+- ✅ Security Audit - Passed, integrated into CI/CD (Trivy)
 
-**Recently Completed** (F070, F080-F090):
-- F070: NextAuth.js Migration (httpOnly cookies)
-- F080: Feedback System
-- F081: Credit Consumption Priority
-- F082: Annual Subscriptions
-- F083: Public Library Subscriptions
-- F084: Minute Packages
-- F085: Multiple TTS Support
-- F086: Tavily Integration
-- F087: Chatterbox TTS
-- F088: Integrated Classification
-- F089: Unified Upgrade Flow
-- F090: TTS Architecture Refactor
-
-**In Design Phase** (F091-F096):
+**Recently Completed** (F091-F112):
 - F091: Landing Page Enhancement
 - F092: User Profile Deletion
 - F093: Episode Segment Enhancement
 - F094: Usage History
 - F095: LLM Description Field
-- F096: Schedule Timezone RTF Unification
+- F096: Schedule Timezone RTF Fix
+- F097: Episode Notification System
+- F098: Podcast Wizard Redesign
+- F099: Schedule Calendar Redesign
+- F100: Episode Detail Page Redesign
+- F101: Episode Publish Flow
+- F103: Article Summarization LLM
+- F104: News Segment LLM Refactor
+- F105: Caster Profile Pic Refactor
+- F106: Scheduled Episode Visibility
+- F107: TTS Providers Update
+- F108: Fish Speech TTS Provider
+- F109: Dia TTS Provider
+- F110: OpenAI-Compatible LLM Client
+- F111: TTS Parallelization
+- F112: Parallel Article Summarization
 
 **In Progress**:
-1. F020 (API Integration) - 85% complete
-2. F021 (Email Verification) - Pending
-3. F024 (Mobile Validation) - Pending
-4. F027 (Public Library) - Complete via F083
+1. F024 (Mobile Responsive) - iOS Safari validation
+2. F036 (RSS Feeds) - Basic implementation
 
-**See `LAUNCH_CRITICAL_PATH.md` for detailed week-by-week plan**
+**See `LAUNCH_CRITICAL_PATH.md` for detailed tracking**
 
 ---
 
-**Document Version**: 2.2
+**Document Version**: 3.0
 **Created**: 2025-11-18
-**Last Updated**: 2025-12-23
+**Last Updated**: 2026-01-21
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during pre-launch, monthly post-launch

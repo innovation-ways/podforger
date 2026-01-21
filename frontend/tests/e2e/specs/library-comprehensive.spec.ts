@@ -132,7 +132,8 @@ test.describe('Library Feature - Browse Tab', () => {
 
     test('should filter podcasts when search term is entered', async ({ page }) => {
       await page.goto('/library?tab=browse');
-      await page.waitForLoadState('networkidle');
+      // Use domcontentloaded instead of networkidle to avoid timeout with long-polling/slow APIs
+      await page.waitForLoadState('domcontentloaded');
 
       const searchInput = page.getByPlaceholder(/search podcasts/i);
       await expect(searchInput).toBeVisible();

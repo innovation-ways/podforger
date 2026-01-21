@@ -38,7 +38,8 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
     await page.getByRole("switch", { name: /toggle.*billing/i }).click();
 
     // Should show annual pricing pattern (billed annually text)
-    await expect(page.getByText(/billed annually/i)).toBeVisible();
+    // Use .first() to avoid strict mode violation (multiple tiers show this text)
+    await expect(page.getByText(/billed annually/i).first()).toBeVisible();
   });
 
   test("free tier always shows Free", async ({ page }) => {
@@ -47,21 +48,22 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
       document.querySelector("#pricing")?.scrollIntoView();
     });
 
-    // Free tier should show "Free"
-    await expect(page.getByRole("heading", { name: /free tier/i })).toBeVisible();
+    // Free tier should show "Free" heading (displayName is "Free", not "Free Tier")
+    await expect(page.getByRole("heading", { name: "Free" })).toBeVisible();
     // Use pricing section context to find the Free price text (not "Get Started Free" button)
-    await expect(page.locator("#pricing").getByText("Free", { exact: true })).toBeVisible();
+    await expect(page.locator("#pricing").locator('[data-testid="pricing-amount-free"]').getByText("Free")).toBeVisible();
 
     // Switch to annual
     await page.getByRole("switch", { name: /toggle.*billing/i }).click();
 
     // Free tier should still show Free
-    await expect(page.getByRole("heading", { name: /free tier/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Free" })).toBeVisible();
   });
 
   test("pro tier shows pricing", async ({ page }) => {
-    // Pro tier should be visible with price
-    await expect(page.getByRole("heading", { name: /pro tier/i })).toBeVisible();
+    // Pro tier should be visible with price (displayName is "Pro", not "Pro Tier")
+    // Use data-testid to scope to the Pro pricing card to avoid matching other headings
+    await expect(page.getByTestId("pricing-card-pro").getByRole("heading", { name: "Pro" })).toBeVisible();
     // Price and interval are in separate spans, so check for $10 only
     await expect(page.getByText("$10")).toBeVisible();
   });
@@ -143,12 +145,15 @@ test.describe("F082: Annual Subscription - Accessibility", () => {
     // Wait for pricing API to load
     await page.waitForSelector('[data-pricing-card="true"]', { state: 'visible', timeout: 15000 });
 
-    // Tier headings should be present
-    await expect(page.getByRole("heading", { name: /free tier/i })).toBeVisible();
-    await expect(page.getByRole("heading", { name: /pro tier/i })).toBeVisible();
+    // Tier headings should be present (displayNames are "Free" and "Pro", not "Free Tier"/"Pro Tier")
+    // Use data-testid to scope to specific pricing cards to avoid matching other headings
+    await expect(page.getByTestId("pricing-card-free").getByRole("heading", { name: "Free" })).toBeVisible();
+    await expect(page.getByTestId("pricing-card-pro").getByRole("heading", { name: "Pro" })).toBeVisible();
 
-    // Features should be in lists - use exact match to avoid description text
+    // Features should be in lists - check for minute quotas from API
+    // Free tier has 30 minutes, Pro tier has 120 minutes per seed data
+    // Use exact match to avoid matching description text
     await expect(page.getByText("30 minutes", { exact: true })).toBeVisible();
-    await expect(page.getByText("240 minutes", { exact: true })).toBeVisible();
+    await expect(page.getByText("120 minutes", { exact: true })).toBeVisible();
   });
 });

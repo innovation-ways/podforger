@@ -24,11 +24,11 @@ test.describe("Minute Packages - F084", () => {
       // Page should load successfully (billing tab)
       await expect(page.locator("main")).toBeVisible({ timeout: 10000 });
 
-      // Check if packages are available (may vary by environment)
-      const packagesVisible = await page.getByText("30 Minutes").isVisible().catch(() => false);
+      // Check if packages are available based on e2e seed data
+      const packagesVisible = await page.getByText("120 Minutes").isVisible().catch(() => false);
       if (packagesVisible) {
-        await expect(page.getByText("100 Minutes")).toBeVisible();
         await expect(page.getByText("250 Minutes")).toBeVisible();
+        await expect(page.getByText("1000 Minutes")).toBeVisible();
       }
     });
 
@@ -37,10 +37,13 @@ test.describe("Minute Packages - F084", () => {
 
       await page.waitForLoadState("networkidle");
 
-      // Should see prices
+      // Should see prices from e2e seed data:
+      // - Packet I: 120 min @ $15.00
+      // - Packet II: 250 min @ $30.00
+      // - Packet III: 1000 min @ $100.00
       await expect(page.getByText("$15.00")).toBeVisible({ timeout: 10000 });
-      await expect(page.getByText("$40.00")).toBeVisible();
-      await expect(page.getByText("$87.50")).toBeVisible();
+      await expect(page.getByText("$30.00")).toBeVisible();
+      await expect(page.getByText("$100.00")).toBeVisible();
     });
 
     test("should show popular badge on standard package", async ({ page }) => {
@@ -58,9 +61,8 @@ test.describe("Minute Packages - F084", () => {
 
       await page.waitForLoadState("networkidle");
 
-      // Should see savings badges
+      // Should see savings badge - only Packet III (1000 min) has 20% savings in e2e seed
       await expect(page.getByText("Save 20%")).toBeVisible({ timeout: 10000 });
-      await expect(page.getByText("Save 30%")).toBeVisible();
     });
 
     test("should display per-minute pricing", async ({ page }) => {
@@ -68,13 +70,13 @@ test.describe("Minute Packages - F084", () => {
 
       await page.waitForLoadState("networkidle");
 
-      // Should see per-minute pricing
-      // $15 / 30 min = 50¢
-      await expect(page.getByText("50¢ per minute")).toBeVisible({ timeout: 10000 });
-      // $40 / 100 min = 40¢
-      await expect(page.getByText("40¢ per minute")).toBeVisible();
-      // $87.50 / 250 min = 35¢
-      await expect(page.getByText("35¢ per minute")).toBeVisible();
+      // Should see per-minute pricing based on e2e seed data:
+      // $15 / 120 min = 13¢ (rounded from 12.5)
+      await expect(page.getByText("13¢ per minute")).toBeVisible({ timeout: 10000 });
+      // $30 / 250 min = 12¢
+      await expect(page.getByText("12¢ per minute")).toBeVisible();
+      // $100 / 1000 min = 10¢
+      await expect(page.getByText("10¢ per minute")).toBeVisible();
     });
 
     test("should have buy now buttons for each package", async ({ page }) => {
@@ -103,12 +105,13 @@ test.describe("Minute Packages - F084", () => {
 
       await page.waitForLoadState("networkidle");
 
-      // Should see minutes features
-      await expect(page.getByText("30 minutes of audio")).toBeVisible({
+      // Should see minutes features based on e2e seed data:
+      // Packet I: 120 min, Packet II: 250 min, Packet III: 1000 min
+      await expect(page.getByText("120 minutes of audio")).toBeVisible({
         timeout: 10000,
       });
-      await expect(page.getByText("100 minutes of audio")).toBeVisible();
       await expect(page.getByText("250 minutes of audio")).toBeVisible();
+      await expect(page.getByText("1000 minutes of audio")).toBeVisible();
     });
 
     test("should have manage billing button", async ({ page }) => {

@@ -44,17 +44,11 @@ test.describe('Episode Notification Settings', () => {
     });
 
     test('all email notification toggles are disabled for free users', async ({ page }) => {
-      // Episode Complete
+      // Episode Complete - the only Pro-gated notification toggle currently active
       await expect(page.locator('[data-testid="notification-episode-complete-switch"]')).toBeDisabled();
 
-      // Episode Error
-      await expect(page.locator('[data-testid="notification-episode-error-switch"]')).toBeDisabled();
-
-      // Podcast Invite
-      await expect(page.locator('[data-testid="notification-podcast-invite-switch"]')).toBeDisabled();
-
-      // Weekly Digest
-      await expect(page.locator('[data-testid="notification-weekly-digest-switch"]')).toBeDisabled();
+      // Note: notification-episode-error, notification-podcast-invite, and notification-weekly-digest
+      // toggles have been temporarily removed from the UI (commented out in settings page)
     });
 
     test('marketing toggle remains enabled for free users', async ({ page }) => {
@@ -162,12 +156,11 @@ test.describe('Episode Notification Settings', () => {
     });
 
     test('all email toggles show PRO badge consistently', async ({ page }) => {
-      // Check all email notification rows for PRO badge
+      // Check Pro-gated notification toggles for PRO badge
+      // Note: notification-episode-error, notification-podcast-invite, and notification-weekly-digest
+      // have been temporarily removed from the UI (commented out in settings page)
       const emailToggleIds = [
         'notification-episode-complete',
-        'notification-episode-error',
-        'notification-podcast-invite',
-        'notification-weekly-digest',
       ];
 
       for (const testId of emailToggleIds) {
@@ -189,11 +182,10 @@ test.describe('Episode Notification Settings', () => {
       const notificationsSection = page.locator('h2:has-text("Notifications")').first();
       await expect(notificationsSection).toBeVisible();
 
-      // All toggles should be present
+      // All active toggles should be present
+      // Note: notification-episode-error, notification-podcast-invite, and notification-weekly-digest
+      // have been temporarily removed from the UI (commented out in settings page)
       await expect(page.locator('[data-testid="notification-episode-complete"]')).toBeVisible();
-      await expect(page.locator('[data-testid="notification-episode-error"]')).toBeVisible();
-      await expect(page.locator('[data-testid="notification-podcast-invite"]')).toBeVisible();
-      await expect(page.locator('[data-testid="notification-weekly-digest"]')).toBeVisible();
       await expect(page.locator('[data-testid="notification-marketing"]')).toBeVisible();
     });
   });

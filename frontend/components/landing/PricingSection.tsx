@@ -86,7 +86,7 @@ export function PricingSection({ className }: PricingSectionProps) {
 
         {/* Pricing Grid */}
         {pricing && !isLoading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:gap-8 max-w-4xl mx-auto pt-12">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 pt-12">
             {pricing.tiers.map((tier, index) => (
               <PricingCard
                 key={tier.tierName}

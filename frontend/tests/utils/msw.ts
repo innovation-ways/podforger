@@ -11,8 +11,8 @@ export const mockFreeTier = {
   tierId: '1',
   tierName: 'free',
   displayName: 'Free',
-  description: 'Perfect for trying out PodForger',
-  monthlyMinutesQuota: 60,
+  description: 'Get started with podcast generation. Create up to 30 minutes of audio per month.',
+  monthlyMinutesQuota: 30,
   maxPodcasts: 3,
   maxEpisodeDurationMinutes: 15,
   retentionDays: 60,
@@ -28,16 +28,33 @@ export const mockProTier = {
   tierId: '2',
   tierName: 'pro',
   displayName: 'Pro',
-  description: 'For serious podcasters',
-  monthlyMinutesQuota: 300,
-  maxPodcasts: null,
+  description: 'Unlock more power. Publish to public libraries, 120 minutes of audio, longer episodes, and extended retention.',
+  monthlyMinutesQuota: 120,
+  maxPodcasts: 10,
   maxEpisodeDurationMinutes: 60,
   retentionDays: 365,
   features: {
     canPublishPublicly: true,
-    hasAnalytics: true,
-    hasYoutubeIntegration: true,
-    hasRssFeeds: true,
+    hasAnalytics: false,
+    hasYoutubeIntegration: false,
+    hasRssFeeds: false,
+  },
+};
+
+export const mockProMaxTier = {
+  tierId: '3',
+  tierName: 'pro_max',
+  displayName: 'Pro Max',
+  description: 'Maximum power for serious creators. 650 minutes of audio, 50 podcasts, and all premium features.',
+  monthlyMinutesQuota: 650,
+  maxPodcasts: 50,
+  maxEpisodeDurationMinutes: 60,
+  retentionDays: 365,
+  features: {
+    canPublishPublicly: true,
+    hasAnalytics: false,
+    hasYoutubeIntegration: false,
+    hasRssFeeds: false,
   },
 };
 
@@ -51,6 +68,11 @@ export const mockProTierData = {
   features: mockProTier.features,
 };
 
+export const mockProMaxTierData = {
+  currentTier: mockProMaxTier,
+  features: mockProMaxTier.features,
+};
+
 /**
  * MSW request handlers
  */
@@ -58,7 +80,7 @@ export const handlers = [
   // Get tiers list
   http.get('http://localhost:8000/api/v1/tiers', () => {
     return HttpResponse.json({
-      tiers: [mockFreeTier, mockProTier],
+      tiers: [mockFreeTier, mockProTier, mockProMaxTier],
     });
   }),
 

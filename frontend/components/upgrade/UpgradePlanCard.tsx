@@ -137,12 +137,7 @@ export function UpgradePlanCard({
               <span>Public publishing</span>
             </li>
           )}
-          {features.hasAnalytics && (
-            <li className="flex items-center gap-2">
-              <Check className="h-4 w-4 text-primary shrink-0" />
-              <span>Advanced analytics</span>
-            </li>
-          )}
+          {/* Note: Analytics feature hidden as it's not yet implemented */}
         </ul>
       </CardContent>
 

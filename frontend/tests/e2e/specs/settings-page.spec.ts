@@ -124,11 +124,10 @@ test.describe("Settings Page", () => {
     // Verify notifications section exists
     await expect(page.getByRole("heading", { name: "Notifications" })).toBeVisible();
 
-    // Verify all notification toggles exist
+    // Verify all active notification toggles exist
+    // Note: notification-episode-error, notification-podcast-invite, and notification-weekly-digest
+    // have been temporarily removed from the UI (commented out in settings page)
     await expect(page.locator('[data-testid="notification-episode-complete-switch"]')).toBeVisible();
-    await expect(page.locator('[data-testid="notification-episode-error-switch"]')).toBeVisible();
-    await expect(page.locator('[data-testid="notification-podcast-invite-switch"]')).toBeVisible();
-    await expect(page.locator('[data-testid="notification-weekly-digest-switch"]')).toBeVisible();
     await expect(page.locator('[data-testid="notification-marketing-switch"]')).toBeVisible();
   });
 

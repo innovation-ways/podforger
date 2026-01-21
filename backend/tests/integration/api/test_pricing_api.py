@@ -32,8 +32,8 @@ class TestPricingAPI:
         assert response.status_code == 200
         data = response.json()
         assert "currentUserTier" in data
-        # Authenticated user should have a tier (free or pro)
-        assert data["currentUserTier"] in ["free", "pro", "creator", None]
+        # Authenticated user should have a tier (free, pro, or pro_max)
+        assert data["currentUserTier"] in ["free", "pro", "pro_max", "creator", None]
 
     @pytest.mark.asyncio
     async def test_get_pricing_response_structure(self, client: AsyncClient):

@@ -70,13 +70,14 @@ test.describe('UI Styling Fixes', () => {
       await page.waitForLoadState('networkidle');
       await page.setViewportSize({ width: 1920, height: 1080 });
 
-      // Weekly Digest toggle should be unchecked by default
-      const weeklyDigestSwitch = page.locator('[data-testid="notification-weekly-digest-switch"]');
-      await expect(weeklyDigestSwitch).toBeVisible({ timeout: 15000 });
-
       // Marketing toggle should be unchecked by default
+      // Note: Weekly digest toggle has been temporarily removed from the UI
       const marketingSwitch = page.locator('[data-testid="notification-marketing-switch"]');
-      await expect(marketingSwitch).toBeVisible();
+      await expect(marketingSwitch).toBeVisible({ timeout: 15000 });
+
+      // Episode complete toggle should also be visible
+      const episodeCompleteSwitch = page.locator('[data-testid="notification-episode-complete-switch"]');
+      await expect(episodeCompleteSwitch).toBeVisible();
 
       // Take screenshot of notifications section
       const notificationsSection = page.locator('text=Notifications').locator('..').locator('..');
@@ -89,11 +90,12 @@ test.describe('UI Styling Fixes', () => {
       await page.goto('/dashboard/settings');
       await page.waitForLoadState('networkidle');
 
-      const weeklyDigestSwitch = page.locator('[data-testid="notification-weekly-digest-switch"]');
-      await expect(weeklyDigestSwitch).toBeVisible({ timeout: 15000 });
+      // Note: Weekly digest toggle has been removed, use marketing toggle instead
+      const marketingSwitch = page.locator('[data-testid="notification-marketing-switch"]');
+      await expect(marketingSwitch).toBeVisible({ timeout: 15000 });
 
       // Toggle on
-      await weeklyDigestSwitch.click();
+      await marketingSwitch.click();
 
       // Wait for the toggle animation and API call
       await page.waitForTimeout(1000);

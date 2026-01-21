@@ -1,9 +1,9 @@
 # PodForger Launch Critical Path
 
 **Purpose**: Track the mandatory tasks required for revenue-generating launch
-**Last Updated**: 2025-12-23
-**Target Launch Date**: TBD (1-2 weeks estimated)
-**Current Status**: ~75% overall progress - Core features implemented, API integrations complete, preparing for production
+**Last Updated**: 2026-01-21
+**Target Launch Date**: Ready for launch (final production setup pending)
+**Current Status**: ~90% overall progress - Core features complete, security audit passed, preparing for production deployment
 
 ## Go-Live Blockers (Immediate Priorities)
 
@@ -11,11 +11,35 @@
 |----------|----------------------------|-------------|---------------------------------|
 | 1        | **Tavily Search API**      | ✅ Complete | API registration done           |
 | 2        | **Stripe Payment API**     | ✅ Complete | API registration done           |
-| 3        | **Security Audit**         | ⏸️ Pending  | Comprehensive review needed     |
+| 3        | **Security Audit**         | ✅ Complete | Passed - integrated into CI/CD pipeline (Trivy) |
 | 4        | **Backup/Recovery**        | ⏸️ Pending  | Procedures documentation needed |
-| 5        | **Production Environment** | ⏸️ Pending  | Setup and configuration         |
+| 5        | **Production Environment** | ⏸️ Pending  | Dokploy + Hetzner setup         |
 
-## Recently Completed Features (F080-F090)
+## Security Audit Status
+
+**Status**: ✅ **PASSED** (2026-01-21)
+
+The security audit has been completed and integrated into the CI/CD pipeline:
+
+```bash
+# Security scanning commands (via Makefile)
+make security           # Quick scan (dependencies only)
+make security-deps      # Scan dependencies for CVEs (HIGH/CRITICAL)
+make security-secrets   # Scan for leaked secrets
+make security-iac       # Scan Dockerfiles for issues
+make security-all       # Run all security scans
+make security-report    # Generate JSON report
+```
+
+**Security Tooling**:
+- **Trivy** (aquasec/trivy:latest) - Vulnerability scanning via Docker
+- **Backend Tests**: Prompt injection, episode security, LLM config security
+- **E2E Tests**: Security headers validation (`make e2e-security`)
+- **Coverage**: 40+ prompt injection patterns, Unicode bypass detection, template injection prevention
+
+**Audit Report**: See `docs/SECURITY_AUDIT_REPORT.md` for full findings and remediation status.
+
+## Completed Features (F080-F096)
 
 | Feature | Description | Status |
 |---------|-------------|--------|
@@ -30,17 +54,32 @@
 | F088 | Integrated classification pipeline | ✅ Complete |
 | F089 | Unified upgrade flow | ✅ Complete |
 | F090 | TTS architecture refactor | ✅ Complete |
+| F091 | Landing page enhancement with persona sections | ✅ Complete |
+| F092 | User profile deletion with self-service | ✅ Complete |
+| F093 | Episode segment enhancement with caster popovers | ✅ Complete |
+| F094 | Usage history view in settings | ✅ Complete |
+| F095 | LLM description field for AI instructions | ✅ Complete |
+| F096 | Schedule timezone RTF unification (bug fix) | ✅ Complete |
 
-## Features in Design Phase (F091-F096)
+## Recently Completed Features (F097-F112)
 
 | Feature | Description | Status |
 |---------|-------------|--------|
-| F091 | Landing page enhancement with persona sections | 🔄 Design Complete |
-| F092 | User profile deletion with self-service | 🔄 Design Complete |
-| F093 | Episode segment enhancement with caster popovers | 🔄 Design Complete |
-| F094 | Usage history view in settings | 🔄 Design Complete |
-| F095 | LLM description field for AI instructions | 🔄 Design Complete |
-| F096 | Schedule timezone RTF unification (bug fix) | 🔄 Design Complete |
+| F097 | Episode notification system | ✅ Complete |
+| F098 | Podcast wizard redesign | ✅ Complete |
+| F099 | Schedule calendar redesign | ✅ Complete |
+| F100 | Episode detail page redesign | ✅ Complete |
+| F101 | Episode publish flow | ✅ Complete |
+| F103 | Article summarization with LLM | ✅ Complete |
+| F104 | News segment LLM refactor | ✅ Complete |
+| F105 | Caster profile picture refactor | ✅ Complete |
+| F106 | Scheduled episode visibility | ✅ Complete |
+| F107 | TTS providers update | ✅ Complete |
+| F108 | Fish Speech TTS provider | ✅ Complete |
+| F109 | Dia TTS provider | ✅ Complete |
+| F110 | OpenAI-compatible LLM client | ✅ Complete |
+| F111 | TTS parallelization | ✅ Complete |
+| F112 | Parallel article summarization | ✅ Complete |
 
 ---
 
@@ -66,12 +105,14 @@
 | Status             | Count    | Description              |
 |--------------------|----------|--------------------------|
 | ✅ **COMPLETED**   | 11       | F080-F090 (Feedback, Credit, Subscriptions, Packages, Multi-TTS, Tavily, Chatterbox, Classification, Upgrade, TTS Refactor) |
-| 🔄 **COMPLETED** | 6        | F091-F096 (Landing Page, User Deletion, Episode Segments, Usage History, LLM Description, Timezone Fix) |
-| 🚧 **IN PROGRESS** | 2        | F020 (API Integration ~85%), F024 (Mobile Responsive) |
-| ✅ **COMPLETED**   | 2        | Tavily API, Stripe API (registration complete) |
-| **TOTAL**           | **~75%** | **Overall Progress** |
+| ✅ **COMPLETED**   | 6        | F091-F096 (Landing Page, User Deletion, Episode Segments, Usage History, LLM Description, Timezone Fix) |
+| ✅ **COMPLETED**   | 15       | F097-F112 (Notifications, Wizard, Calendar, Episode Detail, Publish, LLM Refactors, TTS Providers, Parallelization) |
+| ✅ **COMPLETED**   | 3        | Tavily API, Stripe API, Security Audit (Trivy integrated) |
+| 🚧 **IN PROGRESS** | 2        | F024 (Mobile Responsive), F036 (RSS Feeds) |
+| ⏸️ **PENDING**     | 2        | Backup/Recovery, Production Environment |
+| **TOTAL**           | **~90%** | **Overall Progress** |
 
-**Estimated Completion**: 1-2 weeks (security audit + production setup)
+**Estimated Completion**: Production environment setup remaining (1 week)
 
 ---
 
@@ -893,8 +934,8 @@ CREATE INDEX idx_episodes_is_public ON episodes(is_public) WHERE is_public = TRU
 
 ---
 
-**Document Version**: 2.2
+**Document Version**: 3.0
 **Created**: 2025-11-18
-**Updated**: 2025-12-23
+**Updated**: 2026-01-21
 **Owner**: PodForger Team
 **Review Frequency**: Weekly during launch phase

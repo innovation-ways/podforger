@@ -434,7 +434,13 @@ export class DatabaseFixture {
       await this.execute(
         `INSERT INTO subscriptions (user_id, plan_id, status, tier, stripe_customer_id, current_period_start, current_period_end, created_at, updated_at)
          VALUES ($1, $2, 'active', $3, $4, NOW(), NOW() + INTERVAL '30 days', NOW(), NOW())
-         ON CONFLICT (user_id) DO UPDATE SET plan_id = $2, tier = $3, status = 'active'`,
+         ON CONFLICT (user_id) DO UPDATE SET
+           plan_id = $2,
+           tier = $3,
+           status = 'active',
+           current_period_start = NOW(),
+           current_period_end = NOW() + INTERVAL '30 days',
+           updated_at = NOW()`,
         [user.user_id, plans[0].plan_id, tier, `cus_test_${user.user_id}`]
       );
     }

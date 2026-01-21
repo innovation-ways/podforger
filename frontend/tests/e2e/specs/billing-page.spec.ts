@@ -30,13 +30,14 @@ test.describe("Billing Page", () => {
       timeout: 15000,
     });
 
-    // Should show tier name (Free Tier or Pro Tier)
-    const hasTierName = await page
-      .getByText(/free tier|pro tier|free plan|pro plan/i)
-      .first()
-      .isVisible()
-      .catch(() => false);
+    // Should show tier name in the subscription status (h1)
+    // Display names from API are "Free", "Pro", "Pro Max" (not "Free Tier", etc.)
+    const subscriptionStatus = page.locator('[data-testid="subscription-status"]');
+    await expect(subscriptionStatus).toBeVisible({ timeout: 10000 });
 
+    // Check that the subscription status contains a valid tier name
+    const statusText = await subscriptionStatus.textContent();
+    const hasTierName = statusText !== null && /free|pro/i.test(statusText);
     expect(hasTierName).toBe(true);
   });
 
@@ -194,7 +195,7 @@ test.describe("Cancel Subscription", () => {
 
       // Dialog should appear
       await expect(page.getByRole("alertdialog")).toBeVisible({ timeout: 5000 });
-      await expect(page.getByText("Cancel Subscription")).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Cancel Subscription" })).toBeVisible();
     });
 
     test("should display cancellation reason options in dialog", async ({ page }) => {

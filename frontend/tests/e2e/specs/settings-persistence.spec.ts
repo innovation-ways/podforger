@@ -307,14 +307,15 @@ test.describe('Settings Persistence', () => {
     test('should persist notification toggle changes after page reload (regression test)', async ({ page }) => {
       // This test specifically verifies the bug fix where notification toggles
       // were using snake_case instead of camelCase field names
+      // Note: Using marketing toggle as weekly digest has been removed from UI
 
-      const weeklyDigestSwitch = page.locator('[data-testid="notification-weekly-digest-switch"]');
+      const marketingSwitch = page.locator('[data-testid="notification-marketing-switch"]');
 
       // Get current state
-      const isCurrentlyChecked = await weeklyDigestSwitch.getAttribute('data-state');
+      const isCurrentlyChecked = await marketingSwitch.getAttribute('data-state');
 
       // Toggle the switch
-      await weeklyDigestSwitch.click();
+      await marketingSwitch.click();
 
       // Wait for the API call to complete (notification toggles save immediately)
       await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
@@ -325,7 +326,7 @@ test.describe('Settings Persistence', () => {
       await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
 
       // Verify the toggle state persisted
-      const newState = await weeklyDigestSwitch.getAttribute('data-state');
+      const newState = await marketingSwitch.getAttribute('data-state');
       if (isCurrentlyChecked === 'checked') {
         expect(newState).toBe('unchecked');
       } else {
@@ -333,7 +334,7 @@ test.describe('Settings Persistence', () => {
       }
 
       // Cleanup: restore original state
-      await weeklyDigestSwitch.click();
+      await marketingSwitch.click();
       await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
     });
 
@@ -391,59 +392,8 @@ test.describe('Settings Persistence', () => {
       await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
     });
 
-    test('should persist episode error notification toggle', async ({ page }) => {
-      const toggleSwitch = page.locator('[data-testid="notification-episode-error-switch"]');
-
-      // Get current state
-      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
-
-      // Toggle the switch
-      await toggleSwitch.click();
-
-      // Wait for API call
-      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
-
-      // Reload
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
-
-      // Verify persistence
-      const newState = await toggleSwitch.getAttribute('data-state');
-      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
-      expect(newState).toBe(expectedState);
-
-      // Cleanup
-      await toggleSwitch.click();
-      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
-    });
-
-    test('should persist podcast invite notification toggle', async ({ page }) => {
-      const toggleSwitch = page.locator('[data-testid="notification-podcast-invite-switch"]');
-
-      // Get current state
-      const isCurrentlyChecked = await toggleSwitch.getAttribute('data-state');
-
-      // Toggle the switch
-      await toggleSwitch.click();
-
-      // Wait for API call
-      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
-
-      // Reload
-      await page.reload();
-      await page.waitForLoadState('networkidle');
-      await expect(page.locator('[data-testid="settings-page"]')).toBeVisible({ timeout: 15000 });
-
-      // Verify persistence
-      const newState = await toggleSwitch.getAttribute('data-state');
-      const expectedState = isCurrentlyChecked === 'checked' ? 'unchecked' : 'checked';
-      expect(newState).toBe(expectedState);
-
-      // Cleanup
-      await toggleSwitch.click();
-      await expect(page.getByText(/notification preferences updated|preferences updated/i)).toBeVisible({ timeout: 5000 });
-    });
+    // Note: Tests for episode-error and podcast-invite notification toggles have been removed
+    // as these toggles have been temporarily commented out from the settings page UI
   });
 
   test.describe('Language Selection', () => {

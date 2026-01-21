@@ -171,12 +171,10 @@ export function PricingTable({ isAuthenticated, billingInterval = 'month' }: Pri
                 <ul className="space-y-2">
                   {[
                     { key: "canPublishPublicly", label: "Public Publishing" },
-                    { key: "hasAnalytics", label: "Advanced Analytics" },
-                    {
-                      key: "hasYoutubeIntegration",
-                      label: "YouTube Integration",
-                    },
-                    { key: "hasRssFeeds", label: "RSS Feed Generation" },
+                    // Note: The following features are hidden as they are not yet implemented:
+                    // { key: "hasAnalytics", label: "Advanced Analytics" },
+                    // { key: "hasYoutubeIntegration", label: "YouTube Integration" },
+                    // { key: "hasRssFeeds", label: "RSS Feed Generation" },
                   ].map((feature) => {
                     const hasFeature =
                       tier.features[feature.key as keyof TierFeatures];

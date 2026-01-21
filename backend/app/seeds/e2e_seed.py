@@ -38,8 +38,8 @@ async def seed_subscription_plans(db: AsyncSession) -> None:
             billing_interval, monthly_minutes, stripe_price_id,
             stripe_product_id, is_active, created_at, updated_at
         ) VALUES (
-            'free', 'Free Tier',
-            'Get started with podcast generation. Access the public library and create up to 30 minutes of audio per month.',
+            'free', 'Free',
+            'Get started with podcast generation. Create up to 30 minutes of audio per month.',
             0, 'USD', 'month', 30, NULL, NULL, true,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
@@ -51,16 +51,16 @@ async def seed_subscription_plans(db: AsyncSession) -> None:
             updated_at = CURRENT_TIMESTAMP
     """))
 
-    # Pro Monthly plan: $10/month, 240 minutes
+    # Pro Monthly plan: $10/month, 120 minutes
     await db.execute(text("""
         INSERT INTO subscription_plans (
             name, display_name, description, price_cents, currency,
             billing_interval, monthly_minutes, stripe_price_id,
             stripe_product_id, is_active, plan_group_id, created_at, updated_at
         ) VALUES (
-            'pro_monthly', 'Pro Tier',
-            'Unlock the full potential. Publish to public libraries, 240 minutes of audio, longer episodes, and extended retention.',
-            1000, 'USD', 'month', 240, NULL, NULL, true, 1,
+            'pro', 'Pro',
+            'Unlock more power. Publish to public libraries, 120 minutes of audio, longer episodes, and extended retention.',
+            1000, 'USD', 'month', 120, NULL, NULL, true, 1,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (name) DO UPDATE SET
@@ -72,27 +72,58 @@ async def seed_subscription_plans(db: AsyncSession) -> None:
             updated_at = CURRENT_TIMESTAMP
     """))
 
-    # Also update the old 'pro' name if it exists (from f047 before f082 rename)
-    await db.execute(text("""
-        UPDATE subscription_plans
-        SET price_cents = 1000,
-            monthly_minutes = 240,
-            display_name = 'Pro Tier',
-            plan_group_id = 1,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE name = 'pro'
-    """))
-
-    # Pro Annual plan: $100/year (17% savings), 240 minutes
+    # Pro Annual plan: $100/year (17% savings), 120 minutes
     await db.execute(text("""
         INSERT INTO subscription_plans (
             name, display_name, description, price_cents, currency,
             billing_interval, monthly_minutes, stripe_price_id,
             stripe_product_id, is_active, plan_group_id, created_at, updated_at
         ) VALUES (
-            'pro_annual', 'Pro Tier (Annual)',
-            'Save 17% with annual billing. All Pro features: publish to public libraries, 240 minutes of audio per month, longer episodes, and extended retention.',
-            10000, 'USD', 'year', 240, NULL, NULL, true, 1,
+            'pro_annual', 'Pro (Annual)',
+            'Save 17% with annual billing. All Pro features: publish to public libraries, 120 minutes of audio per month, longer episodes, and extended retention.',
+            10000, 'USD', 'year', 120, NULL, NULL, true, 1,
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (name) DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            description = EXCLUDED.description,
+            price_cents = EXCLUDED.price_cents,
+            monthly_minutes = EXCLUDED.monthly_minutes,
+            plan_group_id = EXCLUDED.plan_group_id,
+            updated_at = CURRENT_TIMESTAMP
+    """))
+
+    # Pro Max Monthly plan: $50/month, 650 minutes
+    await db.execute(text("""
+        INSERT INTO subscription_plans (
+            name, display_name, description, price_cents, currency,
+            billing_interval, monthly_minutes, stripe_price_id,
+            stripe_product_id, is_active, plan_group_id, created_at, updated_at
+        ) VALUES (
+            'pro_max', 'Pro Max',
+            'Maximum power for serious creators. 650 minutes of audio, 50 podcasts, and all premium features.',
+            5000, 'USD', 'month', 650, NULL, NULL, true, 2,
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (name) DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            description = EXCLUDED.description,
+            price_cents = EXCLUDED.price_cents,
+            monthly_minutes = EXCLUDED.monthly_minutes,
+            plan_group_id = EXCLUDED.plan_group_id,
+            updated_at = CURRENT_TIMESTAMP
+    """))
+
+    # Pro Max Annual plan: $500/year (17% savings), 650 minutes
+    await db.execute(text("""
+        INSERT INTO subscription_plans (
+            name, display_name, description, price_cents, currency,
+            billing_interval, monthly_minutes, stripe_price_id,
+            stripe_product_id, is_active, plan_group_id, created_at, updated_at
+        ) VALUES (
+            'pro_max_annual', 'Pro Max (Annual)',
+            'Save 17% with annual billing. All Pro Max features: 650 minutes of audio per month, 50 podcasts, and all premium features.',
+            50000, 'USD', 'year', 650, NULL, NULL, true, 2,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (name) DO UPDATE SET
@@ -125,8 +156,8 @@ async def seed_tier_configurations(db: AsyncSession) -> None:
             has_youtube_integration, has_rss_feeds, is_active, sort_order,
             created_at, updated_at
         ) VALUES (
-            'free', 'Free Tier',
-            'Get started with podcast generation. Access the public library and create up to 30 minutes of audio per month.',
+            'free', 'Free',
+            'Get started with podcast generation. Create up to 30 minutes of audio per month.',
             30, 3, 15, 60, false, false, false, false, true, 1,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
@@ -145,7 +176,7 @@ async def seed_tier_configurations(db: AsyncSession) -> None:
             updated_at = CURRENT_TIMESTAMP
     """))
 
-    # Pro tier: 240 minutes, unlimited podcasts, 60-minute episodes
+    # Pro tier: 120 minutes, 10 podcasts, 60-minute episodes
     await db.execute(text("""
         INSERT INTO tier_configurations (
             tier_name, display_name, description,
@@ -154,9 +185,38 @@ async def seed_tier_configurations(db: AsyncSession) -> None:
             has_youtube_integration, has_rss_feeds, is_active, sort_order,
             created_at, updated_at
         ) VALUES (
-            'pro', 'Pro Tier',
-            'Unlock the full potential. Publish to public libraries, 240 minutes of audio, longer episodes, and extended retention.',
-            240, NULL, 60, 365, true, true, false, true, true, 2,
+            'pro', 'Pro',
+            'Unlock more power. Publish to public libraries, 120 minutes of audio, longer episodes, and extended retention.',
+            120, 10, 60, 365, true, false, false, false, true, 2,
+            CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
+        )
+        ON CONFLICT (tier_name) DO UPDATE SET
+            display_name = EXCLUDED.display_name,
+            description = EXCLUDED.description,
+            monthly_minutes_quota = EXCLUDED.monthly_minutes_quota,
+            max_podcasts = EXCLUDED.max_podcasts,
+            max_episode_duration_minutes = EXCLUDED.max_episode_duration_minutes,
+            retention_days = EXCLUDED.retention_days,
+            can_publish_publicly = EXCLUDED.can_publish_publicly,
+            has_analytics = EXCLUDED.has_analytics,
+            has_youtube_integration = EXCLUDED.has_youtube_integration,
+            has_rss_feeds = EXCLUDED.has_rss_feeds,
+            sort_order = EXCLUDED.sort_order,
+            updated_at = CURRENT_TIMESTAMP
+    """))
+
+    # Pro Max tier: 650 minutes, 50 podcasts, 60-minute episodes
+    await db.execute(text("""
+        INSERT INTO tier_configurations (
+            tier_name, display_name, description,
+            monthly_minutes_quota, max_podcasts, max_episode_duration_minutes,
+            retention_days, can_publish_publicly, has_analytics,
+            has_youtube_integration, has_rss_feeds, is_active, sort_order,
+            created_at, updated_at
+        ) VALUES (
+            'pro_max', 'Pro Max',
+            'Maximum power for serious creators. 650 minutes of audio, 50 podcasts, and all premium features.',
+            650, 50, 60, 365, true, false, false, false, true, 3,
             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (tier_name) DO UPDATE SET
@@ -325,37 +385,40 @@ async def seed_minute_packages(db: AsyncSession) -> None:
     Seed minute_packages for E2E billing tests.
 
     Packages:
-    - Starter: 30 min @ $15.00 = 50¢/min (base price)
-    - Value: 100 min @ $40.00 = 40¢/min (20% savings) - Popular
-    - Pro: 250 min @ $87.50 = 35¢/min (30% savings)
+    - Packet I: 120 min @ $15.00 = 12.5¢/min
+    - Packet II: 250 min @ $30.00 = 12¢/min - Popular
+    - Packet III: 1000 min @ $100.00 = 10¢/min (20% savings)
     """
     print("  - Seeding minute_packages...")
 
     packages = [
         {
-            "name": "starter",
-            "display_name": "Starter Pack",
-            "minutes": 30,
+            "name": "packet_i",
+            "display_name": "120 Minutes",
+            "description": "Starter pack for extra minutes",
+            "minutes": 120,
             "price_cents": 1500,
             "savings_percent": None,
             "is_popular": False,
             "sort_order": 1
         },
         {
-            "name": "standard",
-            "display_name": "Value Pack",
-            "minutes": 100,
-            "price_cents": 4000,
-            "savings_percent": 20,
+            "name": "packet_ii",
+            "display_name": "250 Minutes",
+            "description": "Most popular choice",
+            "minutes": 250,
+            "price_cents": 3000,
+            "savings_percent": None,
             "is_popular": True,
             "sort_order": 2
         },
         {
-            "name": "bulk",
-            "display_name": "Pro Pack",
-            "minutes": 250,
-            "price_cents": 8750,
-            "savings_percent": 30,
+            "name": "packet_iii",
+            "display_name": "1000 Minutes",
+            "description": "Best value for power users",
+            "minutes": 1000,
+            "price_cents": 10000,
+            "savings_percent": 20,
             "is_popular": False,
             "sort_order": 3
         },
@@ -364,16 +427,17 @@ async def seed_minute_packages(db: AsyncSession) -> None:
     for pkg in packages:
         await db.execute(text("""
             INSERT INTO minute_packages (
-                name, display_name, minutes, price_cents, currency,
+                name, display_name, description, minutes, price_cents, currency,
                 savings_percent, is_popular, is_active, sort_order,
                 created_at, updated_at
             ) VALUES (
-                :name, :display_name, :minutes, :price_cents, 'USD',
+                :name, :display_name, :description, :minutes, :price_cents, 'USD',
                 :savings_percent, :is_popular, true, :sort_order,
                 CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
             )
             ON CONFLICT (name) DO UPDATE SET
                 display_name = EXCLUDED.display_name,
+                description = EXCLUDED.description,
                 minutes = EXCLUDED.minutes,
                 price_cents = EXCLUDED.price_cents,
                 savings_percent = EXCLUDED.savings_percent,
@@ -381,6 +445,12 @@ async def seed_minute_packages(db: AsyncSession) -> None:
                 sort_order = EXCLUDED.sort_order,
                 updated_at = CURRENT_TIMESTAMP
         """), pkg)
+
+    # Deactivate old packages if they exist
+    await db.execute(text("""
+        UPDATE minute_packages SET is_active = false
+        WHERE name IN ('starter', 'standard', 'bulk')
+    """))
 
     await db.commit()
     print("    -> minute_packages seeded successfully")
