@@ -11,7 +11,7 @@
 -- ============================================================================
 -- Stores pricing info: cost, billing interval, stripe IDs
 
-update subscription_plans set is_active = false where 1=1;
+delete from subscription_plans where 1=1;
 
 -- Free Plan: $0/month, 30 minutes
 INSERT INTO subscription_plans (
