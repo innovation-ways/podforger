@@ -1,0 +1,377 @@
+# =============================================================================
+# Innovation Ways - Testing Makefile Template
+# =============================================================================
+# Version: 1.0
+# Purpose: Standardized testing workflow with pytest, Testcontainers, Allure,
+#          Playwright, and Trivy security scanning.
+#
+# SETUP INSTRUCTIONS:
+# 1. Copy this file to your project root as "Makefile"
+# 2. Update PROJECT_NAME variable below
+# 3. Adjust paths if your structure differs from the standard layout
+# 4. Run: make install && make test-check
+#
+# STANDARD PROJECT STRUCTURE EXPECTED:
+# project/
+# ├── backend/
+# │   ├── app/
+# │   ├── tests/
+# │   │   ├── unit/
+# │   │   └── integration/
+# │   ├── requirements.txt
+# │   └── requirements-test.txt
+# ├── frontend/
+# │   ├── tests/e2e/
+# │   └── package.json
+# ├── docker-compose.yml
+# ├── docker-compose.e2e.yml
+# └── Makefile (this file)
+# =============================================================================
+
+# PROJECT CONFIGURATION - UPDATE THESE
+PROJECT_NAME := myproject
+BACKEND_DIR := backend
+FRONTEND_DIR := frontend
+
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-file e2e-grep security security-deps security-all
+
+# =============================================================================
+# COLORS AND VARIABLES
+# =============================================================================
+
+BLUE := \033[0;34m
+GREEN := \033[0;32m
+YELLOW := \033[1;33m
+RED := \033[0;31m
+NC := \033[0m
+
+# Virtual environment
+VENV := .venv
+PYTHON := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/python"; else echo "python"; fi)
+PYTEST := $(shell if [ -d "$(VENV)" ]; then echo "$(VENV)/bin/pytest"; else echo "python -m pytest"; fi)
+
+# Allure paths
+ALLURE_RESULTS = $(BACKEND_DIR)/tests/allure-results
+ALLURE_REPORT = $(BACKEND_DIR)/tests/allure-report
+
+# E2E paths
+E2E_RESULTS = $(FRONTEND_DIR)/test-results
+E2E_REPORT = $(FRONTEND_DIR)/playwright-report
+
+# Trivy
+TRIVY_IMAGE := aquasec/trivy:latest
+TRIVY_CACHE := $(HOME)/.cache/trivy
+
+# Filter for selective test execution
+FILTER ?=
+
+# =============================================================================
+# HELP
+# =============================================================================
+
+help: ## Show this help message
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║     $(PROJECT_NAME) - Testing & Quality Stack              ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo ""
+	@echo "$(YELLOW)📦 Setup:$(NC)"
+	@echo "  $(GREEN)make install$(NC)              Install dependencies"
+	@echo "  $(GREEN)make test-check$(NC)           Verify test dependencies"
+	@echo ""
+	@echo "$(YELLOW)🧪 Backend Testing (pytest + Testcontainers + Allure):$(NC)"
+	@echo "  $(GREEN)make allure-unit$(NC)          Run unit tests"
+	@echo "  $(GREEN)make allure-integration$(NC)   Run integration tests"
+	@echo "  $(GREEN)make allure-all$(NC)           Run unit + integration"
+	@echo ""
+	@echo "$(YELLOW)📊 Reports:$(NC)"
+	@echo "  $(GREEN)make allure-serve$(NC)         Start Allure dashboard (localhost:9999)"
+	@echo "  $(GREEN)make allure-report$(NC)        Generate static HTML report"
+	@echo "  $(GREEN)make allure-clean$(NC)         Clean Allure artifacts"
+	@echo ""
+	@echo "$(YELLOW)🔧 Quality:$(NC)"
+	@echo "  $(GREEN)make lint$(NC)                 Run ruff linting"
+	@echo "  $(GREEN)make format$(NC)               Format code"
+	@echo "  $(GREEN)make type-check$(NC)           Run mypy type checking"
+	@echo "  $(GREEN)make quality$(NC)              Run all quality checks"
+	@echo ""
+	@echo "$(YELLOW)🌐 E2E Tests (Playwright):$(NC)"
+	@echo "  $(GREEN)make e2e$(NC)                  Run E2E tests (headless)"
+	@echo "  $(GREEN)make e2e-headed$(NC)           Run with browser visible"
+	@echo "  $(GREEN)make e2e-debug$(NC)            Run in debug mode"
+	@echo "  $(GREEN)make e2e-ui$(NC)               Open Playwright UI"
+	@echo "  $(GREEN)make e2e-file FILE=path$(NC)   Run single test file"
+	@echo ""
+	@echo "$(YELLOW)🔒 Security:$(NC)"
+	@echo "  $(GREEN)make security$(NC)             Quick security scan"
+	@echo "  $(GREEN)make security-all$(NC)         Full security scan"
+	@echo ""
+	@echo "$(YELLOW)🧹 Cleanup:$(NC)"
+	@echo "  $(GREEN)make clean$(NC)                Clean test artifacts"
+	@echo "  $(GREEN)make clean-all$(NC)            Clean everything"
+	@echo ""
+	@echo "$(YELLOW)💡 Quick Start:$(NC)"
+	@echo "  1. make install"
+	@echo "  2. make test-check"
+	@echo "  3. make allure-all"
+	@echo "  4. make allure-serve"
+
+# =============================================================================
+# SETUP
+# =============================================================================
+
+venv: ## Create virtual environment
+	@if [ ! -d "$(VENV)" ]; then \
+		echo "$(BLUE)Creating virtual environment...$(NC)"; \
+		python3 -m venv $(VENV); \
+		echo "$(GREEN)✓ Virtual environment created at $(VENV)$(NC)"; \
+	else \
+		echo "$(GREEN)✓ Virtual environment already exists$(NC)"; \
+	fi
+
+install: venv ## Install all dependencies
+	@echo "$(BLUE)Installing backend dependencies...$(NC)"
+	@$(VENV)/bin/pip install --upgrade pip
+	@$(VENV)/bin/pip install -r $(BACKEND_DIR)/requirements.txt
+	@$(VENV)/bin/pip install -r $(BACKEND_DIR)/requirements-test.txt
+	@echo "$(GREEN)✓ Backend dependencies installed$(NC)"
+	@echo ""
+	@echo "$(BLUE)Installing frontend dependencies...$(NC)"
+	@cd $(FRONTEND_DIR) && npm install
+	@echo "$(GREEN)✓ Frontend dependencies installed$(NC)"
+	@echo ""
+	@echo "$(YELLOW)Next: make test-check$(NC)"
+
+# =============================================================================
+# DEPENDENCY CHECKS
+# =============================================================================
+
+test-check: ## Verify test dependencies
+	@echo "$(BLUE)Checking test dependencies...$(NC)"
+	@command -v docker >/dev/null 2>&1 || { echo "$(RED)✗ Docker not found$(NC)"; exit 1; }
+	@docker info >/dev/null 2>&1 || { echo "$(RED)✗ Docker not running$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ Docker$(NC)"
+	@command -v allure >/dev/null 2>&1 || { echo "$(YELLOW)⚠ Allure CLI not found. Install: npm install -g allure-commandline$(NC)"; }
+	@command -v allure >/dev/null 2>&1 && echo "$(GREEN)✓ Allure CLI$(NC)" || true
+	@$(VENV)/bin/python -c "import testcontainers" 2>/dev/null || { echo "$(RED)✗ testcontainers not installed$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ testcontainers$(NC)"
+	@$(VENV)/bin/python -c "import allure" 2>/dev/null || { echo "$(RED)✗ allure-pytest not installed$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ allure-pytest$(NC)"
+	@echo ""
+	@echo "$(GREEN)All test dependencies OK!$(NC)"
+
+# =============================================================================
+# UNIT TESTS
+# =============================================================================
+
+allure-unit: ## Run unit tests with Allure reporting
+	@echo "$(BLUE)Running unit tests...$(NC)"
+	@rm -rf $(ALLURE_RESULTS)
+	@mkdir -p $(ALLURE_RESULTS)
+	cd $(BACKEND_DIR) && $(VENV)/bin/pytest tests/unit/ \
+		--alluredir=tests/allure-results \
+		$(if $(FILTER),-k "$(FILTER)",) \
+		-v --tb=short --no-cov
+	@echo "$(GREEN)✓ Unit tests complete. Run 'make allure-serve' to view report.$(NC)"
+
+# =============================================================================
+# INTEGRATION TESTS (Testcontainers)
+# =============================================================================
+
+allure-integration: ## Run integration tests with Testcontainers + Allure
+	@echo "$(BLUE)Running integration tests...$(NC)"
+	@rm -rf $(ALLURE_RESULTS)
+	@mkdir -p $(ALLURE_RESULTS)
+	cd $(BACKEND_DIR) && $(VENV)/bin/pytest tests/integration/ \
+		--alluredir=tests/allure-results \
+		$(if $(FILTER),-k "$(FILTER)",) \
+		-v --tb=short --no-cov
+	@echo "$(GREEN)✓ Integration tests complete.$(NC)"
+
+allure-all: ## Run all backend tests (unit + integration)
+	@echo "$(BLUE)Running all tests...$(NC)"
+	@rm -rf $(ALLURE_RESULTS)
+	@mkdir -p $(ALLURE_RESULTS)
+	cd $(BACKEND_DIR) && $(VENV)/bin/pytest tests/unit/ tests/integration/ \
+		--alluredir=tests/allure-results \
+		-v --tb=short --no-cov
+	@echo "$(GREEN)✓ All tests complete.$(NC)"
+
+# =============================================================================
+# ALLURE REPORTING
+# =============================================================================
+
+allure-serve: ## Start Allure dashboard (interactive)
+	@echo "$(BLUE)Starting Allure dashboard at http://localhost:9999$(NC)"
+	@echo "$(YELLOW)Press Ctrl+C to stop$(NC)"
+	@allure serve $(ALLURE_RESULTS) --host 0.0.0.0 --port 9999
+
+allure-report: ## Generate static HTML report
+	@echo "$(BLUE)Generating Allure report...$(NC)"
+	@allure generate $(ALLURE_RESULTS) -o $(ALLURE_REPORT) --clean
+	@echo "$(GREEN)✓ Report: $(ALLURE_REPORT)/index.html$(NC)"
+
+allure-clean: ## Clean Allure artifacts
+	@echo "$(YELLOW)Cleaning Allure artifacts...$(NC)"
+	@rm -rf $(ALLURE_RESULTS) $(ALLURE_REPORT)
+	@echo "$(GREEN)✓ Cleaned$(NC)"
+
+# =============================================================================
+# SINGLE FILE TESTING
+# =============================================================================
+
+test-file: ## Run single test file (usage: make test-file FILE=tests/path/test.py)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(YELLOW)Usage: make test-file FILE=tests/path/test_file.py$(NC)"; \
+		exit 1; \
+	fi
+	@rm -rf $(ALLURE_RESULTS)
+	@mkdir -p $(ALLURE_RESULTS)
+	cd $(BACKEND_DIR) && $(VENV)/bin/pytest $(FILE) \
+		--alluredir=tests/allure-results -v --tb=short --no-cov
+
+# =============================================================================
+# QUALITY CHECKS
+# =============================================================================
+
+lint: ## Run linting
+	@echo "$(BLUE)Running ruff...$(NC)"
+	cd $(BACKEND_DIR) && ruff check app/
+	@echo "$(GREEN)✓ Lint passed$(NC)"
+
+format: ## Format code
+	@echo "$(BLUE)Formatting code...$(NC)"
+	cd $(BACKEND_DIR) && ruff format app/ tests/
+	@echo "$(GREEN)✓ Formatted$(NC)"
+
+type-check: ## Run mypy type checking
+	@echo "$(BLUE)Running mypy...$(NC)"
+	cd $(BACKEND_DIR) && mypy app/
+	@echo "$(GREEN)✓ Type check passed$(NC)"
+
+quality: lint type-check allure-unit ## Run all quality checks
+	@echo "$(GREEN)✓ All quality checks passed$(NC)"
+
+# =============================================================================
+# E2E TESTS (Playwright)
+# =============================================================================
+
+e2e-check: ## Verify E2E dependencies
+	@echo "$(BLUE)Checking E2E dependencies...$(NC)"
+	@command -v docker >/dev/null 2>&1 || { echo "$(RED)✗ Docker not found$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ Docker$(NC)"
+	@test -f $(FRONTEND_DIR)/node_modules/.bin/playwright || { echo "$(RED)✗ Playwright not installed$(NC)"; exit 1; }
+	@echo "$(GREEN)✓ Playwright$(NC)"
+	@echo "$(GREEN)All E2E dependencies OK!$(NC)"
+
+e2e: ## Run all E2E tests (headless)
+	@echo "$(BLUE)Running E2E tests...$(NC)"
+	cd $(FRONTEND_DIR) && npx playwright test --project=chromium
+	@echo "$(GREEN)✓ E2E tests complete$(NC)"
+
+e2e-headed: ## Run E2E tests with browser visible
+	cd $(FRONTEND_DIR) && npx playwright test --project=chromium --headed
+
+e2e-debug: ## Run E2E tests in debug mode
+	cd $(FRONTEND_DIR) && npx playwright test --project=chromium --debug
+
+e2e-ui: ## Open Playwright UI
+	cd $(FRONTEND_DIR) && npx playwright test --ui
+
+e2e-file: ## Run single E2E file (usage: make e2e-file FILE=path)
+	@if [ -z "$(FILE)" ]; then \
+		echo "$(YELLOW)Usage: make e2e-file FILE=tests/e2e/specs/auth.spec.ts$(NC)"; \
+		exit 1; \
+	fi
+	cd $(FRONTEND_DIR) && npx playwright test --project=chromium $(FILE)
+
+e2e-grep: ## Run E2E tests matching pattern (usage: make e2e-grep PATTERN=text)
+	@if [ -z "$(PATTERN)" ]; then \
+		echo "$(YELLOW)Usage: make e2e-grep PATTERN=\"login\"$(NC)"; \
+		exit 1; \
+	fi
+	cd $(FRONTEND_DIR) && npx playwright test --project=chromium --grep "$(PATTERN)"
+
+e2e-report: ## Show E2E test report
+	cd $(FRONTEND_DIR) && npx playwright show-report
+
+e2e-clean: ## Clean E2E artifacts
+	@echo "$(YELLOW)Cleaning E2E artifacts...$(NC)"
+	@rm -rf $(E2E_RESULTS) $(E2E_REPORT)
+	@echo "$(GREEN)✓ Cleaned$(NC)"
+
+e2e-build: ## Build E2E Docker images
+	@echo "$(BLUE)Building E2E Docker images...$(NC)"
+	docker-compose -f docker-compose.e2e.yml build
+	@echo "$(GREEN)✓ Built$(NC)"
+
+# =============================================================================
+# SECURITY SCANNING (Trivy)
+# =============================================================================
+
+$(TRIVY_CACHE):
+	@mkdir -p $(TRIVY_CACHE)
+
+security: security-deps ## Quick security scan
+	@echo "$(GREEN)✓ Quick security scan complete$(NC)"
+
+security-deps: $(TRIVY_CACHE) ## Scan dependencies for CVEs
+	@echo "$(BLUE)Scanning dependencies for vulnerabilities...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/$(BACKEND_DIR):/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		--skip-dirs .venv,venv,__pycache__,tests \
+		|| true
+	@echo "$(GREEN)✓ Backend scan complete$(NC)"
+	@echo ""
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD)/$(FRONTEND_DIR):/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners vuln \
+		--severity HIGH,CRITICAL \
+		--ignore-unfixed \
+		--skip-dirs node_modules,.next,tests \
+		|| true
+	@echo "$(GREEN)✓ Frontend scan complete$(NC)"
+
+security-secrets: $(TRIVY_CACHE) ## Scan for leaked secrets
+	@echo "$(BLUE)Scanning for secrets...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD):/project \
+		$(TRIVY_IMAGE) fs /project \
+		--scanners secret \
+		--skip-dirs .venv,venv,node_modules,__pycache__,.git \
+		|| true
+
+security-iac: $(TRIVY_CACHE) ## Scan IaC files (Dockerfiles)
+	@echo "$(BLUE)Scanning Dockerfiles...$(NC)"
+	@docker run --rm \
+		-v $(TRIVY_CACHE):/root/.cache/trivy \
+		-v $(PWD):/project \
+		$(TRIVY_IMAGE) config /project \
+		--severity HIGH,CRITICAL,MEDIUM \
+		|| true
+
+security-all: security-deps security-iac ## Run all security scans
+	@echo "$(GREEN)✓ All security scans complete$(NC)"
+
+# =============================================================================
+# CLEANUP
+# =============================================================================
+
+clean: allure-clean e2e-clean ## Clean all test artifacts
+	@echo "$(YELLOW)Cleaning test artifacts...$(NC)"
+	@rm -rf $(BACKEND_DIR)/.pytest_cache $(BACKEND_DIR)/tests/.pytest_cache
+	@rm -rf $(BACKEND_DIR)/.coverage $(BACKEND_DIR)/htmlcov
+	@find $(BACKEND_DIR) -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
+	@echo "$(GREEN)✓ Cleaned$(NC)"
+
+clean-all: clean ## Clean everything including venv
+	@echo "$(YELLOW)Cleaning virtual environment...$(NC)"
+	@rm -rf $(VENV)
+	@echo "$(GREEN)✓ Everything cleaned$(NC)"
