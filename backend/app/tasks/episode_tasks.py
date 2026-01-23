@@ -59,7 +59,9 @@ async def scheduled_episode_creation_task(payload: dict) -> dict[str, Any]:
         dict: {status, episode_id, message}
     """
     podcast_id = payload.get("podcast_id")
-    schedule_id = payload.get("schedule_id")
+    # schedule_id may come as string from template expansion (e.g., "{schedule_id}" -> "9")
+    schedule_id_raw = payload.get("schedule_id")
+    schedule_id = int(schedule_id_raw) if schedule_id_raw is not None else None
     scheduled_time = payload.get("scheduled_time")
     user_timezone = payload.get("user_timezone", "UTC")  # noqa: F841 - kept for future timezone display
 

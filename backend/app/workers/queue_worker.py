@@ -246,11 +246,20 @@ class QueueWorker:
 
                 # Execute the task with timeout
                 # Different task types require different timeout durations:
+                # - Episode orchestration tasks: 7200s (2 hours) for full workflow
                 # - Episode audio generation: 3600s (1 hour) for TTS processing
                 # - Script generation: 1800s (30 min) for LLM script generation
                 # - RSS fetch tasks: 600s (10 min) for content extraction
                 # - Other tasks: 300s (5 min) default
-                if task_type == "generate_episode_audio":
+                if task_type in (
+                    "episode_full_generation",
+                    "episode_generation",
+                    "scheduled_episode_creation",
+                ):
+                    # Orchestrator tasks that coordinate script + audio generation
+                    # Need longer timeout as they run the entire pipeline
+                    task_timeout = 7200  # 2 hours for full episode workflow
+                elif task_type == "generate_episode_audio":
                     task_timeout = 3600  # 1 hour for full episode TTS generation
                 elif task_type == "generate_episode_scripts":
                     task_timeout = 1800  # 30 minutes for LLM script generation

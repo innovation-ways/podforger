@@ -270,20 +270,6 @@ test.describe('Podcast Wizard - Complete Flow', () => {
     await expect(page.locator('input[data-testid^="content-area-checkbox-"]').first()).toBeChecked();
   });
 
-  test('should display Save Draft button on all steps', async ({ page }) => {
-    // Step 1 (Content Areas)
-    await expect(page.getByTestId('wizard-save-draft-button')).toBeVisible();
-
-    // Wait for content areas to load and select one
-    await page.locator('input[data-testid^="content-area-checkbox-"]').first().waitFor({ state: 'visible', timeout: 15000 });
-    await page.locator('input[data-testid^="content-area-checkbox-"]').first().check();
-    await page.getByTestId('wizard-next-button').click();
-
-    // Step 2 (Basic Info)
-    await expect(page.getByTestId('wizard-step-2')).toBeVisible();
-    await expect(page.getByTestId('wizard-save-draft-button')).toBeVisible();
-  });
-
   test('should not allow proceeding to next step with invalid data', async ({ page }) => {
     const nextButton = page.getByTestId('wizard-next-button');
 

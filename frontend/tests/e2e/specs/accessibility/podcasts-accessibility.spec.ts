@@ -707,13 +707,6 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
         const focusedElement = page.locator(':focus');
         await expect(focusedElement).toBeVisible();
       }
-
-      const draftButton = page.locator('[data-testid="wizard-save-draft-button"]');
-      if (await draftButton.count() > 0 && await draftButton.isVisible()) {
-        await draftButton.focus();
-        const focusedElement = page.locator(':focus');
-        await expect(focusedElement).toBeVisible();
-      }
       // Test passes - submit buttons verified
     });
   });

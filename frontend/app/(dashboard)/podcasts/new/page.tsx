@@ -270,14 +270,6 @@ export default function CreatePodcastPage() {
         </Button>
 
         <div className="flex gap-3">
-          <Button
-            variant="ghost"
-            onClick={() => toast.info('Save Draft functionality coming soon')}
-            data-testid="wizard-save-draft-button"
-          >
-            Save Draft
-          </Button>
-
           {!isFirstStep && (
             <Button
               variant="outline"
