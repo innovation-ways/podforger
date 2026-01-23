@@ -21,7 +21,11 @@ export const basicInfoSchema = z.object({
     .min(2, 'Please select a language')
     .max(5, 'Invalid language code'),
   coverImageFile: z.instanceof(File).optional(),
-  coverImagePreview: z.string().url().optional().or(z.literal('')),
+  // F113: Accept relative paths (e.g., /assets/podcast_covers/...), full URLs, data URLs, or empty string
+  coverImagePreview: z.string().optional().refine(
+    (val) => !val || val === '' || val.startsWith('/') || val.startsWith('http') || val.startsWith('blob:') || val.startsWith('data:'),
+    'Invalid image preview format'
+  ),
   coverImageUrl: z.string().url().optional().or(z.literal('')),
 });
 

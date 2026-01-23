@@ -1,12 +1,14 @@
 /**
  * Podcast Creation Wizard Page
  * Multi-step form for creating a new podcast
+ * F113: Added support for content-area default podcast covers
  */
 
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useQuery } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -17,13 +19,15 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@/components/ui/dialog';
-import { WizardFormData, WizardStep, WizardStepNumber } from '@/lib/types/wizard';
+import { WizardFormData, WizardStepNumber } from '@/lib/types/wizard';
 import { validateWizardStep } from '@/lib/validation/podcast-schemas';
 import { BasicInfoStep } from '@/components/podcasts/wizard/BasicInfoStep';
 import { EpisodeConfigStep } from '@/components/podcasts/wizard/EpisodeConfigStep';
 import { CastersStep } from '@/components/podcasts/wizard/CastersStep';
 import { ContentAreasStep } from '@/components/podcasts/wizard/ContentAreasStep';
 import { ReviewStep } from '@/components/podcasts/wizard/ReviewStep';
+import { contentAreasApi } from '@/lib/api/wizard-api';
+import { getDefaultCoverUrl } from '@/lib/utils/cover-image';
 import { toast } from 'sonner';
 
 // F108: Reordered wizard steps - Content Area first for better UX
@@ -45,6 +49,7 @@ export default function CreatePodcastPage() {
     description: '',
     descriptionLlm: '',
     language: 'en',
+    isCustomCover: false, // F113: Track custom vs default cover
 
     // Step 2: Episode Config
     targetDurationMinutes: 20,
@@ -65,6 +70,42 @@ export default function CreatePodcastPage() {
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
+  // F113: Fetch content areas to access defaultCoverFilename
+  const { data: contentAreasResponse } = useQuery({
+    queryKey: ['wizard-content-areas-for-covers'],
+    queryFn: () => contentAreasApi.list(),
+  });
+  const contentAreas = contentAreasResponse?.contentAreas || [];
+
+  // F113: Set default cover preview when content area changes and no custom cover
+  useEffect(() => {
+    // Only set default cover if user hasn't uploaded a custom one
+    if (formData.isCustomCover) {
+      return;
+    }
+
+    // Find the first selected content area with a default cover
+    const firstSelectedId = formData.contentAreaIds[0];
+    if (firstSelectedId && contentAreas.length > 0) {
+      const selectedArea = contentAreas.find(ca => ca.contentAreaId === firstSelectedId);
+      if (selectedArea?.defaultCoverFilename) {
+        const defaultCoverUrl = getDefaultCoverUrl(selectedArea.defaultCoverFilename);
+        if (defaultCoverUrl && defaultCoverUrl !== formData.coverImagePreview) {
+          setFormData(prev => ({
+            ...prev,
+            coverImagePreview: defaultCoverUrl,
+          }));
+        }
+      }
+    } else if (formData.contentAreaIds.length === 0 && formData.coverImagePreview && !formData.isCustomCover) {
+      // Clear preview if no content area selected and it was a default cover
+      setFormData(prev => ({
+        ...prev,
+        coverImagePreview: undefined,
+      }));
+    }
+  }, [formData.contentAreaIds, formData.isCustomCover, contentAreas]);
+
   const handleFieldChange = useCallback((field: string, value: any) => {
     setFormData((prev) => {
       // Handle nested fields (e.g., "segmentMix.includeIntro", "publicationSchedule.timeOfDay")
@@ -77,6 +118,17 @@ export default function CreatePodcastPage() {
             [child]: value,
           },
         };
+      }
+
+      // F113: Track custom cover state
+      if (field === 'coverImageFile') {
+        if (value) {
+          // User uploaded a custom cover
+          return { ...prev, [field]: value, isCustomCover: true };
+        } else {
+          // User cleared the cover - will revert to default via useEffect
+          return { ...prev, [field]: value, isCustomCover: false };
+        }
       }
 
       return { ...prev, [field]: value };

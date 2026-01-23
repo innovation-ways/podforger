@@ -106,6 +106,11 @@ export interface components {
              * @example 2025-01-15T10:30:00Z
              */
             updatedAt: string;
+            /**
+             * @description Filename of the default cover image for this content area (F113)
+             * @example tech_ai.png
+             */
+            defaultCoverFilename?: string | null;
         };
         ErrorResponse: {
             /**

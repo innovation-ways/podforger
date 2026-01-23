@@ -1,5 +1,6 @@
 /**
  * Step 5: Review & Submit - Review all data and submit
+ * F113: Added support for default cover submission
  */
 
 'use client';
@@ -11,6 +12,7 @@ import { Separator } from '@/components/ui/separator';
 import { useCreatePodcast, useUploadCoverImage } from '@/lib/hooks/usePodcasts';
 import { castersApi, contentAreasApi } from '@/lib/api/wizard-api';
 import { WizardFormData, PodcastCreateRequest, LANGUAGE_OPTIONS, DAY_OF_WEEK_OPTIONS } from '@/lib/types/wizard';
+import { fetchDefaultCoverWithFallback, getDefaultCoverUrl } from '@/lib/utils/cover-image';
 import { Loader2, Edit, CheckCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
@@ -75,10 +77,19 @@ export function ReviewStep({ data, onEditStep }: ReviewStepProps) {
       let coverImageData: string | undefined = undefined;
 
       // Upload cover image first if exists and get base64 data URL
-      if (data.coverImageFile) {
+      if (data.coverImageFile && data.isCustomCover) {
         const uploadResult = await uploadMutation.mutateAsync(data.coverImageFile);
         // The upload endpoint returns a base64 data URL in the 'url' field
         coverImageData = uploadResult.url;
+      } else if (!data.isCustomCover && data.contentAreaIds.length > 0) {
+        // F113: User is using default cover - fetch and convert to base64
+        const firstContentAreaId = data.contentAreaIds[0];
+        const selectedArea = contentAreaItems.find((ca: any) => ca.contentAreaId === firstContentAreaId);
+
+        if (selectedArea?.defaultCoverFilename) {
+          const defaultCoverUrl = getDefaultCoverUrl(selectedArea.defaultCoverFilename);
+          coverImageData = await fetchDefaultCoverWithFallback(defaultCoverUrl) || undefined;
+        }
       }
 
       // Prepare podcast data

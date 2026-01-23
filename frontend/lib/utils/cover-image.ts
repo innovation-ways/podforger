@@ -74,3 +74,85 @@ export function getCoverImageUrlWithFallback(
 ): string {
   return getCoverImageUrl(coverImageUrl) || fallback;
 }
+
+// ============================================================================
+// F113: Content Area Default Cover Utilities
+// ============================================================================
+
+/**
+ * Constructs the URL for a default cover image based on filename.
+ * Returns null if filename is null, undefined, or empty.
+ *
+ * @param filename - The default cover filename from content area (e.g., "tech_ai.png")
+ * @returns The full path URL or null
+ */
+export function getDefaultCoverUrl(filename: string | null | undefined): string | null {
+  if (!filename) {
+    return null;
+  }
+  return `/assets/podcast_covers/${filename}`;
+}
+
+/**
+ * Fetches an image from a URL and converts it to a base64 data URL.
+ * Used for converting static default cover images to uploadable format.
+ *
+ * @param url - The URL of the image to fetch
+ * @returns Promise resolving to a base64 data URL string
+ * @throws Error if the fetch fails or image cannot be read
+ */
+export async function fetchImageAsBase64(url: string): Promise<string> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch image: ${response.status}`);
+  }
+
+  const blob = await response.blob();
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read image as base64'));
+      }
+    };
+    reader.onerror = () => reject(new Error('FileReader error'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Fetches the default cover image with fallback support.
+ * If the primary URL fails, attempts to fetch the generic fallback.
+ *
+ * @param primaryUrl - The primary default cover URL to try
+ * @param fallbackUrl - Optional fallback URL (defaults to generic default)
+ * @returns Promise resolving to base64 data URL or null if all fail
+ */
+export async function fetchDefaultCoverWithFallback(
+  primaryUrl: string | null,
+  fallbackUrl: string = '/assets/podcast_covers/default.png'
+): Promise<string | null> {
+  if (!primaryUrl) {
+    // No primary URL, try fallback
+    try {
+      return await fetchImageAsBase64(fallbackUrl);
+    } catch {
+      console.warn('Failed to load fallback cover image');
+      return null;
+    }
+  }
+
+  try {
+    return await fetchImageAsBase64(primaryUrl);
+  } catch (error) {
+    console.warn(`Failed to load default cover from ${primaryUrl}, trying fallback`);
+    try {
+      return await fetchImageAsBase64(fallbackUrl);
+    } catch {
+      console.warn('Failed to load fallback cover image');
+      return null;
+    }
+  }
+}

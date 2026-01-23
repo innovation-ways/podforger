@@ -120,6 +120,7 @@ export interface ContentAreaResponse {
   isActive: boolean;
   createdAt: string;                       // ISO 8601 datetime
   updatedAt: string;
+  defaultCoverFilename?: string | null;    // F113: Default cover image filename
 }
 
 /**
@@ -233,6 +234,7 @@ export interface WizardFormData {
   coverImagePreview?: string;              // Data URL for preview
   coverImageFile?: File;                   // Legacy field
   coverImageUrl?: string;                  // Legacy field
+  isCustomCover?: boolean;                 // F113: Track if user uploaded custom cover
 
   // Step 2: Content Areas
   contentAreaIds: number[];
@@ -484,6 +486,7 @@ export interface ContentArea {
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
+  defaultCoverFilename?: string | null;    // F113: Default cover image filename
 }
 
 /**

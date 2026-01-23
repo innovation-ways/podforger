@@ -20,6 +20,10 @@ class ContentAreaBase(BaseModel):
 
     is_active: bool = Field(default=True, alias="isActive")
 
+    default_cover_filename: str | None = Field(
+        default=None, alias="defaultCoverFilename"
+    )  # F113: Default podcast cover
+
     model_config = ConfigDict(populate_by_name=True)
 
 

@@ -360,6 +360,9 @@ class ContentAreaResponse(BaseModel):
     icon_name: str | None = Field(None, alias="iconName", serialization_alias="iconName")
     display_order: int = Field(..., alias="displayOrder", serialization_alias="displayOrder")
     is_active: bool = Field(..., alias="isActive", serialization_alias="isActive")
+    default_cover_filename: str | None = Field(
+        None, alias="defaultCoverFilename", serialization_alias="defaultCoverFilename"
+    )  # F113: Default podcast cover
 
     model_config = {
         "populate_by_name": True,

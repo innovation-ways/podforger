@@ -33,6 +33,7 @@ class ContentArea(Base):
     icon_name = Column(String(50))
     display_order = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
+    default_cover_filename = Column(String(100), nullable=True)  # F113: Default podcast cover
 
     # Timestamps
     created_at = Column(TIMESTAMP(timezone=True), server_default=func.now())

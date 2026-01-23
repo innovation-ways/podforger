@@ -2,8 +2,8 @@
 
 **Purpose**: Central source of truth for all database objects in the PodForger system.
 
-**Last Updated**: 2026-01-20
-**Status**: ✅ Aligned with Alembic migrations (F111: TTS Parallelization)
+**Last Updated**: 2026-01-23
+**Status**: ✅ Aligned with Alembic migrations (F113: Content Area Default Covers)
 
 **Table Count**: 60 tables (excluding alembic_version) across 8 categories:
 - Core Platform: 9 tables (podcasts, casters, casters_ref, content_areas, podcast_content_areas, content_area_rss_sources, scheduled_episodes, scheduled_tasks, **schedule_run_history**)
@@ -180,6 +180,90 @@
   - Voice samples: accessed via `voice_filename` from `settings.VOICES_DIR`
 - Model properties: `has_avatar` and `has_voice_sample` check for profile_pic/voice_filename + file existence
 - ⚠️ **Seed Data**: Seeded with default caster templates via `database/seed/002_casters_reference.sql`
+
+---
+
+#### Table: `content_areas`
+- **Type**: Table
+- **Description**: User-facing content categories for podcast topic selection
+
+**Fields**:
+| Field                   | Type                     | Nullable | Default           | Description                                              |
+|-------------------------|--------------------------|----------|-------------------|----------------------------------------------------------|
+| content_area_id         | INTEGER (PK)             | NO       | auto              | Primary key                                              |
+| name                    | VARCHAR(100)             | NO       | -                 | Display name (e.g., "Technology & AI")                   |
+| slug                    | VARCHAR(100)             | NO       | -                 | URL-safe identifier (e.g., "technology-ai")              |
+| description             | TEXT                     | YES      | NULL              | Description of the content area                          |
+| icon_name               | VARCHAR(50)              | YES      | NULL              | Icon identifier for UI (e.g., "cpu", "heart-pulse")      |
+| display_order           | INTEGER                  | NO       | 0                 | Sort order for UI display                                |
+| is_active               | BOOLEAN                  | NO       | true              | Whether available for selection                          |
+| default_cover_filename  | VARCHAR(100)             | YES      | NULL              | Default cover image filename **[F113]**                  |
+| created_at              | TIMESTAMP WITH TIME ZONE | NO       | now()             | Creation timestamp                                       |
+| updated_at              | TIMESTAMP WITH TIME ZONE | NO       | now()             | Last update timestamp (auto-updated)                     |
+
+**Indexes**:
+- PRIMARY KEY on (content_area_id)
+- UNIQUE: on (name)
+- UNIQUE: on (slug)
+
+**Relationships**:
+- podcasts (M:M via podcast_content_areas junction table)
+- rss_sources (M:M via content_area_rss_sources junction table)
+- caster_refs (1:M via content_area_slug foreign key)
+
+**Referenced By**:
+- `podcast_content_areas` (content_area_id)
+- `content_area_rss_sources` (content_area_id)
+- `casters_ref` (content_area_slug)
+
+**Notes**:
+- ⚠️ **DD-F004 Feature**: Content areas provide user-friendly topic selection in podcast wizard
+- ⚠️ **F113 Enhancement**: Added default_cover_filename for content-area-specific default podcast covers
+- ⚠️ **Seed Data**: Seeded via `database/seed/002_content_areas.sql` with 11 default content areas
+
+---
+
+#### Table: `podcast_content_areas`
+- **Type**: Junction Table
+- **Description**: Many-to-many relationship between podcasts and content areas
+
+**Fields**:
+| Field                    | Type                     | Nullable | Default | Description                        |
+|--------------------------|--------------------------|----------|---------|------------------------------------|
+| podcast_content_area_id  | INTEGER (PK)             | NO       | auto    | Primary key                        |
+| podcast_id               | INTEGER (FK)             | NO       | -       | Foreign key to podcasts            |
+| content_area_id          | INTEGER (FK)             | NO       | -       | Foreign key to content_areas       |
+| created_at               | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                 |
+
+**Indexes**:
+- PRIMARY KEY on (podcast_content_area_id)
+- UNIQUE: `uq_podcast_content_area` on (podcast_id, content_area_id)
+
+**Foreign Keys**:
+- podcast_id → podcasts(podcast_id) ON DELETE CASCADE
+- content_area_id → content_areas(content_area_id) ON DELETE CASCADE
+
+---
+
+#### Table: `content_area_rss_sources`
+- **Type**: Junction Table
+- **Description**: Many-to-many relationship between content areas and RSS sources
+
+**Fields**:
+| Field                       | Type                     | Nullable | Default | Description                        |
+|-----------------------------|--------------------------|----------|---------|------------------------------------|
+| content_area_rss_source_id  | INTEGER (PK)             | NO       | auto    | Primary key                        |
+| content_area_id             | INTEGER (FK)             | NO       | -       | Foreign key to content_areas       |
+| rss_source_id               | INTEGER (FK)             | NO       | -       | Foreign key to rss_sources         |
+| created_at                  | TIMESTAMP WITH TIME ZONE | NO       | now()   | Creation timestamp                 |
+
+**Indexes**:
+- PRIMARY KEY on (content_area_rss_source_id)
+- UNIQUE: `uq_content_area_rss_source` on (content_area_id, rss_source_id)
+
+**Foreign Keys**:
+- content_area_id → content_areas(content_area_id) ON DELETE CASCADE
+- rss_source_id → rss_sources(rss_id) ON DELETE CASCADE
 
 ---
 
