@@ -592,6 +592,158 @@ class TestQueueWorkerExecuteTask:
                             call_args = mock_wait_for.call_args
                             assert call_args[1]["timeout"] == 600
 
+    @pytest.mark.asyncio
+    async def test_execute_task_timeout_by_task_type_episode_generation(self):
+        """Test task timeout is 2 hours for episode_generation orchestrator task.
+
+        Regression test: episode_generation was using 300s default timeout,
+        causing timeouts for episodes that take longer than 5 minutes to generate.
+        """
+        with patch("app.workers.queue_worker.create_async_engine"):
+            with patch("app.workers.queue_worker.sessionmaker") as mock_sessionmaker:
+                mock_session = AsyncMock()
+                mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+                mock_session.__aexit__ = AsyncMock(return_value=None)
+                mock_sessionmaker.return_value = MagicMock(
+                    __call__=MagicMock(return_value=mock_session)
+                )
+
+                worker = QueueWorker(worker_id="test-worker")
+
+                mock_task = MagicMock()
+                mock_task.task_id = 1
+                mock_task.task_type = "episode_generation"
+                mock_task.task_payload = {}
+
+                with patch("app.workers.queue_worker.TaskQueueService") as mock_service_class:
+                    mock_service = AsyncMock()
+                    mock_service_class.return_value = mock_service
+
+                    with patch(
+                        "app.tasks.registry.get_task_executor",
+                        return_value=AsyncMock(),
+                    ):
+                        with patch("asyncio.wait_for") as mock_wait_for:
+                            mock_wait_for.return_value = None
+                            await worker._execute_task(mock_task)
+
+                            # Verify timeout is 7200 (2 hours) for orchestrator tasks
+                            call_args = mock_wait_for.call_args
+                            assert call_args[1]["timeout"] == 7200
+
+    @pytest.mark.asyncio
+    async def test_execute_task_timeout_by_task_type_episode_full_generation(self):
+        """Test task timeout is 2 hours for episode_full_generation orchestrator task.
+
+        Regression test: episode_full_generation was using 300s default timeout,
+        causing timeouts for episodes that take longer than 5 minutes to generate.
+        """
+        with patch("app.workers.queue_worker.create_async_engine"):
+            with patch("app.workers.queue_worker.sessionmaker") as mock_sessionmaker:
+                mock_session = AsyncMock()
+                mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+                mock_session.__aexit__ = AsyncMock(return_value=None)
+                mock_sessionmaker.return_value = MagicMock(
+                    __call__=MagicMock(return_value=mock_session)
+                )
+
+                worker = QueueWorker(worker_id="test-worker")
+
+                mock_task = MagicMock()
+                mock_task.task_id = 1
+                mock_task.task_type = "episode_full_generation"
+                mock_task.task_payload = {}
+
+                with patch("app.workers.queue_worker.TaskQueueService") as mock_service_class:
+                    mock_service = AsyncMock()
+                    mock_service_class.return_value = mock_service
+
+                    with patch(
+                        "app.tasks.registry.get_task_executor",
+                        return_value=AsyncMock(),
+                    ):
+                        with patch("asyncio.wait_for") as mock_wait_for:
+                            mock_wait_for.return_value = None
+                            await worker._execute_task(mock_task)
+
+                            # Verify timeout is 7200 (2 hours) for orchestrator tasks
+                            call_args = mock_wait_for.call_args
+                            assert call_args[1]["timeout"] == 7200
+
+    @pytest.mark.asyncio
+    async def test_execute_task_timeout_by_task_type_scheduled_episode_creation(self):
+        """Test task timeout is 2 hours for scheduled_episode_creation orchestrator task.
+
+        Regression test: scheduled_episode_creation was using 300s default timeout,
+        causing timeouts for scheduled episodes that take longer than 5 minutes.
+        """
+        with patch("app.workers.queue_worker.create_async_engine"):
+            with patch("app.workers.queue_worker.sessionmaker") as mock_sessionmaker:
+                mock_session = AsyncMock()
+                mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+                mock_session.__aexit__ = AsyncMock(return_value=None)
+                mock_sessionmaker.return_value = MagicMock(
+                    __call__=MagicMock(return_value=mock_session)
+                )
+
+                worker = QueueWorker(worker_id="test-worker")
+
+                mock_task = MagicMock()
+                mock_task.task_id = 1
+                mock_task.task_type = "scheduled_episode_creation"
+                mock_task.task_payload = {}
+
+                with patch("app.workers.queue_worker.TaskQueueService") as mock_service_class:
+                    mock_service = AsyncMock()
+                    mock_service_class.return_value = mock_service
+
+                    with patch(
+                        "app.tasks.registry.get_task_executor",
+                        return_value=AsyncMock(),
+                    ):
+                        with patch("asyncio.wait_for") as mock_wait_for:
+                            mock_wait_for.return_value = None
+                            await worker._execute_task(mock_task)
+
+                            # Verify timeout is 7200 (2 hours) for orchestrator tasks
+                            call_args = mock_wait_for.call_args
+                            assert call_args[1]["timeout"] == 7200
+
+    @pytest.mark.asyncio
+    async def test_execute_task_timeout_default_for_other_tasks(self):
+        """Test task timeout is 300s (5 min) for tasks not explicitly configured."""
+        with patch("app.workers.queue_worker.create_async_engine"):
+            with patch("app.workers.queue_worker.sessionmaker") as mock_sessionmaker:
+                mock_session = AsyncMock()
+                mock_session.__aenter__ = AsyncMock(return_value=mock_session)
+                mock_session.__aexit__ = AsyncMock(return_value=None)
+                mock_sessionmaker.return_value = MagicMock(
+                    __call__=MagicMock(return_value=mock_session)
+                )
+
+                worker = QueueWorker(worker_id="test-worker")
+
+                mock_task = MagicMock()
+                mock_task.task_id = 1
+                mock_task.task_type = "some_other_task"
+                mock_task.task_payload = {}
+
+                with patch("app.workers.queue_worker.TaskQueueService") as mock_service_class:
+                    mock_service = AsyncMock()
+                    mock_service_class.return_value = mock_service
+
+                    with patch(
+                        "app.tasks.registry.get_task_executor",
+                        return_value=AsyncMock(),
+                    ):
+                        with patch("asyncio.wait_for") as mock_wait_for:
+                            mock_wait_for.return_value = None
+                            await worker._execute_task(mock_task)
+
+                            # Verify default timeout is 300s (5 minutes)
+                            call_args = mock_wait_for.call_args
+                            assert call_args[1]["timeout"] == 300
+
 
 class TestQueueWorkerCleanupCompletedTasks:
     """Test cleanup of completed tasks."""

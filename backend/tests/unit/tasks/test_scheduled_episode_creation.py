@@ -948,3 +948,254 @@ class TestScheduledEpisodeCreationSuccessPath:
 
         assert result["status"] == "error"
         mock_schedule.pause.assert_called_once()
+
+
+class TestScheduledEpisodeCreationStringScheduleId:
+    """
+    Regression tests for schedule_id type handling.
+
+    The schedule_id comes from template expansion in TaskScheduler which converts
+    it to a string (e.g., "{schedule_id}" -> "9"). The task must handle this
+    string value correctly when writing to schedule_run_history table.
+
+    Bug: schedule_id was passed as string to ScheduleRunHistory which expects
+    an integer, causing PendingRollbackError on database insert.
+    """
+
+    @pytest.fixture
+    def mock_podcast(self):
+        """Create a mock podcast."""
+        podcast = MagicMock()
+        podcast.podcast_id = 1
+        podcast.title = "Test Podcast"
+        podcast.target_duration_minutes = 15
+        podcast.get_calculated_duration_minutes = MagicMock(return_value=15)
+        podcast.status = "active"
+        podcast.read_only = False
+        return podcast
+
+    @pytest.fixture
+    def mock_user_podcast(self):
+        """Create a mock user-podcast association."""
+        user_podcast = MagicMock()
+        user_podcast.user_id = 10
+        user_podcast.role = "owner"
+        return user_podcast
+
+    @pytest.fixture
+    def string_schedule_id_payload(self):
+        """
+        Payload with schedule_id as STRING, mimicking production behavior.
+
+        In production, TaskScheduler._expand_payload_template converts
+        schedule_id to string: str(schedule_id) if schedule_id is not None else ""
+        """
+        return {
+            "podcast_id": 1,
+            "schedule_id": "100",  # STRING, not int - this is how production payloads look
+            "scheduled_time": "09:00",
+            "trigger": "scheduled",
+            "user_timezone": "UTC",
+        }
+
+    @pytest.mark.asyncio
+    async def test_string_schedule_id_converted_to_int_for_run_history(
+        self, mock_podcast, mock_user_podcast, string_schedule_id_payload
+    ):
+        """
+        Test schedule_id string is converted to int before writing to run history.
+
+        Regression test: Without conversion, writing to schedule_run_history
+        with string schedule_id causes:
+        asyncpg.exceptions.DataError: invalid input for query argument $1:
+        '100' ('str' object cannot be interpreted as an integer)
+        """
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        mock_schedule = MagicMock()
+        mock_schedule.record_success = MagicMock()
+
+        # Setup session.get to return podcast or schedule based on what's requested
+        def mock_get(model, id_val):
+            if id_val == 1:  # podcast_id
+                return mock_podcast
+            elif id_val == 100:  # schedule_id (as int after conversion)
+                return mock_schedule
+            return None
+
+        mock_session.get = AsyncMock(side_effect=mock_get)
+
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to allow
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100,
+        }
+        mock_tier_service = AsyncMock()
+
+        # Mock episode service
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.return_value = {"episode_id": 500}
+
+        # Mock task queue service
+        mock_task_queue = AsyncMock()
+        mock_task_queue.enqueue.return_value = "task-123"
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_queue,
+                        ):
+                            # This should NOT raise a type error
+                            result = await scheduled_episode_creation_task(
+                                string_schedule_id_payload
+                            )
+
+        # Task should complete successfully with string schedule_id
+        assert result["status"] == "success"
+        assert result["episode_id"] == 500
+
+        # Verify run history was logged (session.add was called with ScheduleRunHistory)
+        assert mock_session.add.called
+        # Find the ScheduleRunHistory call
+        for call in mock_session.add.call_args_list:
+            obj = call[0][0]
+            if hasattr(obj, "schedule_id"):
+                # The schedule_id should be an integer, not a string
+                assert isinstance(obj.schedule_id, int), (
+                    f"schedule_id should be int, got {type(obj.schedule_id)}"
+                )
+                assert obj.schedule_id == 100
+
+    @pytest.mark.asyncio
+    async def test_string_schedule_id_in_failure_path(
+        self, mock_podcast, mock_user_podcast, string_schedule_id_payload
+    ):
+        """
+        Test schedule_id string is converted to int even in failure path.
+
+        When episode creation fails, run history is still logged with the
+        schedule_id. This must also handle string->int conversion.
+        """
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        mock_schedule = MagicMock()
+        mock_schedule.record_failure = MagicMock(return_value=False)
+        mock_schedule.consecutive_failures = 1
+
+        # Setup session.get to return podcast or schedule based on what's requested
+        def mock_get(model, id_val):
+            if id_val == 1:  # podcast_id
+                return mock_podcast
+            elif id_val == 100:  # schedule_id (as int after conversion)
+                return mock_schedule
+            return None
+
+        mock_session.get = AsyncMock(side_effect=mock_get)
+
+        # Mock owner lookup
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        # Mock quota check to allow
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100,
+        }
+        mock_tier_service = AsyncMock()
+
+        # Mock episode service to fail
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.side_effect = Exception("Test error")
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
+                        with patch("app.tasks.episode_tasks.email_alerting") as mock_alerting:
+                            mock_alerting.send_alert = AsyncMock()
+                            # This should NOT raise a type error even in failure path
+                            result = await scheduled_episode_creation_task(
+                                string_schedule_id_payload
+                            )
+
+        # Task should return error status
+        assert result["status"] == "error"
+
+        # Verify run history was logged with integer schedule_id
+        assert mock_session.add.called
+        for call in mock_session.add.call_args_list:
+            obj = call[0][0]
+            if hasattr(obj, "schedule_id"):
+                assert isinstance(obj.schedule_id, int), (
+                    f"schedule_id should be int in failure path, got {type(obj.schedule_id)}"
+                )
+
+    @pytest.mark.asyncio
+    async def test_none_schedule_id_handled_gracefully(self, mock_podcast, mock_user_podcast):
+        """Test None schedule_id doesn't cause errors."""
+        payload = {
+            "podcast_id": 1,
+            "schedule_id": None,  # Can be None for manual triggers
+            "scheduled_time": "09:00",
+            "trigger": "manual",
+            "user_timezone": "UTC",
+        }
+
+        mock_session = AsyncMock()
+        mock_session.add = MagicMock()
+        mock_session.commit = AsyncMock()
+
+        mock_session.get = AsyncMock(return_value=mock_podcast)
+
+        mock_result = MagicMock()
+        mock_result.scalar_one_or_none.return_value = mock_user_podcast
+        mock_session.execute.return_value = mock_result
+
+        mock_quota_service = AsyncMock()
+        mock_quota_service.can_generate_episode.return_value = {
+            "allowed": True,
+            "available_minutes": 100,
+        }
+        mock_tier_service = AsyncMock()
+
+        mock_episode_service = AsyncMock()
+        mock_episode_service.trigger_episode_generation.return_value = {"episode_id": 500}
+
+        mock_task_queue = AsyncMock()
+        mock_task_queue.enqueue.return_value = "task-123"
+
+        with patch("app.tasks.episode_tasks.async_session_maker") as mock_maker:
+            mock_maker.return_value.__aenter__.return_value = mock_session
+            with patch("app.services.quota_service.QuotaService", return_value=mock_quota_service):
+                with patch("app.services.tier_service.TierService", return_value=mock_tier_service):
+                    with patch(
+                        "app.tasks.episode_tasks.EpisodeService", return_value=mock_episode_service
+                    ):
+                        with patch(
+                            "app.services.task_queue_service.TaskQueueService",
+                            return_value=mock_task_queue,
+                        ):
+                            result = await scheduled_episode_creation_task(payload)
+
+        assert result["status"] == "success"
