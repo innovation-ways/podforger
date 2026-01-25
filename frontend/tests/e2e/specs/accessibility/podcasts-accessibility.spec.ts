@@ -45,8 +45,7 @@ async function navigateWizardToStep(page: any, targetStep: number) {
 
   // Step 1: Content Areas - select at least one content area
   if (targetStep >= 1) {
-    await page.waitForLoadState('networkidle');
-    // Wait for content area checkboxes to load
+    // Wait for content area checkboxes to load (element-based wait, more reliable than networkidle)
     const contentCheckboxes = page.locator('[data-testid^="content-area-checkbox-"]');
     await contentCheckboxes.first().waitFor({ state: 'visible', timeout: 15000 });
     await contentCheckboxes.first().check();
@@ -56,10 +55,10 @@ async function navigateWizardToStep(page: any, targetStep: number) {
   // Step 2: Basic Info - fill title and description
   if (targetStep >= 2) {
     await nextButton.click();
-    await page.waitForLoadState('networkidle');
+    // Wait for the title input to appear (element-based wait)
     const titleInput = page.locator('[data-testid="title-input"]');
     const descInput = page.locator('[data-testid="description-input"]');
-    await titleInput.waitFor({ state: 'visible', timeout: 10000 });
+    await titleInput.waitFor({ state: 'visible', timeout: 15000 });
     await titleInput.fill('Accessibility Test Podcast');
     await descInput.fill('Testing accessibility compliance for WCAG 2.1 AA');
   }
@@ -67,14 +66,15 @@ async function navigateWizardToStep(page: any, targetStep: number) {
   // Step 3: Episode Configuration - defaults are fine, just click next
   if (targetStep >= 3) {
     await nextButton.click();
-    await page.waitForLoadState('networkidle');
+    // Wait for next button to be ready again (indicates step transition complete)
+    await nextButton.waitFor({ state: 'visible', timeout: 10000 });
     await page.waitForTimeout(300);
   }
 
   // Step 4: Casters - select a host
   if (targetStep >= 4) {
     await nextButton.click();
-    await page.waitForLoadState('networkidle');
+    // Wait for caster selection to load (element-based wait)
     const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
     await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
     await hostRadioButtons.first().check();
@@ -84,8 +84,8 @@ async function navigateWizardToStep(page: any, targetStep: number) {
   // Step 5: Review
   if (targetStep >= 5) {
     await nextButton.click();
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(300);
+    // Wait for review step content to appear
+    await page.waitForTimeout(500);
   }
 }
 
@@ -489,8 +489,7 @@ test.describe('DD-F004 Accessibility Compliance (WCAG 2.1 AA)', () => {
       // So navigate to step 3 and then click next manually
       await navigateWizardToStep(page, 3);
       await page.click('[data-testid="wizard-next-button"]');
-      await page.waitForLoadState('networkidle');
-      // Wait for casters to load
+      // Wait for casters to load (element-based wait, more reliable than networkidle)
       const hostRadioButtons = page.locator('input[data-testid^="host-radio-"]');
       await hostRadioButtons.first().waitFor({ state: 'visible', timeout: 15000 });
     });

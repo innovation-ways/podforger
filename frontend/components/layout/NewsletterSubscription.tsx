@@ -96,7 +96,7 @@ export function NewsletterSubscription({
               }}
               placeholder="Enter your email"
               className={cn(
-                'input-sonic pr-32 w-full',
+                'input-sonic pr-32 w-full border border-gray-300 dark:border-border/50',
                 validationError && 'border-destructive focus:ring-destructive'
               )}
               disabled={isLoading}

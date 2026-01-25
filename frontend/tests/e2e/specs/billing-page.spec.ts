@@ -48,6 +48,12 @@ test.describe("Billing Page", () => {
       timeout: 15000,
     });
 
+    // Wait for actual content to load (not just skeleton)
+    // The subscription-status element only appears when data is loaded
+    await expect(page.locator('[data-testid="subscription-status"]')).toBeVisible({
+      timeout: 15000,
+    });
+
     // Should show a price (Free, $0, or $10)
     const hasPrice = await page
       .getByText(/free|\$\d+/i)
@@ -82,6 +88,11 @@ test.describe("Billing Page", () => {
       timeout: 15000,
     });
 
+    // Wait for actual content to load (not just skeleton)
+    await expect(page.locator('[data-testid="subscription-status"]')).toBeVisible({
+      timeout: 15000,
+    });
+
     // Should have manage billing heading or quick actions
     const hasManageBilling = await page
       .getByText(/manage billing|payment methods|invoices/i)
@@ -113,6 +124,11 @@ test.describe("Billing Page", () => {
     await page.goto("/dashboard/settings/billing");
     // Wait for billing page to load
     await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({
+      timeout: 15000,
+    });
+
+    // Wait for actual content to load (not just skeleton)
+    await expect(page.locator('[data-testid="subscription-status"]')).toBeVisible({
       timeout: 15000,
     });
 

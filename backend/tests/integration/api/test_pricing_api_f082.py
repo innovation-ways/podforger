@@ -67,6 +67,74 @@ class TestPricingApiF082:
         # Check structure
         assert "tiers" in data
 
+    async def test_pro_annual_shows_100_dollar_pricing(
+        self,
+        client: AsyncClient,
+        db_session,
+    ):
+        """Test Pro Annual pricing shows $100/year (10000 cents).
+
+        Verifies the Pro Annual subscription plan is active and returns
+        the correct pricing: $100/year = $8.33/month equivalent.
+        """
+        response = await client.get("/api/v1/pricing")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Find Pro tier in response
+        pro_tier = next((t for t in data.get("tiers", []) if t["tierName"] == "pro"), None)
+        assert pro_tier is not None, "Pro tier not found in pricing response"
+
+        # Verify Pro tier has annual pricing
+        annual = pro_tier.get("annualPricing")
+        assert annual is not None, "Pro tier missing annualPricing - is pro_annual plan active?"
+
+        # Verify Pro Annual specific values: $100/year = 10000 cents
+        assert annual["priceCents"] == 10000, f"Expected $100/year (10000 cents), got {annual['priceCents']}"
+        assert annual["billingInterval"] == "year"
+
+        # Verify monthly equivalent is approximately $8.33 (833 cents)
+        assert annual["monthlyCostCents"] == 833, f"Expected $8.33/mo (833 cents), got {annual['monthlyCostCents']}"
+
+        # Verify savings calculation: $120/year if monthly - $100/year = $20 savings (16-17%)
+        assert annual["savingsCents"] == 2000, f"Expected $20 savings (2000 cents), got {annual['savingsCents']}"
+        assert annual["savingsPercent"] == 16, f"Expected 16% savings, got {annual['savingsPercent']}"
+
+    async def test_pro_max_annual_shows_500_dollar_pricing(
+        self,
+        client: AsyncClient,
+        db_session,
+    ):
+        """Test Pro Max Annual pricing shows $500/year (50000 cents).
+
+        Verifies the Pro Max Annual subscription plan is active and returns
+        the correct pricing: $500/year = $41.66/month equivalent.
+        """
+        response = await client.get("/api/v1/pricing")
+
+        assert response.status_code == 200
+        data = response.json()
+
+        # Find Pro Max tier in response
+        pro_max_tier = next((t for t in data.get("tiers", []) if t["tierName"] == "pro_max"), None)
+        assert pro_max_tier is not None, "Pro Max tier not found in pricing response"
+
+        # Verify Pro Max tier has annual pricing
+        annual = pro_max_tier.get("annualPricing")
+        assert annual is not None, "Pro Max tier missing annualPricing - is pro_max_annual plan active?"
+
+        # Verify Pro Max Annual specific values: $500/year = 50000 cents
+        assert annual["priceCents"] == 50000, f"Expected $500/year (50000 cents), got {annual['priceCents']}"
+        assert annual["billingInterval"] == "year"
+
+        # Verify monthly equivalent is approximately $41.66 (4166 cents)
+        assert annual["monthlyCostCents"] == 4166, f"Expected $41.66/mo (4166 cents), got {annual['monthlyCostCents']}"
+
+        # Verify savings calculation: $600/year if monthly - $500/year = $100 savings (16-17%)
+        assert annual["savingsCents"] == 10000, f"Expected $100 savings (10000 cents), got {annual['savingsCents']}"
+        assert annual["savingsPercent"] == 16, f"Expected 16% savings, got {annual['savingsPercent']}"
+
     async def test_free_tier_has_no_annual_pricing(
         self,
         client: AsyncClient,

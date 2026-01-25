@@ -92,9 +92,10 @@ test.describe("Landing Page Enhancement (F091)", () => {
     });
 
     test("displays step titles", async ({ page }) => {
-      await expect(page.getByText("Choose Your Topics")).toBeVisible();
-      await expect(page.getByText("We Gather & Curate")).toBeVisible();
-      await expect(page.getByText("Listen Anywhere")).toBeVisible();
+      const section = page.locator('[data-testid="how-it-works-section"]');
+      await expect(section.getByText("Choose Your Topics")).toBeVisible();
+      await expect(section.getByText("We Gather & Curate")).toBeVisible();
+      await expect(section.getByText("Listen Anywhere")).toBeVisible();
     });
 
     test("displays step descriptions", async ({ page }) => {
@@ -196,9 +197,9 @@ test.describe("Landing Page Enhancement (F091)", () => {
       await page.waitForLoadState("networkidle");
       const section = page.locator('[data-testid="video-intro-section"]');
       await section.scrollIntoViewIfNeeded();
-      await expect(page.getByText("Quick Setup")).toBeVisible();
-      await expect(page.getByText("AI-Powered")).toBeVisible();
-      await expect(page.getByText("Listen Anywhere")).toBeVisible();
+      await expect(section.getByText("Quick Setup")).toBeVisible();
+      await expect(section.getByText("AI-Powered")).toBeVisible();
+      await expect(section.getByText("Listen Anywhere")).toBeVisible();
     });
 
     test("can play and pause video", async ({ page }) => {

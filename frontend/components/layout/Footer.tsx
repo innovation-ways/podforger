@@ -12,9 +12,9 @@ interface FooterProps {
 
 const FOOTER_LINKS = {
   product: [
+    { label: 'Explore', href: '/#video-intro' },
     { label: 'Features', href: '/#features' },
     { label: 'Pricing', href: '/#pricing' },
-    { label: 'Library', href: '/library' },
   ],
   company: [
     { label: 'About', href: '/about' },
@@ -152,6 +152,7 @@ export function Footer({ className }: FooterProps) {
           {/* Social Column */}
           <div className="lg:col-span-2">
             <h3 className="text-sm font-semibold mb-4">Connect</h3>
+            {/* Social media links temporarily hidden
             <div className="flex gap-3">
               {SOCIAL_LINKS.map((social) => {
                 const Icon = social.icon;
@@ -174,11 +175,12 @@ export function Footer({ className }: FooterProps) {
                 );
               })}
             </div>
+            */}
 
             {/* Contact */}
             <a
               href="mailto:info@podforger.com"
-              className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-primary transition-colors"
             >
               <Mail className="w-4 h-4" />
               info@podforger.com

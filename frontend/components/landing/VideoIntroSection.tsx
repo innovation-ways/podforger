@@ -113,6 +113,7 @@ export function VideoIntroSection({ className }: VideoIntroSectionProps) {
 
   return (
     <section
+      id="video-intro"
       ref={containerRef}
       className={cn(
         "section-padding relative overflow-hidden",

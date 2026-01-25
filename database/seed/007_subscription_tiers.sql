@@ -45,6 +45,7 @@ INSERT INTO subscription_plans (
     description = EXCLUDED.description,
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
+    is_active = EXCLUDED.is_active,
     updated_at = CURRENT_TIMESTAMP;
 
 -- Pro Plan Monthly: $10/month, 120 minutes
@@ -82,6 +83,7 @@ INSERT INTO subscription_plans (
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
     plan_group_id = EXCLUDED.plan_group_id,
+    is_active = EXCLUDED.is_active,
     updated_at = CURRENT_TIMESTAMP;
 
 -- Pro Plan Annual: $100/year (17% savings vs monthly)
@@ -121,6 +123,7 @@ INSERT INTO subscription_plans (
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
     plan_group_id = EXCLUDED.plan_group_id,
+    is_active = EXCLUDED.is_active,
     updated_at = CURRENT_TIMESTAMP;
 
 -- Pro Max Plan Monthly: $50/month, 650 minutes
@@ -158,6 +161,7 @@ INSERT INTO subscription_plans (
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
     plan_group_id = EXCLUDED.plan_group_id,
+    is_active = EXCLUDED.is_active,
     updated_at = CURRENT_TIMESTAMP;
 
 -- Pro Max Plan Annual: $500/year (17% savings vs monthly)
@@ -197,6 +201,7 @@ INSERT INTO subscription_plans (
     price_cents = EXCLUDED.price_cents,
     monthly_minutes = EXCLUDED.monthly_minutes,
     plan_group_id = EXCLUDED.plan_group_id,
+    is_active = EXCLUDED.is_active,
     updated_at = CURRENT_TIMESTAMP;
 
 -- ============================================================================
@@ -248,6 +253,7 @@ INSERT INTO tier_configurations (
     has_analytics = EXCLUDED.has_analytics,
     has_youtube_integration = EXCLUDED.has_youtube_integration,
     has_rss_feeds = EXCLUDED.has_rss_feeds,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -295,6 +301,7 @@ INSERT INTO tier_configurations (
     has_analytics = EXCLUDED.has_analytics,
     has_youtube_integration = EXCLUDED.has_youtube_integration,
     has_rss_feeds = EXCLUDED.has_rss_feeds,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -342,6 +349,7 @@ INSERT INTO tier_configurations (
     has_analytics = EXCLUDED.has_analytics,
     has_youtube_integration = EXCLUDED.has_youtube_integration,
     has_rss_feeds = EXCLUDED.has_rss_feeds,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -384,6 +392,7 @@ INSERT INTO minute_packages (
     price_cents = EXCLUDED.price_cents,
     savings_percent = EXCLUDED.savings_percent,
     is_popular = EXCLUDED.is_popular,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -421,6 +430,7 @@ INSERT INTO minute_packages (
     price_cents = EXCLUDED.price_cents,
     savings_percent = EXCLUDED.savings_percent,
     is_popular = EXCLUDED.is_popular,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 
@@ -458,6 +468,7 @@ INSERT INTO minute_packages (
     price_cents = EXCLUDED.price_cents,
     savings_percent = EXCLUDED.savings_percent,
     is_popular = EXCLUDED.is_popular,
+    is_active = EXCLUDED.is_active,
     sort_order = EXCLUDED.sort_order,
     updated_at = CURRENT_TIMESTAMP;
 

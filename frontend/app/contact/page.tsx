@@ -12,9 +12,6 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  Twitter,
-  Github,
-  Linkedin,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -37,12 +34,6 @@ const CONTACT_INFO = [
     value: "Within 24-48 hours",
     href: null,
   },
-];
-
-const SOCIAL_LINKS = [
-  { icon: Twitter, href: "https://twitter.com/podforger", label: "Twitter" },
-  { icon: Github, href: "https://github.com/podforger", label: "GitHub" },
-  { icon: Linkedin, href: "https://linkedin.com/company/podforger", label: "LinkedIn" },
 ];
 
 type FormStatus = 'idle' | 'submitting' | 'success' | 'error';
@@ -300,30 +291,6 @@ export default function ContactPage() {
                   PodForger is a product of Innovation-Ways, operating remotely with a distributed team
                   focused on delivering the best AI-powered podcast experience.
                 </p>
-              </div>
-
-              {/* Social Links */}
-              <div className="sonic-card p-6 animate-fade-in-up delay-400">
-                <h3 className="text-lg font-semibold mb-4" style={{ fontFamily: 'var(--font-clash)' }}>
-                  Follow Us
-                </h3>
-                <div className="flex gap-3">
-                  {SOCIAL_LINKS.map((social) => {
-                    const Icon = social.icon;
-                    return (
-                      <a
-                        key={social.label}
-                        href={social.href}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        aria-label={social.label}
-                        className="flex items-center justify-center w-12 h-12 rounded-xl bg-secondary/50 border border-border hover:border-primary/30 hover:bg-primary/10 transition-all hover:scale-105"
-                      >
-                        <Icon className="w-5 h-5 text-muted-foreground hover:text-primary transition-colors" />
-                      </a>
-                    );
-                  })}
-                </div>
               </div>
 
               {/* FAQ Hint */}

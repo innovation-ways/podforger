@@ -42,6 +42,36 @@ test.describe("F082: Annual Subscription - Landing Page", () => {
     await expect(page.getByText(/billed annually/i).first()).toBeVisible();
   });
 
+  test("pro annual shows $100/year pricing", async ({ page }) => {
+    // Click the toggle to switch to annual
+    await page.getByRole("switch", { name: /toggle.*billing/i }).click();
+
+    // Pro tier should show annual pricing: $8.33/mo equivalent
+    const proCard = page.getByTestId("pricing-card-pro");
+    await expect(proCard.getByText("$8")).toBeVisible(); // $8.33
+
+    // Should show "billed annually ($100/year)" for Pro tier
+    await expect(proCard.getByText(/billed annually.*\$100/i)).toBeVisible();
+
+    // Should show savings badge for Pro tier
+    await expect(proCard.getByText(/save.*\$20/i)).toBeVisible();
+  });
+
+  test("pro max annual shows $500/year pricing", async ({ page }) => {
+    // Click the toggle to switch to annual
+    await page.getByRole("switch", { name: /toggle.*billing/i }).click();
+
+    // Pro Max tier should show annual pricing: $41.66/mo equivalent
+    const proMaxCard = page.getByTestId("pricing-card-pro_max");
+    await expect(proMaxCard.getByText("$41")).toBeVisible(); // $41.66
+
+    // Should show "billed annually ($500/year)" for Pro Max tier
+    await expect(proMaxCard.getByText(/billed annually.*\$500/i)).toBeVisible();
+
+    // Should show savings badge for Pro Max tier
+    await expect(proMaxCard.getByText(/save.*\$100/i)).toBeVisible();
+  });
+
   test("free tier always shows Free", async ({ page }) => {
     // Scroll to pricing section first (beforeEach only navigates to /)
     await page.evaluate(() => {

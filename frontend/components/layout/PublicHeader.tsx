@@ -77,9 +77,13 @@ export function PublicHeader({ className }: PublicHeaderProps) {
           className="container-sonic flex items-center justify-between"
         >
           {/* Logo */}
-          <Link
-            href="/"
-            className="flex items-center gap-3 group"
+          <a
+            href="#"
+            onClick={(e) => {
+              e.preventDefault();
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-3 group cursor-pointer"
           >
             {/* Animated Logo Icon */}
             <div className="relative">
@@ -98,24 +102,24 @@ export function PublicHeader({ className }: PublicHeaderProps) {
             <span className="text-xl font-semibold tracking-tight" style={{ fontFamily: 'var(--font-clash)' }}>
               PodForger
             </span>
-          </Link>
+          </a>
 
           {/* Desktop Navigation - Only show on landing page */}
           {showNavLinks && (
             <div className="hidden md:flex items-center gap-1">
+              <Link
+                href="/#video-intro"
+                className="nav-link"
+                onClick={(e) => handleSmoothScroll(e, 'video-intro')}
+              >
+                Explore
+              </Link>
               <Link
                 href="/#features"
                 className="nav-link"
                 onClick={(e) => handleSmoothScroll(e, 'features')}
               >
                 Features
-              </Link>
-              <Link
-                href="/#explore"
-                className="nav-link"
-                onClick={(e) => handleSmoothScroll(e, 'explore')}
-              >
-                Explore
               </Link>
               <Link
                 href="/#pricing"
@@ -204,28 +208,28 @@ export function PublicHeader({ className }: PublicHeaderProps) {
           {showNavLinks && (
             <nav className="flex flex-col items-center gap-8 mb-12">
               <Link
-                href="/#features"
+                href="/#video-intro"
                 className={cn(
                   "text-3xl font-semibold transition-all duration-300 hover:text-primary",
                   "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-lg px-2",
                   "animate-fade-in-up delay-100"
                 )}
                 style={{ fontFamily: 'var(--font-clash)' }}
-                onClick={(e) => handleSmoothScroll(e, 'features')}
+                onClick={(e) => handleSmoothScroll(e, 'video-intro')}
               >
-                Features
+                Explore
               </Link>
               <Link
-                href="/#explore"
+                href="/#features"
                 className={cn(
                   "text-3xl font-semibold transition-all duration-300 hover:text-primary",
                   "focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-lg px-2",
                   "animate-fade-in-up delay-200"
                 )}
                 style={{ fontFamily: 'var(--font-clash)' }}
-                onClick={(e) => handleSmoothScroll(e, 'explore')}
+                onClick={(e) => handleSmoothScroll(e, 'features')}
               >
-                Explore
+                Features
               </Link>
               <Link
                 href="/#pricing"
