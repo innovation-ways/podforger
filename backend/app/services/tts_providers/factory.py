@@ -18,6 +18,7 @@ from app.services.tts_providers.chatterbox_turbo_provider import ChatterboxTurbo
 from app.services.tts_providers.dia_provider import DiaProvider
 from app.services.tts_providers.f5_provider import F5Provider
 from app.services.tts_providers.fish_speech_provider import FishSpeechProvider
+from app.services.tts_providers.qwen3_provider import Qwen3Provider
 from app.services.tts_providers.vibevoice_provider import VibeVoiceProvider
 
 logger = structlog.get_logger(__name__)
@@ -55,6 +56,7 @@ class TTSProviderFactory:
         "dia": DiaProvider,
         "f5": F5Provider,
         "fish_speech": FishSpeechProvider,
+        "qwen3": Qwen3Provider,
         # Future providers (DD-F007 Phase 3):
         # "elevenlabs": ElevenLabsProvider,
         # "openai": OpenAIProvider,
@@ -228,6 +230,16 @@ class TTSProviderFactory:
                 "top_p": provider_config.get("top_p", 0.90),
                 "top_k": provider_config.get("top_k", 45),
                 "guidance_scale": provider_config.get("guidance_scale", 3.0),
+            }
+
+        elif provider_name == "qwen3":
+            # Qwen3-TTS is async job-based with instruction control
+            # Note: 10 languages, 9 preset speakers, 97ms latency
+            # Natural language instruction control for emotion/tone
+            config = {
+                "service_url": provider_config.get("service_url"),
+                "model_variant": provider_config.get("model_variant", "1.7B-CustomVoice"),
+                "default_speaker": provider_config.get("default_speaker", "Ryan"),
             }
 
         else:

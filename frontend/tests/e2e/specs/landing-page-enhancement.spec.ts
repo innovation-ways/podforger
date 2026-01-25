@@ -150,15 +150,68 @@ test.describe("Landing Page Enhancement (F091)", () => {
     });
   });
 
-  test.describe("Sample Podcasts Section", () => {
-    test("displays sample podcasts section", async ({ page }) => {
-      const section = page.locator('[data-testid="sample-podcasts-section"]');
-      await section.scrollIntoViewIfNeeded();
+  test.describe("Video Intro Section", () => {
+    test("displays video intro section", async ({ page }) => {
+      // Wait for page to fully load
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
       await expect(section).toBeVisible();
     });
 
-    test("displays Listen Now heading", async ({ page }) => {
-      await expect(page.getByRole("heading", { name: "Listen Now" })).toBeVisible();
+    test("displays See PodForger in Action heading", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+      await expect(page.getByRole("heading", { name: /See.*PodForger.*in Action/i })).toBeVisible();
+    });
+
+    test("displays Video Introduction badge", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+      await expect(page.getByText("Video Introduction")).toBeVisible();
+    });
+
+    test("displays video element with correct source", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+      const video = page.locator('[data-testid="video-intro-section"] video');
+      await expect(video).toBeVisible();
+      await expect(video).toHaveAttribute("src", "/assets/podforger-intro.mp4");
+    });
+
+    test("displays video controls", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+
+      // Check for control buttons
+      await expect(page.getByRole("button", { name: /play video/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /unmute/i })).toBeVisible();
+      await expect(page.getByRole("button", { name: /toggle fullscreen/i })).toBeVisible();
+    });
+
+    test("displays feature hints below video", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+      await expect(page.getByText("Quick Setup")).toBeVisible();
+      await expect(page.getByText("AI-Powered")).toBeVisible();
+      await expect(page.getByText("Listen Anywhere")).toBeVisible();
+    });
+
+    test("can play and pause video", async ({ page }) => {
+      await page.waitForLoadState("networkidle");
+      const section = page.locator('[data-testid="video-intro-section"]');
+      await section.scrollIntoViewIfNeeded();
+
+      // Click play button
+      const playButton = page.getByRole("button", { name: /play video/i });
+      await playButton.click();
+
+      // Should now show pause button
+      await expect(page.getByRole("button", { name: /pause/i }).first()).toBeVisible();
     });
   });
 
@@ -241,30 +294,35 @@ test.describe("Landing Page Enhancement (F091)", () => {
 
   test.describe("Page Structure", () => {
     test("sections appear in correct order", async ({ page }) => {
+      // Wait for page to fully load
+      await page.waitForLoadState("networkidle");
+
       // Get all section testids in order
       const heroSection = page.locator('[data-testid="hero-section"]');
+      const videoIntroSection = page.locator('[data-testid="video-intro-section"]');
       const howItWorksSection = page.locator('[data-testid="how-it-works-section"]');
       const personasSection = page.locator('[data-testid="personas-section"]');
-      const samplePodcastsSection = page.locator('[data-testid="sample-podcasts-section"]');
       const pricingSection = page.locator('[data-testid="pricing-section"]');
       const creatorModeBanner = page.locator('[data-testid="creator-mode-banner"]');
 
       // All sections should exist
       await expect(heroSection).toBeVisible();
+      await expect(videoIntroSection).toBeVisible();
       await expect(howItWorksSection).toBeVisible();
       await expect(personasSection).toBeVisible();
-      await expect(samplePodcastsSection).toBeVisible();
       await expect(pricingSection).toBeVisible();
       await expect(creatorModeBanner).toBeVisible();
 
       // Verify order by comparing vertical positions
       const heroBox = await heroSection.boundingBox();
+      const videoBox = await videoIntroSection.boundingBox();
       const howItWorksBox = await howItWorksSection.boundingBox();
       const personasBox = await personasSection.boundingBox();
       const pricingBox = await pricingSection.boundingBox();
       const creatorBox = await creatorModeBanner.boundingBox();
 
-      expect(heroBox!.y).toBeLessThan(howItWorksBox!.y);
+      expect(heroBox!.y).toBeLessThan(videoBox!.y);
+      expect(videoBox!.y).toBeLessThan(howItWorksBox!.y);
       expect(howItWorksBox!.y).toBeLessThan(personasBox!.y);
       expect(personasBox!.y).toBeLessThan(pricingBox!.y);
       expect(pricingBox!.y).toBeLessThan(creatorBox!.y);

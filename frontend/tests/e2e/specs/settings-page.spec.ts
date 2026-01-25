@@ -13,7 +13,9 @@ test.describe("Settings Page", () => {
 
     // Navigate to settings
     await page.goto("/dashboard/settings");
-    await page.waitForLoadState('networkidle');
+    await page.waitForLoadState('domcontentloaded');
+    // Wait for settings page to be fully rendered
+    await page.locator('[data-testid="settings-page"]').waitFor({ state: 'visible', timeout: 30000 });
   });
 
   test("should display settings page with user information", async ({ page }) => {

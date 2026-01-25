@@ -6,7 +6,10 @@ for concurrent processing of multiple segments simultaneously.
 """
 
 import asyncio
+import subprocess
 from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import structlog
@@ -18,6 +21,7 @@ from app.models.episode import EpisodeSegment
 from app.models.episode_sub_segment import EpisodeSubSegment
 from app.services.config_service import get_config_value
 from app.services.vibevoice_client import VibeVoiceClient
+from app.utils.audio_paths import ensure_directory_exists, get_segment_audio_path
 
 logger = structlog.get_logger(__name__)
 
@@ -102,6 +106,111 @@ class ParallelTTSService:
             self._semaphore = asyncio.Semaphore(self.max_concurrent_jobs)
 
         return self._semaphore
+
+    async def _move_to_final_path(
+        self,
+        source_path: str,
+        final_path: str,
+    ) -> str:
+        """
+        Move/convert TTS job output file to the proper standardized location.
+
+        If source is WAV and final is MP3, converts using ffmpeg.
+        Otherwise, moves the file directly.
+
+        Args:
+            source_path: Path to TTS job output file (e.g., /output/job_123.mp3)
+            final_path: Standardized path (e.g., /output/podcast_1/episode_5/..._intro_1.mp3)
+
+        Returns:
+            Final path where file was moved/converted
+
+        Raises:
+            FileNotFoundError: If source file doesn't exist
+            RuntimeError: If conversion/move fails
+        """
+        # Remove file:// prefix if present
+        source_path = source_path.replace("file://", "")
+
+        source = Path(source_path)
+        if not source.exists():
+            raise FileNotFoundError(f"Source file not found: {source_path}")
+
+        # Ensure destination directory exists
+        ensure_directory_exists(final_path)
+
+        # Check if final file already exists (from previous attempt)
+        if Path(final_path).exists():
+            logger.info(
+                "final_file_already_exists_skipping_move",
+                source_path=source_path,
+                final_path=final_path,
+            )
+            return final_path
+
+        # Check if we need WAV to MP3 conversion
+        if source_path.lower().endswith(".wav") and final_path.lower().endswith(".mp3"):
+            try:
+                cmd = [
+                    "ffmpeg",
+                    "-y",  # Overwrite output
+                    "-i", source_path,
+                    "-codec:a", "libmp3lame",
+                    "-b:a", "192k",
+                    final_path,
+                ]
+                subprocess.run(cmd, capture_output=True, check=True)
+                logger.info(
+                    "wav_converted_to_mp3",
+                    from_path=source_path,
+                    to_path=final_path,
+                )
+                # Optionally remove source WAV to save space
+                try:
+                    source.unlink()
+                except Exception:
+                    pass  # Not critical if cleanup fails
+                return final_path
+            except subprocess.CalledProcessError as e:
+                logger.error(
+                    "wav_to_mp3_conversion_failed",
+                    error=str(e),
+                    stderr=e.stderr.decode() if e.stderr else None,
+                )
+                raise RuntimeError(f"Failed to convert WAV to MP3: {e}")
+        else:
+            # Same format or MP3 to MP3 - just move
+            try:
+                source.rename(final_path)
+                logger.info(
+                    "file_moved_successfully",
+                    from_path=source_path,
+                    to_path=final_path,
+                )
+                return final_path
+            except Exception as move_error:
+                # Try copy + delete as fallback (cross-filesystem move)
+                import shutil
+                try:
+                    shutil.copy2(source_path, final_path)
+                    source.unlink()
+                    logger.info(
+                        "file_copied_and_source_deleted",
+                        from_path=source_path,
+                        to_path=final_path,
+                    )
+                    return final_path
+                except Exception as copy_error:
+                    logger.error(
+                        "file_move_failed",
+                        source=source_path,
+                        final=final_path,
+                        move_error=str(move_error),
+                        copy_error=str(copy_error),
+                    )
+                    raise RuntimeError(
+                        f"Failed to move file from {source_path} to {final_path}: {copy_error}"
+                    )
 
     async def submit_all_jobs(
         self,
@@ -564,8 +673,37 @@ class ParallelTTSService:
             # Update news segments with audio paths and durations
             for seg in news_segments:
                 if seg.segment_id in news_results:
+                    audio_path = news_results[seg.segment_id]
+
+                    # Calculate the standardized final path for this news segment
+                    final_path = get_segment_audio_path(
+                        podcast_id=podcast.podcast_id,
+                        episode_number=episode.episode_number,
+                        episode_date=episode.created_date,
+                        segment_type=seg.segment_type,
+                        segment_order=seg.segment_order,
+                    )
+
+                    # Move/convert the concatenated audio to the final path
+                    try:
+                        final_path = await self._move_to_final_path(
+                            source_path=audio_path,
+                            final_path=final_path,
+                        )
+                        news_results[seg.segment_id] = final_path
+                    except Exception as move_error:
+                        logger.error(
+                            "news_segment_file_move_failed",
+                            segment_id=seg.segment_id,
+                            source_path=audio_path,
+                            final_path=final_path,
+                            error=str(move_error),
+                        )
+                        # Fall back to original path if move fails
+                        final_path = audio_path
+
                     await self.db.refresh(seg)
-                    seg.audio_file_path = news_results[seg.segment_id]
+                    seg.audio_file_path = final_path
                     seg.audio_duration_seconds = news_durations.get(seg.segment_id)
                     seg.status = "completed"
 
@@ -607,15 +745,41 @@ class ParallelTTSService:
                     result = job_id_to_result[job_id]
                     audio_path = result.get("audio_file_path")
                     if audio_path:
-                        regular_results[segment.segment_id] = audio_path
+                        # Calculate the standardized final path for this segment
+                        final_path = get_segment_audio_path(
+                            podcast_id=podcast.podcast_id,
+                            episode_number=episode.episode_number,
+                            episode_date=episode.created_date,
+                            segment_type=segment.segment_type,
+                            segment_order=segment.segment_order,
+                        )
+
+                        # Move/convert the TTS job output to the final path
+                        try:
+                            final_path = await self._move_to_final_path(
+                                source_path=audio_path,
+                                final_path=final_path,
+                            )
+                        except Exception as move_error:
+                            logger.error(
+                                "segment_file_move_failed",
+                                segment_id=segment.segment_id,
+                                source_path=audio_path,
+                                final_path=final_path,
+                                error=str(move_error),
+                            )
+                            # Fall back to original path if move fails
+                            final_path = audio_path
+
+                        regular_results[segment.segment_id] = final_path
                         await self.db.refresh(segment)
-                        segment.audio_file_path = audio_path
+                        segment.audio_file_path = final_path
                         segment.audio_duration_seconds = result.get("audio_duration_seconds")
                         segment.status = "completed"
                         logger.info(
                             "segment_audio_updated",
                             segment_id=segment.segment_id,
-                            audio_path=audio_path,
+                            audio_path=final_path,
                             status="completed",
                         )
 
@@ -840,5 +1004,29 @@ class ParallelTTSService:
             concatenated_path=concatenated_path,
             total_duration=total_duration,
         )
+
+        # Clean up individual sub-segment job files after concatenation
+        cleaned_count = 0
+        for sub_seg in sub_segments:
+            if sub_seg.audio_file_path:
+                try:
+                    sub_seg_path = Path(sub_seg.audio_file_path.replace("file://", ""))
+                    if sub_seg_path.exists():
+                        sub_seg_path.unlink()
+                        cleaned_count += 1
+                except Exception as cleanup_error:
+                    logger.warning(
+                        "sub_segment_file_cleanup_failed",
+                        sub_segment_id=sub_seg.sub_segment_id,
+                        file_path=sub_seg.audio_file_path,
+                        error=str(cleanup_error),
+                    )
+
+        if cleaned_count > 0:
+            logger.info(
+                "sub_segment_files_cleaned_up",
+                segment_id=segment.segment_id,
+                files_deleted=cleaned_count,
+            )
 
         return (concatenated_path, total_duration)

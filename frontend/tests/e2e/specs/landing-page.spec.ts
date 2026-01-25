@@ -23,6 +23,21 @@ test.describe("Landing Page", () => {
     await expect(sampleButton).toBeVisible();
   });
 
+  test("should display Video Intro section with video player", async ({ page }) => {
+    // Wait for page to fully load
+    await page.waitForLoadState("networkidle");
+
+    const section = page.locator('[data-testid="video-intro-section"]');
+    await section.scrollIntoViewIfNeeded();
+
+    const sectionHeading = page.getByRole("heading", { name: /See.*PodForger.*in Action/i });
+    await expect(sectionHeading).toBeVisible();
+
+    // Verify video element exists
+    const video = page.locator('[data-testid="video-intro-section"] video');
+    await expect(video).toBeVisible();
+  });
+
   test("should render How It Works section with 3 steps", async ({ page }) => {
     const howItWorksHeading = page.getByRole("heading", { name: /How It Works/i });
     await expect(howItWorksHeading).toBeVisible();
@@ -54,11 +69,6 @@ test.describe("Landing Page", () => {
     await expect(page.getByRole("heading", { name: /The Commuter/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /The Busy Professional/i })).toBeVisible();
     await expect(page.getByRole("heading", { name: /The Curious Mind/i })).toBeVisible();
-  });
-
-  test("should display Listen Now section", async ({ page }) => {
-    const sectionHeading = page.getByRole("heading", { name: /Listen Now/i, level: 2 });
-    await expect(sectionHeading).toBeVisible();
   });
 
   test("should render pricing section", async ({ page }) => {

@@ -728,6 +728,80 @@ services:
   #       max-file: "3"
   #       compress: "true"
 
+  # Qwen3-TTS Service - Multi-language with Instruction Control (97ms latency)
+  # Processes jobs from tts_jobs table where tts_provider='qwen3'
+  # 10 languages, 9 premium speakers, natural language instruction control
+  # qwen3-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_qwen3/Dockerfile
+  #   container_name: qwen3-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "8gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     GPU_DEVICE: cuda:0
+
+  #     # Qwen3 Configuration
+  #     QWEN3_MODEL_VARIANT: ${QWEN3_MODEL_VARIANT:-1.7B-CustomVoice}
+  #     QWEN3_DEFAULT_SPEAKER: ${QWEN3_DEFAULT_SPEAKER:-Ryan}
+  #     QWEN3_USE_FLASH_ATTENTION: ${QWEN3_USE_FLASH_ATTENTION:-true}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${QWEN3_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+
+  #     # HuggingFace Cache - must be writable for model downloads
+  #     HF_HOME: /root/.cache/huggingface
+  #   ports:
+  #     - "8006:8000"
+  #   volumes:
+  #     - ./tts_qwen3/voices:/voices:ro
+  #     - ./tts_qwen3/models:/models:ro
+  #     - ./output:/output
+  #     - qwen3_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 20G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 180s # 3 minutes for model loading with FlashAttention
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
   # ==================== FRONTEND ====================
 
   # Next.js Frontend
@@ -904,6 +978,8 @@ volumes:
   dia_hf_cache:
     driver: local
   dia_compile_cache:
+    driver: local
+  qwen3_hf_cache:
     driver: local
   frontend_node_modules:
     driver: local

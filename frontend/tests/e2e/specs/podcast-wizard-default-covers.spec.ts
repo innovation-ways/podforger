@@ -20,7 +20,10 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     await login(email, password);
 
     await page.goto('/podcasts/new');
-    await page.waitForLoadState('networkidle');
+    // Use domcontentloaded instead of networkidle to avoid timeout with slow APIs
+    await page.waitForLoadState('domcontentloaded');
+    // Wait for wizard content to be visible
+    await page.waitForSelector('[data-testid="wizard-step-1"]', { state: 'visible', timeout: 15000 });
   });
 
   test('default cover preview appears when content area is selected', async ({ page }) => {
@@ -39,8 +42,8 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
     // Default cover preview should be displayed
-    // The cover image upload component should show a preview
-    const coverPreview = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]');
+    // When a preview exists, the component shows cover-image-preview with an img inside
+    const coverPreview = page.locator('[data-testid="cover-image-preview"] img');
 
     // Wait for cover preview to be visible (may take a moment for default to load)
     await expect(coverPreview.first()).toBeVisible({ timeout: 10000 });
@@ -75,7 +78,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
 
     // Get the cover preview URL
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
-    const coverPreview1 = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+    const coverPreview1 = page.locator('[data-testid="cover-image-preview"] img').first();
     await expect(coverPreview1).toBeVisible({ timeout: 10000 });
     const firstCoverSrc = await coverPreview1.getAttribute('src');
 
@@ -92,7 +95,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
 
       // Check new cover preview
       await expect(page.getByTestId('wizard-step-2')).toBeVisible();
-      const coverPreview2 = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+      const coverPreview2 = page.locator('[data-testid="cover-image-preview"] img').first();
       await expect(coverPreview2).toBeVisible({ timeout: 10000 });
       const secondCoverSrc = await coverPreview2.getAttribute('src');
 
@@ -112,7 +115,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
 
     // Step 2: Basic Info - note the cover preview
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
-    const coverPreview = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+    const coverPreview = page.locator('[data-testid="cover-image-preview"] img').first();
     await expect(coverPreview).toBeVisible({ timeout: 10000 });
     const initialSrc = await coverPreview.getAttribute('src');
 
@@ -145,7 +148,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     await page.getByTestId('edit-basic-info').click();
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
-    const persistedCover = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+    const persistedCover = page.locator('[data-testid="cover-image-preview"] img').first();
     await expect(persistedCover).toBeVisible();
     const persistedSrc = await persistedCover.getAttribute('src');
 
@@ -201,7 +204,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     await page.getByTestId('wizard-next-button').click();
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
-    const coverPreview = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+    const coverPreview = page.locator('[data-testid="cover-image-preview"] img').first();
     await expect(coverPreview).toBeVisible({ timeout: 10000 });
 
     // Go back and change selection
@@ -225,7 +228,7 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
     // Cover should still be visible (updated to new content area's default)
-    const updatedCover = page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first();
+    const updatedCover = page.locator('[data-testid="cover-image-preview"] img').first();
     await expect(updatedCover).toBeVisible({ timeout: 10000 });
 
     const newSrc = await updatedCover.getAttribute('src');
@@ -286,16 +289,14 @@ test.describe('F113: Content Area Default Podcast Covers', () => {
     // Go to Basic Info
     await expect(page.getByTestId('wizard-step-2')).toBeVisible();
 
-    // The cover upload area should be functional even if no default cover is set
-    const coverUpload = page.getByTestId('cover-image-upload');
-    await expect(coverUpload).toBeVisible();
-
-    // Either a default cover preview is shown, or the upload placeholder is shown
+    // The component shows either:
+    // - cover-image-upload (when no preview) - upload drop zone
+    // - cover-image-preview (when preview exists) - image preview
     // Both are valid states - the key is no errors
-    const hasPreview = await page.locator('[data-testid="cover-image-upload"] img, [data-testid="cover-preview"]').first().isVisible().catch(() => false);
-    const hasUploadArea = await coverUpload.isVisible();
+    const hasPreview = await page.locator('[data-testid="cover-image-preview"]').isVisible().catch(() => false);
+    const hasUploadArea = await page.locator('[data-testid="cover-image-upload"]').isVisible().catch(() => false);
 
-    // One of these should be true
+    // One of these should be true (either showing default cover or upload area)
     expect(hasPreview || hasUploadArea).toBe(true);
   });
 });

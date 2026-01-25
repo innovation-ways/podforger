@@ -616,7 +616,7 @@ export default function BillingPage() {
  */
 function BillingPageSkeleton() {
   return (
-    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-8">
+    <div className="p-6 md:p-8 max-w-5xl mx-auto space-y-8" data-testid="billing-page">
       {/* Hero skeleton */}
       <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-6 md:p-8">
         <div className="flex flex-col lg:flex-row lg:items-center gap-8">

@@ -252,7 +252,10 @@ test.describe('Notifications', () => {
     test('should be responsive on mobile viewport', async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 667 });
       await page.goto('/dashboard/notifications');
-      await page.waitForLoadState('networkidle');
+      // Use domcontentloaded instead of networkidle to avoid timeout with long-polling/slow APIs
+      await page.waitForLoadState('domcontentloaded');
+      // Wait for main content to be visible
+      await page.waitForSelector('main', { state: 'visible', timeout: 10000 });
 
       // Page should still render correctly
       const hasContent = await page.locator('main').isVisible().catch(() => false);
@@ -262,7 +265,10 @@ test.describe('Notifications', () => {
     test('should be responsive on tablet viewport', async ({ page }) => {
       await page.setViewportSize({ width: 768, height: 1024 });
       await page.goto('/dashboard/notifications');
-      await page.waitForLoadState('networkidle');
+      // Use domcontentloaded instead of networkidle to avoid timeout with long-polling/slow APIs
+      await page.waitForLoadState('domcontentloaded');
+      // Wait for main content to be visible
+      await page.waitForSelector('main', { state: 'visible', timeout: 10000 });
 
       // Page should render correctly
       const hasContent = await page.locator('main').isVisible().catch(() => false);

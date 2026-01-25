@@ -20,6 +20,8 @@ async def seed_content_areas(session: AsyncSession) -> None:
     Creates only essential content areas needed for caster reference tests.
     Production uses more comprehensive data from SQL seed files.
     """
+    # F113: All content areas with default covers for wizard
+    # Must match content areas seeded in migration 21c7b347c0a3_add_content_areas_tables.py
     content_areas_data = [
         {
             "name": "Tech & AI",
@@ -28,14 +30,52 @@ async def seed_content_areas(session: AsyncSession) -> None:
             "icon_name": "tech",
             "display_order": 1,
             "is_active": True,
+            "default_cover_filename": "tech_ai.png",
+        },
+        {
+            "name": "Gardening",
+            "slug": "gardening",
+            "description": "Gardening tips, plant care, and landscaping",
+            "icon_name": "gardening",
+            "display_order": 2,
+            "is_active": True,
+            "default_cover_filename": "gardening.png",
+        },
+        {
+            "name": "Home Renovations",
+            "slug": "home-renovations",
+            "description": "DIY home improvement, renovation projects, and interior design",
+            "icon_name": "home",
+            "display_order": 3,
+            "is_active": True,
+            "default_cover_filename": "home_renovations.png",
         },
         {
             "name": "Finance & Investing",
             "slug": "finance-investing",
             "description": "Personal finance, stock market, and investment strategies",
             "icon_name": "finance",
-            "display_order": 2,
+            "display_order": 4,
             "is_active": True,
+            "default_cover_filename": "finance_investing.png",
+        },
+        {
+            "name": "Health & Fitness",
+            "slug": "health-fitness",
+            "description": "Wellness, exercise, nutrition, and mental health",
+            "icon_name": "health",
+            "display_order": 5,
+            "is_active": True,
+            "default_cover_filename": "health_fitness.png",
+        },
+        {
+            "name": "Business & Entrepreneurship",
+            "slug": "business-entrepreneurship",
+            "description": "Startups, business strategies, and entrepreneurial insights",
+            "icon_name": "business",
+            "display_order": 6,
+            "is_active": True,
+            "default_cover_filename": "business_entrepreneurship.png",
         },
     ]
 
@@ -49,6 +89,9 @@ async def seed_content_areas(session: AsyncSession) -> None:
         if not existing:
             content_area = ContentArea(**area_data)
             session.add(content_area)
+        elif not existing.default_cover_filename:
+            # F113: Update existing content areas with default cover if not set
+            existing.default_cover_filename = area_data.get("default_cover_filename")
 
     await session.commit()
 

@@ -1,8 +1,8 @@
 import { HeroSection } from "@/components/landing/HeroSection";
+import { VideoIntroSection } from "@/components/landing/VideoIntroSection";
 import { HowItWorksSection } from "@/components/landing/HowItWorksSection";
 import { FeatureCardsSection } from "@/components/landing/FeatureCardsSection";
 import { PersonasSection } from "@/components/landing/PersonasSection";
-import { SamplePodcastsSection } from "@/components/landing/SamplePodcastsSection";
 import { PricingSection } from "@/components/landing/PricingSection";
 import { CreatorModeBanner } from "@/components/landing/CreatorModeBanner";
 import { Footer } from "@/components/layout/Footer";
@@ -13,17 +13,17 @@ export default function LandingPage() {
       {/* 1. Hero Section */}
       <HeroSection />
 
-      {/* 2. How It Works */}
+      {/* 2. Video Introduction */}
+      <VideoIntroSection />
+
+      {/* 3. How It Works */}
       <HowItWorksSection />
 
-      {/* 3. Features */}
+      {/* 4. Features */}
       <FeatureCardsSection />
 
-      {/* 4. Use Case Personas */}
+      {/* 5. Use Case Personas */}
       <PersonasSection />
-
-      {/* 5. Sample Podcasts */}
-      <SamplePodcastsSection />
 
       {/* 6. CTA Section */}
       <section className="section-padding relative overflow-hidden">

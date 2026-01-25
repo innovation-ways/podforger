@@ -71,8 +71,9 @@ export default function CreatePodcastPage() {
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   // F113: Fetch content areas to access defaultCoverFilename
+  // Use same query key as ContentAreasStep to share cached data
   const { data: contentAreasResponse } = useQuery({
-    queryKey: ['wizard-content-areas-for-covers'],
+    queryKey: ['wizard-content-areas'],
     queryFn: () => contentAreasApi.list(),
   });
   const contentAreas = contentAreasResponse?.contentAreas || [];

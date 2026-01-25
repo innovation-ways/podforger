@@ -27,7 +27,10 @@ test.describe('Dashboard Accessibility (WCAG 2.1 AA)', () => {
   test.beforeEach(async ({ page }) => {
     await loginAsTestUser(page);
     await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
+    // Use domcontentloaded instead of networkidle to avoid timeout with long-polling/slow APIs
+    await page.waitForLoadState('domcontentloaded');
+    // Wait for main content to be visible
+    await page.waitForSelector('main', { state: 'visible', timeout: 10000 });
   });
 
   test.describe('Core Page Accessibility', () => {
@@ -129,6 +132,11 @@ test.describe('Dashboard Accessibility (WCAG 2.1 AA)', () => {
   });
 
   test.describe('Usage Card Accessibility', () => {
+    test.beforeEach(async ({ page }) => {
+      // Ensure page is ready before usage card tests
+      await page.waitForSelector('main', { state: 'visible', timeout: 10000 });
+    });
+
     test('should have accessible usage card', async ({ page }) => {
       const usageCard = page.locator('[data-testid="usage-card"]');
 
