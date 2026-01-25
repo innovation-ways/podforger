@@ -71,8 +71,8 @@ INSERT INTO subscription_plans (
     'USD',
     'month',
     120,
-    NULL,  -- Populate when Stripe product created
-    NULL,
+    'price_1StXPkDozgz5KpmvzrWSgAfc',  -- Populate when Stripe product created
+    'prod_TrFv1eUIVS1g05',
     true,
     1,     -- Link to pro_annual via plan_group_id
     CURRENT_TIMESTAMP,
@@ -111,8 +111,8 @@ INSERT INTO subscription_plans (
     'USD',
     'year',
     120,
-    NULL,  -- Populate when Stripe product created
-    NULL,
+    'price_1StXQlDozgz5KpmvrC41Xczx',  -- Populate when Stripe product created
+    'prod_TrFw5IGl17D83y',
     true,
     1,     -- Link to pro monthly via plan_group_id
     CURRENT_TIMESTAMP,
@@ -149,8 +149,8 @@ INSERT INTO subscription_plans (
     'USD',
     'month',
     650,
-    NULL,  -- Populate when Stripe product created
-    NULL,
+    'price_1StXRCDozgz5KpmvMoR2YKQr',  -- Populate when Stripe product created
+    'prod_TrFxOJKLJM6Y1e',
     true,
     2,     -- Link to pro_max_annual via plan_group_id
     CURRENT_TIMESTAMP,
@@ -189,8 +189,8 @@ INSERT INTO subscription_plans (
     'USD',
     'year',
     650,
-    NULL,  -- Populate when Stripe product created
-    NULL,
+    'price_1StXRsDozgz5KpmvW9xpFSLT',  -- Populate when Stripe product created
+    'prod_TrFxnur5Kb8iCz',
     true,
     2,     -- Link to pro_max monthly via plan_group_id
     CURRENT_TIMESTAMP,

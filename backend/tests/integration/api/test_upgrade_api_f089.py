@@ -472,8 +472,10 @@ class TestUpgradeOptionsEndpoint:
         data = response.json()
         assert data["currentTier"] == "free"
         assert data["currentSortOrder"] == 1
-        assert len(data["eligiblePlans"]) == 1
+        # Free user can upgrade to pro (sort_order=2) and pro_max (sort_order=3)
+        assert len(data["eligiblePlans"]) == 2
         assert data["eligiblePlans"][0]["tierName"] == "pro"
+        assert data["eligiblePlans"][1]["tierName"] == "pro_max"
 
     @pytest.mark.asyncio
     async def test_upgrade_options_includes_pricing(
