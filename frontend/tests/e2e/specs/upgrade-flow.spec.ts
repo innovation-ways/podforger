@@ -15,7 +15,8 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('upgrade page shows current plan and upgrade options', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Page should load with upgrade content
     const hasMainContent = await page.locator('main').isVisible().catch(() => false);
@@ -48,7 +49,8 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('upgrade banner routes to /dashboard/upgrade', async ({ page }) => {
     await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Check if upgrade banner/button is visible
     const banner = page.getByRole('link', { name: /upgrade/i }).or(
@@ -58,7 +60,7 @@ test.describe('Upgrade Flow (F089)', () => {
 
     if (isBannerVisible) {
       await banner.click();
-      await page.waitForLoadState('networkidle');
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
       // Should navigate to upgrade page or similar
     }
     expect(true).toBeTruthy();
@@ -93,7 +95,7 @@ test.describe('Upgrade Flow (F089)', () => {
 
     if (hasBackButton) {
       await backButton.click();
-      await page.waitForLoadState('networkidle');
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
       // Should navigate away
     }
     expect(true).toBeTruthy();
@@ -111,7 +113,8 @@ test.describe('Upgrade Flow (F089)', () => {
 
   test('billing page upgrade CTA routes to /dashboard/upgrade', async ({ page }) => {
     await page.goto('/dashboard/settings/billing');
-    await page.waitForLoadState('networkidle');
+    // Wait for billing page content to be visible (more reliable than networkidle)
+    await expect(page.locator('[data-testid="billing-page"]')).toBeVisible({ timeout: 15000 });
 
     // Find upgrade button in billing page
     const upgradeButton = page.getByRole('button', { name: /upgrade/i }).or(
@@ -121,7 +124,7 @@ test.describe('Upgrade Flow (F089)', () => {
 
     if (isUpgradeVisible) {
       await upgradeButton.click();
-      await page.waitForLoadState('networkidle');
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
     }
     expect(true).toBeTruthy();
   });
@@ -142,7 +145,7 @@ test.describe('Upgrade Flow (F089)', () => {
 
     if (hasUpgradeLink) {
       await upgradeLink.click();
-      await page.waitForLoadState('networkidle');
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
     }
     expect(true).toBeTruthy();
   });
@@ -158,7 +161,8 @@ test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
 
   test('user with expired subscription sees upgrade options', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Page should show upgrade options or relevant message
     const hasContent = await page.locator('main').isVisible().catch(() => false);
@@ -167,7 +171,8 @@ test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
 
   test('upgrade page does not show "highest tier" message for expired subscription', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Page should load correctly
     const hasContent = await page.locator('main').isVisible().catch(() => false);
@@ -176,7 +181,8 @@ test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
 
   test('dashboard correctly identifies tier for expired subscription', async ({ page }) => {
     await page.goto('/dashboard');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Dashboard should load correctly
     const hasContent = await page.locator('main').isVisible().catch(() => false);
@@ -185,7 +191,8 @@ test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
 
   test('user with expired subscription can re-subscribe to Pro tier', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Look for upgrade button
     const upgradeButton = page.getByRole('button', { name: /upgrade/i }).or(
@@ -203,7 +210,8 @@ test.describe('Upgrade Flow - Expired Subscription (F089-FIX)', () => {
 
   test('re-subscription checkout does not show "Already subscribed" error', async ({ page }) => {
     await page.goto('/dashboard/upgrade');
-    await page.waitForLoadState('networkidle');
+    // Wait for main content to be visible (more reliable than networkidle)
+    await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
 
     // Page should load without errors
     const hasContent = await page.locator('main').isVisible().catch(() => false);
@@ -226,7 +234,7 @@ test.describe('Upgrade Flow - Guest User', () => {
 
     if (hasCtaLink) {
       await ctaLink.click();
-      await page.waitForLoadState('networkidle');
+      await page.locator('main').waitFor({ state: 'visible', timeout: 15000 });
       // Should redirect to register/signup or auth page
     }
     expect(true).toBeTruthy();
