@@ -15,8 +15,9 @@ WORKDIR /app
 
 # Accept build arguments for Next.js public environment variables
 # These must be set at build time as Next.js embeds them in the static bundle
-ARG NEXT_PUBLIC_API_URL=http://localhost:8000
-ARG NEXT_PUBLIC_AUTH_URL=http://localhost:8000
+# Production: Set via Dokploy build args or environment
+ARG NEXT_PUBLIC_API_URL
+ARG NEXT_PUBLIC_AUTH_URL
 
 # Copy dependencies from deps stage
 COPY --from=deps /app/node_modules ./node_modules
