@@ -223,13 +223,21 @@ class ParallelTTSService:
             else:
                 raise FileNotFoundError(f"Source file not found: {source_path}")
 
-        # Ensure destination directory exists
-        ensure_directory_exists(final_path)
+        # For S3 mode, convert in /tmp and upload directly (don't need /output)
+        is_s3_mode = settings.STORAGE_MODE.lower() == "s3"
 
-        local_result_path = final_path
+        # Determine where to write the converted/moved file
+        if is_s3_mode:
+            # Use /tmp for intermediate file when uploading to S3
+            temp_final = f"/tmp/{Path(final_path).name}"
+            local_result_path = temp_final
+        else:
+            # For local mode, use the actual final path
+            ensure_directory_exists(final_path)
+            local_result_path = final_path
 
-        # Check if final file already exists (from previous attempt)
-        if Path(final_path).exists():
+        # Check if final file already exists (from previous attempt) - only for local mode
+        if not is_s3_mode and Path(final_path).exists():
             logger.info(
                 "final_file_already_exists_skipping_move",
                 source_path=source_path,
@@ -245,13 +253,13 @@ class ParallelTTSService:
                     "-i", source_path,
                     "-codec:a", "libmp3lame",
                     "-b:a", "192k",
-                    final_path,
+                    local_result_path,
                 ]
                 subprocess.run(cmd, capture_output=True, check=True)
                 logger.info(
                     "wav_converted_to_mp3",
                     from_path=source_path,
-                    to_path=final_path,
+                    to_path=local_result_path,
                 )
                 # Optionally remove source WAV to save space
                 try:
@@ -266,52 +274,77 @@ class ParallelTTSService:
                 )
                 raise RuntimeError(f"Failed to convert WAV to MP3: {e}")
         else:
-            # Same format or MP3 to MP3 - just move
+            # Same format or MP3 to MP3 - just move/copy
             try:
-                source.rename(final_path)
+                if is_s3_mode:
+                    # For S3, copy to temp location
+                    import shutil
+                    shutil.copy2(source_path, local_result_path)
+                    source.unlink()
+                else:
+                    source.rename(local_result_path)
                 logger.info(
                     "file_moved_successfully",
                     from_path=source_path,
-                    to_path=final_path,
+                    to_path=local_result_path,
                 )
             except Exception as move_error:
                 # Try copy + delete as fallback (cross-filesystem move)
                 import shutil
                 try:
-                    shutil.copy2(source_path, final_path)
+                    shutil.copy2(source_path, local_result_path)
                     source.unlink()
                     logger.info(
                         "file_copied_and_source_deleted",
                         from_path=source_path,
-                        to_path=final_path,
+                        to_path=local_result_path,
                     )
                 except Exception as copy_error:
                     logger.error(
                         "file_move_failed",
                         source=source_path,
-                        final=final_path,
+                        final=local_result_path,
                         move_error=str(move_error),
                         copy_error=str(copy_error),
                     )
                     raise RuntimeError(
-                        f"Failed to move file from {source_path} to {final_path}: {copy_error}"
+                        f"Failed to move file from {source_path} to {local_result_path}: {copy_error}"
                     )
 
         # Upload to S3 if storage mode is S3
-        if settings.STORAGE_MODE.lower() == "s3":
-            return await self._upload_to_s3(local_result_path)
+        if is_s3_mode:
+            # Generate object key from the intended final path (not /tmp path)
+            object_key = final_path[8:] if final_path.startswith("/output/") else final_path
+            object_key = object_key.lstrip("/")
+            return await self._upload_to_s3_with_key(local_result_path, object_key)
 
         return local_result_path
 
     async def _upload_to_s3(self, local_path: str) -> str:
         """
-        Upload local audio file to S3 storage.
+        Upload local audio file to S3 storage, deriving key from local path.
 
         Args:
             local_path: Local file path (e.g., /output/podcast_1/episode_5/..._intro_1.mp3)
 
         Returns:
             S3 URI (e.g., s3://bucket/podcast_1/episode_5/..._intro_1.mp3)
+        """
+        # Generate object key from local path
+        object_key = local_path[8:] if local_path.startswith("/output/") else local_path
+        object_key = object_key.lstrip("/")
+        return await self._upload_to_s3_with_key(local_path, object_key)
+
+    async def _upload_to_s3_with_key(self, local_path: str, object_key: str) -> str:
+        """
+        Upload local audio file to S3 storage with explicit object key.
+
+        Args:
+            local_path: Local file path (e.g., /tmp/segment_news_1.mp3)
+            object_key: S3 object key (e.g., podcast_1/episode_5/segment_news_1.mp3)
+
+        Returns:
+            S3 URI (e.g., s3://bucket/podcast_1/episode_5/segment_news_1.mp3)
 
         Raises:
             RuntimeError: If upload fails
@@ -321,23 +354,18 @@ class ParallelTTSService:
             with open(local_path, "rb") as f:
                 audio_data = f.read()
 
-            # Generate object key from local path
-            # Remove /output/ prefix for storage service object key
-            object_key = local_path[8:] if local_path.startswith("/output/") else local_path
-            # Also remove leading slash if present
-            object_key = object_key.lstrip("/")
-
             # Upload to S3
             s3_uri = await self.storage.upload_audio(audio_data, object_key)
 
             logger.info(
                 "segment_audio_uploaded_to_s3",
                 local_path=local_path,
+                object_key=object_key,
                 s3_uri=s3_uri,
                 size_bytes=len(audio_data),
             )
 
-            # Optionally clean up local file after successful upload
+            # Clean up local file after successful upload
             try:
                 Path(local_path).unlink()
             except Exception:
@@ -349,6 +377,7 @@ class ParallelTTSService:
             logger.error(
                 "segment_s3_upload_failed",
                 local_path=local_path,
+                object_key=object_key,
                 error=str(e),
             )
             raise RuntimeError(f"Failed to upload segment to S3: {e}")
