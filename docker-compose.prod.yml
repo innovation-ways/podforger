@@ -1,0 +1,46 @@
+services:
+  chatterbox-turbo:
+    build:
+      context: .
+      dockerfile: tts_chatterbox_turbo/Dockerfile
+    container_name: chatterbox-turbo
+    runtime: nvidia
+    shm_size: "4gb"
+    network_mode: "host"
+    environment:
+      - DATABASE_URL=postgresql://podforger:DmKzHwwJXJY53v6Zjg246DXieO9haSDK@100.126.34.26:5432/podforger?sslmode=disable
+      - HF_TOKEN=${HF_TOKEN:-}
+      - VOICES_DIR=/voices
+      - OUTPUT_DIR=/output
+      - GPU_DEVICE=cuda
+      - POLL_INTERVAL_SECONDS=3
+      - HEARTBEAT_INTERVAL_SECONDS=30
+      - LOG_LEVEL=INFO
+      - NVIDIA_VISIBLE_DEVICES=0
+    volumes:
+      - ./tts_chatterbox_turbo/voices:/voices:ro
+      - tts_output:/output
+      - hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 180s
+      retries: 3
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "50m"
+        max-file: "5"
+
+volumes:
+  tts_output:
+  hf_cache:
