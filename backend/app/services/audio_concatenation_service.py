@@ -15,6 +15,7 @@ import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.security import validate_audio_uri, validate_ffmpeg_input_files
 from app.models.episode import Episode, EpisodeSegment
 from app.models.podcast import Podcast
@@ -230,8 +231,9 @@ class AudioConcatenationService:
                 episode_number=episode.episode_number,
             )
 
-            # Ensure directory exists
-            ensure_directory_exists(final_path)
+            # Ensure directory exists (only needed for local storage mode)
+            if settings.STORAGE_MODE.lower() != "s3":
+                ensure_directory_exists(final_path)
 
             # Upload final episode audio (MP3)
             # Remove /output/ prefix for storage service object key
