@@ -278,7 +278,7 @@ class TopicDiscoveryService:
             select(Topic)
             .where(Topic.podcast_id == podcast_id)
             .where(Topic.status == "active")
-            .where(not Topic.is_used)
+            .where(Topic.is_used == False)  # noqa: E712
             .order_by(
                 # Priority: manual=1, llm=2, search=3
                 case(
