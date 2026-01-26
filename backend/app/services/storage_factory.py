@@ -41,10 +41,11 @@ def create_storage_service() -> AudioStorageService | LocalAudioStorageService:
             "storage_factory_creating_s3",
             bucket=settings.S3_EPISODE_BUCKET,
             region=settings.AWS_REGION,
+            endpoint_url=settings.S3_ENDPOINT_URL,
         )
         return AudioStorageService(
             bucket=settings.S3_EPISODE_BUCKET,
-            endpoint_url=None,  # Use AWS S3
+            endpoint_url=settings.S3_ENDPOINT_URL,  # For R2/MinIO, None for AWS S3
             region=settings.AWS_REGION,
             cdn_base_url=None,
         )

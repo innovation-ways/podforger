@@ -85,6 +85,9 @@ class Settings(BaseSettings):
     S3_EPISODE_BUCKET: str = "podforger-audio"
     S3_EPISODE_PREFIX: str = "episodes/"
     AUDIO_URL_EXPIRATION_HOURS: int = 24
+    # S3-compatible endpoint URL (for Cloudflare R2, MinIO, etc.)
+    # Example for R2: https://<account_id>.r2.cloudflarestorage.com
+    S3_ENDPOINT_URL: str | None = None
 
     # Storage Configuration
     # Set to "local" for development (uses /output directory)
