@@ -2,19 +2,23 @@
 
 **Purpose**: Complete system architecture documentation including components, data flows, and technology decisions
 
-**Last Updated**: 2026-01-15
-**Status**: Pre-Launch (~85% complete) - Core features functional, preparing for production
-**Version**: 1.6
+**Last Updated**: 2026-01-26
+**Status**: 🎉 **LIVE IN PRODUCTION** at [podforger.com](https://podforger.com)
+**Version**: 2.0
 **Recent Changes**:
+- ✅ **PRODUCTION LAUNCH** (2026-01-26): Successfully deployed to production
 - ✅ Phase 1 Complete: 51 API files, 94 services, 34 models
-- ✅ Phase 2: 93% complete with 214 UI components, 64 pages
+- ✅ Phase 2 Complete: 214 UI components, 64 pages (100%)
+- ✅ Phase 3 Complete: Distribution & Advanced features (100%)
+- ✅ Phase 4 Complete: Payments & Monetization (100%)
+- ✅ Phase 5 Complete: Polish & Launch (100%)
 - ✅ DD-16: Async TTS Job Architecture (production-ready)
 - ✅ DD-F004: Podcast Creation Wizard (fully integrated)
 - ✅ DD-F005: Advanced Admin Dashboard (React Admin, fully integrated)
 - ✅ F085/F090: Multi-provider TTS architecture (tts_common, tts_vibevoice, tts_chatterbox)
 - ✅ F070: NextAuth.js authentication with httpOnly cookies (secure)
 - ✅ F098: Tests Enhancement (442 backend tests, 220 frontend tests)
-- ✅ F103-F109: Article summary, news segment refactor, caster profile pics, scheduled visibility, TTS updates, Fish Speech, Dia TTS
+- ✅ F103-F114: Article summary, news segment refactor, caster profile pics, scheduled visibility, TTS updates, Fish Speech, Dia TTS, OpenAI-compatible providers, parallel TTS, content area covers, Qwen3 TTS
 
 ---
 
@@ -37,10 +41,10 @@
 ### High-Level Architecture
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                         PODFORGER SYSTEM                             │
-├─────────────────────────────────────────────────────────────────────┤
-│                                                                       │
+┌────────────────────────────────────────────────────────────────────┐
+│                         PODFORGER SYSTEM                           │
+├────────────────────────────────────────────────────────────────────┤
+│                                                                    │
 │  ┌──────────────────┐         ┌──────────────────┐                 │
 │  │   FRONTEND       │◄────────┤   BACKEND API    │                 │
 │  │   (Next.js 16)   │  HTTPS  │   (FastAPI)      │                 │
@@ -50,8 +54,8 @@
 │  │  - Audio Player  │         │  - Auth/RBAC     │                 │
 │  │  - 214 components│         │  - Multi-LLM     │                 │
 │  └──────────────────┘         └────────┬─────────┘                 │
-│                                         │                            │
-│                                         │                            │
+│                                        │                           │
+│                                        │                           │
 │  ┌──────────────────┐         ┌────────▼─────────┐                 │
 │  │   WORKER         │◄────────┤   POSTGRESQL     │                 │
 │  │   (Background)   │         │   (Database)     │                 │
@@ -60,34 +64,34 @@
 │  │  - Classification│         │  - Task Queue    │             │   │
 │  │  - Episode Gen   │         │  - 77 Migrations │             │   │
 │  └──────────────────┘         └──────────────────┘             │   │
-│                                                                  │   │
-│                                                                  │   │
+│                                                                │   │
+│                                                                │   │ 
 │  ┌──────────────────────────────────────────────────┐          │   │
 │  │         STANDALONE TTS SERVICE                   │          │   │
 │  │         (Docker Container - Home GPU Server)     │          │   │
 │  ├──────────────────────────────────────────────────┤          │   │
-│  │  ┌──────────────┐  ┌──────────────┐            │          │   │
-│  │  │  TTS WORKER  │  │  VIBEVOICE   │            │          │   │
-│  │  │              │  │   ENGINE     │            │          │   │
-│  │  │  - Poll DB   │─>│  - Audio Gen │            │          │   │
-│  │  │  - Process   │  │  - GPU Accel │            │          │   │
-│  │  │  - Concat    │  │  - Multi-Spk │            │          │   │
-│  │  └──────┬───────┘  └──────────────┘            │          │   │
+│  │  ┌──────────────┐  ┌──────────────┐              │          │   │
+│  │  │  TTS WORKER  │  │  VIBEVOICE   │              │          │   │
+│  │  │              │  │   ENGINE     │              │          │   │
+│  │  │  - Poll DB   │─>│  - Audio Gen │              │          │   │
+│  │  │  - Process   │  │  - GPU Accel │              │          │   │
+│  │  │  - Concat    │  │  - Multi-Spk │              │          │   │
+│  │  └──────┬───────┘  └──────────────┘              │          │   │
 │  │         │                                        │          │   │
-│  │         │         VPN (Tailscale)               │          │   │
-│  │         └────────────────────────────────────────────────────┘   │
-│  │                                                  │                │
-│  │  [Home Server - RTX 5090 32GB]                  │                │
-│  └──────────────────────────────────────────────────┘                │
-│                                                                       │
-│  ┌───────────────────────────────────────────────────┐              │
-│  │         OTHER EXTERNAL SERVICES                   │              │
-│  ├───────────────────────────────────────────────────┤              │
-│  │  Ollama/LLM │ Trafilatura API │ OpenAI/Anthropic │              │
-│  │  [Cloud]    │ [Home Server]   │ [Cloud]          │              │
-│  └───────────────────────────────────────────────────┘              │
-│                                                                       │
-└─────────────────────────────────────────────────────────────────────┘
+│  │         │         VPN (Tailscale)                │          │   │
+│  │         └───────────────────────────────────────────────────┘   │
+│  │                                                  │              │
+│  │  [Home Server - RTX 5090 32GB]                   │              │
+│  └──────────────────────────────────────────────────┘              │
+│                                                                    │
+│  ┌───────────────────────────────────────────────────┐             │
+│  │         OTHER EXTERNAL SERVICES                   │             │
+│  ├───────────────────────────────────────────────────┤             │
+│  │  Ollama/LLM │ Trafilatura API │ OpenAI/Anthropic  │             │
+│  │  [Cloud]    │ [Home Server]   │ [Cloud]           │             │
+│  └───────────────────────────────────────────────────┘             │
+│                                                                    │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Deployment Architecture (Hybrid Cloud)
@@ -108,7 +112,7 @@
 │  │  │ - Concat     │  │ - GPU Accel  │  │ - MP3 Conv   ││         │
 │  │  └──────────────┘  └──────────────┘  └──────────────┘│         │
 │  │                                                        │         │
-│  │  Storage: /app/storage/ → S3 (future)                 │         │
+│  │  Storage: /app/storage/ → Cloudflare R2 ✅             │         │
 │  └────────────────────────────────────────────────────────┘         │
 │                                                                       │
 │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐              │
@@ -278,10 +282,13 @@ Implementation Status:
 
 ```yaml
 Containerization: Docker + Docker Compose
-Reverse Proxy: Nginx
-Networking: Tailscale (VPN) / Cloudflare Tunnel
-SSL: Let's Encrypt (via Nginx)
+Orchestration: Dokploy (VPS deployment)
+Reverse Proxy: Nginx / Traefik (via Dokploy)
+Networking: Tailscale (VPN for TTS ↔ VPS)
+SSL: Let's Encrypt (automatic via Dokploy)
 Monitoring: Langfuse + Structlog
+Storage: Cloudflare R2 (S3-compatible)
+Domain: podforger.com
 ```
 
 ### External Services
@@ -428,11 +435,11 @@ retry_delays = [
 - Arrays for simple many-to-many (caster IDs)
 - Connection pooling (asyncpg)
 
-**Backup Strategy**:
-- Automated daily backups
-- Point-in-time recovery enabled
-- Offsite backup storage
-- Restore testing monthly
+**Backup Strategy** (Scheduled for implementation):
+- ⏸️ Automated daily backups (planned)
+- ⏸️ Point-in-time recovery enabled (planned)
+- ⏸️ Offsite backup storage (planned)
+- ⏸️ Restore testing monthly (planned)
 
 #### 4. Frontend (Next.js)
 
@@ -1364,25 +1371,30 @@ async def test_db():
     await drop_test_database()
 ```
 
-### CI/CD Pipeline (Future)
+### CI/CD Pipeline
 
 ```yaml
-GitHub Actions:
+Current Deployment (via Dokploy):
 
-  on_pull_request:
-    - Lint (ruff, ESLint)
-    - Type check (mypy, TypeScript)
-    - Unit tests (pytest, vitest)
-    - Integration tests
-    - Coverage check (>80%)
-
-  on_merge_to_main:
-    - All PR checks
+  on_git_push:
+    - Dokploy detects changes
     - Build Docker images
-    - Push to registry
-    - Deploy to staging
-    - Run E2E tests
-    - (Manual) Deploy to production
+    - Deploy to production (VPS)
+    - Automatic SSL renewal
+
+Manual Process:
+  - Run local tests before push
+  - Lint: ruff check (Python), ESLint (TypeScript)
+  - Type check: mypy (Python), TypeScript built-in
+  - Unit tests: pytest, vitest
+  - Integration tests: pytest with async support
+  - E2E tests: Playwright
+
+Future Enhancement (GitHub Actions):
+  - Automated PR checks
+  - Coverage enforcement (>80%)
+  - Staging environment
+  - Canary deployments
 ```
 
 ---
@@ -1514,8 +1526,9 @@ External:
 ---
 
 **Document Control**:
-- Version: 1.6
-- Last Updated: 2026-01-15
-- Previous Review: Phase 2 near completion ✅ (51 API files, 94 services, 34 models, 214 components)
-- Next Review: After production launch
+- Version: 2.0
+- Last Updated: 2026-01-26
+- Previous Review: Production launch complete ✅ (51 API files, 94 services, 34 models, 214 components)
+- Production URL: https://podforger.com
+- Next Review: Q2 2026 (post-launch optimization)
 - Owner: Development Team

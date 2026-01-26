@@ -306,9 +306,14 @@ class TestAudioConcatenation:
         def capture_write(content):
             concat_content.append(content)
 
+        # Mock _ensure_local_file to return the path without checking file existence
+        async def mock_ensure_local_file(path):
+            return path
+
         with patch("subprocess.run") as mock_subprocess, \
              patch("tempfile.NamedTemporaryFile") as mock_tempfile, \
-             patch("pathlib.Path.mkdir") as mock_mkdir:
+             patch("pathlib.Path.mkdir") as mock_mkdir, \
+             patch.object(service, "_ensure_local_file", side_effect=mock_ensure_local_file):
             # Set up mocks
             mock_subprocess.return_value = MagicMock(returncode=0)
             mock_file = MagicMock()

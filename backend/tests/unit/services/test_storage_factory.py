@@ -22,6 +22,7 @@ class TestCreateStorageService:
         settings.LOCAL_STORAGE_BASE_URL = "http://localhost:8000/audio"
         settings.S3_EPISODE_BUCKET = "test-bucket"
         settings.AWS_REGION = "us-east-1"
+        settings.S3_ENDPOINT_URL = None  # Explicitly set to None for S3 tests
         return settings
 
     def test_create_local_storage_service(self, mock_settings):
