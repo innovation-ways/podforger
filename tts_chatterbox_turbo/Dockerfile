@@ -113,10 +113,6 @@ RUN useradd -m -u 1000 ttsuser
 RUN mkdir -p /voices /output && \
     chown -R ttsuser:ttsuser /app /voices /output
 
-# Copy voice files into image (baked-in approach for simpler deployment)
-# Voice files are in tts_chatterbox_turbo/voices/ relative to build context
-COPY --chown=ttsuser:ttsuser tts_chatterbox_turbo/voices/*.wav /voices/
-
 # Environment variables
 ENV PYTHONPATH=/app/src
 ENV DEVICE=cuda

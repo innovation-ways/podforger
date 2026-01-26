@@ -130,6 +130,6 @@ tts_chatterbox_turbo/models/*
 /tts_vibevoice/voices/*
 /tts_dia/voices/*
 /tts_chatterbox/voices/*
-/tts_chatterbox_turbo/voices/*
+# /tts_chatterbox_turbo/voices/*
 
 
