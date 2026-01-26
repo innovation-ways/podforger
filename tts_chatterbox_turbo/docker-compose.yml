@@ -1,0 +1,59 @@
+version: "3.8"
+
+services:
+  tts_chatterbox_turbo:
+    build:
+      # Use parent directory as context to access tts_common
+      context: ..
+      dockerfile: tts_chatterbox_turbo/Dockerfile
+    container_name: tts_chatterbox_turbo
+    runtime: nvidia
+
+    environment:
+      - DATABASE_URL=postgresql://tts_user:${TTS_DB_PASSWORD}@${DB_HOST}:5432/podforger
+      - VOICES_DIR=/voices
+      - OUTPUT_DIR=/output
+      - GPU_DEVICE=cuda
+      - POLL_INTERVAL_SECONDS=5
+      - HEARTBEAT_INTERVAL_SECONDS=30
+      - TARGET_LOUDNESS_LUFS=-16.0
+      - NVIDIA_VISIBLE_DEVICES=0
+      - LOG_LEVEL=INFO
+
+    volumes:
+      # Output directory for generated audio (required for persistence)
+      - ${OUTPUT_PATH:-./output}:/output
+      # HuggingFace cache for model downloads
+      - hf_cache:/root/.cache/huggingface
+      # Optional: Override baked-in voices with host volume (uncomment to use)
+      # - ${VOICES_PATH}:/voices:ro
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    ports:
+      - "8001:8000"  # Map to 8001 to avoid conflict with main backend
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+
+    restart: unless-stopped
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  hf_cache:
+    name: chatterbox_turbo_hf_cache
