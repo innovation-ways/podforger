@@ -1,14 +1,17 @@
 """
-Health endpoints for Chatterbox Turbo service.
+Health and audio file endpoints for Chatterbox Turbo service.
 
 Uses create_health_router from tts_common for consistent health checks
-with additional Chatterbox Turbo-specific endpoints.
+with additional Chatterbox Turbo-specific endpoints including audio file serving.
 """
 
-from typing import Any, Optional
+from pathlib import Path
+from typing import Any
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 
+from chatterbox_turbo_service.config.settings import get_settings
 from tts_common.api.health import create_health_router
 
 # Global references (set by main.py during startup)
@@ -119,3 +122,41 @@ async def list_voices() -> dict[str, Any]:
         "voices": _client.cached_voices,
         "count": len(_client.cached_voices),
     }
+
+
+@router.get("/audio/{filename}")
+async def get_audio_file(filename: str) -> FileResponse:
+    """
+    Serve generated audio file.
+
+    This endpoint allows remote access to generated TTS audio files,
+    enabling the backend to fetch files from the TTS service over HTTP
+    when running on a different server.
+
+    Args:
+        filename: Name of the audio file (e.g., 'job_123.mp3')
+
+    Returns:
+        FileResponse with the audio file
+
+    Raises:
+        HTTPException: 404 if file not found, 400 if invalid filename
+    """
+    # Validate filename to prevent directory traversal
+    if ".." in filename or "/" in filename or "\\" in filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+
+    settings = get_settings()
+    file_path = settings.OUTPUT_DIR / filename
+
+    if not file_path.exists():
+        raise HTTPException(status_code=404, detail=f"Audio file not found: {filename}")
+
+    # Determine media type from extension
+    media_type = "audio/mpeg" if filename.endswith(".mp3") else "audio/wav"
+
+    return FileResponse(
+        path=str(file_path),
+        media_type=media_type,
+        filename=filename,
+    )

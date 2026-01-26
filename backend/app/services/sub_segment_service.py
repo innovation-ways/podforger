@@ -24,10 +24,12 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+import httpx
 import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.models.episode import EpisodeSegment
 from app.models.episode_sub_segment import (
     EpisodeSubSegment,
@@ -67,6 +69,104 @@ class SubSegmentService:
             db_session: Database session
         """
         self.db = db_session
+
+    async def _fetch_from_tts_service(
+        self,
+        source_path: str,
+        local_path: str,
+    ) -> str:
+        """
+        Fetch audio file from remote TTS service via HTTP.
+
+        When TTS runs on a different server, files need to be fetched via HTTP
+        from the TTS service's /api/audio/{filename} endpoint.
+
+        Args:
+            source_path: Original source path (e.g., /output/job_123.mp3)
+            local_path: Local path to save the fetched file
+
+        Returns:
+            Path to the locally saved file
+
+        Raises:
+            RuntimeError: If fetch fails
+        """
+        if not settings.TTS_SERVICE_URL:
+            raise RuntimeError(
+                f"TTS_SERVICE_URL not configured but source file not found locally: {source_path}"
+            )
+
+        # Extract filename from source path
+        filename = Path(source_path).name
+
+        # Build URL to fetch the file
+        url = f"{settings.TTS_SERVICE_URL.rstrip('/')}/api/audio/{filename}"
+
+        logger.info(
+            "fetching_audio_from_tts_service",
+            source_path=source_path,
+            url=url,
+            local_path=local_path,
+        )
+
+        try:
+            async with httpx.AsyncClient(timeout=300.0) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+
+                # Ensure directory exists
+                Path(local_path).parent.mkdir(parents=True, exist_ok=True)
+
+                # Write to local file
+                with open(local_path, "wb") as f:
+                    f.write(response.content)
+
+                logger.info(
+                    "audio_fetched_from_tts_service",
+                    url=url,
+                    local_path=local_path,
+                    size_bytes=len(response.content),
+                )
+
+                return local_path
+
+        except httpx.HTTPStatusError as e:
+            raise RuntimeError(
+                f"Failed to fetch audio from TTS service: HTTP {e.response.status_code} for {url}"
+            ) from e
+        except httpx.RequestError as e:
+            raise RuntimeError(
+                f"Failed to connect to TTS service at {url}: {e}"
+            ) from e
+
+    async def _ensure_local_file(self, source_path: str) -> str:
+        """
+        Ensure a file is available locally, fetching from TTS service if needed.
+
+        Args:
+            source_path: Path to the audio file (may be remote)
+
+        Returns:
+            Path to local file (may be in /tmp if fetched remotely)
+
+        Raises:
+            RuntimeError: If file cannot be made available locally
+        """
+        # Remove file:// prefix if present
+        source_path = source_path.replace("file://", "")
+        source = Path(source_path)
+
+        # If file exists locally, use it
+        if source.exists():
+            return source_path
+
+        # If TTS service URL configured, try to fetch
+        if settings.TTS_SERVICE_URL:
+            local_path = f"/tmp/tts_audio/{source.name}"
+            await self._fetch_from_tts_service(source_path, local_path)
+            return local_path
+
+        raise RuntimeError(f"Audio file not found: {source_path}")
 
     def parse_news_script(self, script: str) -> dict[str, Any]:
         """
@@ -379,6 +479,7 @@ class SubSegmentService:
         Concatenate audio files from sub-segments into single file.
 
         Uses FFmpeg to concatenate audio files in sub_segment_order.
+        If files are on a remote TTS service, fetches them first via HTTP.
 
         Args:
             sub_segments: List of sub-segments with audio
@@ -403,12 +504,23 @@ class SubSegmentService:
                     f"Sub-segment {sub.sub_segment_id} is missing audio file path"
                 )
 
+        # Ensure all audio files are available locally (fetch from TTS service if needed)
+        local_paths: list[str] = []
+        for sub in sorted_subs:
+            try:
+                local_path = await self._ensure_local_file(sub.audio_file_path)
+                local_paths.append(local_path)
+            except RuntimeError as e:
+                raise AudioConcatenationError(
+                    f"Failed to get audio file for sub-segment {sub.sub_segment_id}: {e}"
+                ) from e
+
         # Create temp file for FFmpeg concat list
         with tempfile.NamedTemporaryFile(mode="w", suffix=".txt", delete=False) as f:
             concat_list_path = f.name
-            for sub in sorted_subs:
+            for local_path in local_paths:
                 # FFmpeg concat format: file 'path'
-                f.write(f"file '{sub.audio_file_path}'\n")
+                f.write(f"file '{local_path}'\n")
 
         try:
             # Ensure output directory exists
@@ -454,11 +566,19 @@ class SubSegmentService:
             logger.error("audio_concatenation_failed", error=str(e))
             raise AudioConcatenationError(error_msg) from e
         finally:
-            # Clean up temp file
+            # Clean up temp concat list file
             try:
                 Path(concat_list_path).unlink()
             except Exception:
                 pass
+
+            # Clean up any temp files fetched from TTS service
+            for local_path in local_paths:
+                if local_path.startswith("/tmp/tts_audio/"):
+                    try:
+                        Path(local_path).unlink()
+                    except Exception:
+                        pass
 
     async def get_total_duration(
         self, sub_segments: list[EpisodeSubSegment]

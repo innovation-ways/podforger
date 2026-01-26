@@ -12,10 +12,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+import httpx
 import structlog
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.config import settings
 from app.core.database import async_session_maker
 from app.models.episode import EpisodeSegment
 from app.models.episode_sub_segment import EpisodeSubSegment
@@ -107,6 +109,75 @@ class ParallelTTSService:
 
         return self._semaphore
 
+    async def _fetch_from_tts_service(
+        self,
+        source_path: str,
+        local_path: str,
+    ) -> str:
+        """
+        Fetch audio file from remote TTS service via HTTP.
+
+        When TTS runs on a different server, files need to be fetched via HTTP
+        from the TTS service's /api/audio/{filename} endpoint.
+
+        Args:
+            source_path: Original source path (e.g., /output/job_123.mp3)
+            local_path: Local path to save the fetched file
+
+        Returns:
+            Path to the locally saved file
+
+        Raises:
+            RuntimeError: If fetch fails
+        """
+        if not settings.TTS_SERVICE_URL:
+            raise RuntimeError(
+                f"TTS_SERVICE_URL not configured but source file not found locally: {source_path}"
+            )
+
+        # Extract filename from source path
+        filename = Path(source_path).name
+
+        # Build URL to fetch the file
+        url = f"{settings.TTS_SERVICE_URL.rstrip('/')}/api/audio/{filename}"
+
+        logger.info(
+            "fetching_audio_from_tts_service",
+            source_path=source_path,
+            url=url,
+            local_path=local_path,
+        )
+
+        try:
+            async with httpx.AsyncClient(timeout=300.0) as client:
+                response = await client.get(url)
+                response.raise_for_status()
+
+                # Ensure directory exists
+                ensure_directory_exists(local_path)
+
+                # Write to local file
+                with open(local_path, "wb") as f:
+                    f.write(response.content)
+
+                logger.info(
+                    "audio_fetched_from_tts_service",
+                    url=url,
+                    local_path=local_path,
+                    size_bytes=len(response.content),
+                )
+
+                return local_path
+
+        except httpx.HTTPStatusError as e:
+            raise RuntimeError(
+                f"Failed to fetch audio from TTS service: HTTP {e.response.status_code} for {url}"
+            ) from e
+        except httpx.RequestError as e:
+            raise RuntimeError(
+                f"Failed to connect to TTS service at {url}: {e}"
+            ) from e
+
     async def _move_to_final_path(
         self,
         source_path: str,
@@ -114,6 +185,9 @@ class ParallelTTSService:
     ) -> str:
         """
         Move/convert TTS job output file to the proper standardized location.
+
+        If source file doesn't exist locally but TTS_SERVICE_URL is configured,
+        fetches the file from the TTS service via HTTP first.
 
         If source is WAV and final is MP3, converts using ffmpeg.
         Otherwise, moves the file directly.
@@ -126,15 +200,24 @@ class ParallelTTSService:
             Final path where file was moved/converted
 
         Raises:
-            FileNotFoundError: If source file doesn't exist
+            FileNotFoundError: If source file doesn't exist and can't be fetched
             RuntimeError: If conversion/move fails
         """
         # Remove file:// prefix if present
         source_path = source_path.replace("file://", "")
 
         source = Path(source_path)
+
+        # If source doesn't exist locally, try to fetch from TTS service
         if not source.exists():
-            raise FileNotFoundError(f"Source file not found: {source_path}")
+            if settings.TTS_SERVICE_URL:
+                # Fetch to a temporary local path first
+                temp_path = f"/tmp/{source.name}"
+                await self._fetch_from_tts_service(source_path, temp_path)
+                source = Path(temp_path)
+                source_path = temp_path
+            else:
+                raise FileNotFoundError(f"Source file not found: {source_path}")
 
         # Ensure destination directory exists
         ensure_directory_exists(final_path)

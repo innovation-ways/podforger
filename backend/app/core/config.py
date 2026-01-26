@@ -36,6 +36,12 @@ class Settings(BaseSettings):
     # Audio API (Self-hosted TTS)
     AUDIO_API_URL: str = "http://localhost:5055"
 
+    # TTS Service URL (for remote audio file fetching)
+    # Set to the HTTP endpoint of the TTS service (e.g., chatterbox-turbo)
+    # When TTS runs on a different server, the backend fetches generated files via HTTP
+    # If empty, assumes local file access at LOCAL_STORAGE_PATH
+    TTS_SERVICE_URL: str | None = None
+
     # Langfuse (Observability)
     LANGFUSE_URL: str = "http://localhost:3000"
     LANGFUSE_PUBLIC_KEY: str | None = None
