@@ -22,6 +22,7 @@ from app.core.database import async_session_maker
 from app.models.episode import EpisodeSegment
 from app.models.episode_sub_segment import EpisodeSubSegment
 from app.services.config_service import get_config_value
+from app.services.storage_factory import create_storage_service
 from app.services.vibevoice_client import VibeVoiceClient
 from app.utils.audio_paths import ensure_directory_exists, get_segment_audio_path
 
@@ -80,6 +81,7 @@ class ParallelTTSService:
         self.max_concurrent_jobs = max_concurrent_jobs
         self.poll_interval = poll_interval
         self._semaphore: asyncio.Semaphore | None = None
+        self.storage = create_storage_service()
 
     async def _get_config_value(self, key: str, default: Any = None) -> Any:
         """Get configuration value from database."""
@@ -192,12 +194,14 @@ class ParallelTTSService:
         If source is WAV and final is MP3, converts using ffmpeg.
         Otherwise, moves the file directly.
 
+        If STORAGE_MODE is 's3', uploads the final file to S3 and returns S3 URI.
+
         Args:
             source_path: Path to TTS job output file (e.g., /output/job_123.mp3)
             final_path: Standardized path (e.g., /output/podcast_1/episode_5/..._intro_1.mp3)
 
         Returns:
-            Final path where file was moved/converted
+            Final path/URI where file was stored (local path or S3 URI)
 
         Raises:
             FileNotFoundError: If source file doesn't exist and can't be fetched
@@ -222,6 +226,8 @@ class ParallelTTSService:
         # Ensure destination directory exists
         ensure_directory_exists(final_path)
 
+        local_result_path = final_path
+
         # Check if final file already exists (from previous attempt)
         if Path(final_path).exists():
             logger.info(
@@ -229,10 +235,9 @@ class ParallelTTSService:
                 source_path=source_path,
                 final_path=final_path,
             )
-            return final_path
-
+            # File already exists, use it
         # Check if we need WAV to MP3 conversion
-        if source_path.lower().endswith(".wav") and final_path.lower().endswith(".mp3"):
+        elif source_path.lower().endswith(".wav") and final_path.lower().endswith(".mp3"):
             try:
                 cmd = [
                     "ffmpeg",
@@ -253,7 +258,6 @@ class ParallelTTSService:
                     source.unlink()
                 except Exception:
                     pass  # Not critical if cleanup fails
-                return final_path
             except subprocess.CalledProcessError as e:
                 logger.error(
                     "wav_to_mp3_conversion_failed",
@@ -270,7 +274,6 @@ class ParallelTTSService:
                     from_path=source_path,
                     to_path=final_path,
                 )
-                return final_path
             except Exception as move_error:
                 # Try copy + delete as fallback (cross-filesystem move)
                 import shutil
@@ -282,7 +285,6 @@ class ParallelTTSService:
                         from_path=source_path,
                         to_path=final_path,
                     )
-                    return final_path
                 except Exception as copy_error:
                     logger.error(
                         "file_move_failed",
@@ -294,6 +296,62 @@ class ParallelTTSService:
                     raise RuntimeError(
                         f"Failed to move file from {source_path} to {final_path}: {copy_error}"
                     )
+
+        # Upload to S3 if storage mode is S3
+        if settings.STORAGE_MODE.lower() == "s3":
+            return await self._upload_to_s3(local_result_path)
+
+        return local_result_path
+
+    async def _upload_to_s3(self, local_path: str) -> str:
+        """
+        Upload local audio file to S3 storage.
+
+        Args:
+            local_path: Local file path (e.g., /output/podcast_1/episode_5/..._intro_1.mp3)
+
+        Returns:
+            S3 URI (e.g., s3://bucket/podcast_1/episode_5/..._intro_1.mp3)
+
+        Raises:
+            RuntimeError: If upload fails
+        """
+        try:
+            # Read the local file
+            with open(local_path, "rb") as f:
+                audio_data = f.read()
+
+            # Generate object key from local path
+            # Remove /output/ prefix for storage service object key
+            object_key = local_path[8:] if local_path.startswith("/output/") else local_path
+            # Also remove leading slash if present
+            object_key = object_key.lstrip("/")
+
+            # Upload to S3
+            s3_uri = await self.storage.upload_audio(audio_data, object_key)
+
+            logger.info(
+                "segment_audio_uploaded_to_s3",
+                local_path=local_path,
+                s3_uri=s3_uri,
+                size_bytes=len(audio_data),
+            )
+
+            # Optionally clean up local file after successful upload
+            try:
+                Path(local_path).unlink()
+            except Exception:
+                pass  # Not critical if cleanup fails
+
+            return s3_uri
+
+        except Exception as e:
+            logger.error(
+                "segment_s3_upload_failed",
+                local_path=local_path,
+                error=str(e),
+            )
+            raise RuntimeError(f"Failed to upload segment to S3: {e}")
 
     async def submit_all_jobs(
         self,
