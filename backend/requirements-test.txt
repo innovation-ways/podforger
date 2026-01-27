@@ -31,3 +31,6 @@ faker>=20.0.0
 # Testcontainers + Allure (Modern Stack)
 testcontainers>=4.10.0        # Docker-based test isolation
 allure-pytest>=2.13.0         # Rich test reporting
+
+# Schema Documentation
+paracelsus>=0.2.0             # ERD diagram generation from SQLAlchemy

@@ -21,7 +21,7 @@ AI-powered podcast generation platform using FastAPI, Next.js 16, PostgreSQL, an
 
 ### Database
 - **MUST** create Alembic migration for ANY schema change
-- **MUST** update `docs/db_datamodel.md` in the SAME commit as migration
+- **MUST** run `make schema-docs` to auto-update schema documentation after migrations
 - **MUST** use async/await for all database operations
 
 ### Development
@@ -74,7 +74,7 @@ make e2e                    # Run end to end tests
 
 | File | Purpose |
 |------|---------|
-| `docs/db_datamodel.md` | **DATABASE MASTER** - Single source of truth |
+| `docs/database/schema.md` | **DATABASE SCHEMA** - Auto-generated ERD from SQLAlchemy |
 | `backend/app/main.py` | FastAPI app entry (route order matters!) |
 | `backend/app/core/config.py` | All backend settings |
 | `frontend/lib/api/client.ts` | API client with auth |
@@ -105,7 +105,7 @@ make e2e                    # Run end to end tests
 
 | Topic | Location |
 |-------|----------|
-| Database schema | `docs/db_datamodel.md` |
+| Database schema | `docs/database/schema.md` (auto-generated via `make schema-docs`) |
 | Architecture | `docs/architecture.md` |
 | API design | `docs/api-design.md` |
 | Workflow A (full) | `docs/workflows/WORKFLOW_A_FULL_PIPELINE.md` |

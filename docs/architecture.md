@@ -663,7 +663,7 @@ services:
 - TTS Service Extraction: `docs/design/DD-14-TTS-Service-Extraction.md`
 - Async Job Architecture: `docs/design/DD-16-Async-TTS-Job-Architecture.md`
 - Implementation Summary: `docs/DD-16-IMPLEMENTATION-SUMMARY.md`
-- Database schema: `docs/db_datamodel.md` (tts_jobs table)
+- Database schema: `docs/database/schema.md` (auto-generated ERD)
 - API documentation: `docs/api-design.md` (TTS Job Management section)
 
 #### 6. LLM Service (Multi-Provider)

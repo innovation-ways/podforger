@@ -234,14 +234,11 @@ These checklists address PodForger's **recurring pain points** and must be verif
     - Run: alembic downgrade -1 (successful rollback)
     - Verify schema matches design doc
 
-[ ] 3. docs/db_datamodel.md Updated
-    - Table count updated in header (if new tables)
-    - New/modified tables documented with:
-      * All fields with types, nullability, defaults
-      * Indexes documented
-      * Foreign keys documented
-      * Constraints documented
-      * Referenced By section updated
+[ ] 3. Schema Documentation Auto-Updated
+    - Run `make schema-docs` to auto-generate ERD diagram
+    - Pre-commit hook should update docs/database/schema.md automatically
+    - Verify Mermaid ERD reflects schema changes
+    - CI will validate schema docs are current via `make schema-check`
 
 [ ] 4. Test Database Updated
     - backend/tests/conftest.py updated (if schema change affects fixtures)
@@ -255,7 +252,7 @@ These checklists address PodForger's **recurring pain points** and must be verif
 ```
 
 **Auto-Fail Criteria** (review must FAIL if any are true):
-- ❌ Migration exists but `docs/db_datamodel.md` not updated
+- ❌ Migration exists but `make schema-check` fails (schema docs out of sync)
 - ❌ Migration missing `downgrade()` function
 - ❌ Tests don't reflect new schema
 - ❌ Seed data missing for new config/reference tables
@@ -525,7 +522,7 @@ Issues that SHOULD be fixed before merge:
 
 - **Missing Documentation**
   - API endpoints not in `docs/api-design.md`
-  - DB changes not in `docs/db_datamodel.md`
+  - Schema docs not updated (run `make schema-docs`)
   - CLAUDE.md not updated (if new patterns)
 
 - **Missing Seed Data**
@@ -612,7 +609,7 @@ Every feature must satisfy ALL criteria before merge:
 ### Documentation ✅
 - [ ] Design document complete in `docs/design/`
 - [ ] API changes documented in `docs/api-design.md`
-- [ ] DB changes documented in `docs/db_datamodel.md`
+- [ ] Schema docs auto-updated via `make schema-docs`
 - [ ] CLAUDE.md updated (if new patterns)
 - [ ] Code comments for complex logic
 - [ ] Docstrings for all public functions
@@ -620,7 +617,7 @@ Every feature must satisfy ALL criteria before merge:
 ### Database (if applicable) ✅
 - [ ] Alembic migration created and tested
 - [ ] Migration rollback (downgrade) tested
-- [ ] `docs/db_datamodel.md` updated
+- [ ] Schema docs auto-updated via `make schema-docs`
 - [ ] Test database schema updated
 - [ ] Seed data created and tested (if applicable)
 
@@ -681,8 +678,11 @@ The project now uses **8 specialized agent prompts** (800-900 lines each) locate
 
 **Database Schema Validation**:
 ```bash
-# Validates database schema consistency with docs/db_datamodel.md
-python scripts/validate-db-schema-consistency.py
+# Validates database schema documentation is current
+make schema-check
+
+# Regenerate schema docs if needed
+make schema-docs
 ```
 
 **Pre-Commit Hook** (automatic type generation):
@@ -868,7 +868,7 @@ All templates are located in subdirectories:
 
 ### Project Standards
 - **PodForger Coding Guidelines**: `CLAUDE.md`
-- **Database Schema Reference**: `docs/db_datamodel.md`
+- **Database Schema Reference**: `docs/database/schema.md` (auto-generated via `make schema-docs`)
 - **API Design Reference**: `docs/api-design.md`
 - **Project Roadmap**: `docs/project_roadmap.md`
 - **Future Enhancements**: `docs/design/Future_Enhancements_Phase*.md`

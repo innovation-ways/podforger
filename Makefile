@@ -1,4 +1,4 @@
-.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-dashboard e2e-schedules e2e-settings e2e-user e2e-admin e2e-landing e2e-journeys e2e-accessibility e2e-mobile e2e-visual e2e-security e2e-theme e2e-debug-specs e2e-misc e2e-quick e2e-critical e2e-smoke e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report
+.PHONY: help venv install lint format type-check quality clean clean-all test-check allure-unit allure-integration allure-all allure-serve allure-report allure-clean allure-integration-models allure-integration-services allure-integration-api allure-integration-auth allure-integration-tasks allure-integration-workers test-file e2e e2e-headed e2e-debug e2e-ui e2e-clean e2e-check e2e-build e2e-rebuild e2e-file e2e-grep e2e-auth e2e-wizard e2e-billing e2e-podcasts e2e-episodes e2e-library e2e-dashboard e2e-schedules e2e-settings e2e-user e2e-admin e2e-landing e2e-journeys e2e-accessibility e2e-mobile e2e-visual e2e-security e2e-theme e2e-debug-specs e2e-misc e2e-quick e2e-critical e2e-smoke e2e-health e2e-logs e2e-stats security security-deps security-deps-all security-secrets security-iac security-image-backend security-image-frontend security-all security-report schema-docs schema-diagram schema-html schema-serve schema-check schema-clean
 
 # Colors for output
 BLUE := \033[0;34m
@@ -117,6 +117,14 @@ help: ## Show this help message
 	@echo "  $(GREEN)make security-iac$(NC)        Scan Dockerfiles for issues"
 	@echo "  $(GREEN)make security-all$(NC)        Run all security scans"
 	@echo "  $(GREEN)make security-report$(NC)     Generate JSON report"
+	@echo ""
+	@echo "$(YELLOW)📊 Database Documentation:$(NC)"
+	@echo "  $(GREEN)make schema-docs$(NC)          Generate Mermaid ERD diagram"
+	@echo "  $(GREEN)make schema-diagram$(NC)       Update Mermaid ERD from models"
+	@echo "  $(GREEN)make schema-html$(NC)          Generate SchemaSpy HTML (requires Docker)"
+	@echo "  $(GREEN)make schema-serve$(NC)         Serve HTML docs at port 8080"
+	@echo "  $(GREEN)make schema-check$(NC)         Validate docs are current"
+	@echo "  $(GREEN)make schema-clean$(NC)         Clean generated docs"
 	@echo ""
 	@echo "$(YELLOW)🔍 Utilities:$(NC)"
 	@echo "  $(GREEN)make test-file FILE=path$(NC)  Run single test file"
@@ -832,4 +840,79 @@ security-report: $(TRIVY_CACHE) ## Generate JSON security report
 		|| true
 	@mv backend/trivy-report.json docs/security/ 2>/dev/null || true
 	@echo "$(GREEN)✓ Report saved to docs/security/trivy-report.json$(NC)"
+
+# =============================================================================
+# DATABASE SCHEMA DOCUMENTATION
+# =============================================================================
+
+DOCS_DB_DIR := docs/database
+SCHEMASPY_OUTPUT := $(DOCS_DB_DIR)/html
+DB_PASSWORD ?= podforger_dev
+
+.PHONY: schema-docs schema-diagram schema-html schema-serve schema-check schema-clean
+
+schema-docs: schema-diagram ## Generate database schema documentation (Mermaid ERD)
+	@echo "$(GREEN)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(GREEN)║           ✓ Schema Documentation Generated                 ║$(NC)"
+	@echo "$(GREEN)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(YELLOW)For HTML docs with SchemaSpy, run: make schema-html$(NC)"
+
+schema-diagram: ## Update Mermaid ERD diagram from SQLAlchemy models
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║           Generating Schema Diagram from Models            ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@cd backend && $(PYTHON) ../scripts/update_schema_docs.py
+	@echo "$(GREEN)✓ Schema diagram updated: $(DOCS_DB_DIR)/schema.md$(NC)"
+
+schema-html: ## Generate SchemaSpy HTML documentation (requires Docker + running DB)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║           Generating SchemaSpy Documentation               ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@echo "$(YELLOW)Prerequisites: Docker running + PostgreSQL database running$(NC)"
+	@mkdir -p $(SCHEMASPY_OUTPUT)
+	@docker run --rm \
+		-v $(PWD)/$(SCHEMASPY_OUTPUT):/output \
+		--network host \
+		schemaspy/schemaspy:latest \
+		-t pgsql \
+		-host localhost \
+		-port 5432 \
+		-db podforger \
+		-u podforger \
+		-p $(DB_PASSWORD) \
+		-vizjs \
+		-noimplied \
+		|| (echo "$(RED)✗ SchemaSpy failed.$(NC)" && \
+		    echo "$(YELLOW)Check: 1) Docker is running  2) PostgreSQL is running  3) Docker can pull images$(NC)" && \
+		    exit 1)
+	@echo "$(GREEN)✓ SchemaSpy documentation: $(SCHEMASPY_OUTPUT)/index.html$(NC)"
+
+schema-serve: ## Serve SchemaSpy documentation locally (port 8080)
+	@echo "$(BLUE)╔════════════════════════════════════════════════════════════╗$(NC)"
+	@echo "$(BLUE)║           Serving Database Documentation                   ║$(NC)"
+	@echo "$(BLUE)╚════════════════════════════════════════════════════════════╝$(NC)"
+	@if [ ! -d "$(SCHEMASPY_OUTPUT)" ]; then \
+		echo "$(YELLOW)No HTML docs found. Run 'make schema-html' first.$(NC)"; \
+		exit 1; \
+	fi
+	@echo "$(GREEN)Documentation available at: http://localhost:8080$(NC)"
+	@echo "$(YELLOW)Press Ctrl+C to stop$(NC)"
+	@cd $(SCHEMASPY_OUTPUT) && python -m http.server 8080
+
+schema-check: ## Validate schema documentation is current
+	@echo "$(BLUE)Checking schema documentation...$(NC)"
+	@cd backend && $(PYTHON) ../scripts/update_schema_docs.py
+	@if git diff --quiet $(DOCS_DB_DIR)/schema.md 2>/dev/null; then \
+		echo "$(GREEN)✓ Schema documentation is up to date$(NC)"; \
+	else \
+		echo "$(RED)✗ Schema documentation is out of date!$(NC)"; \
+		echo "$(YELLOW)Run 'make schema-diagram' and commit the changes$(NC)"; \
+		git diff $(DOCS_DB_DIR)/schema.md 2>/dev/null || true; \
+		exit 1; \
+	fi
+
+schema-clean: ## Clean generated database documentation
+	@echo "$(YELLOW)Cleaning database documentation...$(NC)"
+	@rm -rf $(SCHEMASPY_OUTPUT)
+	@echo "$(GREEN)✓ Cleaned SchemaSpy output$(NC)"
 

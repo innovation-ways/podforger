@@ -259,7 +259,7 @@ After running `deploy`, you'll have:
 
 | Document                                                        | Purpose                               | Audience                         | Status  |
 |-----------------------------------------------------------------|---------------------------------------|----------------------------------|---------|
-| [db_datamodel.md](docs/db_datamodel.md)                         | Complete database model               | Backend Developers, DBAs         | Ongoing |
+| [database/schema.md](docs/database/schema.md)                   | Auto-generated database ERD           | Backend Developers, DBAs         | Auto    |
 | [architecture.md](docs/architecture.md)                         | Complete system architecture          | Architects, Senior Developers    | TBD     |
 | [project_roadmap.md](docs/project_roadmap.md)                   | Milestone tracking and task breakdown | Project Management, Contributors | TBD     |
 | [infrastructure.md](docs/infrastructure.md)                     | Infrastructure & deployment guide     | DevOps, Backend Developers       | TBD     |

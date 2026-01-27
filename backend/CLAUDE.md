@@ -20,7 +20,7 @@ FastAPI backend for PodForger - async Python with SQLAlchemy 2.0.
 
 - **MUST** use `async/await` for ALL database operations
 - **MUST** put business logic in services, NOT routes
-- **MUST** update `docs/db_datamodel.md` with every migration
+- **MUST** run `make schema-docs` to update schema docs after migrations
 - **NEVER** hardcode LLM prompts (use `prompt_templates` table)
 - **NEVER** use blocking TTS calls (use async job queue)
 
@@ -112,7 +112,7 @@ ruff check app/ && mypy app/           # Lint + type check
 
 | Topic | Location |
 |-------|----------|
-| Database schema | `docs/db_datamodel.md` |
+| Database schema | `docs/database/schema.md` (auto-generated) |
 | Episode generation | `docs/architecture.md#episode-generation` |
 | TTS architecture | `docs/design/DD-16-Async-TTS-Job-Architecture.md` |
 | Prompt management | `docs/design/DD-18-Prompt-Management.md` |

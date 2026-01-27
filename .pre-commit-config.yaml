@@ -1,0 +1,66 @@
+# Pre-commit hooks for PodForger
+# Install: pip install pre-commit && pre-commit install
+# Run manually: pre-commit run --all-files
+
+repos:
+  # Standard pre-commit hooks
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+      - id: trailing-whitespace
+        exclude: ^(docs/database/schema\.md)$
+      - id: end-of-file-fixer
+        exclude: ^(docs/database/schema\.md)$
+      - id: check-yaml
+      - id: check-json
+      - id: check-added-large-files
+        args: ['--maxkb=1000']
+      - id: check-merge-conflict
+      - id: detect-private-key
+
+  # Python code formatting
+  - repo: https://github.com/psf/black
+    rev: 24.3.0
+    hooks:
+      - id: black
+        language_version: python3.12
+        files: ^backend/
+
+  # Python import sorting
+  - repo: https://github.com/pycqa/isort
+    rev: 5.13.2
+    hooks:
+      - id: isort
+        args: ["--profile", "black"]
+        files: ^backend/
+
+  # Python linting
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.3.4
+    hooks:
+      - id: ruff
+        args: ["--fix"]
+        files: ^backend/
+
+  # Local hooks
+  - repo: local
+    hooks:
+      # Schema documentation auto-update
+      - id: update-schema-docs
+        name: Update database schema documentation
+        entry: python scripts/update_schema_docs.py
+        language: python
+        files: ^backend/app/models/.*\.py$
+        pass_filenames: false
+        additional_dependencies:
+          - paracelsus>=0.2.0
+          - sqlalchemy>=2.0.0
+        stages: [commit]
+
+      # Frontend type checking (optional, can be slow)
+      # - id: frontend-typecheck
+      #   name: TypeScript type checking
+      #   entry: bash -c 'cd frontend && npm run type-check'
+      #   language: system
+      #   files: ^frontend/.*\.(ts|tsx)$
+      #   pass_filenames: false

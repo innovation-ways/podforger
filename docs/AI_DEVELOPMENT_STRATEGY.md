@@ -49,7 +49,7 @@ This document defines the **end-to-end AI-driven development workflow** for PodF
    - 80%+ code coverage requirement enforced
 
 3. **Documentation as Code**
-   - Database schema docs (`db_datamodel.md`) updated BEFORE implementation
+   - Database schema docs auto-generated via `make schema-docs` (Paracelsus ERD)
    - All doc updates committed with code changes
    - Living documentation principle - outdated docs worse than no docs
 
@@ -148,7 +148,7 @@ Use **Workflow B** when task involves:
 │   • Design Document (docs/design/DD-XXX-feature-name.md)      │
 │   • OpenAPI Contract (api-contracts/v1/endpoint.openapi.yaml) │
 │   • Alembic Migration Draft (database/migrations/draft_*.py)  │
-│   • Updated db_datamodel.md (BEFORE implementation)           │
+│   • Schema docs auto-updated via `make schema-docs`           │
 │   • Test Strategy Document (not test code yet)                │
 │ Human Checkpoint: ✅ Approve design (Medium/High risk only)    │
 └────────────────────────────────────────────────────────────────┘
@@ -220,7 +220,7 @@ Use **Workflow B** when task involves:
 ├────────────────────────────────────────────────────────────────┤
 │ Automated Checks (no agent, pure scripts):                    │
 │   ✓ Contract compliance (schemathesis: API matches OpenAPI)  │
-│   ✓ Database sync (compare migration to db_datamodel.md)     │
+│   ✓ Database sync (make schema-check validates schema docs)  │
 │   ✓ Full test suite (pytest + coverage report)               │
 │   ✓ Type checking (mypy backend/, npm run typecheck)         │
 │   ✓ Linting (ruff, eslint)                                   │
@@ -456,7 +456,7 @@ Brief description of changes and why they were made.
 ✅ Security Scan: No vulnerabilities detected
 ✅ Test Coverage: 87% (+3% from baseline)
 ✅ E2E Tests: All passing (15/15)
-✅ Documentation: db_datamodel.md updated
+✅ Documentation: Schema docs auto-generated via make schema-docs
 
 ## Links
 - Design Document: [DD-15-Episode-Segments](docs/design/DD-15-Episode-Segments.md)
@@ -888,7 +888,7 @@ pytest --cov=backend --cov-report=term-missing --cov-fail-under=80
 
 | Document | When to Update | Update Trigger |
 |----------|---------------|----------------|
-| `docs/db_datamodel.md` | Adding/removing tables, columns, constraints | Any database schema change |
+| `docs/database/schema.md` | Auto-generated via `make schema-docs` | Any database model change (pre-commit hook) |
 | `docs/architecture.md` | New services, deployment changes | New components or architectural patterns |
 | `docs/api-design.md` | New endpoints, auth changes | Any public API modification |
 | `docs/project_roadmap.md` | Task completion | Mark tasks ✅ when finished |
@@ -903,10 +903,10 @@ pytest --cov=backend --cov-report=term-missing --cov-fail-under=80
 
 Before proceeding to Phase 2, verify:
 
-- [ ] `db_datamodel.md` updated with new schema
-  - [ ] Table count in header updated (e.g., "17 tables" → "18 tables")
-  - [ ] New table documented with all columns, constraints, relationships
-  - [ ] Foreign key diagrams updated
+- [ ] Schema documentation auto-updated via `make schema-docs`
+  - [ ] Pre-commit hook ran successfully
+  - [ ] Mermaid ERD diagram reflects new tables/columns
+  - [ ] CI validation will verify schema docs are current
 
 - [ ] `architecture.md` updated (if applicable)
   - [ ] New services/components documented
@@ -932,7 +932,7 @@ Design:
 - api-contracts/v1/episodes.openapi.yaml (updated)
 
 Documentation Updates:
-- docs/db_datamodel.md: Add episode_segments table (17 → 18 tables)
+- docs/database/schema.md: Auto-updated via make schema-docs
 - docs/architecture.md: Document segment generation service
 - docs/project_roadmap.md: Mark Task 1.3 as in-progress
 
@@ -1238,7 +1238,7 @@ Human reviewed code, found manual model override, removed it. Tests passed immed
 
 - `docs/AI_DEVELOPMENT_GUIDELINE.md` - Development philosophy and principles
 - `docs/architecture.md` - System architecture and tech stack
-- `docs/db_datamodel.md` - Complete database schema reference
+- `docs/database/schema.md` - Auto-generated database schema (Mermaid ERD)
 - `docs/api-design.md` - API design standards
 - `docs/project_roadmap.md` - Feature roadmap and task tracking
 - `CLAUDE.md` - Instructions for Claude Code agents
