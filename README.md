@@ -137,7 +137,7 @@ PodForger pioneers an **AI-agent-driven development workflow** where the vast ma
 
 ## Technology Stack
 
-- **Language**: Python 3.11+ with FastAPI
+- **Language**: Python 3.12+ with FastAPI
 - **Database**: PostgreSQL 15+ with Alembic migrations
 - **LLM**: Ollama (self-hosted multiple models), OpenAI, Anthropic
 
@@ -148,89 +148,69 @@ PodForger pioneers an **AI-agent-driven development workflow** where the vast ma
 - **Forms**: React Hook Form + Zod
 
 ### Testing
-- **Unit**: pytest (Python), Jest/Vitest (TypeScript)
-- **Integration**: pytest with async support
-- **E2E**: Playwright (220 frontend tests, 442 backend tests)
-- **Coverage**: 80%+ backend target
+- **Unit**: pytest (Python), Vitest (TypeScript)
+- **Integration**: pytest with Testcontainers (real database)
+- **E2E**: Playwright (220 frontend tests)
+- **Backend**: 442 tests total (unit + integration)
+- **Coverage**: 80%+ enforced
 
 ### Observability
 - **LLM Tracking**: Langfuse (production deployed on Dokploy VPS, traces, costs, prompts)
 - **Logging**: Structlog (structured JSON logs)
 - **Monitoring**: Uptime Kuma (health checks, status page)
-- **Metrics**: Prometheus-compatible endpoints (planned)
+- **Metrics**: Prometheus-compatible endpoints
 
 ---
 
 ## 🚀 Quick Start
 
 ### Prerequisites
-- Docker & Docker Compose
-- Python 3.11+
-- Ollama with LLM models (`qwen2.5`, `llama3`, `mistral`)
+
+- Docker & Docker Compose (Engine 24+)
+- Node.js 18+
+- [Ollama](https://ollama.ai) running locally with at least one LLM model
 
 ### Installation & Setup
 
 ```bash
-# 1. Clone repository
-git clone https://github.com/yourusername/podforger.git
+# 1. Clone the repository
+git clone https://github.com/innovation-ways/podforger.git
 cd podforger
 
-# 2. Install CLI dependencies
-pip install -r scripts/requirements.txt
+# 2. Create the Docker network (required before any compose commands)
+docker network create podforger-network
 
-# 3. Interactive setup wizard
-./podforger_cli.py setup
-# Prompts for: database config, Ollama URL, model names
-
-# 4. Deploy containers and load seed data
-./podforger_cli.py deploy
-# Starts: PostgreSQL container
-# Creates: Database schema via Alembic
-# Loads: Seed data (1 podcast, 3 casters, 3 RSS sources)
-
-# 5. Validate system readiness
-./podforger_cli.py validate
+# 3. Configure environment files
+cp backend/.env.template backend/.env.dev
+cp frontend/.env.template frontend/.env.local
+# Edit both files — at minimum, set NEXTAUTH_SECRET to the same value in both
 ```
-
-**📖 Detailed Installation Guide**: See [`INSTALL.md`](INSTALL.md) for troubleshooting and configuration options.
-
-### Generate Your First Episode
 
 ```bash
-# 1. Fetch articles from RSS sources
-./podforger_cli.py ingest-rss
+# 4. Start infrastructure and backend services
+docker compose -f docker-compose.dev.yml up -d postgres minio api worker scheduler
 
-# 2. Classify article relevance with LLM
-./podforger_cli.py classify
-
-# 3. Generate podcast episode (default: today's date)
-./podforger_cli.py generate-episode
-
-# 4. Check system status
-./podforger_cli.py status
+# 5. Verify the API is healthy
+curl http://localhost:8000/health
 ```
 
-### Seed Data Included
+```bash
+# 6. Start the frontend
+cd frontend
+npm install
+npm run dev
+```
 
-After running `deploy`, you'll have:
-- **Podcast**: "PodForger Tech Cast" (tech news)
-- **Casters**: Alex (host), Jordan (co-host), Sam (analyst)
-- **RSS Sources**: TechCrunch, Ars Technica, The Verge
-- **LLM Configs**: 5 Ollama configurations for different tasks
+Visit `http://localhost:3000` for the UI and `http://localhost:8000/docs` for the interactive API docs.
 
-### CLI Commands Reference
+### Triggering Episode Generation
 
-| Command            | Purpose                             |
-|--------------------|-------------------------------------|
-| `setup`            | Interactive configuration wizard    |
-| `validate`         | Check system readiness              |
-| `deploy`           | Start containers, load seed data    |
-| `status`           | Show system dashboard               |
-| `ingest-rss`       | Fetch articles from RSS feeds       |
-| `classify`         | Classify article relevance with LLM |
-| `generate-episode` | Create podcast episode              |
+```bash
+# Trigger episode generation for a specific podcast
+cd scripts && ./trigger_episode_generation.sh --podcast-id <id>
+```
 
-**Full CLI Guide**: See [`docs/cli-guide.md`](docs/cli-guide.md) for comprehensive documentation.
+See [`docs/DEVELOPMENT_SETUP.md`](docs/DEVELOPMENT_SETUP.md) for a full setup walkthrough, troubleshooting, and TTS service configuration.
 
 ---
 
@@ -258,18 +238,20 @@ After running `deploy`, you'll have:
 
 ## Key Documentation
 
-| Document                                                        | Purpose                               | Audience                         | Status  |
-|-----------------------------------------------------------------|---------------------------------------|----------------------------------|---------|
-| [database/schema.md](docs/database/schema.md)                   | Auto-generated database ERD           | Backend Developers, DBAs         | Auto    |
-| [architecture.md](docs/architecture.md)                         | Complete system architecture          | Architects, Senior Developers    | TBD     |
-| [project_roadmap.md](docs/project_roadmap.md)                   | Milestone tracking and task breakdown | Project Management, Contributors | TBD     |
-| [infrastructure.md](docs/infrastructure.md)                     | Infrastructure & deployment guide     | DevOps, Backend Developers       | TBD     |
-| [cli-guide.md](docs/cli-guide.md)                               | Complete CLI usage guide              | All Users, Developers            | ✅ Done |
-| [docker_deployment.md](docs/docker_deployment.md)               | Docker deployment guide               | DevOps, System Administrators    | TBD     |
-| [observability-guide.md](docs/observability-guide.md)           | Complete observability guide          | DevOps, Backend Developers, SREs | TBD     |
-| [cli_testing_report.md](docs/cli_testing_report.md)             | CLI testing results & verification    | QA, Contributors                 | TBD     |
-| [CLAUDE.md](CLAUDE.md)                                          | AI agent development guidelines       | AI Agents, Claude Code users     | Ongoing |
-| [docs/database-management.md](docs/database-management.md)      | Database operations guide             | Backend Developers, DBAs         | TBD     |
+| Document                                                              | Purpose                               | Audience                         |
+|-----------------------------------------------------------------------|---------------------------------------|----------------------------------|
+| [docs/database/schema.md](docs/database/schema.md)                   | Auto-generated database ERD           | Backend Developers, DBAs         |
+| [docs/architecture.md](docs/architecture.md)                         | Complete system architecture          | Architects, Senior Developers    |
+| [docs/api-design.md](docs/api-design.md)                             | API design (217 endpoints)            | Backend Developers, Integrators  |
+| [docs/DEVELOPMENT_SETUP.md](docs/DEVELOPMENT_SETUP.md)               | Dev environment setup & troubleshooting | All Contributors               |
+| [docs/infrastructure.md](docs/infrastructure.md)                     | Infrastructure & deployment guide     | DevOps, Backend Developers       |
+| [docs/PRODUCTION_DEPLOYMENT_GUIDE.md](docs/PRODUCTION_DEPLOYMENT_GUIDE.md) | Production deployment procedures | DevOps, System Administrators    |
+| [docs/observability-guide.md](docs/observability-guide.md)           | Observability guide (Langfuse, logs)  | DevOps, Backend Developers, SREs |
+| [docs/TESTING_STRATEGY.md](docs/TESTING_STRATEGY.md)                 | Testing strategy and coverage targets | QA, All Contributors             |
+| [docs/FEATURES_ROADMAP.md](docs/FEATURES_ROADMAP.md)                 | Feature roadmap and planning          | Project Management, Contributors |
+| [docs/admin-setup.md](docs/admin-setup.md)                           | Admin panel configuration             | Administrators                   |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                    | Contribution guide                    | All Contributors                 |
+| [CLAUDE.md](CLAUDE.md)                                                | AI agent development guidelines       | AI Agents, Claude Code users     |
 
 
 ### Development Principles
@@ -286,7 +268,7 @@ After running `deploy`, you'll have:
 
 **Current Status**: 🎉 **LIVE IN PRODUCTION** at [podforger.com](https://podforger.com)
 
-### Phase Overview (as of 2026-01-26)
+### Phase Overview
 
 | Phase | Focus | Status | Progress |
 |-------|-------|--------|----------|
@@ -316,12 +298,38 @@ After running `deploy`, you'll have:
 5. ✅ ~~Database backup automation~~ (complete)
 6. ✅ ~~Production environment setup~~ (complete)
 
-See [project_roadmap.md](docs/project_roadmap.md) for detailed task breakdown.
+See [FEATURES_ROADMAP.md](docs/FEATURES_ROADMAP.md) for detailed task breakdown.
 
 
 ## Acknowledgments
 
-- **Ollama**: Local LLM inference
-- **FastAPI**: Modern Python web framework
-- **Claude**: AI pair programming partner
+**Backend**
+- [FastAPI](https://fastapi.tiangolo.com/) — async Python web framework
+- [SQLAlchemy](https://www.sqlalchemy.org/) — async ORM
+- [Alembic](https://alembic.sqlalchemy.org/) — database migrations
+- [Pydantic](https://docs.pydantic.dev/) — data validation
+
+**Frontend**
+- [Next.js](https://nextjs.org/) — React framework
+- [shadcn/ui](https://ui.shadcn.com/) — UI component library
+- [TanStack Query](https://tanstack.com/query) — server state management
+- [NextAuth.js](https://next-auth.js.org/) — authentication
+
+**AI & LLM**
+- [Ollama](https://ollama.ai/) — local LLM inference
+- [Langfuse](https://langfuse.com/) — LLM observability and tracing
+- [Claude](https://claude.ai/) — AI pair programming partner
+
+**TTS Engines**
+- [VibeVoice](https://github.com/resemble-ai/chatterbox) — primary production TTS
+- [Chatterbox](https://github.com/resemble-ai/chatterbox) — Resemble AI open-source TTS
+- [Fish Speech](https://github.com/fishaudio/fish-speech) — multilingual TTS
+- [F5-TTS](https://github.com/SWivid/F5-TTS) — flow matching TTS
+- [Dia](https://github.com/nari-labs/dia) — native multi-speaker dialogue TTS
+
+**Testing & Quality**
+- [pytest](https://pytest.org/) — Python testing framework
+- [Playwright](https://playwright.dev/) — E2E testing
+- [Vitest](https://vitest.dev/) — frontend unit testing
+- [Testcontainers](https://testcontainers.com/) — integration testing with real databases
 

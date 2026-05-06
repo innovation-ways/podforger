@@ -5,7 +5,7 @@ FastAPI-based backend for PodForger with async SQLAlchemy 2.0 and PostgreSQL.
 ## Quick Start
 
 ### Prerequisites
-- Python 3.11+
+- Python 3.12+
 - PostgreSQL 15+
 - Docker (optional, for containerized PostgreSQL)
 
@@ -29,7 +29,7 @@ docker-compose up -d postgres
 
 4. **Configure environment**:
 ```bash
-cp .env.example .env.dev
+cp .env.template .env.dev
 # Edit .env.dev with your settings
 ```
 
@@ -122,9 +122,9 @@ backend/
 │   │   ├── rss.py
 │   │   ├── llm.py
 │   │   └── ...
-│   ├── schemas/              # Pydantic schemas (future)
-│   ├── api/                  # API endpoints (future)
-│   └── services/             # Business logic (future)
+│   ├── schemas/              # Pydantic schemas
+│   ├── api/                  # API endpoints
+│   └── services/             # Business logic
 ├── alembic/
 │   ├── versions/             # Migration files
 │   └── env.py                # Alembic configuration
@@ -140,7 +140,7 @@ backend/
 
 ## Environment Variables
 
-See `.env.example` for all available configuration options.
+See `.env.template` for all available configuration options.
 
 Key variables:
 - `DATABASE_URL`: PostgreSQL connection string
@@ -160,7 +160,7 @@ The database consists of 38 tables across 6 categories:
 - **Audit & Monitoring** (3 tables): logs, incidents, metrics
 - **Topics & Audio** (10 tables): topics, segments, audio files
 
-See `docs/db_datamodel.md` for complete schema documentation.
+See `docs/database/schema.md` for complete schema documentation (auto-generated).
 
 ## Development Workflow
 
