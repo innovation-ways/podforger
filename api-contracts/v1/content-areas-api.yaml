@@ -1,0 +1,224 @@
+openapi: 3.0.0
+info:
+  title: Content Areas API
+  version: 1.0.0
+  description: |
+    Content Areas API - Extracted from existing backend implementation.
+
+    **Purpose**: Provides read-only access to content areas for user-facing topic selection.
+    Content areas are broad topic categories that abstract away the complexity of individual RSS sources.
+
+    **Field Naming**: All field names use **camelCase** (standardized for frontend compatibility).
+
+    **Status**: Read-only API (GET endpoints only)
+
+    **Extracted from**:
+    - Backend: `backend/app/api/v1/content_areas.py`
+    - Schema: `backend/app/schemas/content_area.py`
+    - Model: `backend/app/models/content_area.py`
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: content-areas
+    description: Content area management endpoints
+
+paths:
+  /api/v1/content-areas:
+    get:
+      summary: List all active content areas
+      operationId: listContentAreas
+      tags:
+        - content-areas
+      description: |
+        Returns all active content areas ordered by display order and name.
+
+        **Filtering**: Only returns content areas where `isActive = true`
+
+        **Ordering**: Results are sorted by `displayOrder` (ascending), then by `name` (alphabetically)
+
+        **Use Case**: Used in podcast creation/editing forms to allow users to select topic areas
+      responses:
+        '200':
+          description: List of active content areas
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ContentAreaResponse'
+              examples:
+                success:
+                  summary: Successful response with content areas
+                  value:
+                    - contentAreaId: 1
+                      name: "Technology"
+                      slug: "technology"
+                      description: "Technology news, software, AI, and innovation"
+                      iconName: "computer"
+                      displayOrder: 1
+                      isActive: true
+                      createdAt: "2025-01-15T10:30:00Z"
+                      updatedAt: "2025-01-15T10:30:00Z"
+                    - contentAreaId: 2
+                      name: "Business"
+                      slug: "business"
+                      description: "Business news, finance, and economics"
+                      iconName: "briefcase"
+                      displayOrder: 2
+                      isActive: true
+                      createdAt: "2025-01-15T10:31:00Z"
+                      updatedAt: "2025-01-15T10:31:00Z"
+                    - contentAreaId: 3
+                      name: "Science"
+                      slug: "science"
+                      description: "Scientific discoveries, research, and innovation"
+                      iconName: "flask"
+                      displayOrder: 3
+                      isActive: true
+                      createdAt: "2025-01-15T10:32:00Z"
+                      updatedAt: "2025-01-15T10:32:00Z"
+                empty:
+                  summary: No active content areas
+                  value: []
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Database connection failed"
+
+  /api/v1/content-areas/{contentAreaId}:
+    get:
+      summary: Get content area by ID
+      operationId: getContentArea
+      tags:
+        - content-areas
+      description: |
+        Retrieves a single content area by its ID.
+
+        **Use Case**: Used to fetch detailed information about a specific content area
+      parameters:
+        - name: contentAreaId
+          in: path
+          required: true
+          description: The unique identifier of the content area
+          schema:
+            type: integer
+            minimum: 1
+          example: 1
+      responses:
+        '200':
+          description: Content area details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContentAreaResponse'
+              examples:
+                technology:
+                  summary: Technology content area
+                  value:
+                    contentAreaId: 1
+                    name: "Technology"
+                    slug: "technology"
+                    description: "Technology news, software, AI, and innovation"
+                    iconName: "computer"
+                    displayOrder: 1
+                    isActive: true
+                    createdAt: "2025-01-15T10:30:00Z"
+                    updatedAt: "2025-01-15T10:30:00Z"
+        '404':
+          description: Content area not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Content area not found"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Database connection failed"
+
+components:
+  schemas:
+    ContentAreaResponse:
+      type: object
+      required:
+        - contentAreaId
+        - name
+        - slug
+        - displayOrder
+        - isActive
+        - createdAt
+        - updatedAt
+      properties:
+        contentAreaId:
+          type: integer
+          description: Unique identifier for the content area
+          example: 1
+          minimum: 1
+        name:
+          type: string
+          description: Display name of the content area
+          minLength: 1
+          maxLength: 100
+          example: "Technology"
+        slug:
+          type: string
+          description: URL-friendly identifier for the content area
+          minLength: 1
+          maxLength: 100
+          pattern: '^[a-z0-9-]+$'
+          example: "technology"
+        description:
+          type: string
+          nullable: true
+          description: Detailed description of what topics this content area covers
+          example: "Technology news, software, AI, and innovation"
+        iconName:
+          type: string
+          nullable: true
+          description: Name of the icon to display (frontend icon library reference)
+          maxLength: 50
+          example: "computer"
+        displayOrder:
+          type: integer
+          description: Sort order for displaying content areas (lower numbers appear first)
+          default: 0
+          example: 1
+        isActive:
+          type: boolean
+          description: Whether this content area is currently active and available for selection
+          default: true
+          example: true
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when the content area was created
+          example: "2025-01-15T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Timestamp when the content area was last updated
+          example: "2025-01-15T10:30:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Content area not found"

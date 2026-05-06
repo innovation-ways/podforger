@@ -1,0 +1,156 @@
+"""
+Integration tests for tier API endpoints.
+
+Tests tier comparison, user tier info, and downgrade preview endpoints.
+"""
+
+import pytest
+from datetime import UTC, datetime, timedelta
+
+from app.models.billing import Subscription, SubscriptionPlan
+from app.models.podcast import Podcast
+
+
+@pytest.mark.asyncio
+async def test_get_tier_comparison(client, free_tier_config, pro_tier_config):
+    """Test GET /api/v1/tiers returns tier comparison."""
+    response = await client.get("/api/v1/tiers")
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert "tiers" in data
+    assert len(data["tiers"]) >= 2
+
+    # Verify Free tier
+    free_tier = next((t for t in data["tiers"] if t["tierName"] == "free"), None)
+    assert free_tier is not None
+    assert free_tier["monthlyMinutesQuota"] == 30
+    assert free_tier["maxPodcasts"] == 3
+    assert free_tier["features"]["canPublishPublicly"] is False
+
+    # Verify Pro tier
+    pro_tier = next((t for t in data["tiers"] if t["tierName"] == "pro"), None)
+    assert pro_tier is not None
+    assert pro_tier["monthlyMinutesQuota"] == 240
+    assert pro_tier["maxPodcasts"] is None  # Unlimited
+    assert pro_tier["features"]["canPublishPublicly"] is True
+
+
+@pytest.mark.asyncio
+async def test_get_my_tier_free_user(client, user_token, free_tier_config):
+    """Test GET /api/v1/users/me/tier for Free user."""
+    response = await client.get(
+        "/api/v1/users/me/tier", headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["tier"] == "free"
+    assert data["tierDisplayName"] == "Free Tier"
+    assert data["podcasts"]["max"] == 3
+    assert data["monthlyMinutes"]["quota"] == 30
+    assert data["features"]["canPublishPublicly"] is False
+
+
+@pytest.mark.asyncio
+async def test_get_my_tier_pro_user(client, session, regular_user, user_token, pro_tier_config):
+    """Test GET /api/v1/users/me/tier for Pro user."""
+    # Create Pro subscription plan first
+    plan = SubscriptionPlan(
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
+    )
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
+
+    # Create active Pro subscription for test user
+    subscription = Subscription(
+        user_id=regular_user.id,
+        plan_id=plan.plan_id,
+        stripe_customer_id="cus_test_pro",
+        tier="pro",
+        status="active",
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
+    )
+    session.add(subscription)
+    await session.commit()
+
+    response = await client.get(
+        "/api/v1/users/me/tier", headers={"Authorization": f"Bearer {user_token}"}
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["tier"] == "pro"
+    assert data["tierDisplayName"] == "Pro Tier"
+    assert data["podcasts"]["max"] is None  # Unlimited
+    assert data["monthlyMinutes"]["quota"] == 240
+    assert data["features"]["canPublishPublicly"] is True
+
+
+@pytest.mark.asyncio
+async def test_get_downgrade_preview(
+    client, session, regular_user, user_token, free_tier_config, pro_tier_config
+):
+    """Test GET /api/v1/users/me/downgrade-preview."""
+    # Create Pro subscription plan first
+    plan = SubscriptionPlan(
+        name="pro_plan", display_name="Pro Plan", price_cents=1900, monthly_minutes=240
+    )
+    session.add(plan)
+    await session.flush()  # Get auto-generated plan_id
+
+    # Create active Pro subscription
+    subscription = Subscription(
+        user_id=regular_user.id,
+        plan_id=plan.plan_id,
+        stripe_customer_id="cus_test_downgrade",
+        tier="pro",
+        status="active",
+        current_period_start=datetime.now(UTC),
+        current_period_end=datetime.now(UTC) + timedelta(days=30),
+    )
+    session.add(subscription)
+
+    # Create 5 podcasts (Free tier limit is 3)
+    for i in range(5):
+        podcast = Podcast(
+            podcast_id=i + 1,
+            user_id=regular_user.id,
+            title=f"Podcast {i}",
+            is_public=(i < 2),  # First 2 are public
+            created_date=datetime.now(UTC) - timedelta(days=5 - i),  # Oldest first
+        )
+        session.add(podcast)
+
+    await session.commit()
+
+    response = await client.get(
+        "/api/v1/users/me/downgrade-preview?target_tier=free",
+        headers={"Authorization": f"Bearer {user_token}"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+
+    assert data["currentTier"] == "pro"
+    assert data["targetTier"] == "free"
+    assert data["totalAffected"] == 2  # 5 - 3 = 2
+    assert len(data["affectedPodcasts"]) == 2
+
+    # Verify affected podcasts
+    affected = data["affectedPodcasts"]
+    assert all(p["willBeReadonly"] is True for p in affected)
+    # First 2 are public, so they'll be unpublished
+    assert sum(1 for p in affected if p["willBeUnpublished"]) == 2
+
+
+@pytest.mark.asyncio
+async def test_get_my_tier_unauthenticated(client):
+    """Test unauthenticated request returns 401."""
+    response = await client.get("/api/v1/users/me/tier")
+
+    assert response.status_code == 401

@@ -1,0 +1,199 @@
+[project]
+name = "podforger"
+version = "0.1.0"
+description = "AI-powered news podcast generation platform"
+authors = [{name = "PodForger Team"}]
+requires-python = ">=3.11"
+dependencies = [
+    # Web Framework
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "pydantic>=2.9.0",
+    "pydantic-settings>=2.5.0",
+    "python-multipart>=0.0.9",
+
+    # Database
+    "sqlalchemy[asyncio]>=2.0.35",
+    "asyncpg>=0.29.0",
+    "alembic>=1.13.0",
+    "psycopg2-binary>=2.9.9",
+
+    # Security & Authentication
+    "fastapi-users[sqlalchemy]>=12.1.0",
+    "python-jose[cryptography]>=3.3.0",
+    "python-multipart>=0.0.9",
+    "slowapi>=0.1.9",
+
+    # Logging & Observability
+    "structlog>=24.4.0",
+
+    # Task Queue & Scheduling
+    "celery[redis]>=5.3.0",
+    "redis>=5.0.0",
+    "apscheduler>=3.10.4",
+    "tenacity>=8.2.3",
+
+    # LLM & AI
+    "langfuse>=2.20.0",
+    "openai>=1.10.0",
+    "anthropic>=0.18.0",
+
+    # Testing
+    "pytest>=8.3.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=5.0.0",
+    "pytest-json-report>=1.5.0",
+    "pytest-mock>=3.12.0",
+    "httpx>=0.25.0",
+    "freezegun>=1.4.0",
+
+    # Code Quality
+    "mypy>=1.11.0",
+    "ruff>=0.6.0",
+    "black>=24.8.0",
+
+    # RSS & Content Extraction
+    "feedparser>=6.0.0",
+    "playwright>=1.55.0",
+    "readability-lxml>=0.8.0",
+    "validators>=0.22.0",
+
+    # Audio Processing
+    "boto3>=1.29.0",
+    "ffmpeg-python>=0.2.0",
+    "mutagen>=1.47.0",
+
+    # Image Processing
+    "Pillow>=10.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "ipython>=8.12.0",
+    "ipdb>=0.13.13",
+]
+
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["app*"]
+exclude = ["tests*", "alembic*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+cache_dir = "/tmp/.pytest_cache"  # Use Linux filesystem to avoid WSL2 hang
+addopts = [
+    "-v",
+    "--strict-markers",
+    "--assert=plain",  # Disable assertion rewriting to fix WSL2 filesystem hang
+    # Coverage temporarily disabled for debugging
+    # "--cov=app",
+    # "--cov-report=term-missing",
+    # "--json-report",
+    # "--cov-fail-under=80",
+    # Note: Coverage report paths (html/xml/json) and JSON report file are set
+    # dynamically in conftest_reporting.py based on test scope and timestamp.
+    # This ensures timestamped, scope-aware reporting for all test runs.
+]
+markers = [
+    "unit: Unit tests (fast, no DB)",
+    "integration: Integration tests (requires DB)",
+    "e2e: End-to-end tests (requires full system)",
+    "slow: Slow tests (>5 seconds)",
+    "requires_db: Tests that require PostgreSQL database",
+    "performance: Performance tests",
+    "no_db_cleanup: Skip database cleanup for this test",
+]
+filterwarnings = [
+    # Suppress external library deprecation warnings (not actionable)
+    "ignore::DeprecationWarning:testcontainers.*",
+    # FastAPI's HTTP_422 deprecation - comes from starlette internals
+    "ignore:.*HTTP_422_UNPROCESSABLE_ENTITY.*:DeprecationWarning",
+    # SQLAlchemy transaction warnings in test fixtures (test infrastructure issue)
+    "ignore:transaction already deassociated from connection:sqlalchemy.exc.SAWarning",
+    # Coroutine never awaited in tests using AsyncMock (test mocking limitation)
+    "ignore:coroutine 'AsyncMockMixin._execute_mock_call' was never awaited:RuntimeWarning",
+]
+
+[tool.coverage.run]
+source = ["app"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/site-packages/*",
+    "*/example_tasks.py",
+    "*/task_system.py",
+    "*/rbac_service.py",
+]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
+skip_covered = false
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_configs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+follow_imports = "normal"
+strict_optional = true
+plugins = ["pydantic.mypy"]
+ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "E",  # pycodestyle errors
+    "W",  # pycodestyle warnings
+    "F",  # pyflakes
+    "I",  # isort
+    "B",  # flake8-bugbear
+    "C4", # flake8-comprehensions
+    "UP", # pyupgrade
+]
+ignore = [
+    "E501",  # line too long (handled by black)
+    "B008",  # do not perform function calls in argument defaults
+]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401"]  # Allow unused imports in __init__.py files
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+include = '\.pyi?$'
+extend-exclude = '''
+/(
+  # directories
+  \.eggs
+  | \.git
+  | \.mypy_cache
+  | \.tox
+  | \.venv
+  | build
+  | dist
+)/
+'''

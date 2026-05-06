@@ -1,0 +1,148 @@
+/**
+ * Episode Detail Page
+ * Displays complete episode information with audio player, segments, topics, and sources
+ *
+ * Episode Detail Redesign:
+ * - Unified audio player with integrated segment timeline
+ * - Episode navigation (prev/next) with hover tooltips
+ * - Color-coded segments with playback sync
+ * - Single active segment detail panel
+ * - Caster avatars with popup details
+ */
+
+'use client';
+
+import { useParams, useRouter } from 'next/navigation';
+import { useEpisodeDetail } from '@/lib/hooks/useEpisodeDetail';
+import { useEpisodeCasters } from '@/lib/hooks/useEpisodeCasters';
+import { getEpisodeAudioUrl } from '@/lib/api/episodes';
+import { isEpisodeInProgress, type EpisodeStatus } from '@/lib/types/episode';
+import { EpisodeDetailHeader } from '@/components/episodes/EpisodeDetailHeader';
+import { UnifiedAudioPlayer } from '@/components/episodes/UnifiedAudioPlayer';
+import { EpisodeGenerationProgress } from '@/components/episodes/EpisodeGenerationProgress';
+import { TopicCards } from '@/components/episodes/TopicCards';
+
+export default function EpisodeDetailPage() {
+  const params = useParams();
+  const router = useRouter();
+  const podcastId = params.id as string;
+  const episodeId = Number(params.episode_id);
+
+  // Fetch episode data with automatic polling for in-progress episodes
+  const { data: episode, isLoading, error } = useEpisodeDetail(episodeId, {
+    enablePolling: true,
+    pollingInterval: 5000,
+    pollInBackground: false, // Pause polling when tab is not visible
+  });
+
+  // Fetch casters for the episode (for segment display)
+  const { data: castersData } = useEpisodeCasters(episodeId);
+
+  // Loading state
+  if (isLoading) {
+    return (
+      <div className="container py-8">
+        <div className="animate-pulse">
+          <div className="h-12 bg-muted rounded w-1/3 mb-4" />
+          <div className="h-64 bg-muted rounded mb-6" />
+          <div className="h-32 bg-muted rounded mb-6" />
+          <div className="h-48 bg-muted rounded" />
+        </div>
+      </div>
+    );
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="container py-8">
+        <div className="bg-destructive/10 text-destructive rounded-lg p-6">
+          <p className="font-semibold">Error loading episode</p>
+          <p className="text-sm mt-1">{String(error)}</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Not found state
+  if (!episode) {
+    return (
+      <div className="container py-8">
+        <div className="bg-muted rounded-lg p-6 text-center">
+          <p className="font-semibold">Episode not found</p>
+          <button
+            onClick={() => router.back()}
+            className="text-primary underline mt-2"
+          >
+            Go back
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  const isInProgress = episode.status ? isEpisodeInProgress(episode.status as EpisodeStatus) : false;
+  const isFailed = episode.status === 'failed';
+  const isCompleted = episode.status === 'completed';
+
+  // Generate audio URLs using centralized API_BASE_URL from client.ts
+  // This ensures the correct backend host is always used (localhost:8000 in dev)
+  // Note: We don't use episode.audioStreamUrl from API as it returns relative URLs
+  const audioStreamUrl = episode.episodeId ? getEpisodeAudioUrl(episode.episodeId) : undefined;
+  const audioDownloadUrl = audioStreamUrl;
+
+  return (
+    <div className="container py-8 max-w-7xl">
+      {/* Episode Header */}
+      <EpisodeDetailHeader
+        episode={episode}
+        podcastId={podcastId}
+        podcastTitle={episode.podcastTitle ?? undefined}
+      />
+
+      {/* Failed Episode Error Message */}
+      {isFailed && (
+        <div className="bg-destructive/10 text-destructive rounded-lg p-6 mb-6">
+          <p className="font-semibold mb-2">Episode Generation Failed</p>
+          <p className="text-sm">
+            An error occurred during episode generation. Please try again or contact support.
+          </p>
+        </div>
+      )}
+
+      {/* In-Progress Episode: Generation Progress */}
+      {isInProgress && episode.status && (
+        <EpisodeGenerationProgress status={episode.status as EpisodeStatus} />
+      )}
+
+      {/* Completed Episode: Unified Audio Player with Segment Timeline */}
+      {isCompleted && audioStreamUrl && episode.segments && episode.episodeId && (
+        <UnifiedAudioPlayer
+          audioUrl={audioStreamUrl}
+          episodeId={episode.episodeId}
+          episodeTitle={episode.title || 'Episode Audio'}
+          podcastId={podcastId}
+          durationSeconds={episode.audioDurationSeconds || undefined}
+          downloadUrl={audioDownloadUrl}
+          segments={episode.segments}
+          casters={castersData?.casters || {}}
+        />
+      )}
+
+      {/* Topics Section with Research Sources */}
+      {episode.topics && episode.topics.length > 0 && (
+        <TopicCards topics={episode.topics} />
+      )}
+
+      {/* Podcast Info */}
+      <div className="border-t pt-6">
+        <p className="text-sm text-muted-foreground">
+          From podcast:{' '}
+          <span className="font-medium text-foreground">
+            {episode.podcastTitle}
+          </span>
+        </p>
+      </div>
+    </div>
+  );
+}

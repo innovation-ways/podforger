@@ -1,0 +1,994 @@
+# PodForger Development Environment - Unified Docker Compose
+#
+# This configuration brings together all services (frontend, backend, TTS)
+# while maintaining separation to match production architecture.
+#
+# Network Architecture:
+# - All services on shared 'podforger-network' bridge network
+# - Services communicate via container names (e.g., http://api:8000)
+# - Frontend exposed on :3000, Backend on :8000, TTS on :5000
+#
+# Usage:
+#   docker-compose -f docker-compose.dev.yml up -d
+#   docker-compose -f docker-compose.dev.yml down
+
+services:
+  # ==================== DATABASE LAYER ====================
+
+  # PostgreSQL - Main Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: podforger-postgres
+    environment:
+      POSTGRES_USER: podforger
+      POSTGRES_PASSWORD: podforger_dev
+      POSTGRES_DB: podforger
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./database/init-scripts:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U podforger -d podforger"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # PostgreSQL Test - Test Database
+  # postgres-test:
+  #   image: postgres:15-alpine
+  #   container_name: podforger-postgres-test
+  #   environment:
+  #     POSTGRES_USER: podforger
+  #     POSTGRES_PASSWORD: test
+  #     POSTGRES_DB: podforger_test
+  #   ports:
+  #     - "5433:5432"
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U podforger -d podforger_test"]
+  #     interval: 10s
+  #     timeout: 5s
+  #     retries: 5
+  #   tmpfs:
+  #     - /var/lib/postgresql/data
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: json-file
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # MinIO - S3-compatible storage for audio files
+  minio:
+    image: minio/minio:latest
+    container_name: podforger-minio
+    ports:
+      - "9000:9000" # API
+      - "9001:9001" # Console
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    volumes:
+      - minio_data:/data
+    command: server /data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    networks:
+      - podforger-network
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== BACKEND SERVICES ====================
+
+  # FastAPI Backend - Main API
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-api
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+
+      # API Configuration
+      APP_NAME: "PodForger API"
+      DEBUG: "true"
+      ENVIRONMENT: "development"
+
+      # External services (host machine)
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+
+      # MinIO - use container name 'minio'
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET_NAME: podcast-audio
+      S3_REGION: us-east-1
+
+      # Optional services
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://langfuse-web:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+      # OpenAI-Compatible LLM Providers (F110)
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+
+      # Email alerts (disabled in dev)
+      ENABLE_EMAIL_ALERTS: "false"
+
+      # Brevo Email Service
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-noreply@podforger.com}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME:-PodForger}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+      # CORS - Allow both localhost (browser) and container name (SSR)
+      # Include 127.0.0.1 as browsers may use it instead of localhost
+      # Include 3002 for cases where port 3000 is busy
+      CORS_ORIGINS: "http://localhost:3000,http://localhost:3002,http://127.0.0.1:3000,http://127.0.0.1:3002,http://frontend:3000,http://localhost:8000,http://127.0.0.1:8000"
+
+      # JWT
+      SECRET_KEY: ${SECRET_KEY:-dev-secret-key-change-in-production}
+
+      # NextAuth.js - MUST match NEXTAUTH_SECRET in frontend/.env.local
+      # Required for validating session cookies from frontend
+      NEXTAUTH_SECRET: ${NEXTAUTH_SECRET:-podforger-dev-secret-key-change-in-production-2024}
+
+      # Stripe Payment Integration
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STRIPE_PRO_PRICE_ID: ${STRIPE_PRO_PRICE_ID:-}
+      STRIPE_INTEGRATION_ENABLED: ${STRIPE_INTEGRATION_ENABLED:-true}
+
+      # TTS Job Timeout - Topic segments can take 8-10 minutes
+      TTS_JOB_TIMEOUT: "900"
+
+      # Local storage configuration for audio files
+      LOCAL_STORAGE_PATH: "/output"
+      LOCAL_STORAGE_BASE_URL: "http://localhost:8000/audio"
+
+      # Voice samples directory
+      VOICES_DIR: "/voices"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - ./backend/tests:/app/tests
+      - ./scripts:/app/scripts
+      - audio_files:/app/audio_files
+      - ./output:/output
+      - ./backend/voices:/voices:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - podforger-network
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Background Worker - Database-backed task queue
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-worker
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+
+      # External services
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+
+      # MinIO - use container name 'minio'
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: minioadmin
+      S3_SECRET_KEY: minioadmin
+      S3_BUCKET_NAME: podcast-audio
+      S3_REGION: us-east-1
+
+      # Optional services
+      TAVILY_API_KEY: ${TAVILY_API_KEY:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-http://langfuse-web:3000}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+      # OpenAI-Compatible LLM Providers (F110)
+      CEREBRAS_API_KEY: ${CEREBRAS_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+
+      # Email alerts (disabled in dev)
+      ENABLE_EMAIL_ALERTS: "false"
+
+      # Brevo Email Service (required for episode notifications)
+      BREVO_API_KEY: ${BREVO_API_KEY:-}
+      BREVO_FROM_EMAIL: ${BREVO_FROM_EMAIL:-noreply@podforger.com}
+      BREVO_FROM_NAME: ${BREVO_FROM_NAME:-PodForger}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+
+      # TTS Job Timeout - Topic segments can take 8-10 minutes
+      TTS_JOB_TIMEOUT: "900"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+      - audio_files:/app/audio_files
+      - ./output:/output
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - podforger-network
+    command: python -m app.workers.queue_worker
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Scheduler Daemon - DD-15 Task Scheduling System
+  scheduler:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: podforger-scheduler
+    environment:
+      DATABASE_URL: postgresql+asyncpg://podforger:podforger_dev@postgres:5432/podforger
+      POLL_INTERVAL: ${SCHEDULER_POLL_INTERVAL:-60}
+      ENVIRONMENT: "development"
+    volumes:
+      - ./backend/app:/app/app
+      - ./backend/alembic:/app/alembic
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - podforger-network
+    command: python -m app.workers.scheduler_daemon
+    healthcheck:
+      test:
+        ["CMD-SHELL", "ps aux | grep scheduler_daemon | grep -v grep || exit 1"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # ==================== TTS SERVICES ====================
+
+  # VibeVoice TTS Service - F090 Standalone Architecture
+  # Processes jobs from tts_jobs table where tts_provider='vibevoice'
+  # tts-vibevoice:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_vibevoice/Dockerfile
+  #     args:
+  #       INSTALL_FLASH_ATTN: ${INSTALL_FLASH_ATTN:-true}
+  #   container_name: podforger-tts-vibevoice
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "8gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Model Configuration
+  #     MODELS_DIR: /models/vibevoice-1.5b
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     GPU_DEVICE: cuda
+  #     INFERENCE_STEPS: ${VIBEVOICE_INFERENCE_STEPS:-8}
+
+  #     # Worker Configuration - picks up jobs where tts_provider='vibevoice'
+  #     POLL_INTERVAL_SECONDS: ${VIBEVOICE_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+
+  #     # Audio
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+  #     MP3_BITRATE: "192k"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8002:8000" # Health check endpoint (different from chatterbox 8001)
+  #   volumes:
+  #     - ${VIBEVOICE_MODELS_DIR:-./tts_vibevoice/models}:/models:ro
+  #     - ./tts_vibevoice/voices:/voices:ro
+  #     - ./output:/output
+  #     - vibevoice_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 120s # Model loading takes time
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Chatterbox TTS Service - F085 Multi-Provider Support
+  # Processes jobs from tts_jobs table where tts_provider='chatterbox'
+  # chatterbox:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_chatterbox/Dockerfile
+  #   container_name: podforger-chatterbox
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     GPU_DEVICE: cuda
+  #     DEVICE: cuda
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${CHATTERBOX_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8001:8000"
+  #   volumes:
+  #     - ./tts_chatterbox/voices:/voices:ro
+  #     - ./output:/output
+  #     - chatterbox_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 12G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 60s
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Chatterbox Turbo TTS Worker (6x faster, English only)
+  # Processes jobs from tts_jobs table where tts_provider='chatterbox_turbo'
+  # NOTE: container_name commented out to allow scaling with --scale
+  chatterbox-turbo:
+    build:
+      context: .
+      dockerfile: tts_chatterbox_turbo/Dockerfile
+    # container_name: podforger-chatterbox-turbo  # Disabled to allow scaling
+    restart: unless-stopped
+    runtime: nvidia
+    shm_size: "4gb"
+    environment:
+      # Database - use container name 'postgres'
+      DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+      # Directories
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+      GPU_DEVICE: cuda
+      DEVICE: cuda
+
+      # Worker Configuration
+      POLL_INTERVAL_SECONDS: ${CHATTERBOX_TURBO_POLL_INTERVAL:-5}
+      HEARTBEAT_INTERVAL_SECONDS: 30
+      TARGET_LOUDNESS_LUFS: "-16.0"
+
+      # Logging
+      LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+      # NVIDIA GPU
+      NVIDIA_VISIBLE_DEVICES: "0"
+
+      # Models directory for local model loading (preferred over HuggingFace download)
+      MODELS_DIR: /models
+    # Port range to allow scaling multiple workers
+    ports:
+      - "8002-8010:8000"
+    volumes:
+      - ./tts_chatterbox_turbo/voices:/voices:ro
+      - ./tts_chatterbox_turbo/models:/models:ro
+      - ./output:/output
+      - chatterbox_turbo_hf_cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        limits:
+          cpus: "4"
+          memory: 10G
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    networks:
+      - podforger-network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # F5-TTS Service - Flow Matching TTS (~0.15 RTF, 3x faster than Chatterbox)
+  # Processes jobs from tts_jobs table where tts_provider='f5'
+  # f5-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_f5/Dockerfile
+  #   container_name: podforger-f5-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
+
+  #     # F5-TTS Configuration
+  #     NFE_STEP: ${F5_NFE_STEP:-32}
+  #     CFG_STRENGTH: ${F5_CFG_STRENGTH:-1.0}
+  #     SPEED: ${F5_SPEED:-1.0}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${F5_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8003:8000"
+  #   volumes:
+  #     - ./tts_f5/voices:/voices:ro
+  #     - ./tts_f5/models:/models:ro
+  #     - ./output:/output
+  #     - f5_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 12G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+  #     interval: 30s
+  #     timeout: 10s
+  #     retries: 3
+  #     start_period: 120s
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Fish Speech 1.5 TTS Service - Dual-AR Architecture (~0.07-0.14 RTF, 4-7x faster than Chatterbox)
+  # Processes jobs from tts_jobs table where tts_provider='fish_speech'
+  # #1 on TTS Arena (open-source), 13 languages, zero-shot voice cloning
+  # fish-speech:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_fish/Dockerfile
+  #   container_name: podforger-fish-speech
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
+
+  #     # Fish Speech Configuration - torch.compile enabled for 10x performance
+  #     COMPILE: ${FISH_COMPILE:-true}
+  #     PRECISION: ${FISH_PRECISION:-float16}
+  #     TOP_P: ${FISH_TOP_P:-0.7}
+  #     TEMPERATURE: ${FISH_TEMPERATURE:-0.7}
+  #     REPETITION_PENALTY: ${FISH_REPETITION_PENALTY:-1.2}
+  #     MAX_NEW_TOKENS: ${FISH_MAX_NEW_TOKENS:-2048}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${FISH_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+  #   ports:
+  #     - "8004:8000"
+  #   volumes:
+  #     - ./tts_fish/voices:/voices:ro
+  #     - ./tts_fish/models:/models:ro
+  #     - ./output:/output
+  #     - fish_hf_cache:/root/.cache/huggingface
+  #     # torch.compile and Triton cache for accelerated mode (persists across restarts)
+  #     - fish_compile_cache:/root/.cache/torch_compile
+  #     - fish_triton_cache:/root/.triton/cache
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 7200s # 2 hours for torch.compile on first run (compilation is cached)
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Dia 1.6B TTS Service - Native Multi-Speaker Dialogue (~0.4-0.5 RTF, 2 speakers)
+  # Processes jobs from tts_jobs table where tts_provider='dia'
+  # dia-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_dia/Dockerfile
+  #   container_name: podforger-dia-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "4gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     DEVICE: cuda
+
+  #     # Dia Configuration - torch.compile DISABLED due to PyTorch 2.9 FakeTensor issues
+  #     # Error: "Unhandled FakeTensor Device Propagation for aten.cat.default"
+  #     # TODO: Re-enable when PyTorch/Dia fix compatibility
+  #     USE_TORCH_COMPILE: ${DIA_COMPILE:-false}
+  #     TEMPERATURE: ${DIA_TEMPERATURE:-1.8}
+  #     TOP_P: ${DIA_TOP_P:-0.90}
+  #     TOP_K: ${DIA_TOP_K:-45}
+  #     GUIDANCE_SCALE: ${DIA_GUIDANCE_SCALE:-3.0}
+  #     # MAX_NEW_TOKENS reduced from 3072 to 1200 for chunk-optimized generation
+  #     # 400 chars per chunk ≈ 10s audio ≈ 860 tokens, 1200 provides margin
+  #     MAX_NEW_TOKENS: ${DIA_MAX_NEW_TOKENS:-1200}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${DIA_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+
+  #     # HuggingFace Cache - must be writable for model downloads
+  #     HF_HOME: /root/.cache/huggingface
+  #   ports:
+  #     - "8005:8000"
+  #   volumes:
+  #     - ./tts_dia/voices:/voices:ro
+  #     - ./tts_dia/models:/models:ro
+  #     - ./output:/output
+  #     - dia_hf_cache:/root/.cache/huggingface
+  #     - dia_compile_cache:/root/.cache/torch_compile
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 16G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 300s # 5 minutes for model loading
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # Qwen3-TTS Service - Multi-language with Instruction Control (97ms latency)
+  # Processes jobs from tts_jobs table where tts_provider='qwen3'
+  # 10 languages, 9 premium speakers, natural language instruction control
+  # qwen3-tts:
+  #   build:
+  #     context: .
+  #     dockerfile: tts_qwen3/Dockerfile
+  #   container_name: qwen3-tts
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   shm_size: "8gb"
+  #   environment:
+  #     # Database - use container name 'postgres'
+  #     DATABASE_URL: postgresql://tts_user:tts_secure_pass_2024@postgres:5432/podforger
+
+  #     # Directories
+  #     VOICES_DIR: /voices
+  #     OUTPUT_DIR: /output
+  #     MODELS_DIR: /models
+  #     GPU_DEVICE: cuda:0
+
+  #     # Qwen3 Configuration
+  #     QWEN3_MODEL_VARIANT: ${QWEN3_MODEL_VARIANT:-1.7B-CustomVoice}
+  #     QWEN3_DEFAULT_SPEAKER: ${QWEN3_DEFAULT_SPEAKER:-Ryan}
+  #     QWEN3_USE_FLASH_ATTENTION: ${QWEN3_USE_FLASH_ATTENTION:-true}
+
+  #     # Worker Configuration
+  #     POLL_INTERVAL_SECONDS: ${QWEN3_POLL_INTERVAL:-5}
+  #     HEARTBEAT_INTERVAL_SECONDS: 30
+  #     TARGET_LOUDNESS_LUFS: "-16.0"
+
+  #     # Logging
+  #     LOG_LEVEL: ${TTS_LOG_LEVEL:-INFO}
+
+  #     # NVIDIA GPU
+  #     NVIDIA_VISIBLE_DEVICES: "0"
+
+  #     # HuggingFace Cache - must be writable for model downloads
+  #     HF_HOME: /root/.cache/huggingface
+  #   ports:
+  #     - "8006:8000"
+  #   volumes:
+  #     - ./tts_qwen3/voices:/voices:ro
+  #     - ./tts_qwen3/models:/models:ro
+  #     - ./output:/output
+  #     - qwen3_hf_cache:/root/.cache/huggingface
+  #   deploy:
+  #     resources:
+  #       limits:
+  #         cpus: "4"
+  #         memory: 20G
+  #       reservations:
+  #         devices:
+  #           - driver: nvidia
+  #             count: 1
+  #             capabilities: [gpu]
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
+  #     interval: 60s
+  #     timeout: 30s
+  #     retries: 5
+  #     start_period: 180s # 3 minutes for model loading with FlashAttention
+  #   networks:
+  #     - podforger-network
+  #   logging:
+  #     driver: "json-file"
+  #     options:
+  #       max-size: "10m"
+  #       max-file: "3"
+  #       compress: "true"
+
+  # ==================== FRONTEND ====================
+
+  # Next.js Frontend
+  #frontend:
+  #  build:
+  #    context: ./frontend
+  #    dockerfile: Dockerfile.dev
+  #  container_name: podforger-frontend
+  #  ports:
+  #    - "3000:3000"
+  #  environment:
+  #    - NODE_ENV=development
+  # Runtime variable for server-side rendering
+  # For SSR: use container name 'api'
+  #    - API_URL=http://api:8000/api/v1
+  # Client-side variable (browser uses localhost)
+  #    - NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
+  #    - NEXT_PUBLIC_AUTH_URL=http://localhost:8000
+  #  volumes:
+  # Mount source for hot reload in development
+  #    - ./frontend:/app
+  # Use named volumes to preserve build artifacts and dependencies
+  # These volumes prevent permission issues on WSL2/Windows mounts
+  #    - frontend_node_modules:/app/node_modules
+  #    - frontend_next:/app/.next
+  #  command: npm run dev
+  #  depends_on:
+  #    api:
+  #      condition: service_healthy
+  #  networks:
+  #    - podforger-network
+  #  restart: unless-stopped
+  #  logging:
+  #    driver: json-file
+  #    options:
+  #      max-size: "10m"
+  #      max-file: "3"
+  #      compress: "true"
+
+  # ==================== OBSERVABILITY ====================
+
+  # Dozzle - Real-time Docker log viewer
+  dozzle:
+    image: amir20/dozzle:latest
+    container_name: podforger-dozzle
+    ports:
+      - "8888:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    environment:
+      DOZZLE_LEVEL: info
+      DOZZLE_TAILSIZE: 300
+      DOZZLE_FILTER: "name=podforger-*"
+    networks:
+      - podforger-network
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://localhost:8080",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+  # Langfuse DB Init - Automatically creates langfuse database
+  langfuse-db-init:
+    image: postgres:15-alpine
+    container_name: podforger-langfuse-db-init
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_USER: podforger
+      POSTGRES_PASSWORD: podforger_dev
+      POSTGRES_DB: podforger
+    volumes:
+      - ./scripts/init-langfuse-db.sh:/init-langfuse-db.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - podforger-network
+    command: /bin/sh /init-langfuse-db.sh
+    restart: "no"
+
+  # Langfuse Web - LLM Observability Console & API
+  langfuse-web:
+    image: langfuse/langfuse:2
+    container_name: podforger-langfuse-web
+    ports:
+      - "3001:3000"
+    environment:
+      # Database - use dedicated Langfuse database
+      DATABASE_URL: postgresql://podforger:podforger_dev@postgres:5432/langfuse
+      DIRECT_URL: postgresql://podforger:podforger_dev@postgres:5432/langfuse
+
+      # NextAuth Configuration
+      NEXTAUTH_URL: http://localhost:3001
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-0af9eb7c424063c1be6b18f6ff501c0635d97015bd553aa560a05d8052a99c36}
+
+      # Encryption Keys
+      SALT: ${LANGFUSE_SALT:-cb855e66e89993bb8ece93fd42e1227c86ce55b2e3eefb97b1fd7ae905494ad9}
+      ENCRYPTION_KEY: ${LANGFUSE_ENCRYPTION_KEY:-61b74f99f603f9dd945a53f4d8e8ab725962a7321c1031f08d24a5c496dfb44a}
+
+      # Application Configuration
+      HOSTNAME: 0.0.0.0
+      PORT: 3000
+      TELEMETRY_ENABLED: ${LANGFUSE_TELEMETRY_ENABLED:-true}
+      LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES: ${LANGFUSE_ENABLE_EXPERIMENTAL_FEATURES:-false}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      langfuse-db-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "wget",
+          "--quiet",
+          "--tries=1",
+          "--spider",
+          "http://0.0.0.0:3000/api/public/health",
+        ]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 120s
+    networks:
+      - podforger-network
+    restart: unless-stopped
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+
+# ==================== VOLUMES ====================
+
+volumes:
+  postgres_data:
+    driver: local
+  minio_data:
+    driver: local
+  audio_files:
+    driver: local
+  tts_output:
+    driver: local
+  chatterbox_hf_cache:
+    driver: local
+  chatterbox_turbo_hf_cache:
+    driver: local
+  f5_hf_cache:
+    driver: local
+  vibevoice_hf_cache:
+    driver: local
+  fish_hf_cache:
+    driver: local
+  fish_compile_cache:
+    driver: local
+  fish_triton_cache:
+    driver: local
+  dia_hf_cache:
+    driver: local
+  dia_compile_cache:
+    driver: local
+  qwen3_hf_cache:
+    driver: local
+  frontend_node_modules:
+    driver: local
+  frontend_next:
+    driver: local
+
+# ==================== NETWORKS ====================
+
+networks:
+  podforger-network:
+    name: podforger-network
+    external: true

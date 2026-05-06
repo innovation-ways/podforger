@@ -1,0 +1,11 @@
+# Ignore downloaded model files (large binaries)
+*.pth
+*.safetensors
+*.bin
+*.onnx
+*.tiktoken
+*.json
+
+# But keep the directory via .gitkeep
+!.gitkeep
+!.gitignore

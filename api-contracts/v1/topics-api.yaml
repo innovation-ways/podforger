@@ -1,0 +1,589 @@
+openapi: 3.0.0
+info:
+  title: Topics API
+  version: 1.0.0
+  description: |
+    **Extracted from existing backend implementation**
+
+    **Field Naming Convention**: camelCase (standardized for frontend compatibility)
+
+    Provides REST API for manual topic CRUD operations. Topics can be created manually
+    by users or automatically discovered by the system. Manual topics have priority
+    in episode generation.
+
+    **Topic Sources**:
+    - `manual`: Created by users (highest priority)
+    - `llm`: Discovered by LLM from articles
+    - `search`: Generated from search queries
+
+    **Topic Status**:
+    - `active`: Available for episode generation
+    - `used`: Already used in an episode
+    - `archived`: Soft-deleted, not shown in active lists
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: topics
+    description: Manual topic management operations
+
+paths:
+  /api/v1/podcasts/{podcastId}/topics:
+    post:
+      summary: Create manual topic
+      operationId: createTopic
+      tags:
+        - topics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicCreateRequest'
+            example:
+              title: "The Future of AI in Healthcare"
+              description: "Exploring recent breakthroughs in AI-powered medical diagnosis and treatment planning"
+      responses:
+        '201':
+          description: Topic created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+              example:
+                topicId: 456
+                podcastId: 123
+                title: "The Future of AI in Healthcare"
+                description: "Exploring recent breakthroughs in AI-powered medical diagnosis"
+                topicSource: "manual"
+                isUsed: false
+                usedInEpisodeId: null
+                status: "active"
+                relevanceScore: 100
+                sourceArticleCount: 0
+                createdDate: "2025-11-14T10:30:00Z"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Title must be between 5 and 300 characters"
+        '401':
+          description: Unauthorized - missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Not authenticated"
+        '403':
+          description: Forbidden - insufficient permissions (requires editor or owner role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "You do not have access to this podcast"
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Podcast 123 not found"
+        '422':
+          description: Unprocessable entity - validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+    get:
+      summary: List podcast topics
+      operationId: listTopics
+      tags:
+        - topics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, used, archived]
+          description: Filter by topic status
+          example: active
+        - name: source
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [manual, llm, search]
+          description: Filter by topic source
+          example: manual
+        - name: page
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: Page number
+          example: 1
+        - name: pageSize
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Items per page
+          example: 20
+      responses:
+        '200':
+          description: List of topics with pagination
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicListResponse'
+              example:
+                topics:
+                  - topicId: 456
+                    podcastId: 123
+                    title: "AI in Healthcare"
+                    description: "Recent breakthroughs in medical AI"
+                    topicSource: "manual"
+                    isUsed: false
+                    usedInEpisodeId: null
+                    status: "active"
+                    relevanceScore: 100
+                    sourceArticleCount: 0
+                    createdDate: "2025-11-14T10:30:00Z"
+                  - topicId: 457
+                    podcastId: 123
+                    title: "Climate Change Technology"
+                    description: "New carbon capture innovations"
+                    topicSource: "llm"
+                    isUsed: true
+                    usedInEpisodeId: 789
+                    status: "used"
+                    relevanceScore: 85
+                    sourceArticleCount: 5
+                    createdDate: "2025-11-13T14:20:00Z"
+                total: 25
+                page: 1
+                pageSize: 20
+        '401':
+          description: Unauthorized - missing or invalid authentication token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions (requires viewer role or higher)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/podcasts/{podcastId}/topics/{topicId}:
+    get:
+      summary: Get topic details
+      operationId: getTopic
+      tags:
+        - topics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+        - name: topicId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Topic ID
+          example: 456
+      responses:
+        '200':
+          description: Topic details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+              example:
+                topicId: 456
+                podcastId: 123
+                title: "The Future of AI in Healthcare"
+                description: "Exploring recent breakthroughs in AI-powered medical diagnosis"
+                topicSource: "manual"
+                isUsed: false
+                usedInEpisodeId: null
+                status: "active"
+                relevanceScore: 100
+                sourceArticleCount: 0
+                createdDate: "2025-11-14T10:30:00Z"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Topic or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Topic 456 not found in podcast 123"
+
+    patch:
+      summary: Update topic
+      operationId: updateTopic
+      tags:
+        - topics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+        - name: topicId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Topic ID
+          example: 456
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TopicUpdateRequest'
+            example:
+              title: "Updated Topic Title"
+              status: "archived"
+      responses:
+        '200':
+          description: Topic updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopicResponse'
+              example:
+                topicId: 456
+                podcastId: 123
+                title: "Updated Topic Title"
+                description: "Exploring recent breakthroughs in AI-powered medical diagnosis"
+                topicSource: "manual"
+                isUsed: false
+                usedInEpisodeId: null
+                status: "archived"
+                relevanceScore: 100
+                sourceArticleCount: 0
+                createdDate: "2025-11-14T10:30:00Z"
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Status must be 'active', 'used', or 'archived'"
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions (requires editor or owner role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Topic or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: Unprocessable entity - validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorResponse'
+
+    delete:
+      summary: Delete (archive) topic
+      operationId: deleteTopic
+      tags:
+        - topics
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+        - name: topicId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Topic ID
+          example: 456
+      responses:
+        '204':
+          description: Topic archived successfully (soft delete)
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions (requires editor or owner role)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Topic or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    TopicCreateRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 300
+          description: Topic title
+          example: "The Future of AI in Healthcare"
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: Detailed topic description
+          example: "Exploring recent breakthroughs in AI-powered medical diagnosis and treatment planning"
+      description: Schema for creating a manual topic
+
+    TopicUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 5
+          maxLength: 300
+          nullable: true
+          description: Updated topic title
+          example: "Updated Topic Title"
+        description:
+          type: string
+          maxLength: 2000
+          nullable: true
+          description: Updated topic description
+          example: "New description text"
+        status:
+          type: string
+          enum: [active, used, archived]
+          nullable: true
+          description: Updated topic status
+          example: "archived"
+      description: Schema for updating a topic (all fields optional)
+
+    TopicResponse:
+      type: object
+      required:
+        - topicId
+        - podcastId
+        - title
+        - topicSource
+        - isUsed
+        - status
+        - sourceArticleCount
+        - createdDate
+      properties:
+        topicId:
+          type: integer
+          description: Unique topic identifier
+          example: 456
+        podcastId:
+          type: integer
+          description: Parent podcast ID
+          example: 123
+        title:
+          type: string
+          description: Topic title
+          example: "AI in Healthcare"
+        description:
+          type: string
+          nullable: true
+          description: Detailed topic description
+          example: "Recent breakthroughs in medical AI"
+        topicSource:
+          type: string
+          enum: [manual, llm, search]
+          description: How the topic was created (manual=user, llm=AI discovered, search=search-based)
+          example: "manual"
+        isUsed:
+          type: boolean
+          description: Whether topic has been used in an episode
+          example: false
+        usedInEpisodeId:
+          type: integer
+          nullable: true
+          description: Episode ID if topic was used
+          example: null
+        status:
+          type: string
+          enum: [active, used, archived]
+          description: Topic status (active=available, used=in episode, archived=deleted)
+          example: "active"
+        relevanceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Topic relevance score (0-100, manual topics get 100)
+          example: 100
+        sourceArticleCount:
+          type: integer
+          description: Number of source articles for this topic
+          example: 0
+        createdDate:
+          type: string
+          format: date-time
+          description: Topic creation timestamp (ISO 8601)
+          example: "2025-11-14T10:30:00Z"
+      description: Topic response schema
+
+    TopicListResponse:
+      type: object
+      required:
+        - topics
+        - total
+        - page
+        - pageSize
+      properties:
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopicResponse'
+          description: List of topics for current page
+        total:
+          type: integer
+          description: Total number of topics matching filters
+          example: 25
+        page:
+          type: integer
+          description: Current page number
+          example: 1
+        pageSize:
+          type: integer
+          description: Items per page
+          example: 20
+      description: Paginated list of topics
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Topic 456 not found in podcast 123"
+      description: Standard error response
+
+    ValidationErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: array
+          items:
+            type: object
+            properties:
+              loc:
+                type: array
+                items:
+                  type: string
+                description: Field location path
+              msg:
+                type: string
+                description: Error message
+              type:
+                type: string
+                description: Error type
+          description: List of validation errors
+      description: Validation error response (422)
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT access token from authentication endpoint

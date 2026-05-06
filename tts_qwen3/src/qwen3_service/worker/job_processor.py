@@ -1,0 +1,195 @@
+"""
+Qwen3 Job Processor.
+
+Extends BaseJobProcessor from tts_common with Qwen3-specific processing.
+"""
+
+import logging
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+
+from tts_common.db import Database
+from tts_common.models import TTSJob
+from tts_common.worker import BaseJobProcessor
+
+from qwen3_service.core.audio_processor import AudioProcessor, AudioProcessorError
+from qwen3_service.core.qwen3_client import Qwen3Client
+from qwen3_service.core.script_parser import ScriptParser, ScriptParserError
+
+logger = logging.getLogger(__name__)
+
+
+class Qwen3JobProcessor(BaseJobProcessor):
+    """
+    Qwen3-specific job processor.
+
+    Extends BaseJobProcessor with Qwen3 model integration including:
+    - Script parsing for multi-speaker support
+    - Audio generation using Qwen3 TTS model with instruction control
+    - Multi-language support (10 languages)
+    - Audio concatenation and normalization
+
+    Model variants:
+    - CustomVoice: Uses preset speakers with instruction control (recommended)
+    - Base: Uses voice cloning from reference audio
+
+    Attributes:
+        client: Qwen3Client instance for TTS generation
+        parser: ScriptParser for parsing multi-speaker scripts
+        audio_processor: AudioProcessor for post-processing
+    """
+
+    PROVIDER_NAME = "qwen3"
+
+    def __init__(
+        self,
+        db: Database,
+        client: Qwen3Client,
+        output_dir: Path,
+        poll_interval: float = 5.0,
+    ) -> None:
+        """
+        Initialize processor.
+
+        Args:
+            db: Database connection from tts_common
+            client: Qwen3Client instance
+            output_dir: Directory for generated audio files
+            poll_interval: Seconds between job polls
+        """
+        super().__init__(db, output_dir, poll_interval)
+        self.client = client
+        self.parser = ScriptParser()
+        self.audio_processor = AudioProcessor(sample_rate=client.SAMPLE_RATE)
+
+    async def process_job(self, job: TTSJob) -> None:
+        """
+        Process a single TTS job using Qwen3 model.
+
+        Workflow:
+        1. Load voices if using Base variant (CustomVoice uses preset speakers)
+        2. Parse script into segments with speaker assignments
+        3. Generate audio for each segment
+        4. Concatenate and normalize audio
+        5. Save output and update job status
+
+        Args:
+            job: Job to process from poll_for_job()
+        """
+        logger.info(f"Processing job {job.job_id} for segment {job.segment_id}")
+        start_time = datetime.now(timezone.utc)
+
+        try:
+            # 1. Load voices for this job (Base variant only)
+            # CustomVoice uses preset speakers, no loading needed
+            if "Base" in self.client.model_variant:
+                voice_load_times = await self.client.load_voices(job.voice_files)
+                if voice_load_times:
+                    logger.info(
+                        f"Loaded {len(voice_load_times)} voices for job: "
+                        f"{list(voice_load_times.keys())}"
+                    )
+            else:
+                # For CustomVoice, just log the voice-to-speaker mappings
+                await self.client.load_voices(job.voice_files)
+
+            # 2. Parse script into segments (with automatic coalescing)
+            raw_count = len(list(self.parser.SPEAKER_PATTERN.finditer(job.script_text)))
+            segments = self.parser.parse(job.script_text, job.voice_files)
+            if raw_count != len(segments):
+                logger.info(
+                    f"Parsed {raw_count} raw segments, coalesced to {len(segments)} "
+                    f"(saved {raw_count - len(segments)} TTS calls)"
+                )
+            else:
+                logger.info(f"Parsed {len(segments)} segments from script")
+
+            # 3. Generate audio for each segment (with timing)
+            tts_start = time.perf_counter()
+            audio_segments = []
+            total_audio_duration = 0.0
+
+            for seg in segments:
+                voice_id = Path(seg.voice_file).stem
+                result = await self.client.generate(
+                    text=seg.text,
+                    voice_id=voice_id,
+                    language_code=job.language_code,
+                )
+                audio_segments.append(result.audio)
+                total_audio_duration += result.duration_seconds
+                logger.debug(
+                    f"Generated segment {seg.order}: {result.duration_seconds:.2f}s "
+                    f"in {result.generation_time_seconds:.2f}s "
+                    f"(speaker: {result.speaker})"
+                )
+
+            tts_elapsed = time.perf_counter() - tts_start
+            tts_rtf = tts_elapsed / total_audio_duration if total_audio_duration > 0 else 0
+            logger.info(
+                f"TTS generation: {total_audio_duration:.1f}s audio in {tts_elapsed:.1f}s "
+                f"(RTF: {tts_rtf:.3f})"
+            )
+
+            # 4. Process audio (concatenate, normalize, convert) with timing
+            post_start = time.perf_counter()
+            output_path = self.output_dir / f"job_{job.job_id}"
+            final_path, metadata = await self.audio_processor.process(
+                audio_segments=audio_segments,
+                output_path=output_path,
+                normalize=True,
+                convert_to_mp3=True,
+            )
+            post_elapsed = time.perf_counter() - post_start
+            logger.info(
+                f"Post-processing: {post_elapsed:.1f}s "
+                f"(normalize + MP3 encode for {metadata['duration_seconds']:.1f}s audio)"
+            )
+
+            # 5. Mark job completed using base class method
+            processing_time = (datetime.now(timezone.utc) - start_time).total_seconds()
+            await self.mark_completed(
+                job_id=job.job_id,
+                audio_file_path=str(final_path),
+                audio_duration_seconds=metadata["duration_seconds"],
+                audio_file_size_bytes=metadata["file_size_bytes"],
+                processing_time_seconds=processing_time,
+            )
+
+            logger.info(
+                f"Completed job {job.job_id}: {metadata['duration_seconds']:.2f}s audio "
+                f"in {processing_time:.2f}s"
+            )
+
+        except (ScriptParserError, AudioProcessorError, ValueError) as e:
+            # Known errors - likely permanent failure
+            await self.mark_failed(
+                job_id=job.job_id,
+                error_message=str(e),
+                error_details={"type": type(e).__name__},
+                retry=False,
+            )
+
+        except Exception as e:
+            # Unknown errors - may be transient, allow retry
+            logger.exception(f"Error processing job {job.job_id}")
+            should_retry = job.retry_count < job.max_retries
+            await self.mark_failed(
+                job_id=job.job_id,
+                error_message=str(e),
+                error_details={"traceback": traceback.format_exc()},
+                retry=should_retry,
+            )
+
+        finally:
+            # 6. Unload voices to release GPU memory (Base variant only)
+            if "Base" in self.client.model_variant:
+                unloaded = await self.client.unload_voices()
+                if unloaded > 0:
+                    logger.info(f"Released GPU memory: unloaded {unloaded} voices")
+
+
+# Re-export TTSJob for backwards compatibility
+__all__ = ["Qwen3JobProcessor", "TTSJob"]

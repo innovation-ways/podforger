@@ -1,0 +1,116 @@
+"""
+Fish Speech 1.5 Service Main Entry Point.
+
+Runs both the FastAPI health server and the job worker concurrently.
+"""
+
+import asyncio
+import sys
+
+import structlog
+import uvicorn
+from fastapi import FastAPI
+
+from fish_service.api.health import router as health_router, set_worker
+from fish_service.config.settings import get_settings
+from fish_service.worker.job_worker import FishJobWorker
+
+# Configure structlog
+structlog.configure(
+    processors=[
+        structlog.stdlib.filter_by_level,
+        structlog.stdlib.add_logger_name,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.PositionalArgumentsFormatter(),
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.format_exc_info,
+        structlog.processors.UnicodeDecoder(),
+        structlog.processors.JSONRenderer(),
+    ],
+    wrapper_class=structlog.stdlib.BoundLogger,
+    context_class=dict,
+    logger_factory=structlog.stdlib.LoggerFactory(),
+    cache_logger_on_first_use=True,
+)
+
+logger = structlog.get_logger(__name__)
+
+# Create FastAPI app
+app = FastAPI(
+    title="Fish Speech 1.5 Service",
+    description="Fish Speech 1.5 Text-to-Speech Service for PodForger",
+    version="1.0.0",
+)
+
+app.include_router(health_router)
+
+
+async def run_api_server(host: str, port: int) -> None:
+    """Run the FastAPI server."""
+    config = uvicorn.Config(
+        app=app,
+        host=host,
+        port=port,
+        log_level="info",
+        access_log=False,
+    )
+    server = uvicorn.Server(config)
+    await server.serve()
+
+
+async def run_worker(worker: FishJobWorker) -> None:
+    """Run the job worker."""
+    try:
+        await worker.initialize()
+        set_worker(worker)
+        await worker.start()
+    finally:
+        await worker.shutdown()
+
+
+async def main() -> None:
+    """Main entry point running API and worker concurrently."""
+    settings = get_settings()
+
+    logger.info(
+        "fish_service_starting",
+        host=settings.host,
+        port=settings.port,
+        device=settings.device,
+        compile_mode=settings.compile,
+        voices_dir=str(settings.voices_dir),
+        output_dir=str(settings.output_dir),
+    )
+
+    # Create worker
+    worker = FishJobWorker(
+        database_url=settings.database_url,
+        output_dir=str(settings.output_dir),
+        voices_dir=str(settings.voices_dir),
+        heartbeat_interval=settings.heartbeat_interval_seconds,
+        poll_interval=settings.poll_interval_seconds,
+        device=settings.device,
+        compile_mode=settings.compile,
+        top_p=settings.top_p,
+        temperature=settings.temperature,
+        repetition_penalty=settings.repetition_penalty,
+        max_new_tokens=settings.max_new_tokens,
+        target_loudness_lufs=settings.target_loudness_lufs,
+        target_sample_rate=settings.target_sample_rate,
+        models_dir=str(settings.models_dir) if settings.models_dir.exists() else None,
+    )
+
+    # Run API server and worker concurrently
+    try:
+        await asyncio.gather(
+            run_api_server(settings.host, settings.port),
+            run_worker(worker),
+        )
+    except Exception as e:
+        logger.exception("fish_service_error", error=str(e))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())

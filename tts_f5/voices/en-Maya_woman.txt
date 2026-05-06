@@ -1,0 +1,1 @@
+Multimodal-generative models need a unified modeling method to process both discrete data and continuous data, for example, video, audio, and robot actions. Most previous systems rely on building pipelines.

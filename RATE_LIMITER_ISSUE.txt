@@ -1,0 +1,111 @@
+---
+  Issue: Slowapi rate limiter breaks endpoints returning Pydantic models
+
+  Description
+
+  When headers_enabled=True is set in the slowapi Limiter configuration, endpoints decorated with @limiter.limit() that return
+  Pydantic models directly (instead of Response objects) fail with an exception. This breaks user registration and other rate-limited
+   endpoints in production.
+
+  Error Message
+
+  File "/usr/local/lib/python3.11/site-packages/slowapi/extension.py", line 382, in _inject_headers
+      raise Exception(
+  Exception: parameter `response` must be an instance of starlette.responses.Response
+
+  Root Cause
+
+  The slowapi library's _inject_headers method expects endpoints to have a response: Response parameter when headers_enabled=True.
+  However, our endpoints return Pydantic models directly (e.g., -> UserRead), which FastAPI converts to JSON responses internally.
+  Slowapi intercepts before this conversion and fails.
+
+  Affected file: backend/app/middleware/rate_limiting.py
+
+  # Lines 94-100
+  if settings.RATE_LIMIT_ENABLED:
+      limiter = Limiter(
+          key_func=get_identifier,
+          default_limits=[settings.RATE_LIMIT_DEFAULT],
+          storage_uri=settings.RATE_LIMIT_STORAGE,
+          strategy="fixed-window",
+          headers_enabled=True,  # <-- This causes the issue
+      )
+
+  Affected Endpoints
+
+  All endpoints using @limiter.limit() decorator that return Pydantic models:
+
+  - POST /auth/register - backend/app/api/routes/auth.py:175-177
+  - POST /auth/login - backend/app/api/routes/auth.py:51-54
+  - POST /auth/google-callback - backend/app/api/routes/auth.py:450-453
+  - POST /auth/forgot-password - backend/app/api/routes/auth.py:571-574
+  - POST /auth/reset-password - backend/app/api/routes/auth.py:620-623
+
+  Impact
+
+  - Users cannot register (user is created but error is thrown before email is sent)
+  - Login may fail intermittently
+  - Password reset flow broken
+  - Frontend receives 500 error instead of proper response
+
+  Proposed Fixes
+
+  Option 1: Disable rate limit headers (Quick fix)
+
+  Set headers_enabled=False in the Limiter configuration:
+
+  # backend/app/middleware/rate_limiting.py
+  limiter = Limiter(
+      key_func=get_identifier,
+      default_limits=[settings.RATE_LIMIT_DEFAULT],
+      storage_uri=settings.RATE_LIMIT_STORAGE,
+      strategy="fixed-window",
+      headers_enabled=False,  # Disable header injection
+  )
+
+  Pros: Simple, one-line change
+  Cons: Clients won't receive X-RateLimit-* headers
+
+  Option 2: Add Response parameter to all rate-limited endpoints (Proper fix)
+
+  Update each rate-limited endpoint to include a response parameter:
+
+  from starlette.responses import Response
+
+  @router.post("/register", response_model=UserRead, status_code=status.HTTP_201_CREATED)
+  @limiter.limit(settings.RATE_LIMIT_AUTH)
+  async def register(
+      request: Request,
+      response: Response,  # <-- Add this parameter
+      user_create: UserCreate,
+      db: AsyncSession = Depends(get_db),
+  ) -> UserRead:
+      ...
+
+  Pros: Rate limit headers still work
+  Cons: Must update all ~5 endpoints
+
+  Option 3: Use middleware-only rate limiting
+
+  Remove @limiter.limit() decorators from individual endpoints and rely solely on SlowAPIMiddleware with default_limits. This avoids
+  the header injection issue.
+
+  Pros: Cleaner architecture
+  Cons: Less granular control per endpoint
+
+  Workaround (Production)
+
+  Set environment variable RATE_LIMIT_ENABLED=false to disable rate limiting entirely until fixed.
+
+  Environment
+
+  - Python 3.11
+  - FastAPI 0.115.x
+  - slowapi 0.1.x
+  - starlette 0.41.x
+
+  Related Files
+
+  - backend/app/middleware/rate_limiting.py - Limiter configuration
+  - backend/app/api/routes/auth.py - Affected endpoints
+  - backend/app/main.py - Middleware registration (lines 113-116)
