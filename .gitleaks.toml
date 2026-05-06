@@ -1,0 +1,94 @@
+# Gitleaks configuration for Podforger
+# Extends the default ~150 built-in detectors and adds project-specific suppression.
+# Docs: https://github.com/gitleaks/gitleaks#configuration
+
+title = "podforger gitleaks config"
+
+[extend]
+useDefault = true
+
+# ---------------------------------------------------------------
+# Per-rule allowlists
+# ---------------------------------------------------------------
+
+# Stripe test-mode keys appear throughout backend/tests — suppress at the rule
+# level so real sk_live_ / pk_live_ keys still fire.
+[[rules]]
+id = "stripe-access-token"
+[rules.allowlist]
+regexes = ['''(?i)(?:sk|pk|rk)_test_''']
+
+# Truncated JWT examples in OpenAPI specs and Pydantic schema docstrings
+# (e.g. "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...") are schema documentation,
+# not real tokens. Real JWTs have three dot-separated base64 segments without trailing "...".
+[[rules]]
+id = "jwt"
+[rules.allowlist]
+regexes = ['''eyJ[A-Za-z0-9+/=_-]+\.{3}''']  # matches eyJ...payload... truncated with ...
+
+# ---------------------------------------------------------------
+# Global allowlist
+# ---------------------------------------------------------------
+
+[allowlist]
+description = "Podforger false-positive suppressions"
+
+# Paths whose content is never real secrets:
+#   - api-contracts/   — OpenAPI specs with `example:` values like "SecureP@ssw0rd123!"
+#   - */tests/         — test suites using mock keys (sk_test_fake, sk_test_e2e_mock_*)
+#   - */seeds/         — database seed files with dev-only placeholder passwords
+#   - docs/            — architecture docs and comments referencing test credentials
+paths = [
+  '''(?i)(?:^|/)api[-_]?contracts?/''',
+  # .env.example files contain only placeholder/dev values (verified: all keys are
+  # self-hosted Langfuse dev config or explicit placeholders like "your_access_key_id").
+  '''(?i)\.env\.example$''',
+  '''(?i)(?:^|/)tests?/''',
+  '''(?i)(?:^|/)seeds?/''',
+  '''(?i)(?:^|/)docs/''',
+  # Generated TypeScript types from OpenAPI spec — same example values as the spec
+  '''(?i)\.generated\.ts$''',
+  # Build / generated / dependency artefacts
+  '''(?i)(?:^|/)\.venv/''',
+  '''(?i)(?:^|/)venv/''',
+  '''(?i)(?:^|/)node_modules/''',
+  '''(?i)(?:^|/)dist/''',
+  '''(?i)(?:^|/)build/''',
+  '''(?i)(?:^|/)__pycache__/''',
+  '''(?i)(?:^|/)htmlcov/''',
+  '''(?i)(?:^|/)coverage/''',
+  '''(?i)(?:^|/)allure-report/''',
+  '''(?i)(?:^|/)allure-results/''',
+  '''(?i)(?:^|/)\.iw/''',
+  '''(?i)\.lock$''',
+  '''(?i)\.pyc$''',
+  '''(?i)\.min\.(?:js|css)$''',
+]
+
+# Value patterns that are obviously not real credentials:
+regexes = [
+  # Test/dev database connection strings — always @localhost or @db
+  '''(?i)@(?:localhost|127\.0\.0\.1|db|postgres|0\.0\.0\.0)[:/]''',
+  # Generic placeholder passwords used in seeds and .env.test
+  '''(?i)\bpassword[0-9]{2,4}[!@#]?\b''',  # password123, Password456!
+  '''(?i)\b(?:Admin|Client|User|Test)Pass[0-9]{3,4}[!@#]\b''',  # AdminPass123!
+  # Template placeholder prose — never a real value
+  '''(?i)\bchangeme\b''',
+  '''(?i)replace[-_]with[-_]a[-_]secure''',
+  '''(?i)replace[-_]with[-_]''',
+  # AWS example keys from docs
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''',
+  # Example domains
+  '''(?i)example\.(com|org|net|invalid)''',
+  '''(?i)@podforger\.local\b''',        # e2e-test@podforger.local seed email
+  # Localhost and private addresses
+  '''(?i)localhost''',
+  '''(?i)127\.0\.0\.1''',
+  '''(?i)0\.0\.0\.0''',
+  # Truncated JWT examples in schema docstrings and OpenAPI specs:
+  # "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." — clearly an example, not a real token.
+  # Gitleaks extracts the secret value (no surrounding quotes), so we match the
+  # truncated value itself: any eyJ... base64 string ending with literal "...".
+  '''eyJ[A-Za-z0-9+/=_-]+\.\.\.''',
+]

@@ -1,0 +1,1550 @@
+openapi: 3.0.0
+info:
+  title: Podcasts Core API
+  version: 1.0.0
+  description: |
+    **Extracted from existing PodForger backend implementation**
+
+    This contract documents all podcast management endpoints including:
+    - Core CRUD operations (create, read, update, delete podcasts)
+    - User collaboration management
+    - Public podcast discovery
+    - User-specific podcast operations
+
+    **Field Naming Convention**: All fields use **camelCase** (e.g., `podcastId`, `userId`, `createdAt`)
+    to match frontend TypeScript conventions and eliminate field name mismatches.
+
+    **Authentication**: Most endpoints require Bearer JWT token authentication,
+    except public endpoints under `/api/v1/public/podcasts`.
+
+    **Generated**: 2025-11-14
+    **Source Files**:
+    - backend/app/api/v1/podcasts.py
+    - backend/app/api/v1/user_podcasts.py
+    - backend/app/api/v1/public_podcasts.py
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: Podcasts Core
+    description: Core podcast CRUD operations with access control
+  - name: User Podcasts
+    description: Authenticated user podcast management
+  - name: Public Podcasts
+    description: Public podcast discovery (no authentication required)
+  - name: Collaboration
+    description: Podcast collaboration and sharing
+
+paths:
+  # =============================================================================
+  # CORE PODCAST CRUD OPERATIONS
+  # =============================================================================
+
+  /api/v1/podcasts:
+    post:
+      summary: Create podcast
+      operationId: createPodcast
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Create new podcast with authenticated user as owner.
+        Automatically creates UserPodcast ownership entry with 'owner' role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastCreateRequest'
+            example:
+              title: "Tech News Daily"
+              description: "Daily technology news podcast"
+              languageCode: "en"
+              targetDurationMinutes: 20
+              topicFocus: "Technology, AI, startups"
+              eligibleHostCasters: [1, 2]
+              eligibleGuestCasters: [3, 4]
+      responses:
+        '201':
+          description: Podcast created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    get:
+      summary: List podcasts
+      operationId: listPodcasts
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        List podcasts owned or shared with current user.
+        Admins see all podcasts, regular users only see their own.
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          description: Page number (1-indexed)
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Items per page (1-100)
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+            nullable: true
+          description: Filter by active status
+      responses:
+        '200':
+          description: Paginated list of podcasts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/{podcastId}:
+    get:
+      summary: Get podcast by ID
+      operationId: getPodcast
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Get podcast details by ID.
+        Requires viewer access (owner/editor/viewer role).
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Podcast details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    put:
+      summary: Update podcast
+      operationId: updatePodcast
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Update podcast details.
+        Requires editor or owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastUpdateRequest'
+            example:
+              title: "Updated Podcast Title"
+              targetDurationMinutes: 30
+      responses:
+        '200':
+          description: Podcast updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Delete podcast
+      operationId: deletePodcast
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Soft delete podcast (sets isActive=false).
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '204':
+          description: Podcast deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/{podcastId}/stats:
+    get:
+      summary: Get podcast statistics
+      operationId: getPodcastStats
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Get podcast statistics including episode count, duration, and last episode date.
+        Requires viewer access.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Podcast statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/count:
+    get:
+      summary: Get podcast count
+      operationId: getPodcastCount
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Get podcast count for authenticated user.
+        Used by frontend to detect empty state (has podcasts vs no podcasts).
+      responses:
+        '200':
+          description: Podcast count
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastCountResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # =============================================================================
+  # COLLABORATION ENDPOINTS
+  # =============================================================================
+
+  /api/v1/podcasts/{podcastId}/users:
+    post:
+      summary: Add user to podcast
+      operationId: addUserToPodcast
+      tags:
+        - Collaboration
+      security:
+        - bearerAuth: []
+      description: |
+        Add user as collaborator with specified role (owner/editor/viewer).
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserPodcastCreateRequest'
+            example:
+              userId: 2
+              role: "editor"
+      responses:
+        '201':
+          description: User added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPodcastResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/{podcastId}/users/{userId}:
+    delete:
+      summary: Remove user from podcast
+      operationId: removeUserFromPodcast
+      tags:
+        - Collaboration
+      security:
+        - bearerAuth: []
+      description: |
+        Remove user's access to podcast.
+        Requires owner role.
+        Cannot remove last owner.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+        - $ref: '#/components/parameters/UserId'
+      responses:
+        '204':
+          description: User removed successfully
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/podcasts/{podcastId}/classify-articles:
+    post:
+      summary: Classify articles for podcast
+      operationId: classifyArticles
+      tags:
+        - Podcasts Core
+      security:
+        - bearerAuth: []
+      description: |
+        Trigger article classification for a podcast.
+        Classifies all unclassified articles from RSS sources associated with this podcast.
+        Uses LLM to determine relevance based on podcast topics.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Classification completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificationJobResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # =============================================================================
+  # USER PODCASTS ENDPOINTS (Authenticated user operations)
+  # =============================================================================
+
+  /api/v1/users/me/podcasts:
+    get:
+      summary: List user's podcasts
+      operationId: listUserPodcasts
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Get paginated list of podcasts owned by authenticated user.
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size (1-100)
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Pagination offset
+      responses:
+        '200':
+          description: User's podcasts list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPodcastListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/podcasts/{podcastId}:
+    get:
+      summary: Get user podcast
+      operationId: getUserPodcast
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Get single podcast user has access to.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Podcast details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPodcastSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/podcasts/{podcastId}/privacy:
+    patch:
+      summary: Set podcast privacy
+      operationId: setPodcastPrivacy
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Make podcast public or private.
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastPrivacyUpdate'
+            example:
+              isPublic: true
+      responses:
+        '200':
+          description: Privacy updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  isPublic:
+                    type: boolean
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/podcasts/{podcastId}/collaborators:
+    get:
+      summary: List collaborators
+      operationId: listCollaborators
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Get all collaborators for a podcast.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: List of collaborators
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Collaborator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    post:
+      summary: Add collaborator
+      operationId: addCollaborator
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Add collaborator to podcast.
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollaboratorAdd'
+            example:
+              userId: 3
+              role: "viewer"
+      responses:
+        '201':
+          description: Collaborator added successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collaborator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/podcasts/{podcastId}/collaborators/{collaboratorId}:
+    patch:
+      summary: Update collaborator role
+      operationId: updateCollaborator
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Update collaborator role.
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+        - name: collaboratorId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Collaborator user ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CollaboratorUpdate'
+            example:
+              role: "editor"
+      responses:
+        '200':
+          description: Collaborator updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Collaborator'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+    delete:
+      summary: Remove collaborator
+      operationId: removeCollaborator
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Remove collaborator from podcast.
+        Requires owner role.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+        - name: collaboratorId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Collaborator user ID
+      responses:
+        '204':
+          description: Collaborator removed successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/podcasts/{podcastId}/stats:
+    get:
+      summary: Get podcast stats
+      operationId: getUserPodcastStats
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Get statistics for a podcast.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Podcast statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserPodcastStatsResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/users/me/dashboard:
+    get:
+      summary: Get user dashboard
+      operationId: getUserDashboard
+      tags:
+        - User Podcasts
+      security:
+        - bearerAuth: []
+      description: |
+        Get summary statistics for authenticated user.
+      responses:
+        '200':
+          description: User dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserDashboard'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  # =============================================================================
+  # PUBLIC PODCASTS ENDPOINTS (No authentication required)
+  # =============================================================================
+
+  /api/v1/public/podcasts:
+    get:
+      summary: List public podcasts
+      operationId: listPublicPodcasts
+      tags:
+        - Public Podcasts
+      description: |
+        Get paginated list of public podcasts with optional search and filtering.
+
+        **No authentication required** - this endpoint is publicly accessible.
+
+        **Features**:
+        - Search by title/description keywords
+        - Filter by language (ISO 639-1 codes: en, es, fr, etc.)
+        - Filter by topic keywords
+        - Sort by createdAt, title, or episodeCount
+        - Pagination with limit/offset
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+            maxLength: 200
+            nullable: true
+          description: Search term for title/description
+        - name: language
+          in: query
+          schema:
+            type: string
+            pattern: '^[a-z]{2}$'
+            nullable: true
+          description: ISO 639-1 language code filter
+        - name: topic
+          in: query
+          schema:
+            type: string
+            maxLength: 100
+            nullable: true
+          description: Topic keyword filter
+        - name: orderBy
+          in: query
+          schema:
+            type: string
+            enum: [createdAt, title, episodeCount]
+            default: createdAt
+          description: Sort field
+        - name: orderDirection
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+          description: Sort direction
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          description: Page size (1-100)
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+          description: Pagination offset
+      responses:
+        '200':
+          description: Paginated list of public podcasts
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPodcastListResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/v1/public/podcasts/{podcastId}:
+    get:
+      summary: Get public podcast details
+      operationId: getPublicPodcast
+      tags:
+        - Public Podcasts
+      description: |
+        Get detailed information about a single public podcast by ID.
+
+        **No authentication required** - this endpoint is publicly accessible.
+      parameters:
+        - $ref: '#/components/parameters/PodcastId'
+      responses:
+        '200':
+          description: Public podcast details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicPodcastDetail'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+# =============================================================================
+# COMPONENTS
+# =============================================================================
+
+components:
+  # ===========================================================================
+  # PARAMETERS
+  # ===========================================================================
+
+  parameters:
+    PodcastId:
+      name: podcastId
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: Podcast ID
+
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: integer
+      description: User ID
+
+  # ===========================================================================
+  # SCHEMAS
+  # ===========================================================================
+
+  schemas:
+    # -------------------------------------------------------------------------
+    # Core Podcast Schemas
+    # -------------------------------------------------------------------------
+
+    PodcastCreateRequest:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Podcast title
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          pattern: '^[a-z]{2}$'
+          default: en
+          description: ISO 639-1 language code
+        targetDurationMinutes:
+          type: integer
+          minimum: 5
+          maximum: 120
+          default: 15
+          description: Target episode duration (5-120 minutes)
+        topicFocus:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Topic focus description
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible host caster IDs
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible guest caster IDs
+
+    PodcastUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+          nullable: true
+          description: Podcast title
+        description:
+          type: string
+          maxLength: 1000
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          pattern: '^[a-z]{2}$'
+          nullable: true
+          description: ISO 639-1 language code
+        targetDurationMinutes:
+          type: integer
+          minimum: 5
+          maximum: 120
+          nullable: true
+          description: Target episode duration
+        topicFocus:
+          type: string
+          maxLength: 500
+          nullable: true
+          description: Topic focus description
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible host caster IDs
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible guest caster IDs
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 5
+          nullable: true
+          description: List of content area IDs (max 5)
+
+    EpisodeStats:
+      type: object
+      required:
+        - total
+        - published
+        - draft
+        - generating
+      properties:
+        total:
+          type: integer
+          default: 0
+          description: Total number of completed episodes
+        published:
+          type: integer
+          default: 0
+          description: Number of published episodes
+        draft:
+          type: integer
+          default: 0
+          description: Number of draft episodes
+        generating:
+          type: integer
+          default: 0
+          description: Number of episodes currently generating
+        lastGeneratedDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of last generated episode
+      description: Episode statistics for podcast list view
+
+    PodcastResponse:
+      type: object
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - targetDurationMinutes
+        - isActive
+        - createdDate
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+        title:
+          type: string
+          description: Podcast title
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          description: ISO 639-1 language code
+        targetDurationMinutes:
+          type: integer
+          description: Target episode duration in minutes
+        topicFocus:
+          type: string
+          nullable: true
+          description: Topic focus description
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible host caster IDs
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of eligible guest caster IDs
+        contentAreas:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContentAreaResponse'
+          description: List of content areas for this podcast
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+          description: List of content area IDs (for frontend convenience)
+        isActive:
+          type: boolean
+          description: Active status
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        episodeStats:
+          $ref: '#/components/schemas/EpisodeStats'
+          nullable: true
+          description: Episode statistics (available in list view)
+
+    PodcastListResponse:
+      type: object
+      required:
+        - items
+        - totalCount
+        - page
+        - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PodcastResponse'
+          description: List of podcasts
+        totalCount:
+          type: integer
+          description: Total number of podcasts matching filter
+        page:
+          type: integer
+          description: Current page number
+        pageSize:
+          type: integer
+          description: Items per page
+
+    PodcastStatsResponse:
+      type: object
+      required:
+        - episodeCount
+        - totalDurationMinutes
+      properties:
+        episodeCount:
+          type: integer
+          description: Total number of episodes
+        lastEpisodeDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of last episode
+        totalDurationMinutes:
+          type: integer
+          description: Total duration of all episodes in minutes
+
+    PodcastCountResponse:
+      type: object
+      required:
+        - count
+        - hasPodcasts
+      properties:
+        count:
+          type: integer
+          description: Number of podcasts
+        hasPodcasts:
+          type: boolean
+          description: Whether user has any podcasts
+
+    ContentAreaResponse:
+      type: object
+      required:
+        - contentAreaId
+        - name
+        - slug
+        - createdAt
+        - updatedAt
+      properties:
+        contentAreaId:
+          type: integer
+          description: Content area ID
+        name:
+          type: string
+          maxLength: 100
+          description: Content area name
+        slug:
+          type: string
+          maxLength: 100
+          description: URL-friendly slug
+        description:
+          type: string
+          nullable: true
+          description: Content area description
+        iconName:
+          type: string
+          maxLength: 50
+          nullable: true
+          description: Icon identifier
+        displayOrder:
+          type: integer
+          default: 0
+          description: Display order
+        isActive:
+          type: boolean
+          default: true
+          description: Active status
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+
+    # -------------------------------------------------------------------------
+    # Collaboration Schemas
+    # -------------------------------------------------------------------------
+
+    UserPodcastCreateRequest:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: integer
+          minimum: 1
+          description: User ID to add
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+          description: User role (owner/editor/viewer)
+
+    UserPodcastResponse:
+      type: object
+      required:
+        - id
+        - userId
+        - podcastId
+        - role
+        - createdDate
+      properties:
+        id:
+          type: integer
+          description: Relationship ID
+        userId:
+          type: integer
+          description: User ID
+        podcastId:
+          type: integer
+          description: Podcast ID
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+          description: User role
+        createdDate:
+          type: string
+          format: date-time
+          description: Creation timestamp
+
+    ClassificationJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - classifiedCount
+        - relevantCount
+        - totalCostEur
+      properties:
+        jobId:
+          type: integer
+          description: Classification job ID
+        status:
+          type: string
+          enum: [completed, failed]
+          description: Job status
+        classifiedCount:
+          type: integer
+          description: Number of articles classified
+        relevantCount:
+          type: integer
+          description: Number of relevant articles found
+        totalCostEur:
+          type: number
+          format: float
+          description: Total LLM cost in EUR
+        llmUsage:
+          type: object
+          properties:
+            model:
+              type: string
+            provider:
+              type: string
+          description: LLM configuration used
+
+    # -------------------------------------------------------------------------
+    # User Podcast Schemas
+    # -------------------------------------------------------------------------
+
+    UserPodcastSummary:
+      type: object
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - targetDurationMinutes
+        - isPublic
+        - userRole
+        - createdAt
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+        title:
+          type: string
+          description: Podcast title
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          description: ISO 639-1 language code
+        targetDurationMinutes:
+          type: integer
+          description: Target episode duration in minutes
+        topicFocus:
+          type: string
+          nullable: true
+          description: Topic focus description
+        isPublic:
+          type: boolean
+          description: Public visibility status
+        userRole:
+          type: string
+          enum: [owner, editor, viewer]
+          description: User's role for this podcast
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+
+    UserPodcastListResponse:
+      type: object
+      required:
+        - items
+        - total
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserPodcastSummary'
+          description: List of user's podcasts
+        total:
+          type: integer
+          description: Total number of user's podcasts
+
+    PodcastPrivacyUpdate:
+      type: object
+      required:
+        - isPublic
+      properties:
+        isPublic:
+          type: boolean
+          description: Public visibility setting
+
+    CollaboratorAdd:
+      type: object
+      required:
+        - userId
+        - role
+      properties:
+        userId:
+          type: integer
+          description: User ID to add as collaborator
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+          description: Collaborator role
+
+    CollaboratorUpdate:
+      type: object
+      required:
+        - role
+      properties:
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+          description: New role
+
+    Collaborator:
+      type: object
+      required:
+        - userId
+        - username
+        - role
+      properties:
+        userId:
+          type: integer
+          description: User ID
+        username:
+          type: string
+          description: Username
+        role:
+          type: string
+          enum: [owner, editor, viewer]
+          description: Collaborator role
+
+    UserPodcastStatsResponse:
+      type: object
+      required:
+        - episodeCount
+        - totalDurationMinutes
+        - subscriberCount
+      properties:
+        episodeCount:
+          type: integer
+          description: Total number of episodes
+        totalDurationMinutes:
+          type: integer
+          description: Total duration in minutes
+        lastEpisodeDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of last episode
+        subscriberCount:
+          type: integer
+          description: Number of subscribers
+
+    UserDashboard:
+      type: object
+      required:
+        - totalPodcasts
+        - publicPodcasts
+        - totalEpisodes
+        - recentEpisodes
+      properties:
+        totalPodcasts:
+          type: integer
+          description: Total number of podcasts owned by user
+        publicPodcasts:
+          type: integer
+          description: Number of public podcasts
+        totalEpisodes:
+          type: integer
+          description: Total number of episodes across all podcasts
+        recentEpisodes:
+          type: array
+          items:
+            type: object
+          description: List of recent episodes
+
+    # -------------------------------------------------------------------------
+    # Public Podcast Schemas
+    # -------------------------------------------------------------------------
+
+    PublicPodcastSummary:
+      type: object
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - ownerUsername
+        - episodeCount
+        - createdAt
+        - isPublic
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+        title:
+          type: string
+          description: Podcast title
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          description: ISO 639-1 language code
+        topicKeywords:
+          type: array
+          items:
+            type: string
+          description: Topic keywords
+        ownerUsername:
+          type: string
+          description: Owner username
+        episodeCount:
+          type: integer
+          description: Total published episode count
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        isPublic:
+          type: boolean
+          description: Public visibility status (always true in this context)
+
+    PublicPodcastDetail:
+      type: object
+      required:
+        - podcastId
+        - title
+        - languageCode
+        - targetDurationMinutes
+        - ownerUsername
+        - episodeCount
+        - createdAt
+        - isPublic
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID
+        title:
+          type: string
+          description: Podcast title
+        description:
+          type: string
+          nullable: true
+          description: Podcast description
+        languageCode:
+          type: string
+          description: ISO 639-1 language code
+        targetDurationMinutes:
+          type: integer
+          description: Target episode duration in minutes
+        topicFocus:
+          type: string
+          nullable: true
+          description: Topic focus description
+        topicKeywords:
+          type: array
+          items:
+            type: string
+          description: Topic keywords
+        ownerUsername:
+          type: string
+          description: Owner username
+        episodeCount:
+          type: integer
+          description: Total published episode count
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        lastEpisodeDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: Date of most recent episode
+        isPublic:
+          type: boolean
+          description: Public visibility status (always true)
+
+    PublicPodcastListResponse:
+      type: object
+      required:
+        - items
+        - total
+        - limit
+        - offset
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PublicPodcastSummary'
+          description: List of public podcasts
+        total:
+          type: integer
+          description: Total number of public podcasts matching filters
+        limit:
+          type: integer
+          description: Page size limit
+        offset:
+          type: integer
+          description: Pagination offset
+
+    # -------------------------------------------------------------------------
+    # Error Schemas
+    # -------------------------------------------------------------------------
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+
+  # ===========================================================================
+  # RESPONSES
+  # ===========================================================================
+
+  responses:
+    BadRequest:
+      description: Bad request - invalid parameters
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Invalid request parameters"
+
+    Unauthorized:
+      description: Unauthorized - missing or invalid authentication
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Not authenticated"
+
+    Forbidden:
+      description: Forbidden - insufficient permissions
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "You do not have access to this podcast"
+
+    NotFound:
+      description: Not found - resource does not exist
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Podcast 123 not found"
+
+    ValidationError:
+      description: Validation error - business logic constraint violated
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Validation failed"
+
+    InternalServerError:
+      description: Internal server error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Internal server error"
+
+  # ===========================================================================
+  # SECURITY SCHEMES
+  # ===========================================================================
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT bearer token authentication

@@ -1,0 +1,131 @@
+{
+  "project_id": "Podforger",
+  "max_parallel": 4,
+  "auto_publish": false,
+  "browser_verification": false,
+  "fix_cycle_max": 5,
+  "test_config": {
+    "execution_dir": "/home/sergiog/dev/iw-doc-plan/main/podforger",
+    "allure_results_dir": "backend/tests/allure-results",
+    "allure_report_dir": "backend/tests/allure-report",
+    "categories": {
+      "unit": {
+        "label": "Unit Tests",
+        "description": "Fast unit tests, no external dependencies",
+        "command": "make allure-unit",
+        "group": "backend"
+      },
+      "integration": {
+        "label": "Integration Tests",
+        "description": "All integration tests with Testcontainers (PostgreSQL)",
+        "command": "make allure-integration",
+        "group": "backend"
+      },
+      "integration-api": {
+        "label": "API Integration Tests",
+        "description": "API endpoint integration tests",
+        "command": "make allure-integration-api",
+        "group": "backend"
+      },
+      "integration-services": {
+        "label": "Service Integration Tests",
+        "description": "Service layer integration tests",
+        "command": "make allure-integration-services",
+        "group": "backend"
+      },
+      "integration-models": {
+        "label": "Model Integration Tests",
+        "description": "ORM model integration tests",
+        "command": "make allure-integration-models",
+        "group": "backend"
+      },
+      "integration-auth": {
+        "label": "Auth Integration Tests",
+        "description": "Authentication and authorization integration tests",
+        "command": "make allure-integration-auth",
+        "group": "backend"
+      },
+      "integration-tasks": {
+        "label": "Task Integration Tests",
+        "description": "Background task integration tests",
+        "command": "make allure-integration-tasks",
+        "group": "backend"
+      },
+      "e2e": {
+        "label": "E2E Tests",
+        "description": "Full end-to-end tests with Playwright (requires docker-compose.e2e.yml stack)",
+        "command": "make e2e",
+        "group": "e2e",
+        "e2e_stack": true,
+        "cleanup_command": "make e2e-clean"
+      },
+      "e2e-smoke": {
+        "label": "E2E Smoke Tests",
+        "description": "Critical smoke tests, ~3 min",
+        "command": "make e2e-smoke",
+        "group": "e2e",
+        "e2e_stack": true,
+        "cleanup_command": "make e2e-clean"
+      },
+      "e2e-quick": {
+        "label": "E2E Quick Tests",
+        "description": "Quick pre-commit suite, ~5 min",
+        "command": "make e2e-quick",
+        "group": "e2e",
+        "e2e_stack": true,
+        "cleanup_command": "make e2e-clean"
+      },
+      "e2e-critical": {
+        "label": "E2E Critical Tests",
+        "description": "Business-critical feature tests, ~15 min",
+        "command": "make e2e-critical",
+        "group": "e2e",
+        "e2e_stack": true,
+        "cleanup_command": "make e2e-clean"
+      },
+      "all": {
+        "label": "Run All Tests",
+        "description": "All backend tests (unit + integration) with Allure report",
+        "command": "make allure-all",
+        "group": "suites",
+        "bundle": true
+      }
+    }
+  },
+  "quality_config": {
+    "execution_dir": "/home/sergiog/dev/iw-doc-plan/main/podforger",
+    "categories": {
+      "lint": {
+        "label": "Lint (Ruff)",
+        "description": "Code style and linting checks",
+        "command": "make lint",
+        "group": "style"
+      },
+      "format-check": {
+        "label": "Format Check (Ruff)",
+        "description": "Code formatting verification — exits non-zero if any file would change",
+        "command": "cd backend && ruff format --check app/ tests/",
+        "group": "style"
+      },
+      "type-check": {
+        "label": "Type Check (Mypy)",
+        "description": "Static type checking with mypy",
+        "command": "make type-check",
+        "group": "style"
+      },
+      "security": {
+        "label": "Security (Trivy)",
+        "description": "Dependency vulnerability scan with Trivy (requires Docker)",
+        "command": "make security",
+        "group": "security"
+      },
+      "all-quality": {
+        "label": "Run All Quality Gates",
+        "description": "Lint + type check + format check",
+        "command": "make lint && make type-check && cd backend && ruff format --check app/ tests/",
+        "group": "suites",
+        "bundle": true
+      }
+    }
+  }
+}

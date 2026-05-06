@@ -1,0 +1,2114 @@
+openapi: 3.0.0
+info:
+  title: Episodes API
+  version: 1.0.0
+  description: |
+    Complete Episodes API extracted from PodForger backend implementation.
+
+    **Field Naming Convention**: All field names use **camelCase** (NOT snake_case)
+    to match frontend conventions and eliminate field name mismatches.
+
+    **API Variants**:
+    - Main API: `/api/v1/episodes/*` - User-facing episode management
+    - Admin API: `/api/v1/admin/episodes/*` - Admin panel with advanced controls
+    - Legacy API: `/episodes/*` - Alternative implementation (routes/episodes.py)
+
+    **Total Endpoints**: 26 (11 main + 6 legacy + 9 admin)
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: episodes
+    description: User-facing episode management operations
+  - name: admin-episodes
+    description: Admin panel episode management with advanced controls
+  - name: legacy-episodes
+    description: Legacy episode endpoints (alternative implementation)
+
+paths:
+  # ========================================================================
+  # MAIN EPISODES API (/api/v1/episodes/*)
+  # ========================================================================
+
+  /api/v1/episodes/podcasts/{podcastId}/episodes:
+    get:
+      summary: List episodes for podcast
+      description: |
+        List episodes with filtering and pagination.
+        Requires viewer role access to the podcast.
+      operationId: listEpisodesByPodcast
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+          example: 123
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number (1-indexed)
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Results per page
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum:
+              - pending
+              - generating_content
+              - generating_topics
+              - writing_script
+              - generating_audio
+              - processing_audio
+              - concatenating_audio
+              - completed
+              - failed
+              - cancelled
+              - archived
+          description: Filter by episode status
+      responses:
+        '200':
+          description: Episodes list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeListResponse'
+        '403':
+          description: Forbidden - User does not have access to this podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}:
+    get:
+      summary: Get episode detail
+      description: |
+        Get detailed episode information including segments, topics, and articles.
+        Requires viewer access to the episode's podcast.
+      operationId: getEpisodeDetail
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Episode details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeDetailResponse'
+        '403':
+          description: Forbidden - User does not have access to this episode
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete episode
+      description: |
+        Delete episode and cascade to segments, topics, and articles.
+        Requires editor role access to the episode's podcast.
+      operationId: deleteEpisode
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '204':
+          description: Episode deleted successfully
+        '403':
+          description: Forbidden - User does not have editor access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/generate:
+    post:
+      summary: Trigger episode generation
+      description: |
+        Asynchronously generate new episode for podcast.
+
+        **Process**:
+        1. Creates episode record
+        2. Queues background task for generation
+        3. Returns immediately with 202 Accepted
+
+        **Requires**: Editor role access to podcast
+
+        **Estimated Time**: 5-15 minutes depending on content length
+      operationId: triggerEpisodeGeneration
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeGenerationRequest'
+            example:
+              podcastId: 123
+      responses:
+        '202':
+          description: Episode generation triggered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeGenerationResponse'
+        '403':
+          description: Forbidden - User does not have editor access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/status:
+    get:
+      summary: Get episode generation status
+      description: |
+        Get episode generation status with progress tracking.
+        Use for polling after triggering generation.
+      operationId: getEpisodeStatus
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Episode status retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeStatusResponse'
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/retry:
+    post:
+      summary: Retry failed episode
+      description: |
+        Retry episode generation for failed episodes.
+        Only works for episodes in 'failed' status.
+        Requires editor role access.
+      operationId: retryEpisode
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '202':
+          description: Episode retry triggered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeRetryResponse'
+        '400':
+          description: Bad Request - Episode not in failed status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - User does not have editor access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/audio:
+    get:
+      summary: Stream episode audio
+      description: |
+        Stream episode audio file with range request support for seeking.
+
+        **Features**:
+        - Supports HTTP range requests (for audio seeking)
+        - Cached for 1 hour
+        - Requires viewer access to episode's podcast
+        - Access control respects podcast.is_public flag
+      operationId: streamEpisodeAudio
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Audio file stream (full content)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+            Content-Length:
+              schema:
+                type: integer
+            Cache-Control:
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '206':
+          description: Partial content (range request)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Content-Range:
+              schema:
+                type: string
+                example: "bytes 0-1023/14800000"
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode or audio file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '416':
+          description: Range not satisfiable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/segments/{segmentId}/audio:
+    get:
+      summary: Stream segment audio
+      description: |
+        Stream individual segment audio file with range request support.
+
+        **Use Cases**:
+        - Play specific segment from timeline
+        - Preview segment before full episode playback
+        - Interactive segment exploration
+      operationId: streamSegmentAudio
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+        - name: segmentId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Segment ID
+          example: 1001
+      responses:
+        '200':
+          description: Segment audio stream
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+          headers:
+            Accept-Ranges:
+              schema:
+                type: string
+                example: bytes
+            Cache-Control:
+              schema:
+                type: string
+                example: "public, max-age=3600"
+        '206':
+          description: Partial content (range request)
+          content:
+            audio/mpeg:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Segment or audio file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/download:
+    get:
+      summary: Get episode audio download URL
+      description: |
+        Generate presigned S3 URL for episode audio download.
+        URL expires after 24 hours.
+        Requires viewer access to the episode's podcast.
+      operationId: getEpisodeAudioUrl
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Download URL generated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  episodeId:
+                    type: integer
+                    description: Episode ID
+                  downloadUrl:
+                    type: string
+                    format: uri
+                    description: Presigned S3 download URL
+                  expiresInHours:
+                    type: integer
+                    description: URL expiration time in hours
+                    example: 24
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode or audio file not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Failed to generate download URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/{episodeId}/statistics:
+    get:
+      summary: Get episode statistics
+      description: |
+        Get calculated statistics from episode segments.
+        Includes total segments, duration, and LLM costs.
+      operationId: getEpisodeStatistics
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+          example: 456
+      responses:
+        '200':
+          description: Statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeStatisticsResponse'
+        '403':
+          description: Forbidden - User does not have access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/episodes/recent:
+    get:
+      summary: Get recent episodes
+      description: |
+        Get recent episodes for authenticated user across all podcasts.
+        Returns most recent episodes ordered by creation date (newest first).
+      operationId: getRecentEpisodes
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 5
+            minimum: 1
+            maximum: 100
+          description: Number of episodes to return
+      responses:
+        '200':
+          description: Recent episodes retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentEpisodesResponse'
+
+  /api/v1/episodes:
+    get:
+      summary: Get all episodes with filtering
+      description: |
+        Get all episodes for authenticated user with filtering and pagination.
+
+        **Filters**:
+        - podcastId: Show episodes from specific podcast
+        - status: Filter by episode status
+        - dateFrom/dateTo: Filter by creation date range
+      operationId: getAllEpisodes
+      tags:
+        - episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number (1-indexed)
+        - name: perPage
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Results per page
+        - name: podcastId
+          in: query
+          schema:
+            type: integer
+          description: Filter by podcast ID
+        - name: status
+          in: query
+          schema:
+            type: string
+          description: Filter by episode status
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Filter from date (YYYY-MM-DD)
+          example: "2025-01-01"
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+          description: Filter to date (YYYY-MM-DD)
+          example: "2025-12-31"
+      responses:
+        '200':
+          description: Episodes retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeFilteredListResponse'
+        '400':
+          description: Invalid filter parameters
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ========================================================================
+  # ADMIN EPISODES API (/api/v1/admin/episodes/*)
+  # ========================================================================
+
+  /api/v1/admin/episodes:
+    post:
+      summary: Create new episode (Admin)
+      description: |
+        Create a new episode for specified podcast.
+
+        **Initial State**:
+        - Defaults to 'pending' (awaiting processing)
+        - Can specify 'generating_content' to start immediately
+
+        **Validation**:
+        - Podcast must exist
+        - Unique constraint on (podcastId, episodeNumber)
+
+        **Audit**: Creates audit log entry
+      operationId: adminCreateEpisode
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminEpisodeCreateRequest'
+      responses:
+        '201':
+          description: Episode created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminEpisodeResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Episode already exists for this podcast and number
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: List episodes with filters (Admin)
+      description: |
+        Retrieve paginated list of episodes with optional filters.
+
+        **Filters**:
+        - podcastId: Filter by podcast
+        - status: Filter by episode status
+
+        **Pagination**:
+        - page: One-indexed page number (default: 1)
+        - limit: Items per page (default: 25, max: 100)
+
+        **Sorting**: Configurable by field and order
+      operationId: adminListEpisodes
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: query
+          schema:
+            type: integer
+          description: Filter by podcast ID
+        - name: status
+          in: query
+          schema:
+            type: string
+          description: Filter by status
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+          description: Page number (1-indexed)
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+          description: Items per page
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: episode_number
+          description: Field to sort by
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: DESC
+          description: Sort order
+      responses:
+        '200':
+          description: Episodes list retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AdminEpisodeListItem'
+                  total:
+                    type: integer
+                    description: Total count of episodes
+
+  /api/v1/admin/episodes/{episodeId}:
+    get:
+      summary: Get episode details (Admin)
+      description: Retrieve detailed information for specific episode by ID
+      operationId: adminGetEpisode
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+      responses:
+        '200':
+          description: Episode details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminEpisodeDetailResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      summary: Update episode metadata (Admin)
+      description: |
+        Update episode metadata (title, description, status).
+
+        **Note**: For state transitions in workflow, use the state transition
+        endpoint instead for proper validation and audit logging.
+
+        **Audit**: Creates audit log entry with changed fields
+      operationId: adminUpdateEpisode
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminEpisodeUpdateRequest'
+      responses:
+        '200':
+          description: Episode updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminEpisodeResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete episode (Admin)
+      description: |
+        Delete episode by ID (hard delete).
+
+        **Cascade Effects**:
+        - Deletes associated episode_segments
+        - Deletes associated episode_topics
+        - Audio files NOT automatically deleted (manual cleanup required)
+
+        **Audit**: Creates audit log entry with episode details
+      operationId: adminDeleteEpisode
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+      responses:
+        '204':
+          description: Episode deleted successfully
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/{episodeId}/state:
+    put:
+      summary: Manual state transition (Admin)
+      description: |
+        Manually transition episode to new state with reason tracking.
+
+        **State Machine Rules**:
+        - pending: Can transition to any state (admin override)
+        - failed: Can only transition to pending (via retry)
+        - completed: Can only transition to archived
+        - cancelled/archived: Terminal states (no transitions)
+
+        **Validation**: Enforces valid state transitions
+
+        **Audit**: Logs old state, new state, and reason
+      operationId: adminTransitionState
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StateTransitionRequest'
+      responses:
+        '200':
+          description: State transition successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateTransitionResponse'
+        '400':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/{episodeId}/retry:
+    post:
+      summary: Retry failed episode (Admin)
+      description: |
+        Retry failed episode by resetting to pending state.
+
+        **Requirements**:
+        - Episode must be in 'failed' status
+        - Clears errorMessage
+        - Resets to 'pending' for reprocessing
+
+        **Audit**: Logs retry action with previous error details
+      operationId: adminRetryEpisode
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Episode ID
+      responses:
+        '200':
+          description: Episode retry triggered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateTransitionResponse'
+        '400':
+          description: Episode not in failed status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/bulk-delete:
+    post:
+      summary: Bulk delete episodes (Admin)
+      description: |
+        Delete multiple episodes in single operation.
+
+        **Limits**: Maximum 100 episodes per request
+
+        **Validation**:
+        - All episode IDs must exist
+        - Fails if any episode not found
+
+        **Audit**: Creates separate audit log entry for each deleted episode
+      operationId: adminBulkDeleteEpisodes
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDeleteRequest'
+      responses:
+        '200':
+          description: Bulk delete successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponse'
+        '404':
+          description: One or more episodes not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/bulk-state:
+    post:
+      summary: Bulk update episode states (Admin)
+      description: |
+        Update state for multiple episodes in single operation.
+
+        **Allowed States**:
+        - cancelled (safe for bulk)
+        - archived (safe for bulk)
+        - pending (reset operations)
+        - failed (mark as failed)
+
+        **Validation**:
+        - All episodes must exist
+        - State must be in allowed list for bulk operations
+
+        **Audit**: Creates audit log entry for each updated episode
+      operationId: adminBulkStateUpdate
+      tags:
+        - admin-episodes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkStateUpdateRequest'
+      responses:
+        '200':
+          description: Bulk state update successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponse'
+        '404':
+          description: One or more episodes not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ========================================================================
+  # LEGACY EPISODES API (/episodes/*)
+  # ========================================================================
+
+  /episodes/generate:
+    post:
+      summary: Generate episode (Legacy)
+      description: |
+        Trigger episode generation (async).
+
+        Creates episode record and queues background task for:
+        1. Article selection
+        2. Topic discovery
+        3. Script generation for all segments
+
+        Returns 202 Accepted with episode ID for status polling.
+      operationId: legacyGenerateEpisode
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LegacyEpisodeGenerateRequest'
+      responses:
+        '202':
+          description: Episode generation triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyEpisodeResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /episodes/{episodeId}:
+    get:
+      summary: Get episode (Legacy)
+      description: Get episode details including generation status
+      operationId: legacyGetEpisode
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Episode details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyEpisodeResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete episode (Legacy)
+      description: Delete an episode and all associated segments
+      operationId: legacyDeleteEpisode
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Episode deleted successfully
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /episodes/{episodeId}/segments:
+    get:
+      summary: Get episode segments (Legacy)
+      description: Get all segments for an episode
+      operationId: legacyGetEpisodeSegments
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Episode segments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EpisodeSegmentResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /episodes/{episodeId}/regenerate:
+    post:
+      summary: Regenerate episode (Legacy)
+      description: |
+        Regenerate episode scripts.
+
+        Options:
+        - regenerateTopics: Discover new topics (default: false)
+        - regenerateScripts: Regenerate all scripts (default: true)
+        - regenerateAudio: Regenerate audio after scripts (default: false)
+      operationId: legacyRegenerateEpisode
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeRegenerateRequest'
+      responses:
+        '200':
+          description: Episode regeneration triggered
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LegacyEpisodeResponse'
+        '404':
+          description: Episode not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /episodes/podcast/{podcastId}:
+    get:
+      summary: List podcast episodes (Legacy)
+      description: List episodes for a podcast
+      operationId: legacyListPodcastEpisodes
+      tags:
+        - legacy-episodes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        '200':
+          description: Episodes list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LegacyEpisodeResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from authentication endpoint
+
+  schemas:
+    # ========================================================================
+    # ERROR RESPONSE SCHEMAS
+    # ========================================================================
+
+    ErrorResponse:
+      type: object
+      properties:
+        detail:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+      required:
+        - detail
+
+    # ========================================================================
+    # MAIN API SCHEMAS (camelCase)
+    # ========================================================================
+
+    EpisodeGenerationRequest:
+      type: object
+      required:
+        - podcastId
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID to generate episode for
+          example: 123
+
+    EpisodeGenerationResponse:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+          description: Created episode ID
+        podcastId:
+          type: integer
+          description: Podcast ID
+        episodeNumber:
+          type: integer
+          description: Episode number
+        status:
+          type: string
+          description: Current status
+          example: pending
+
+    EpisodeListItem:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        audioFilePath:
+          type: string
+          nullable: true
+        audioDurationSeconds:
+          type: integer
+          nullable: true
+        totalCostUsd:
+          type: number
+          format: float
+        createdDate:
+          type: string
+          format: date-time
+          nullable: true
+        completedDate:
+          type: string
+          format: date-time
+          nullable: true
+        isPublic:
+          type: boolean
+          description: Whether the episode is publicly visible in the library
+          default: false
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when the episode was made public
+
+    EpisodeListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+          description: Total count of episodes
+        page:
+          type: integer
+          description: Current page number
+        perPage:
+          type: integer
+          description: Results per page
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeListItem'
+
+    EpisodeSegmentResponse:
+      type: object
+      properties:
+        segmentId:
+          type: integer
+        episodeId:
+          type: integer
+        topicId:
+          type: integer
+          nullable: true
+        segmentType:
+          type: string
+          enum: [intro, news, main_transition, topic, quick_transition, outro]
+        segmentOrder:
+          type: integer
+        scriptText:
+          type: string
+          nullable: true
+        participatingCasters:
+          type: array
+          items:
+            type: integer
+        audioFilePath:
+          type: string
+          nullable: true
+        audioStreamUrl:
+          type: string
+          nullable: true
+          description: URL for streaming segment audio
+          example: "/api/v1/episodes/456/segments/1001/audio"
+        durationSeconds:
+          type: integer
+          nullable: true
+        status:
+          type: string
+        llmConfigId:
+          type: integer
+          nullable: true
+        llmCost:
+          type: number
+          format: decimal
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    EpisodeArticleResponse:
+      type: object
+      required:
+        - articleId
+        - title
+        - url
+      properties:
+        articleId:
+          type: integer
+          description: Unique article identifier
+          example: 789
+        title:
+          type: string
+          description: Article title
+          example: "New AI Breakthrough in Medical Diagnosis"
+        url:
+          type: string
+          format: uri
+          description: Article URL
+          example: "https://example.com/article/123"
+        summary:
+          type: string
+          nullable: true
+          description: Article summary or excerpt
+          example: "Researchers develop new AI model that can detect diseases earlier..."
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Article publication date
+          example: "2025-11-15T08:30:00Z"
+        rssSource:
+          type: object
+          nullable: true
+          description: RSS source information
+          properties:
+            sourceId:
+              type: integer
+              description: RSS source ID
+              example: 42
+            sourceName:
+              type: string
+              description: RSS source name
+              example: "TechCrunch"
+        usedInSegment:
+          type: string
+          nullable: true
+          description: Segment type where article was used (intro, news, topic, outro)
+          enum: [intro, news, main_transition, topic, quick_transition, outro]
+          example: "topic"
+        assignedDate:
+          type: string
+          format: date-time
+          nullable: true
+          description: When article was assigned to episode
+          example: "2025-11-15T10:00:00Z"
+
+    EpisodeTopicResponse:
+      type: object
+      required:
+        - topicId
+        - podcastId
+        - title
+        - topicSource
+        - isUsed
+        - status
+        - sourceArticleCount
+        - createdDate
+        - researchSources
+      properties:
+        topicId:
+          type: integer
+          description: Unique topic identifier
+          example: 456
+        podcastId:
+          type: integer
+          description: Parent podcast ID
+          example: 123
+        title:
+          type: string
+          description: Topic title
+          example: "AI in Healthcare"
+        description:
+          type: string
+          nullable: true
+          description: Detailed topic description
+          example: "Recent breakthroughs in medical AI"
+        topicSource:
+          type: string
+          enum: [manual, llm, search]
+          description: How the topic was created (manual=user, llm=AI discovered, search=search-based)
+          example: "llm"
+        isUsed:
+          type: boolean
+          description: Whether topic has been used in an episode
+          example: true
+        usedInEpisodeId:
+          type: integer
+          nullable: true
+          description: Episode ID if topic was used
+          example: 456
+        status:
+          type: string
+          enum: [active, used, archived]
+          description: Topic status (active=available, used=in episode, archived=deleted)
+          example: "used"
+        relevanceScore:
+          type: integer
+          minimum: 0
+          maximum: 100
+          nullable: true
+          description: Topic relevance score (0-100)
+          example: 85
+        sourceArticleCount:
+          type: integer
+          description: Number of source articles for this topic
+          example: 3
+        createdDate:
+          type: string
+          format: date-time
+          description: Topic creation timestamp (ISO 8601)
+          example: "2025-11-14T10:30:00Z"
+        researchSources:
+          type: array
+          description: Research sources used for this topic in the episode
+          items:
+            type: object
+            required:
+              - sourceId
+              - url
+              - title
+            properties:
+              sourceId:
+                type: integer
+                description: Research source identifier
+                example: 101
+              url:
+                type: string
+                format: uri
+                description: Research source URL
+                example: "https://arxiv.org/abs/2023.12345"
+              title:
+                type: string
+                description: Research source title
+                example: "Novel Approaches to AI-Powered Diagnosis"
+              description:
+                type: string
+                nullable: true
+                description: Research source description or summary
+                example: "Comprehensive study on machine learning applications in medical imaging"
+              retrievedAt:
+                type: string
+                format: date-time
+                description: When the research source was retrieved
+                example: "2025-11-14T09:15:00Z"
+      description: Topic with research sources used in episode
+
+    EpisodeDetailResponse:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        podcastTitle:
+          type: string
+          nullable: true
+        podcastCoverUrl:
+          type: string
+          nullable: true
+          description: URL to podcast cover image
+          example: "/api/v1/podcasts/123/cover"
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        scriptContent:
+          type: string
+          nullable: true
+        audioFilePath:
+          type: string
+          nullable: true
+        audioStreamUrl:
+          type: string
+          nullable: true
+          description: URL for streaming episode audio
+          example: "/api/v1/episodes/456/audio"
+        audioDurationSeconds:
+          type: integer
+          nullable: true
+        audioFileSizeBytes:
+          type: integer
+          nullable: true
+        totalCostUsd:
+          type: number
+          format: float
+        createdDate:
+          type: string
+          format: date-time
+          nullable: true
+        completedDate:
+          type: string
+          format: date-time
+          nullable: true
+        publishedDate:
+          type: string
+          format: date-time
+          nullable: true
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeSegmentResponse'
+        topics:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeTopicResponse'
+          description: Topics discussed in this episode with research sources
+        articles:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeArticleResponse'
+
+    EpisodeStatusResponse:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        status:
+          type: string
+        totalSegments:
+          type: integer
+        completedSegments:
+          type: integer
+        progressPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+
+    EpisodeRetryResponse:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        status:
+          type: string
+
+    EpisodeStatisticsResponse:
+      type: object
+      properties:
+        totalSegments:
+          type: integer
+        totalDurationSeconds:
+          type: integer
+        totalCostUsd:
+          type: number
+          format: float
+
+    RecentEpisodeItem:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        podcastTitle:
+          type: string
+        podcastCoverUrl:
+          type: string
+          nullable: true
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        displayStatus:
+          type: string
+          description: Human-readable status for UI
+        statusIcon:
+          type: string
+          nullable: true
+        statusColor:
+          type: string
+          nullable: true
+        audioFilePath:
+          type: string
+          nullable: true
+        audioDurationSeconds:
+          type: integer
+          nullable: true
+        totalCostUsd:
+          type: number
+          format: float
+        createdDate:
+          type: string
+          format: date-time
+        completedDate:
+          type: string
+          format: date-time
+          nullable: true
+        publishedDate:
+          type: string
+          format: date-time
+          nullable: true
+
+    RecentEpisodesResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentEpisodeItem'
+
+    EpisodeFilteredListResponse:
+      type: object
+      properties:
+        total:
+          type: integer
+        page:
+          type: integer
+        perPage:
+          type: integer
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RecentEpisodeItem'
+
+    # ========================================================================
+    # ADMIN API SCHEMAS (camelCase)
+    # ========================================================================
+
+    AdminEpisodeCreateRequest:
+      type: object
+      required:
+        - podcastId
+      properties:
+        podcastId:
+          type: integer
+          description: Podcast ID to create episode for
+          minimum: 1
+          example: 123
+        episodeNumber:
+          type: integer
+          description: Episode number (auto-assigned if not provided)
+          minimum: 1
+          nullable: true
+          example: 42
+        title:
+          type: string
+          description: Episode title
+          maxLength: 200
+          nullable: true
+          example: "Tech News - November 7, 2025"
+        status:
+          type: string
+          description: Initial episode status
+          enum: [pending, generating_content]
+          default: pending
+
+    AdminEpisodeUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+          description: Episode title
+          maxLength: 200
+          nullable: true
+        description:
+          type: string
+          description: Episode description
+          nullable: true
+        status:
+          type: string
+          description: New status (use state transition endpoint for workflow changes)
+          nullable: true
+
+    StateTransitionRequest:
+      type: object
+      required:
+        - newState
+      properties:
+        newState:
+          type: string
+          description: Target state to transition to
+          enum:
+            - pending
+            - generating_content
+            - generating_topics
+            - writing_script
+            - generating_audio
+            - processing_audio
+            - concatenating_audio
+            - completed
+            - failed
+            - cancelled
+            - archived
+        reason:
+          type: string
+          description: Reason for manual state transition
+          maxLength: 500
+          nullable: true
+          example: "Manually restarting due to infrastructure issue"
+
+    BulkStateUpdateRequest:
+      type: object
+      required:
+        - episodeIds
+        - newState
+      properties:
+        episodeIds:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 100
+          description: List of episode IDs to update
+          example: [1, 2, 3, 4, 5]
+        newState:
+          type: string
+          description: Target state for all episodes
+          enum: [cancelled, archived, pending, failed]
+        reason:
+          type: string
+          description: Reason for bulk state change
+          maxLength: 500
+          nullable: true
+          example: "Archiving old episodes after content review"
+
+    BulkDeleteRequest:
+      type: object
+      required:
+        - episodeIds
+      properties:
+        episodeIds:
+          type: array
+          items:
+            type: integer
+          minItems: 1
+          maxItems: 100
+          description: List of episode IDs to delete
+          example: [5, 6, 7]
+
+    AdminEpisodeResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Episode ID
+        podcastId:
+          type: integer
+          description: Parent podcast ID
+        episodeNumber:
+          type: integer
+          description: Episode number
+        title:
+          type: string
+          nullable: true
+          description: Episode title
+        description:
+          type: string
+          nullable: true
+          description: Episode description
+        status:
+          type: string
+          description: Current episode status
+        audioFilePath:
+          type: string
+          nullable: true
+          description: Path to final audio file
+        durationSeconds:
+          type: integer
+          nullable: true
+          description: Audio duration in seconds
+        fileSizeBytes:
+          type: integer
+          nullable: true
+          description: Audio file size in bytes
+        createdAt:
+          type: string
+          format: date-time
+          description: Creation timestamp
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+
+    AdminEpisodeListItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        audioFilePath:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          nullable: true
+        fileSizeBytes:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    AdminEpisodeDetailResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+          nullable: true
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        scriptContent:
+          type: string
+          nullable: true
+        audioFilePath:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          nullable: true
+        fileSizeBytes:
+          type: integer
+          nullable: true
+        totalCostUsd:
+          type: number
+          format: float
+        createdAt:
+          type: string
+          format: date-time
+          nullable: true
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    StateTransitionResponse:
+      type: object
+      properties:
+        episode:
+          $ref: '#/components/schemas/AdminEpisodeResponse'
+        previousState:
+          type: string
+          description: State before transition
+        transitionReason:
+          type: string
+          nullable: true
+          description: Reason for transition
+
+    BulkOperationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          description: Operation success status
+        affectedCount:
+          type: integer
+          description: Number of episodes affected
+        episodeIds:
+          type: array
+          items:
+            type: integer
+          description: IDs of affected episodes
+
+    # ========================================================================
+    # LEGACY API SCHEMAS (camelCase)
+    # ========================================================================
+
+    LegacyEpisodeGenerateRequest:
+      type: object
+      required:
+        - podcastId
+      properties:
+        podcastId:
+          type: integer
+
+    LegacyEpisodeResponse:
+      type: object
+      properties:
+        episodeId:
+          type: integer
+        podcastId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        date:
+          type: string
+          format: date
+        status:
+          type: string
+        durationSeconds:
+          type: integer
+          nullable: true
+        audioFilePath:
+          type: string
+          nullable: true
+        scriptGeneratedAt:
+          type: string
+          format: date-time
+          nullable: true
+        audioGeneratedAt:
+          type: string
+          format: date-time
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    EpisodeRegenerateRequest:
+      type: object
+      properties:
+        regenerateTopics:
+          type: boolean
+          default: false
+          description: Regenerate topics
+        regenerateScripts:
+          type: boolean
+          default: true
+          description: Regenerate scripts
+        regenerateAudio:
+          type: boolean
+          default: false
+          description: Regenerate audio

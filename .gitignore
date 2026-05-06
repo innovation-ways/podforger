@@ -1,0 +1,138 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+/lib/
+/lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Security reports
+*.sarif
+*.report.json
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Unit test / coverage reports
+htmlcov/
+.tox/
+.coverage
+.coverage.*
+.cache
+nosetests.xml
+coverage.xml
+coverage.json
+*.cover
+.hypothesis/
+.pytest_cache/
+
+# Virtual environments
+.venv
+.venv_fresh
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# IW AI Core runtime state
+.iw/
+
+# Project specific
+output/
+tests/output/
+*.log
+poc_podforger_audio-api/*
+
+# IMPORTANT: Exclude model files from repository
+*.bin
+*.safetensors
+model.onnx
+pytorch_model*.bin
+models/**/*.bin
+models/**/*.safetensors
+models/**/*.pt
+models/**/*.pth
+
+# Docker Compose override file
+docker-compose.override.yml
+
+# Temporary files
+temp/
+tmp/
+.tmp/
+
+# Tests
+*test-results*
+*test-dashboard*
+*allure-report*
+*allure-results*
+backend/tests/allure-report/*
+backend/tests/allure-results/*
+# Docker
+.dockerignore
+
+# Environment variables — committed template and test config only
+.env*
+!.env.template
+!.env.test
+
+#Playwright
+.playwright-mcp*/*.*
+node_modules/*
+frontend/playwright-report/*
+
+.e2e-results/*
+.e2e-temp/*
+tts_f5/models/
+tts_fish/models/*
+tts_vibevoice/models/*
+tts_dia/models/*
+tts_chatterbox/models/*
+tts_chatterbox_turbo/models/*
+
+/tts_f5/voices/*.wav
+/tts_fish/voices/*
+/tts_vibevoice/voices/*
+/tts_dia/voices/*
+/tts_chatterbox/voices/*
+# /tts_chatterbox_turbo/voices/*
+
+/docs/database/html/*
+/scripts/reports/*

@@ -1,0 +1,56 @@
+[pytest]
+# Pytest configuration for PodForger tests
+
+# Test discovery patterns
+python_files = test_*.py
+python_classes = Test*
+python_functions = test_*
+
+# Directories to search for tests
+testpaths = backend/tests
+
+# Console output options
+console_output_style = progress
+addopts =
+    --strict-markers
+    --verbose
+    --tb=short
+    --cov=backend/app
+    --cov=tts_service
+    --cov-report=term-missing:skip-covered
+    --cov-report=html:tests/output/coverage/htmlcov
+    --cov-report=xml:tests/output/coverage/coverage.xml
+    --cov-report=json:tests/output/coverage/coverage.json
+    --json-report
+    --json-report-file=tests/output/reports/test-results.json
+    --cov-fail-under=80
+
+# Asyncio configuration
+asyncio_mode = auto
+asyncio_default_fixture_loop_scope = function
+
+# Markers for test categorization
+markers =
+    unit: Unit tests (fast, isolated, mocked dependencies)
+    integration: Integration tests (slower, requires database)
+    slow: Slow tests that take >5 seconds
+    requires_gpu: Tests that require NVIDIA GPU
+    requires_db: Tests that require PostgreSQL database
+
+# Coverage options
+[coverage:run]
+source = backend/app,tts_service
+omit =
+    */tests/*
+    */migrations/*
+    */__pycache__/*
+    */site-packages/*
+    */venv/*
+
+[coverage:report]
+precision = 2
+skip_covered = False
+show_missing = True
+
+[coverage:html]
+directory = tests/output/coverage/htmlcov

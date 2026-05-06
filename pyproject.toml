@@ -1,0 +1,26 @@
+# PodForger Project Configuration
+# This file is primarily used for Paracelsus schema documentation tool
+
+[project]
+name = "podforger"
+version = "1.0.0"
+description = "AI-powered podcast generation platform"
+requires-python = ">=3.12"
+
+[tool.paracelsus]
+# SQLAlchemy Base class location
+base = "app.core.database:Base"
+
+# Modules to import to ensure all models are registered
+imports = [
+    "app.models:*"
+]
+
+# Column sorting preference
+column_sort = "key-based"
+
+# Omit column comments for cleaner diagrams
+omit_comments = true
+
+# Maximum enum members to display (0 = don't show enum values)
+max_enum_members = 0

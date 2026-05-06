@@ -1,0 +1,169 @@
+# Schema Documentation Validation
+# Ensures database schema documentation stays in sync with SQLAlchemy models
+
+name: Schema Validation
+
+on:
+  push:
+    paths:
+      - 'backend/app/models/**'
+      - 'backend/alembic/versions/**'
+      - 'docs/database/schema.md'
+      - 'scripts/update_schema_docs.py'
+  pull_request:
+    paths:
+      - 'backend/app/models/**'
+      - 'backend/alembic/versions/**'
+      - 'docs/database/schema.md'
+      - 'scripts/update_schema_docs.py'
+
+jobs:
+  validate-schema-docs:
+    name: Validate Schema Documentation
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install paracelsus>=0.2.0
+          pip install -r backend/requirements.txt
+
+      - name: Run schema documentation update
+        run: |
+          python scripts/update_schema_docs.py
+
+      - name: Check for uncommitted changes
+        run: |
+          if ! git diff --exit-code docs/database/schema.md; then
+            echo "::error::Schema documentation is out of date!"
+            echo ""
+            echo "The ERD diagram in docs/database/schema.md does not match the current SQLAlchemy models."
+            echo ""
+            echo "To fix this:"
+            echo "  1. Run: make schema-diagram"
+            echo "  2. Commit the updated docs/database/schema.md"
+            echo ""
+            exit 1
+          fi
+          echo "Schema documentation is up to date"
+
+  check-migrations:
+    name: Check Alembic Migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install dependencies
+        run: |
+          pip install --upgrade pip
+          pip install -r backend/requirements.txt
+
+      - name: Check for pending migrations
+        env:
+          DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+          SECRET_KEY: test-secret-key
+          NEXTAUTH_SECRET: test-nextauth-secret
+        run: |
+          cd backend
+          alembic upgrade head
+          alembic check
+        continue-on-error: true
+
+  # Optional: Generate SchemaSpy docs on merge to main
+  generate-schemaspy-docs:
+    name: Generate SchemaSpy Documentation
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: [validate-schema-docs, check-migrations]
+
+    services:
+      postgres:
+        image: postgres:15-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Apply migrations
+        env:
+          DATABASE_URL: postgresql+asyncpg://test:test@localhost:5432/test_db
+          SECRET_KEY: test-secret-key
+          NEXTAUTH_SECRET: test-nextauth-secret
+        run: |
+          cd backend
+          alembic upgrade head
+
+      - name: Generate SchemaSpy documentation
+        run: |
+          mkdir -p docs/database/html
+          docker run --rm \
+            -v $PWD/docs/database/html:/output \
+            --network host \
+            schemaspy/schemaspy:latest \
+            -t pgsql \
+            -host localhost \
+            -port 5432 \
+            -db test_db \
+            -u test \
+            -p test \
+            -vizjs \
+            -noimplied
+
+      - name: Upload documentation artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-documentation
+          path: docs/database/html/
+          retention-days: 30
