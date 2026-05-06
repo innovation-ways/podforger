@@ -1,11 +1,11 @@
 # PodForger Frontend
 
-AI-powered podcast studio frontend built with Next.js 15, React 19, and TypeScript.
+AI-powered podcast studio frontend built with Next.js 16, React 19, and TypeScript.
 
 ## Status
 
 **Module 1 (Foundation & Authentication)**: ✅ COMPLETE
-- Next.js 15 project with TypeScript and Tailwind CSS
+- Next.js 16 project with TypeScript and Tailwind CSS
 - Dark/light theme system with persistence
 - Complete authentication flow (register, login, password reset)
 - Protected routes with authentication middleware
@@ -14,7 +14,7 @@ AI-powered podcast studio frontend built with Next.js 15, React 19, and TypeScri
 
 ## Tech Stack
 
-- **Framework**: Next.js 15 (App Router)
+- **Framework**: Next.js 16 (App Router)
 - **UI Library**: React 19
 - **Language**: TypeScript 5.3+
 - **Styling**: Tailwind CSS v4 + shadcn/ui components
@@ -38,7 +38,7 @@ AI-powered podcast studio frontend built with Next.js 15, React 19, and TypeScri
 npm install
 
 # Set up environment variables
-cp .env.example .env.local
+cp .env.template .env.local
 
 # Edit .env.local with your backend API URL
 # NEXT_PUBLIC_API_URL=http://localhost:8000/api/v1
@@ -271,20 +271,10 @@ Located in `lib/api/client.ts`, provides:
 - Safari/WebKit (tested)
 - Mobile Chrome (tested)
 
-## Next Steps
-
-**Module 2**: Landing Page & Public Library
-**Module 3**: User Dashboard
-**Module 4**: Podcast Management
-**Module 5**: Episode Details & Playback
-**Module 6**: Settings & Preferences
-
-See `docs/design/` for detailed specifications.
-
 ## Contributing
 
 See `CONTRIBUTING.md` in project root for development workflow and quality standards.
 
 ## License
 
-[Add license information]
+Apache License 2.0 — see [LICENSE](../LICENSE) for details.
