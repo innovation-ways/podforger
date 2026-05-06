@@ -1,0 +1,3956 @@
+openapi: 3.0.3
+info:
+  title: PodForger Admin Dashboard API
+  version: 1.0.0
+  description: |
+    Complete Admin Dashboard API extracted from existing backend implementation.
+
+    **Field Naming Convention**: All fields use camelCase (NOT snake_case) for frontend compatibility.
+
+    **Authentication**: All endpoints require admin authentication via Bearer JWT token.
+
+    **API Groups**:
+    - Dashboard: Main dashboard statistics and charts
+    - Analytics: LLM costs, episode stats, RSS health, user activity
+    - Task Queue: Task monitoring and scheduled tasks management
+    - Audit & Security: Audit logs and security incident management
+    - Launch Processes: Manual triggers for RSS fetch, classification, episode generation
+    - Podcasts: Full CRUD operations for podcast management
+    - Episodes: Full CRUD operations for episode management
+    - Users: User management and bulk operations
+    - Casters: Caster (host/guest) management
+    - RSS Sources: RSS feed source management
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: admin-dashboard
+    description: Dashboard statistics and activity feed
+  - name: admin-analytics
+    description: Analytics and reporting
+  - name: admin-task-queue
+    description: Task queue monitoring and scheduled tasks
+  - name: admin-audit-security
+    description: Audit logs and security incident management
+  - name: admin-launch-processes
+    description: Manual process triggers
+  - name: admin-podcasts
+    description: Podcast management
+  - name: admin-episodes
+    description: Episode management
+  - name: admin-users
+    description: User management
+  - name: admin-casters
+    description: Caster management
+  - name: admin-rss-sources
+    description: RSS source management
+
+paths:
+  # ============================================================================
+  # DASHBOARD API
+  # ============================================================================
+
+  /api/v1/admin/dashboard/stats:
+    get:
+      tags:
+        - admin-dashboard
+      summary: Get dashboard statistics
+      description: |
+        Returns comprehensive system statistics including active podcasts, users,
+        task queue breakdown, episode stats, and recent activity count.
+
+        Performance target: <200ms
+      operationId: getDashboardStats
+      responses:
+        '200':
+          description: Dashboard statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DashboardStatsResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+
+  /api/v1/admin/dashboard/activity:
+    get:
+      tags:
+        - admin-dashboard
+      summary: Get recent activity feed
+      description: Returns recent audit log entries with pagination
+      operationId: getRecentActivity
+      parameters:
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+          description: Number of entries to return
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            default: 0
+            minimum: 0
+          description: Number of entries to skip
+      responses:
+        '200':
+          description: Recent activity retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecentActivityResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/dashboard/actions/launch-rss-fetch:
+    post:
+      tags:
+        - admin-dashboard
+      summary: Launch RSS fetch task
+      description: |
+        Launches RSS feed fetch for all sources.
+        Checks for existing running tasks to prevent duplicates.
+      operationId: launchRssFetchQuickAction
+      responses:
+        '200':
+          description: RSS fetch task launched or already running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickActionResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/dashboard/actions/launch-classification:
+    post:
+      tags:
+        - admin-dashboard
+      summary: Launch classification task
+      description: Launches article classification task
+      operationId: launchClassificationQuickAction
+      responses:
+        '200':
+          description: Classification task launched or already running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuickActionResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/dashboard/charts/episode-trends:
+    get:
+      tags:
+        - admin-dashboard
+      summary: Get episode creation trends
+      description: Returns daily episode counts grouped by status for the specified time period
+      operationId: getEpisodeTrends
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 90
+          description: Number of days to include
+      responses:
+        '200':
+          description: Episode trends data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeTrendsResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/dashboard/charts/task-breakdown:
+    get:
+      tags:
+        - admin-dashboard
+      summary: Get task queue breakdown
+      description: Returns current task counts grouped by status for pie chart
+      operationId: getTaskBreakdown
+      responses:
+        '200':
+          description: Task breakdown data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskBreakdownResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/dashboard/charts/user-growth:
+    get:
+      tags:
+        - admin-dashboard
+      summary: Get user registration trends
+      description: Returns daily new user registrations and cumulative totals
+      operationId: getUserGrowth
+      parameters:
+        - name: days
+          in: query
+          schema:
+            type: integer
+            default: 30
+            minimum: 1
+            maximum: 90
+          description: Number of days to include
+      responses:
+        '200':
+          description: User growth data retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserGrowthResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ============================================================================
+  # ANALYTICS API
+  # ============================================================================
+
+  /api/v1/admin/analytics/llm-costs:
+    get:
+      tags:
+        - admin-analytics
+      summary: Get LLM cost analytics
+      description: |
+        Returns LLM cost breakdown by provider with token usage statistics.
+        Ollama costs are tracked as $0.00 (self-hosted).
+      operationId: getLlmCosts
+      parameters:
+        - $ref: '#/components/parameters/DateRangeParam'
+        - $ref: '#/components/parameters/StartDateParam'
+        - $ref: '#/components/parameters/EndDateParam'
+        - $ref: '#/components/parameters/ExportParam'
+      responses:
+        '200':
+          description: LLM cost analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LlmCostsResponse'
+            text/csv:
+              schema:
+                type: string
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/analytics/episode-stats:
+    get:
+      tags:
+        - admin-analytics
+      summary: Get episode statistics
+      description: Returns episode generation statistics and performance metrics
+      operationId: getEpisodeStats
+      parameters:
+        - $ref: '#/components/parameters/DateRangeParam'
+        - $ref: '#/components/parameters/StartDateParam'
+        - $ref: '#/components/parameters/EndDateParam'
+        - $ref: '#/components/parameters/ExportParam'
+      responses:
+        '200':
+          description: Episode statistics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeStatisticsResponse'
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/analytics/rss-health:
+    get:
+      tags:
+        - admin-analytics
+      summary: Get RSS feed health monitoring
+      description: |
+        Returns RSS source health metrics and fetch statistics.
+        Stale sources are marked (48+ hours without fetch).
+      operationId: getRssHealth
+      parameters:
+        - $ref: '#/components/parameters/DateRangeParam'
+        - $ref: '#/components/parameters/StartDateParam'
+        - $ref: '#/components/parameters/EndDateParam'
+        - $ref: '#/components/parameters/ExportParam'
+      responses:
+        '200':
+          description: RSS health metrics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssHealthResponse'
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/analytics/user-activity:
+    get:
+      tags:
+        - admin-analytics
+      summary: Get user activity analytics
+      description: Returns user activity metrics and growth trends
+      operationId: getUserActivity
+      parameters:
+        - $ref: '#/components/parameters/DateRangeParam'
+        - $ref: '#/components/parameters/StartDateParam'
+        - $ref: '#/components/parameters/EndDateParam'
+        - $ref: '#/components/parameters/ExportParam'
+      responses:
+        '200':
+          description: User activity analytics retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserActivityResponse'
+            text/csv:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  # ============================================================================
+  # TASK QUEUE API
+  # ============================================================================
+
+  /api/v1/admin/task-queue:
+    get:
+      tags:
+        - admin-task-queue
+      summary: List task queue items
+      description: Returns paginated list of task queue items with filtering
+      operationId: listTasks
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending, running, completed, failed, cancelled]
+        - name: taskType
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task queue items retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskQueueListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/task-queue/{taskId}:
+    get:
+      tags:
+        - admin-task-queue
+      summary: Get task queue item by ID
+      operationId: getTask
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Task details retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskQueueResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/task-queue/{taskId}/cancel:
+    post:
+      tags:
+        - admin-task-queue
+      summary: Cancel task
+      description: |
+        Cancels a pending or running task.
+        - Pending tasks: immediately cancelled
+        - Running tasks: signal sent to worker
+        - Completed/Failed tasks: cannot be cancelled (400 error)
+      operationId: cancelTask
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskQueueCancelRequest'
+      responses:
+        '200':
+          description: Task cancelled successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskQueueCancelResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/task-queue/{taskId}/retry:
+    post:
+      tags:
+        - admin-task-queue
+      summary: Retry failed task
+      description: |
+        Retries a failed task by creating a new task queue entry.
+        - Only failed tasks can be retried
+        - Creates new task with same payload
+        - Original task remains failed for audit trail
+      operationId: retryTask
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TaskQueueRetryRequest'
+      responses:
+        '200':
+          description: Task retry queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TaskQueueRetryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/scheduled-tasks:
+    get:
+      tags:
+        - admin-task-queue
+      summary: List scheduled tasks
+      description: Returns paginated list of scheduled tasks with filtering
+      operationId: listScheduledTasks
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Scheduled tasks retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTaskListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-task-queue
+      summary: Create scheduled task
+      description: Creates a new scheduled task with cron expression
+      operationId: createScheduledTask
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledTaskCreateRequest'
+      responses:
+        '201':
+          description: Scheduled task created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTaskResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '422':
+          description: Invalid cron expression
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/scheduled-tasks/{scheduleId}:
+    get:
+      tags:
+        - admin-task-queue
+      summary: Get scheduled task by ID
+      operationId: getScheduledTask
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Scheduled task retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTaskResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-task-queue
+      summary: Update scheduled task
+      operationId: updateScheduledTask
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduledTaskUpdateRequest'
+      responses:
+        '200':
+          description: Scheduled task updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTaskResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '422':
+          description: Invalid cron expression
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - admin-task-queue
+      summary: Delete scheduled task
+      description: Permanently deletes a scheduled task
+      operationId: deleteScheduledTask
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Scheduled task deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/scheduled-tasks/{scheduleId}/test:
+    post:
+      tags:
+        - admin-task-queue
+      summary: Test execute scheduled task
+      description: |
+        Creates a task queue entry with the scheduled task's payload for immediate execution.
+        Does not affect the scheduled task's run count or last_run.
+      operationId: testExecuteScheduledTask
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Test execution queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduledTaskTestExecuteResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # AUDIT & SECURITY API
+  # ============================================================================
+
+  /api/v1/admin/audit-logs:
+    get:
+      tags:
+        - admin-audit-security
+      summary: List audit logs
+      description: Returns paginated audit logs with advanced filtering
+      operationId: listAuditLogs
+      parameters:
+        - name: userId
+          in: query
+          schema:
+            type: integer
+        - name: actionType
+          in: query
+          schema:
+            type: string
+        - name: resourceType
+          in: query
+          schema:
+            type: string
+        - name: resourceId
+          in: query
+          schema:
+            type: integer
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Search in details JSON field
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+        - name: sortBy
+          in: query
+          schema:
+            type: string
+            default: created_date
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Audit logs retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/audit-logs/{logId}:
+    get:
+      tags:
+        - admin-audit-security
+      summary: Get audit log details
+      description: Returns detailed information about a specific audit log entry
+      operationId: getAuditLog
+      parameters:
+        - name: logId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Audit log retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditLogResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/audit-logs/export:
+    post:
+      tags:
+        - admin-audit-security
+      summary: Export audit logs
+      description: |
+        Exports audit logs in CSV or JSON format.
+        Limited to 10,000 records per export.
+      operationId: exportAuditLogs
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuditLogExportRequest'
+      responses:
+        '200':
+          description: Audit logs export generated successfully
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/security-incidents:
+    get:
+      tags:
+        - admin-audit-security
+      summary: List security incidents
+      description: |
+        Returns paginated security incidents with filtering.
+        Results are sorted by severity (critical first) and date (newest first).
+      operationId: listSecurityIncidents
+      parameters:
+        - name: eventType
+          in: query
+          schema:
+            type: string
+        - name: severity
+          in: query
+          schema:
+            type: string
+            enum: [low, medium, high, critical]
+        - name: resolved
+          in: query
+          schema:
+            type: boolean
+        - name: dateFrom
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: dateTo
+          in: query
+          schema:
+            type: string
+            format: date-time
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+      responses:
+        '200':
+          description: Security incidents retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEventListResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/security-incidents/{incidentId}/resolve:
+    patch:
+      tags:
+        - admin-audit-security
+      summary: Resolve security incident
+      description: |
+        Marks a security incident as resolved with optional resolution notes.
+        Operation is idempotent - resolving an already-resolved incident is allowed.
+      operationId: resolveSecurityIncident
+      parameters:
+        - name: incidentId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SecurityEventResolveRequest'
+      responses:
+        '200':
+          description: Security incident resolved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SecurityEventResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # LAUNCH PROCESSES API
+  # ============================================================================
+
+  /api/v1/admin/launch-processes/rss-sources:
+    get:
+      tags:
+        - admin-launch-processes
+      summary: List active RSS sources
+      description: Returns all active RSS sources for selection
+      operationId: listActiveRssSources
+      responses:
+        '200':
+          description: Active RSS sources retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RssSourceInfo'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/launch-processes/podcasts:
+    get:
+      tags:
+        - admin-launch-processes
+      summary: List active podcasts
+      description: Returns all active podcasts for selection
+      operationId: listActivePodcasts
+      responses:
+        '200':
+          description: Active podcasts retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PodcastInfo'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+  /api/v1/admin/launch-processes/rss-fetch:
+    post:
+      tags:
+        - admin-launch-processes
+      summary: Launch RSS feed retrieval
+      description: |
+        Launches RSS feed retrieval for selected sources or all active sources.
+        If sourceIds is null or empty, fetches all active sources.
+      operationId: launchRssFetch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssFetchRequest'
+      responses:
+        '202':
+          description: RSS fetch tasks queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssFetchResponse'
+        '404':
+          description: No active RSS sources found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/launch-processes/classify:
+    post:
+      tags:
+        - admin-launch-processes
+      summary: Launch article classification
+      description: Launches article classification for a specific podcast
+      operationId: launchClassification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ClassificationRequest'
+      responses:
+        '202':
+          description: Classification task queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClassificationResponse'
+        '400':
+          description: Podcast is not active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/launch-processes/generate-episode:
+    post:
+      tags:
+        - admin-launch-processes
+      summary: Launch episode generation
+      description: Launches episode generation for a specific podcast and date
+      operationId: launchEpisodeGeneration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeGenerationRequest'
+      responses:
+        '202':
+          description: Episode generation task queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeGenerationResponse'
+        '400':
+          description: Podcast is not active
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  # ============================================================================
+  # PODCASTS ADMIN API
+  # ============================================================================
+
+  /api/v1/admin/podcasts:
+    get:
+      tags:
+        - admin-podcasts
+      summary: List podcasts
+      description: Returns paginated list of podcasts with sorting
+      operationId: listPodcasts
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: created_date
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: DESC
+      responses:
+        '200':
+          description: Podcasts retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PodcastResponse'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-podcasts
+      summary: Create podcast
+      description: |
+        Creates a new podcast with full configuration including:
+        - Podcast record
+        - Content area relations
+        - RSS source relations
+        - Scheduled tasks (if not manual frequency)
+        - Audit log entry
+      operationId: createPodcast
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastAdminCreateRequest'
+      responses:
+        '201':
+          description: Podcast created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastAdminResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '404':
+          description: User not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - admin-podcasts
+      summary: Bulk delete podcasts
+      description: |
+        Bulk archives multiple podcasts (soft delete).
+        Sets archived_at timestamp and removes scheduled tasks.
+      operationId: bulkDeletePodcasts
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Comma-separated podcast IDs
+      responses:
+        '200':
+          description: Podcasts archived successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponse'
+        '400':
+          description: Invalid podcast IDs format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/podcasts/bulk:
+    put:
+      tags:
+        - admin-podcasts
+      summary: Bulk update podcasts
+      description: Updates status field for multiple podcasts
+      operationId: bulkUpdatePodcasts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUpdateRequest'
+      responses:
+        '200':
+          description: Podcasts updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponse'
+
+  /api/v1/admin/podcasts/{podcastId}:
+    get:
+      tags:
+        - admin-podcasts
+      summary: Get podcast by ID
+      operationId: getPodcast
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Podcast retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-podcasts
+      summary: Update podcast
+      description: |
+        Updates existing podcast with optional relations update.
+        Updates scheduled tasks if episode_frequency changes.
+      operationId: updatePodcast
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastAdminUpdateRequest'
+      responses:
+        '200':
+          description: Podcast updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastAdminResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - admin-podcasts
+      summary: Delete podcast
+      description: |
+        Archives podcast (soft delete).
+        Sets archived_at timestamp and removes scheduled tasks.
+      operationId: deletePodcast
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Podcast archived successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/podcasts/{podcastId}/duplicate:
+    post:
+      tags:
+        - admin-podcasts
+      summary: Duplicate podcast
+      description: |
+        Creates a duplicate podcast with all relations.
+        Copies all podcast fields, content areas, RSS sources, and creates new scheduled tasks.
+        Appends ' (Copy)' to the title.
+      operationId: duplicatePodcast
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '201':
+          description: Podcast duplicated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastAdminResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # EPISODES ADMIN API
+  # ============================================================================
+
+  /api/v1/admin/episodes:
+    get:
+      tags:
+        - admin-episodes
+      summary: List episodes
+      description: Returns paginated list of episodes with filtering
+      operationId: listEpisodes
+      parameters:
+        - name: podcastId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 25
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: episode_number
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: DESC
+      responses:
+        '200':
+          description: Episodes retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EpisodeResponse'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-episodes
+      summary: Create episode
+      description: |
+        Creates a new episode for the specified podcast.
+        Initial state defaults to 'pending'.
+      operationId: createEpisode
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeCreateRequest'
+      responses:
+        '201':
+          description: Episode created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Episode already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/bulk-delete:
+    post:
+      tags:
+        - admin-episodes
+      summary: Bulk delete episodes
+      description: |
+        Deletes multiple episodes in a single operation (hard delete).
+        Maximum 100 episodes per request.
+      operationId: bulkDeleteEpisodes
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkDeleteRequest'
+      responses:
+        '200':
+          description: Episodes deleted successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponseEpisode'
+        '404':
+          description: Some episodes not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/bulk-state:
+    post:
+      tags:
+        - admin-episodes
+      summary: Bulk update episode states
+      description: |
+        Updates state for multiple episodes in a single operation.
+        Allowed states: cancelled, archived, pending, failed.
+      operationId: bulkStateUpdate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkStateUpdateRequest'
+      responses:
+        '200':
+          description: Episode states updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BulkOperationResponseEpisode'
+        '404':
+          description: Some episodes not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/episodes/{episodeId}:
+    get:
+      tags:
+        - admin-episodes
+      summary: Get episode by ID
+      operationId: getEpisode
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Episode retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-episodes
+      summary: Update episode
+      description: Updates episode metadata
+      operationId: updateEpisode
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EpisodeUpdateRequest'
+      responses:
+        '200':
+          description: Episode updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodeResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - admin-episodes
+      summary: Delete episode
+      description: |
+        Deletes episode by ID (hard delete).
+        Cascade deletes associated segments and topics.
+        Audio files are NOT automatically deleted.
+      operationId: deleteEpisode
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Episode deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/episodes/{episodeId}/state:
+    put:
+      tags:
+        - admin-episodes
+      summary: Manual state transition
+      description: |
+        Manually transitions episode to new state with validation.
+        Enforces state machine rules.
+      operationId: transitionState
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StateTransitionRequest'
+      responses:
+        '200':
+          description: State transitioned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateTransitionResponse'
+        '400':
+          description: Invalid state transition
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/episodes/{episodeId}/retry:
+    post:
+      tags:
+        - admin-episodes
+      summary: Retry failed episode
+      description: |
+        Retries failed episode by resetting to pending state.
+        Only failed episodes can be retried.
+      operationId: retryEpisode
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Episode retry queued successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StateTransitionResponse'
+        '400':
+          description: Episode is not in failed state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  /api/v1/admin/episodes/{episodeId}/performance:
+    get:
+      tags:
+        - admin-episodes
+      summary: Get episode generation performance data
+      description: |
+        Returns episode generation performance data including task pipeline timing,
+        segment breakdown, and TTS job details. Admin only.
+      operationId: getEpisodePerformance
+      parameters:
+        - name: episodeId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Performance data returned successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EpisodePerformanceResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          description: Admin access required
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # USERS ADMIN API
+  # ============================================================================
+
+  /api/v1/admin/users:
+    get:
+      tags:
+        - admin-users
+      summary: List users
+      description: Returns paginated list of users with filtering
+      operationId: listUsers
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: created_date
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: DESC
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (email, first name, last name)
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: status
+          in: query
+          schema:
+            type: boolean
+          description: Filter by is_active status
+      responses:
+        '200':
+          description: Users retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/UserResponse'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-users
+      summary: Create user
+      description: |
+        Creates a new user (admin-initiated).
+        Admin-created users are pre-verified.
+      operationId: createUser
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserCreateRequest'
+      responses:
+        '201':
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          description: User with this email already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - admin-users
+      summary: Bulk update users
+      description: Updates multiple users in a single operation
+      operationId: updateManyUsers
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+          description: User IDs to update
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                role:
+                  type: string
+                status:
+                  type: string
+      responses:
+        '200':
+          description: Users updated successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updatedCount:
+                    type: integer
+
+    delete:
+      tags:
+        - admin-users
+      summary: Bulk delete users
+      description: Deletes multiple users in a single operation
+      operationId: deleteManyUsers
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          schema:
+            type: array
+            items:
+              type: integer
+          description: User IDs to delete
+      responses:
+        '200':
+          description: Users deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  deletedCount:
+                    type: integer
+
+  /api/v1/admin/users/{userId}:
+    get:
+      tags:
+        - admin-users
+      summary: Get user by ID
+      operationId: getUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: User retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-users
+      summary: Update user
+      operationId: updateUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserUpdateRequest'
+      responses:
+        '200':
+          description: User updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - admin-users
+      summary: Delete user
+      description: Deletes a user (cannot delete your own account)
+      operationId: deleteUser
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: User deleted successfully
+        '400':
+          description: Cannot delete your own account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # CASTERS ADMIN API
+  # ============================================================================
+
+  /api/v1/admin/casters:
+    get:
+      tags:
+        - admin-casters
+      summary: List casters
+      description: Returns paginated list of casters with filtering
+      operationId: listCasters
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: caster_name
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: ASC
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (name, voice filename)
+        - name: role
+          in: query
+          schema:
+            type: string
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Casters retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CasterResponse'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-casters
+      summary: Create caster
+      operationId: createCaster
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasterCreateRequest'
+      responses:
+        '201':
+          description: Caster created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+
+  /api/v1/admin/casters/{casterId}:
+    get:
+      tags:
+        - admin-casters
+      summary: Get caster by ID
+      operationId: getCaster
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Caster retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-casters
+      summary: Update caster
+      operationId: updateCaster
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CasterUpdateRequest'
+      responses:
+        '200':
+          description: Caster updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CasterResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - admin-casters
+      summary: Delete caster
+      operationId: deleteCaster
+      parameters:
+        - name: casterId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Caster deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+  # ============================================================================
+  # RSS SOURCES ADMIN API
+  # ============================================================================
+
+  /api/v1/admin/rss-sources:
+    get:
+      tags:
+        - admin-rss-sources
+      summary: List RSS sources
+      description: Returns paginated list of RSS sources with filtering
+      operationId: listRssSources
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            minimum: 1
+            maximum: 100
+        - name: sortField
+          in: query
+          schema:
+            type: string
+            default: created_date
+        - name: sortOrder
+          in: query
+          schema:
+            type: string
+            enum: [ASC, DESC]
+            default: DESC
+        - name: q
+          in: query
+          schema:
+            type: string
+          description: Search query (name, feed URL, description)
+        - name: isActive
+          in: query
+          schema:
+            type: boolean
+        - name: category
+          in: query
+          schema:
+            type: string
+      responses:
+        '200':
+          description: RSS sources retrieved successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RssSourceResponse'
+                  total:
+                    type: integer
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+
+    post:
+      tags:
+        - admin-rss-sources
+      summary: Create RSS source
+      operationId: createRssSource
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceCreateRequest'
+      responses:
+        '201':
+          description: RSS source created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '400':
+          description: RSS source with this feed URL already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/rss-sources/{rssId}:
+    get:
+      tags:
+        - admin-rss-sources
+      summary: Get RSS source by ID
+      operationId: getRssSource
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: RSS source retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    put:
+      tags:
+        - admin-rss-sources
+      summary: Update RSS source
+      operationId: updateRssSource
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RssSourceUpdateRequest'
+      responses:
+        '200':
+          description: RSS source updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RssSourceResponse'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+    delete:
+      tags:
+        - admin-rss-sources
+      summary: Delete RSS source
+      operationId: deleteRssSource
+      parameters:
+        - name: rssId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: RSS source deleted successfully
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+
+# ============================================================================
+# COMPONENTS
+# ============================================================================
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token obtained from authentication endpoint
+
+  # ============================================================================
+  # PARAMETERS
+  # ============================================================================
+
+  parameters:
+    DateRangeParam:
+      name: dateRange
+      in: query
+      schema:
+        type: string
+        enum: [today, 3days, 7days, 30days, custom]
+        default: 30days
+      description: Date range filter
+
+    StartDateParam:
+      name: startDate
+      in: query
+      schema:
+        type: string
+        format: date
+      description: Custom start date (required if dateRange=custom)
+
+    EndDateParam:
+      name: endDate
+      in: query
+      schema:
+        type: string
+        format: date
+      description: Custom end date (required if dateRange=custom)
+
+    ExportParam:
+      name: export
+      in: query
+      schema:
+        type: string
+        enum: [csv]
+      description: Export format (csv)
+
+  # ============================================================================
+  # RESPONSES (Common Error Responses)
+  # ============================================================================
+
+  responses:
+    BadRequestError:
+      description: Bad request - invalid parameters or validation error
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Invalid request parameters
+            code: BAD_REQUEST
+
+    UnauthorizedError:
+      description: Unauthorized - missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Not authenticated
+            code: UNAUTHORIZED
+
+    ForbiddenError:
+      description: Forbidden - insufficient permissions (admin required)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Admin access required
+            code: FORBIDDEN
+
+    NotFoundError:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: Resource not found
+            code: NOT_FOUND
+
+  # ============================================================================
+  # SCHEMAS
+  # ============================================================================
+
+  schemas:
+    # --------------------------------------------------------------------
+    # Common / Error Schemas
+    # --------------------------------------------------------------------
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+        code:
+          type: string
+          description: Error code
+      example:
+        detail: Resource not found
+        code: NOT_FOUND
+
+    # --------------------------------------------------------------------
+    # Dashboard Schemas
+    # --------------------------------------------------------------------
+
+    TaskQueueStats:
+      type: object
+      required:
+        - pending
+        - running
+        - completed
+        - failed
+      properties:
+        pending:
+          type: integer
+          description: Number of pending tasks
+        running:
+          type: integer
+          description: Number of running tasks
+        completed:
+          type: integer
+          description: Number of completed tasks
+        failed:
+          type: integer
+          description: Number of failed tasks
+
+    EpisodeStats:
+      type: object
+      required:
+        - pending
+        - generating
+        - completed
+        - failed
+      properties:
+        pending:
+          type: integer
+          description: Number of pending episodes
+        generating:
+          type: integer
+          description: Number of episodes in generation (sum of all generating_* states)
+        completed:
+          type: integer
+          description: Number of completed episodes
+        failed:
+          type: integer
+          description: Number of failed episodes
+
+    FeedbackStats:
+      type: object
+      required:
+        - new
+        - inReview
+        - total
+        - actionableCount
+      properties:
+        new:
+          type: integer
+          description: Count of feedback with status='new'
+        inReview:
+          type: integer
+          description: Count of feedback with status='in_review'
+        total:
+          type: integer
+          description: Total feedback submissions count
+        actionableCount:
+          type: integer
+          description: Sum of new + inReview (for dashboard display)
+
+    DashboardStatsResponse:
+      type: object
+      required:
+        - activePodcasts
+        - totalUsers
+        - activeUsers
+        - taskQueueStats
+        - episodeStats
+        - recentActivityCount
+        - feedbackStats
+      properties:
+        activePodcasts:
+          type: integer
+          description: Count of non-archived podcasts
+        totalUsers:
+          type: integer
+          description: Total user count
+        activeUsers:
+          type: integer
+          description: Count of active users (isActive=true)
+        taskQueueStats:
+          $ref: '#/components/schemas/TaskQueueStats'
+        episodeStats:
+          $ref: '#/components/schemas/EpisodeStats'
+        recentActivityCount:
+          type: integer
+          description: Number of audit log entries in last 24h
+        feedbackStats:
+          $ref: '#/components/schemas/FeedbackStats'
+
+    ActivityEntry:
+      type: object
+      required:
+        - id
+        - userEmail
+        - userName
+        - actionType
+        - createdAt
+      properties:
+        id:
+          type: integer
+          description: Audit log ID
+        userEmail:
+          type: string
+          description: User email
+        userName:
+          type: string
+          description: User full name
+        actionType:
+          type: string
+          description: Action type performed
+        resourceType:
+          type: string
+          nullable: true
+          description: Resource type affected
+        resourceId:
+          type: integer
+          nullable: true
+          description: Resource ID
+        details:
+          type: object
+          nullable: true
+          description: Additional action details
+        ipAddress:
+          type: string
+          nullable: true
+          description: IP address
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp of action
+
+    RecentActivityResponse:
+      type: object
+      required:
+        - activities
+        - total
+        - limit
+        - offset
+      properties:
+        activities:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActivityEntry'
+        total:
+          type: integer
+          description: Total count of audit logs
+        limit:
+          type: integer
+          description: Page size limit
+        offset:
+          type: integer
+          description: Page offset
+
+    QuickActionResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+          description: Whether action was successful
+        taskId:
+          type: integer
+          nullable: true
+          description: Task queue ID for tracking (if applicable)
+        message:
+          type: string
+          description: Response message
+
+    EpisodeTrendData:
+      type: object
+      required:
+        - date
+        - completed
+        - failed
+        - pending
+      properties:
+        date:
+          type: string
+          description: Date in YYYY-MM-DD format
+        completed:
+          type: integer
+          description: Number of completed episodes on this date
+        failed:
+          type: integer
+          description: Number of failed episodes on this date
+        pending:
+          type: integer
+          description: Number of pending episodes on this date
+
+    EpisodeTrendsResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeTrendData'
+
+    TaskBreakdownData:
+      type: object
+      required:
+        - status
+        - count
+      properties:
+        status:
+          type: string
+          description: Task status
+        count:
+          type: integer
+          description: Number of tasks with this status
+
+    TaskBreakdownResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskBreakdownData'
+
+    UserGrowthData:
+      type: object
+      required:
+        - date
+        - newUsers
+        - totalUsers
+      properties:
+        date:
+          type: string
+          description: Date in YYYY-MM-DD format
+        newUsers:
+          type: integer
+          description: Number of new users registered on this date
+        totalUsers:
+          type: integer
+          description: Cumulative total users as of this date
+
+    UserGrowthResponse:
+      type: object
+      required:
+        - data
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserGrowthData'
+
+    # --------------------------------------------------------------------
+    # Analytics Schemas
+    # --------------------------------------------------------------------
+
+    ProviderCostBreakdown:
+      type: object
+      required:
+        - provider
+        - requestCount
+        - totalInputTokens
+        - totalOutputTokens
+        - totalTokens
+        - totalCost
+        - averageCostPerRequest
+      properties:
+        provider:
+          type: string
+          description: Provider name (ollama/openai/anthropic)
+        requestCount:
+          type: integer
+          description: Number of requests
+        totalInputTokens:
+          type: integer
+          description: Total input tokens
+        totalOutputTokens:
+          type: integer
+          description: Total output tokens
+        totalTokens:
+          type: integer
+          description: Total tokens (input + output)
+        totalCost:
+          type: number
+          format: decimal
+          description: Total cost in USD
+        averageCostPerRequest:
+          type: number
+          format: decimal
+          description: Average cost per request
+
+    LlmCostsResponse:
+      type: object
+      required:
+        - costsByProvider
+        - totalCost
+        - totalRequests
+        - totalTokens
+        - dateRange
+      properties:
+        costsByProvider:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProviderCostBreakdown'
+        totalCost:
+          type: number
+          format: decimal
+          description: Total cost across all providers
+        totalRequests:
+          type: integer
+          description: Total number of requests
+        totalTokens:
+          type: integer
+          description: Total tokens used
+        dateRange:
+          type: string
+          description: Date range filter applied
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+          description: Start date of analysis period
+        periodEnd:
+          type: string
+          format: date
+          nullable: true
+          description: End date of analysis period
+
+    EpisodeStatusCount:
+      type: object
+      required:
+        - status
+        - count
+        - percentage
+      properties:
+        status:
+          type: string
+          description: Episode status
+        count:
+          type: integer
+          description: Number of episodes with this status
+        percentage:
+          type: number
+          format: float
+          description: Percentage of total episodes
+
+    EpisodeStatisticsResponse:
+      type: object
+      required:
+        - totalEpisodes
+        - statusBreakdown
+        - successRate
+        - averageGenerationTimeMinutes
+        - dateRange
+      properties:
+        totalEpisodes:
+          type: integer
+          description: Total number of episodes
+        statusBreakdown:
+          type: array
+          items:
+            $ref: '#/components/schemas/EpisodeStatusCount'
+        successRate:
+          type: number
+          format: float
+          description: Percentage of successfully completed episodes
+        averageGenerationTimeMinutes:
+          type: number
+          format: float
+          description: Average generation time in minutes
+        dateRange:
+          type: string
+          description: Date range filter applied
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+        periodEnd:
+          type: string
+          format: date
+          nullable: true
+
+    RssSourceHealth:
+      type: object
+      required:
+        - sourceId
+        - sourceName
+        - sourceUrl
+        - isStale
+        - totalFetchJobs
+        - successfulFetches
+        - failedFetches
+        - fetchSuccessRate
+        - totalArticlesFetched
+        - averageArticlesPerFetch
+      properties:
+        sourceId:
+          type: integer
+        sourceName:
+          type: string
+        sourceUrl:
+          type: string
+        isStale:
+          type: boolean
+          description: True if not fetched in 48+ hours
+        lastFetch:
+          type: string
+          format: date-time
+          nullable: true
+        totalFetchJobs:
+          type: integer
+        successfulFetches:
+          type: integer
+        failedFetches:
+          type: integer
+        fetchSuccessRate:
+          type: number
+          format: float
+        totalArticlesFetched:
+          type: integer
+        averageArticlesPerFetch:
+          type: number
+          format: float
+
+    RssHealthResponse:
+      type: object
+      required:
+        - totalSources
+        - activeSources
+        - staleSources
+        - overallFetchSuccessRate
+        - sourceStats
+        - dateRange
+      properties:
+        totalSources:
+          type: integer
+        activeSources:
+          type: integer
+        staleSources:
+          type: integer
+        overallFetchSuccessRate:
+          type: number
+          format: float
+        sourceStats:
+          type: array
+          items:
+            $ref: '#/components/schemas/RssSourceHealth'
+        dateRange:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+        periodEnd:
+          type: string
+          format: date
+          nullable: true
+
+    UserGrowthDataPoint:
+      type: object
+      required:
+        - date
+        - count
+      properties:
+        date:
+          type: string
+          format: date
+        count:
+          type: integer
+          description: Cumulative user count
+
+    UserActivityResponse:
+      type: object
+      required:
+        - totalUsers
+        - activeUsersToday
+        - activeUsers7days
+        - activeUsers30days
+        - newUsersToday
+        - newUsers7days
+        - newUsers30days
+        - userGrowthData
+        - dateRange
+      properties:
+        totalUsers:
+          type: integer
+        activeUsersToday:
+          type: integer
+        activeUsers7days:
+          type: integer
+        activeUsers30days:
+          type: integer
+        newUsersToday:
+          type: integer
+        newUsers7days:
+          type: integer
+        newUsers30days:
+          type: integer
+        userGrowthData:
+          type: array
+          items:
+            $ref: '#/components/schemas/UserGrowthDataPoint'
+        dateRange:
+          type: string
+        periodStart:
+          type: string
+          format: date
+          nullable: true
+        periodEnd:
+          type: string
+          format: date
+          nullable: true
+
+    # --------------------------------------------------------------------
+    # Task Queue Schemas
+    # --------------------------------------------------------------------
+
+    TaskQueueResponse:
+      type: object
+      required:
+        - id
+        - taskType
+        - status
+        - progressPercent
+        - retryCount
+        - maxRetries
+        - priority
+        - createdDate
+      properties:
+        id:
+          type: integer
+          description: Task ID
+        taskType:
+          type: string
+        status:
+          type: string
+          enum: [pending, running, completed, failed, cancelled]
+        progressPercent:
+          type: integer
+          minimum: 0
+          maximum: 100
+        taskPayload:
+          type: object
+          nullable: true
+        result:
+          type: object
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+        retryCount:
+          type: integer
+        maxRetries:
+          type: integer
+        priority:
+          type: integer
+        scheduledFor:
+          type: string
+          format: date-time
+          nullable: true
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdDate:
+          type: string
+          format: date-time
+
+    TaskQueueListResponse:
+      type: object
+      required:
+        - data
+        - total
+        - page
+        - pageSize
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskQueueResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    TaskQueueCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+
+    TaskQueueCancelResponse:
+      type: object
+      required:
+        - success
+        - taskId
+        - previousStatus
+        - message
+      properties:
+        success:
+          type: boolean
+        taskId:
+          type: integer
+        previousStatus:
+          type: string
+        message:
+          type: string
+
+    TaskQueueRetryRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          nullable: true
+
+    TaskQueueRetryResponse:
+      type: object
+      required:
+        - success
+        - originalTaskId
+        - newTaskId
+        - message
+      properties:
+        success:
+          type: boolean
+        originalTaskId:
+          type: integer
+        newTaskId:
+          type: integer
+        message:
+          type: string
+
+    ScheduledTaskCreateRequest:
+      type: object
+      required:
+        - taskType
+        - cronExpression
+      properties:
+        taskType:
+          type: string
+          description: Type of task to enqueue
+        cronExpression:
+          type: string
+          description: Cron expression (e.g., '0 */6 * * *')
+        payload:
+          type: object
+          description: Task payload template
+        isActive:
+          type: boolean
+          default: true
+        description:
+          type: string
+          nullable: true
+
+    ScheduledTaskUpdateRequest:
+      type: object
+      required:
+        - taskType
+        - cronExpression
+      properties:
+        taskType:
+          type: string
+        cronExpression:
+          type: string
+        payload:
+          type: object
+        isActive:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+
+    ScheduledTaskResponse:
+      type: object
+      required:
+        - id
+        - taskType
+        - cronExpression
+        - payload
+        - isActive
+        - runCount
+        - createdDate
+        - updatedDate
+      properties:
+        id:
+          type: integer
+        taskType:
+          type: string
+        cronExpression:
+          type: string
+        payload:
+          type: object
+        isActive:
+          type: boolean
+        description:
+          type: string
+          nullable: true
+        nextRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        lastRunAt:
+          type: string
+          format: date-time
+          nullable: true
+        runCount:
+          type: integer
+        lastTaskId:
+          type: integer
+          nullable: true
+        createdDate:
+          type: string
+          format: date-time
+        updatedDate:
+          type: string
+          format: date-time
+
+    ScheduledTaskListResponse:
+      type: object
+      required:
+        - data
+        - total
+        - page
+        - pageSize
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScheduledTaskResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+
+    ScheduledTaskTestExecuteResponse:
+      type: object
+      required:
+        - success
+        - queuedTaskId
+        - message
+        - taskType
+        - payload
+      properties:
+        success:
+          type: boolean
+        queuedTaskId:
+          type: integer
+        message:
+          type: string
+        taskType:
+          type: string
+        payload:
+          type: object
+
+    # --------------------------------------------------------------------
+    # Audit & Security Schemas
+    # --------------------------------------------------------------------
+
+    AuditLogUserInfo:
+      type: object
+      required:
+        - id
+        - email
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        firstName:
+          type: string
+          nullable: true
+        lastName:
+          type: string
+          nullable: true
+
+    AuditLogResponse:
+      type: object
+      required:
+        - id
+        - actionType
+        - resourceType
+        - createdAt
+      properties:
+        id:
+          type: integer
+        user:
+          $ref: '#/components/schemas/AuditLogUserInfo'
+          nullable: true
+        actionType:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          type: integer
+          nullable: true
+        details:
+          type: object
+        ipAddress:
+          type: string
+          nullable: true
+        userAgent:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AuditLogListResponse:
+      type: object
+      required:
+        - data
+        - total
+        - page
+        - pageSize
+        - totalPages
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/AuditLogResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalPages:
+          type: integer
+
+    AuditLogExportRequest:
+      type: object
+      required:
+        - format
+      properties:
+        format:
+          type: string
+          enum: [csv, json]
+        userId:
+          type: integer
+          nullable: true
+        actionType:
+          type: string
+          nullable: true
+        resourceType:
+          type: string
+          nullable: true
+        dateFrom:
+          type: string
+          format: date-time
+          nullable: true
+        dateTo:
+          type: string
+          format: date-time
+          nullable: true
+
+    SecurityEventResponse:
+      type: object
+      required:
+        - id
+        - eventType
+        - severity
+        - resolved
+        - createdAt
+      properties:
+        id:
+          type: integer
+        eventType:
+          type: string
+        severity:
+          type: string
+          enum: [low, medium, high, critical]
+        user:
+          $ref: '#/components/schemas/AuditLogUserInfo'
+          nullable: true
+        ipAddress:
+          type: string
+          nullable: true
+        userAgent:
+          type: string
+          nullable: true
+        details:
+          type: object
+        resolved:
+          type: boolean
+        resolvedBy:
+          $ref: '#/components/schemas/AuditLogUserInfo'
+          nullable: true
+        resolvedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    SecurityEventListResponse:
+      type: object
+      required:
+        - data
+        - total
+        - page
+        - pageSize
+        - totalPages
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/SecurityEventResponse'
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
+        totalPages:
+          type: integer
+
+    SecurityEventResolveRequest:
+      type: object
+      properties:
+        notes:
+          type: string
+          nullable: true
+
+    # --------------------------------------------------------------------
+    # Launch Processes Schemas
+    # --------------------------------------------------------------------
+
+    RssSourceInfo:
+      type: object
+      required:
+        - rssId
+        - rssName
+        - feedUrl
+        - isActive
+      properties:
+        rssId:
+          type: integer
+        rssName:
+          type: string
+        feedUrl:
+          type: string
+        isActive:
+          type: boolean
+
+    PodcastInfo:
+      type: object
+      required:
+        - podcastId
+        - title
+        - isActive
+      properties:
+        podcastId:
+          type: integer
+        title:
+          type: string
+        isActive:
+          type: boolean
+
+    RssFetchRequest:
+      type: object
+      properties:
+        sourceIds:
+          type: array
+          items:
+            type: integer
+          nullable: true
+          description: List of RSS source IDs to fetch (null = all active sources)
+
+    RssFetchResponse:
+      type: object
+      required:
+        - message
+        - taskIds
+        - sourceCount
+      properties:
+        message:
+          type: string
+        taskIds:
+          type: array
+          items:
+            type: integer
+        sourceCount:
+          type: integer
+
+    ClassificationRequest:
+      type: object
+      required:
+        - podcastId
+      properties:
+        podcastId:
+          type: integer
+        limit:
+          type: integer
+          default: 100
+          minimum: 1
+          maximum: 1000
+
+    ClassificationResponse:
+      type: object
+      required:
+        - message
+        - taskId
+        - podcastId
+      properties:
+        message:
+          type: string
+        taskId:
+          type: integer
+        podcastId:
+          type: integer
+
+    EpisodeGenerationRequest:
+      type: object
+      required:
+        - podcastId
+        - date
+      properties:
+        podcastId:
+          type: integer
+        date:
+          type: string
+          format: date
+
+    EpisodeGenerationResponse:
+      type: object
+      required:
+        - message
+        - taskId
+        - podcastId
+        - date
+      properties:
+        message:
+          type: string
+        taskId:
+          type: integer
+        podcastId:
+          type: integer
+        date:
+          type: string
+
+    # --------------------------------------------------------------------
+    # Podcast Schemas
+    # --------------------------------------------------------------------
+
+    PodcastResponse:
+      type: object
+      required:
+        - id
+        - userId
+        - title
+        - description
+        - languageCode
+        - targetDurationMinutes
+        - status
+        - episodeFrequency
+        - createdDate
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        languageCode:
+          type: string
+        targetDurationMinutes:
+          type: integer
+        status:
+          type: string
+        segmentMix:
+          type: object
+          nullable: true
+        episodeFrequency:
+          type: string
+        publicationSchedule:
+          type: object
+          nullable: true
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        archivedAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdDate:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    PodcastAdminCreateRequest:
+      type: object
+      required:
+        - userId
+        - title
+        - description
+        - languageCode
+        - targetDurationMinutes
+        - episodeFrequency
+        - contentAreaIds
+      properties:
+        userId:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        languageCode:
+          type: string
+        targetDurationMinutes:
+          type: integer
+        status:
+          type: string
+        segmentMix:
+          type: object
+          nullable: true
+        episodeFrequency:
+          type: string
+        publicationSchedule:
+          type: object
+          nullable: true
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+        rssSourceIds:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+          nullable: true
+
+    PodcastAdminUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        languageCode:
+          type: string
+        targetDurationMinutes:
+          type: integer
+        status:
+          type: string
+        segmentMix:
+          type: object
+          nullable: true
+        episodeFrequency:
+          type: string
+        publicationSchedule:
+          type: object
+          nullable: true
+        contentAreaIds:
+          type: array
+          items:
+            type: integer
+        rssSourceIds:
+          type: array
+          items:
+            type: integer
+        eligibleHostCasters:
+          type: array
+          items:
+            type: integer
+        eligibleGuestCasters:
+          type: array
+          items:
+            type: integer
+
+    PodcastAdminResponse:
+      $ref: '#/components/schemas/PodcastResponse'
+
+    BulkOperationResponse:
+      type: object
+      required:
+        - success
+        - message
+      properties:
+        success:
+          type: boolean
+        archived:
+          type: integer
+        updated:
+          type: integer
+        message:
+          type: string
+
+    BulkUpdateRequest:
+      type: object
+      required:
+        - ids
+        - status
+      properties:
+        ids:
+          type: array
+          items:
+            type: integer
+        status:
+          type: string
+
+    # --------------------------------------------------------------------
+    # Episode Schemas
+    # --------------------------------------------------------------------
+
+    EpisodeResponse:
+      type: object
+      required:
+        - id
+        - podcastId
+        - episodeNumber
+        - title
+        - status
+        - createdAt
+      properties:
+        id:
+          type: integer
+        podcastId:
+          type: integer
+        episodeNumber:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+          nullable: true
+        status:
+          type: string
+        audioFilePath:
+          type: string
+          nullable: true
+        durationSeconds:
+          type: integer
+          nullable: true
+        fileSizeBytes:
+          type: integer
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+          nullable: true
+
+    EpisodeCreateRequest:
+      type: object
+      required:
+        - podcastId
+        - title
+        - status
+      properties:
+        podcastId:
+          type: integer
+        episodeNumber:
+          type: integer
+          nullable: true
+        title:
+          type: string
+        status:
+          type: string
+          default: pending
+
+    EpisodeUpdateRequest:
+      type: object
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+
+    StateTransitionRequest:
+      type: object
+      required:
+        - newState
+      properties:
+        newState:
+          type: string
+        reason:
+          type: string
+          nullable: true
+
+    StateTransitionResponse:
+      type: object
+      required:
+        - episode
+        - previousState
+      properties:
+        episode:
+          $ref: '#/components/schemas/EpisodeResponse'
+        previousState:
+          type: string
+        transitionReason:
+          type: string
+          nullable: true
+
+    BulkDeleteRequest:
+      type: object
+      required:
+        - episodeIds
+      properties:
+        episodeIds:
+          type: array
+          items:
+            type: integer
+          maxItems: 100
+
+    BulkStateUpdateRequest:
+      type: object
+      required:
+        - episodeIds
+        - newState
+      properties:
+        episodeIds:
+          type: array
+          items:
+            type: integer
+        newState:
+          type: string
+          enum: [cancelled, archived, pending, failed]
+        reason:
+          type: string
+          nullable: true
+
+    BulkOperationResponseEpisode:
+      type: object
+      required:
+        - success
+        - affectedCount
+        - episodeIds
+      properties:
+        success:
+          type: boolean
+        affectedCount:
+          type: integer
+        episodeIds:
+          type: array
+          items:
+            type: integer
+
+    # --------------------------------------------------------------------
+    # Episode Performance Schemas (F114)
+    # --------------------------------------------------------------------
+
+    TtsJobTimingResponse:
+      type: object
+      required:
+        - jobId
+        - provider
+        - status
+      properties:
+        jobId:
+          type: integer
+        provider:
+          type: string
+        status:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationSecs:
+          type: number
+          format: float
+          nullable: true
+        errorMessage:
+          type: string
+          nullable: true
+
+    SubSegmentTimingResponse:
+      type: object
+      required:
+        - subSegmentId
+        - subSegmentOrder
+        - subSegmentType
+        - status
+        - ttsJobs
+      properties:
+        subSegmentId:
+          type: integer
+        subSegmentOrder:
+          type: integer
+        subSegmentType:
+          type: string
+        status:
+          type: string
+        audioDurationSeconds:
+          type: number
+          format: float
+          nullable: true
+        ttsJobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TtsJobTimingResponse'
+
+    SegmentTimingResponse:
+      type: object
+      required:
+        - segmentId
+        - segmentOrder
+        - segmentType
+        - status
+        - createdAt
+        - ttsJobs
+        - subSegments
+      properties:
+        segmentId:
+          type: integer
+        segmentOrder:
+          type: integer
+        segmentType:
+          type: string
+        status:
+          type: string
+        scriptLength:
+          type: integer
+          nullable: true
+        audioDurationSeconds:
+          type: number
+          format: float
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        ttsJobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TtsJobTimingResponse'
+        subSegments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SubSegmentTimingResponse'
+
+    TaskTimingResponse:
+      type: object
+      required:
+        - taskId
+        - taskType
+        - status
+        - progressPercent
+      properties:
+        taskId:
+          type: integer
+        taskType:
+          type: string
+        status:
+          type: string
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        durationSecs:
+          type: number
+          format: float
+          nullable: true
+        progressPercent:
+          type: integer
+        errorMessage:
+          type: string
+          nullable: true
+
+    EpisodePerformanceResponse:
+      type: object
+      required:
+        - episodeId
+        - episodeNumber
+        - podcastId
+        - podcastTitle
+        - status
+        - createdAt
+        - totalTaskDurationSecs
+        - tasks
+        - segments
+      properties:
+        episodeId:
+          type: integer
+        episodeNumber:
+          type: integer
+        podcastId:
+          type: integer
+        podcastTitle:
+          type: string
+        title:
+          type: string
+          nullable: true
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+        wallClockSecs:
+          type: number
+          format: float
+          nullable: true
+        totalTaskDurationSecs:
+          type: number
+          format: float
+        longestTaskType:
+          type: string
+          nullable: true
+        longestTaskDurationSecs:
+          type: number
+          format: float
+          nullable: true
+        tasks:
+          type: array
+          items:
+            $ref: '#/components/schemas/TaskTimingResponse'
+        segments:
+          type: array
+          items:
+            $ref: '#/components/schemas/SegmentTimingResponse'
+
+    # --------------------------------------------------------------------
+    # User Schemas
+    # --------------------------------------------------------------------
+
+    UserResponse:
+      type: object
+      required:
+        - id
+        - email
+        - name
+        - role
+        - status
+        - isVerified
+      properties:
+        id:
+          type: integer
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        isVerified:
+          type: boolean
+        podcastCount:
+          type: integer
+        lastLoginAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    UserCreateRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+          default: user
+        status:
+          type: string
+          default: active
+
+    UserUpdateRequest:
+      type: object
+      properties:
+        email:
+          type: string
+        name:
+          type: string
+        role:
+          type: string
+        status:
+          type: string
+
+    # --------------------------------------------------------------------
+    # Caster Schemas
+    # --------------------------------------------------------------------
+
+    CasterResponse:
+      type: object
+      required:
+        - id
+        - casterName
+        - voiceFilename
+        - role
+        - isActive
+      properties:
+        id:
+          type: integer
+        casterName:
+          type: string
+        voiceFilename:
+          type: string
+        role:
+          type: string
+        isActive:
+          type: boolean
+        createdDate:
+          type: string
+          format: date-time
+
+    CasterCreateRequest:
+      type: object
+      required:
+        - casterName
+        - voiceFilename
+        - role
+      properties:
+        casterName:
+          type: string
+        voiceFilename:
+          type: string
+        role:
+          type: string
+        isActive:
+          type: boolean
+          default: true
+
+    CasterUpdateRequest:
+      type: object
+      properties:
+        casterName:
+          type: string
+        voiceFilename:
+          type: string
+        role:
+          type: string
+        isActive:
+          type: boolean
+
+    # --------------------------------------------------------------------
+    # RSS Source Schemas
+    # --------------------------------------------------------------------
+
+    RssSourceResponse:
+      type: object
+      required:
+        - id
+        - name
+        - feedUrl
+        - isActive
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        feedUrl:
+          type: string
+        description:
+          type: string
+          nullable: true
+        category:
+          type: string
+          nullable: true
+        isActive:
+          type: boolean
+        lastFetchedDate:
+          type: string
+          format: date-time
+          nullable: true
+        createdDate:
+          type: string
+          format: date-time
+
+    RssSourceCreateRequest:
+      type: object
+      required:
+        - name
+        - feedUrl
+      properties:
+        name:
+          type: string
+        feedUrl:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        isActive:
+          type: boolean
+          default: true
+
+    RssSourceUpdateRequest:
+      type: object
+      properties:
+        name:
+          type: string
+        feedUrl:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        isActive:
+          type: boolean

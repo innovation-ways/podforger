@@ -1,0 +1,653 @@
+openapi: 3.0.0
+info:
+  title: TTS Jobs API
+  version: 1.0.0
+  description: |
+    TTS (Text-to-Speech) Job Management API for asynchronous audio generation.
+
+    **Extracted from**: `tts_service/api/tts_jobs.py`
+    **Field Naming**: camelCase (standardized for frontend compatibility)
+    **Generated**: 2025-11-14
+
+    ## Overview
+
+    This API implements an async job pattern for TTS audio generation:
+    1. Submit job via POST /jobs → receive jobId immediately (202 Accepted)
+    2. Poll job status via GET /jobs/{jobId}
+    3. Retrieve audio file path when status = 'completed'
+    4. Retry failed jobs via POST /jobs/{jobId}/retry
+
+    ## Job Lifecycle
+
+    - **pending**: Job queued, not yet processed
+    - **processing**: TTS service generating audio
+    - **completed**: Audio generation successful, audioFilePath available
+    - **failed**: Generation failed, errorMessage available
+
+    ## Estimated Processing Time
+
+    30-90 seconds per segment, depending on length and complexity.
+
+servers:
+  - url: http://localhost:8001
+    description: Development server (TTS Service)
+  - url: https://tts.podforger.com
+    description: Production TTS service
+
+paths:
+  /jobs:
+    post:
+      summary: Submit TTS job
+      operationId: createTTSJob
+      tags:
+        - TTS Jobs
+      description: |
+        Submit a TTS audio generation job (async, non-blocking).
+
+        The job is created with status='pending' and returns immediately with jobId.
+        Use GET /jobs/{jobId} to poll for completion status.
+
+        **Job Lifecycle**:
+        1. Worker submits job → receives jobId (202 Accepted)
+        2. TTS worker picks up pending job → status='processing'
+        3. Audio generation completes → status='completed', audioFilePath available
+        4. Or generation fails → status='failed', errorMessage available
+
+        **Estimated Processing Time**: 30-90 seconds per segment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTTSJobRequest'
+            example:
+              segmentId: 123
+              scriptText: "Welcome to Tech News Daily. Today we'll discuss the latest developments in artificial intelligence."
+              voiceFiles:
+                - "voice_alex.wav"
+                - "voice_sam.wav"
+              numSpeakers: 2
+              languageCode: "en"
+      responses:
+        '202':
+          description: Job created successfully and queued for processing
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateTTSJobResponse'
+              example:
+                jobId: 456
+                status: "pending"
+                message: "Job created successfully"
+        '400':
+          description: Validation error (invalid request parameters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "scriptText must not be empty"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Failed to create TTS job: database connection error"
+        '503':
+          description: Service unavailable (database not initialized)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Database not initialized"
+
+    get:
+      summary: List TTS jobs with filtering
+      operationId: listTTSJobs
+      tags:
+        - TTS Jobs
+      description: |
+        List TTS jobs with optional filtering and pagination.
+
+        **Filtering**:
+        - `status`: Filter by job status (pending, processing, completed, failed)
+        - `segmentId`: Filter by episode segment ID
+
+        **Pagination**:
+        - `page`: Page number (1-indexed, default: 1)
+        - `pageSize`: Number of jobs per page (default: 20, max: 100)
+
+        **Sorting**:
+        - Jobs are ordered by `submittedAt` DESC (newest first)
+
+        **Example Use Cases**:
+        - Get all pending jobs: `GET /jobs?status=pending`
+        - Get jobs for a segment: `GET /jobs?segmentId=123`
+        - Get failed jobs: `GET /jobs?status=failed&page=1&pageSize=50`
+      parameters:
+        - name: status
+          in: query
+          description: Filter by job status
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending
+              - processing
+              - completed
+              - failed
+          example: "pending"
+        - name: segmentId
+          in: query
+          description: Filter by episode segment ID
+          required: false
+          schema:
+            type: integer
+          example: 123
+        - name: page
+          in: query
+          description: Page number (1-indexed)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+          example: 1
+        - name: pageSize
+          in: query
+          description: Number of jobs per page (max 100)
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+          example: 20
+      responses:
+        '200':
+          description: List of TTS jobs with pagination metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListTTSJobsResponse'
+              example:
+                jobs:
+                  - jobId: 456
+                    segmentId: 123
+                    status: "completed"
+                    audioFilePath: "/output/episodes/1/segment_123.wav"
+                    audioDurationSeconds: 45.3
+                    audioFileSizeBytes: 2500000
+                    errorMessage: null
+                    retryCount: 0
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:30:00Z"
+                    startedAt: "2025-10-30T14:30:05Z"
+                    completedAt: "2025-10-30T14:31:20Z"
+                    processingTimeSeconds: 75.5
+                  - jobId: 457
+                    segmentId: 124
+                    status: "pending"
+                    audioFilePath: null
+                    audioDurationSeconds: null
+                    audioFileSizeBytes: null
+                    errorMessage: null
+                    retryCount: 0
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:32:00Z"
+                    startedAt: null
+                    completedAt: null
+                    processingTimeSeconds: null
+                total: 42
+                page: 1
+                pageSize: 20
+                totalPages: 3
+        '400':
+          description: Validation error (invalid query parameters)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidPage:
+                  summary: Invalid page number
+                  value:
+                    detail: "Page number must be >= 1"
+                invalidPageSize:
+                  summary: Invalid page size
+                  value:
+                    detail: "Page size must be between 1 and 100"
+                invalidStatus:
+                  summary: Invalid status filter
+                  value:
+                    detail: "Invalid status filter. Must be: pending, processing, completed, or failed"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service unavailable (database not initialized)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /jobs/{jobId}:
+    get:
+      summary: Get TTS job status
+      operationId: getTTSJobStatus
+      tags:
+        - TTS Jobs
+      description: |
+        Poll TTS job status and retrieve audio file path when completed.
+
+        **Status Values**:
+        - `pending`: Job queued, not yet processed
+        - `processing`: TTS service generating audio
+        - `completed`: Audio generation successful, audioFilePath available
+        - `failed`: Generation failed, errorMessage available
+
+        **Polling Recommendations**:
+        - Poll every 5 seconds while status is 'pending' or 'processing'
+        - Stop polling when status is 'completed' or 'failed'
+        - Implement exponential backoff if desired
+
+        **Audio Retrieval**:
+        When status='completed', audioFilePath contains the path to the generated audio file.
+        Path format depends on storage backend:
+        - Filesystem: `/output/episodes/{episodeId}/segment_{segmentId}.wav`
+        - S3: `s3://bucket/episodes/{episodeId}/segment_{segmentId}.wav`
+      parameters:
+        - name: jobId
+          in: path
+          description: Unique TTS job ID
+          required: true
+          schema:
+            type: integer
+          example: 456
+      responses:
+        '200':
+          description: Job status and results
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TTSJobResponse'
+              examples:
+                completed:
+                  summary: Completed job with audio file
+                  value:
+                    jobId: 456
+                    segmentId: 123
+                    status: "completed"
+                    audioFilePath: "/output/episodes/1/segment_123.wav"
+                    audioDurationSeconds: 45.3
+                    audioFileSizeBytes: 2500000
+                    errorMessage: null
+                    retryCount: 0
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:30:00Z"
+                    startedAt: "2025-10-30T14:30:05Z"
+                    completedAt: "2025-10-30T14:31:20Z"
+                    processingTimeSeconds: 75.5
+                pending:
+                  summary: Pending job (not yet processed)
+                  value:
+                    jobId: 457
+                    segmentId: 124
+                    status: "pending"
+                    audioFilePath: null
+                    audioDurationSeconds: null
+                    audioFileSizeBytes: null
+                    errorMessage: null
+                    retryCount: 0
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:32:00Z"
+                    startedAt: null
+                    completedAt: null
+                    processingTimeSeconds: null
+                processing:
+                  summary: Job currently being processed
+                  value:
+                    jobId: 458
+                    segmentId: 125
+                    status: "processing"
+                    audioFilePath: null
+                    audioDurationSeconds: null
+                    audioFileSizeBytes: null
+                    errorMessage: null
+                    retryCount: 0
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:33:00Z"
+                    startedAt: "2025-10-30T14:33:05Z"
+                    completedAt: null
+                    processingTimeSeconds: null
+                failed:
+                  summary: Failed job with error message
+                  value:
+                    jobId: 459
+                    segmentId: 126
+                    status: "failed"
+                    audioFilePath: null
+                    audioDurationSeconds: null
+                    audioFileSizeBytes: null
+                    errorMessage: "GPU out of memory"
+                    retryCount: 1
+                    maxRetries: 3
+                    submittedAt: "2025-10-30T14:34:00Z"
+                    startedAt: "2025-10-30T14:34:05Z"
+                    completedAt: "2025-10-30T14:34:30Z"
+                    processingTimeSeconds: 25.0
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "TTS job 456 not found"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service unavailable (database not initialized)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /jobs/{jobId}/retry:
+    post:
+      summary: Retry failed TTS job
+      operationId: retryTTSJob
+      tags:
+        - TTS Jobs
+      description: |
+        Retry a failed TTS job by resetting its status to 'pending'.
+
+        **Requirements**:
+        - Job must exist
+        - Job status must be 'failed'
+        - Job retryCount must be < maxRetries
+
+        **Behavior**:
+        - Resets status to 'pending'
+        - Clears errorMessage and error details
+        - Preserves retryCount (for monitoring)
+        - Job will be picked up by TTS worker again
+
+        **Use Cases**:
+        - Transient errors (GPU OOM, network issues)
+        - Manual intervention after fixing underlying issues
+        - Automatic retry by worker when retryCount < maxRetries
+      parameters:
+        - name: jobId
+          in: path
+          description: Unique TTS job ID to retry
+          required: true
+          schema:
+            type: integer
+          example: 456
+      responses:
+        '200':
+          description: Job reset for retry successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RetryJobResponse'
+              example:
+                jobId: 456
+                status: "pending"
+                message: "Job reset for retry"
+        '400':
+          description: Validation error (job cannot be retried)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidStatus:
+                  summary: Job status is not 'failed'
+                  value:
+                    detail: "Cannot retry job with status 'completed'. Only 'failed' jobs can be retried."
+                maxRetriesExceeded:
+                  summary: Max retries exceeded
+                  value:
+                    detail: "Job has exceeded max retries (3)"
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "TTS job 456 not found"
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Service unavailable (database not initialized)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    CreateTTSJobRequest:
+      type: object
+      required:
+        - segmentId
+        - scriptText
+        - voiceFiles
+        - numSpeakers
+      properties:
+        segmentId:
+          type: integer
+          description: Episode segment ID from the database
+          example: 123
+        scriptText:
+          type: string
+          minLength: 1
+          description: Script text to synthesize into speech
+          example: "Welcome to Tech News Daily. Today we'll discuss the latest developments in artificial intelligence."
+        voiceFiles:
+          type: array
+          items:
+            type: string
+          minItems: 1
+          maxItems: 4
+          description: List of voice file names for multi-speaker generation (must match numSpeakers)
+          example:
+            - "voice_alex.wav"
+            - "voice_sam.wav"
+        numSpeakers:
+          type: integer
+          minimum: 1
+          maximum: 4
+          description: Number of speakers in the audio (1-4)
+          example: 2
+        languageCode:
+          type: string
+          default: "en"
+          description: Language code (ISO 639-1 format)
+          example: "en"
+
+    CreateTTSJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - message
+      properties:
+        jobId:
+          type: integer
+          description: Unique TTS job ID for polling status
+          example: 456
+        status:
+          type: string
+          enum:
+            - pending
+          description: Initial job status (always 'pending' on creation)
+          example: "pending"
+        message:
+          type: string
+          description: Status message
+          example: "Job created successfully"
+
+    TTSJobResponse:
+      type: object
+      required:
+        - jobId
+        - segmentId
+        - status
+        - retryCount
+        - maxRetries
+        - submittedAt
+      properties:
+        jobId:
+          type: integer
+          description: Unique TTS job ID
+          example: 456
+        segmentId:
+          type: integer
+          description: Episode segment ID
+          example: 123
+        status:
+          type: string
+          enum:
+            - pending
+            - processing
+            - completed
+            - failed
+          description: Current job status
+          example: "processing"
+        audioFilePath:
+          type: string
+          nullable: true
+          description: Path to generated audio file (only available when status='completed')
+          example: "/output/episodes/1/segment_123.wav"
+        audioDurationSeconds:
+          type: number
+          format: float
+          nullable: true
+          description: Audio duration in seconds (only available when status='completed')
+          example: 45.3
+        audioFileSizeBytes:
+          type: integer
+          nullable: true
+          description: Audio file size in bytes (only available when status='completed')
+          example: 2500000
+        errorMessage:
+          type: string
+          nullable: true
+          description: Error message if status='failed'
+          example: "GPU out of memory"
+        retryCount:
+          type: integer
+          description: Number of retry attempts made
+          example: 0
+        maxRetries:
+          type: integer
+          description: Maximum retry attempts allowed
+          example: 3
+        submittedAt:
+          type: string
+          format: date-time
+          description: Job submission timestamp (ISO 8601)
+          example: "2025-10-30T14:30:00Z"
+        startedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Processing start timestamp (ISO 8601)
+          example: "2025-10-30T14:30:05Z"
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Completion timestamp (ISO 8601)
+          example: "2025-10-30T14:31:20Z"
+        processingTimeSeconds:
+          type: number
+          format: float
+          nullable: true
+          description: Total processing time in seconds
+          example: 75.5
+
+    RetryJobResponse:
+      type: object
+      required:
+        - jobId
+        - status
+        - message
+      properties:
+        jobId:
+          type: integer
+          description: TTS job ID that was retried
+          example: 456
+        status:
+          type: string
+          enum:
+            - pending
+          description: New job status after retry (always 'pending')
+          example: "pending"
+        message:
+          type: string
+          description: Status message
+          example: "Job reset for retry"
+
+    ListTTSJobsResponse:
+      type: object
+      required:
+        - jobs
+        - total
+        - page
+        - pageSize
+        - totalPages
+      properties:
+        jobs:
+          type: array
+          items:
+            $ref: '#/components/schemas/TTSJobResponse'
+          description: List of TTS jobs matching filters
+        total:
+          type: integer
+          description: Total number of jobs matching filters
+          example: 42
+        page:
+          type: integer
+          minimum: 1
+          description: Current page number (1-indexed)
+          example: 1
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+          description: Number of jobs per page
+          example: 20
+        totalPages:
+          type: integer
+          minimum: 0
+          description: Total number of pages
+          example: 3
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message describing what went wrong
+          example: "TTS job 456 not found"

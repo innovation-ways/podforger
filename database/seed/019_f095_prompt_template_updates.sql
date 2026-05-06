@@ -1,0 +1,12 @@
+-- ============================================================================
+-- 019_f095_prompt_template_updates.sql - DEPRECATED
+-- ============================================================================
+-- Purpose: This file previously contained F095 prompt template updates
+-- Status: CONSOLIDATED into 004_prompt_templates.sql
+--
+-- All prompt template updates (podcast_llm_instructions variable additions)
+-- have been merged into the base template definitions in 004_prompt_templates.sql
+--
+-- This file is kept empty to prevent errors if the seed runner expects it.
+-- ============================================================================
+-- NO-OP: All changes consolidated into 004_prompt_templates.sql

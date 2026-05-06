@@ -1,0 +1,90 @@
+# Docker Compose configuration for TTS Service (Production with Tailscale VPN)
+
+services:
+  tts-worker:
+    image: podforger/tts-service:${TTS_VERSION:-latest}
+    container_name: podforger-tts-worker
+    restart: always
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+
+    # Load environment variables from production .env file
+    env_file:
+      - .env.production
+
+    environment:
+      # Override database URL to use Tailscale private network
+      DATABASE_URL: postgresql+asyncpg://tts_service_user:${TTS_DB_PASSWORD}@${DB_TAILSCALE_IP}:5432/podforger
+
+    volumes:
+      # Mount VibeVoice models (read-only)
+      - ${MODELS_PATH:-/opt/podforger/models}:/models:ro
+
+      # Mount voice samples (read-only)
+      - ${VOICES_PATH:-/opt/podforger/voices}:/voices:ro
+
+      # Mount shared storage (NFS or local)
+      - ${STORAGE_MOUNT_PATH:-/mnt/podforger-audio}:/output
+
+    # GPU access
+    runtime: nvidia
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+        limits:
+          memory: 16G
+          cpus: "8.0"
+
+    # Health check
+    healthcheck:
+      test: ["CMD", "python3", "/app/healthcheck.py"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 3
+
+    # Logging configuration (JSON with rotation and compression)
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+        compress: "true"
+        labels: "service=tts,environment=production"
+
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: tts-tailscale
+    hostname: ${TAILSCALE_HOSTNAME:-tts-service}
+    restart: always
+
+    volumes:
+      # Persistent state for Tailscale
+      - tailscale-state:/var/lib/tailscale
+      - /dev/net/tun:/dev/net/tun
+
+    cap_add:
+      - NET_ADMIN
+      - SYS_MODULE
+
+    environment:
+      - TS_AUTHKEY=${TAILSCALE_AUTH_KEY}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_EXTRA_ARGS=--advertise-tags=tag:tts-service --accept-routes
+
+    # Logging
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "5m"
+        max-file: "2"
+        labels: "service=tailscale,environment=production"
+
+volumes:
+  tailscale-state:
+    name: tts-tailscale-state

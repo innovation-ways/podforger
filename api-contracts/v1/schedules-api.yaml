@@ -1,0 +1,922 @@
+openapi: 3.0.0
+info:
+  title: Schedules API
+  version: 1.0.0
+  description: |
+    PodForger Schedules API - User-level podcast scheduling and admin-level system scheduling.
+
+    **Field Naming**: camelCase (standardized for frontend compatibility)
+
+    **Extracted from**:
+    - backend/app/api/v1/podcast_schedules.py
+    - backend/app/api/v1/admin_schedules.py
+    - backend/app/schemas/scheduled_task.py
+
+    **Two API Sets**:
+    1. **Podcast Schedules** (`/api/v1/podcasts/{podcastId}/schedules`) - User-level episode scheduling
+    2. **Admin Schedules** (`/api/v1/admin/schedules`) - Admin-level system scheduling
+
+servers:
+  - url: http://localhost:8000
+    description: Development server
+  - url: https://api.podforger.com
+    description: Production server
+
+tags:
+  - name: podcast-schedules
+    description: User-level podcast episode scheduling
+  - name: admin-schedules
+    description: Admin-level system task scheduling
+
+paths:
+  /api/v1/podcasts/{podcastId}/schedules:
+    post:
+      summary: Create podcast episode schedule
+      operationId: createPodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastScheduleCreateRequest'
+            example:
+              cronExpression: "0 9 * * *"
+              description: "Daily episode at 9 AM"
+              isActive: true
+      responses:
+        '201':
+          description: Schedule created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastScheduleResponse'
+              example:
+                scheduleId: 1
+                podcastId: 123
+                taskType: "episode_generation"
+                cronExpression: "0 9 * * *"
+                description: "Daily episode at 9 AM"
+                isActive: true
+                nextRun: "2025-11-15T09:00:00Z"
+                lastRun: null
+                runCount: 0
+                createdAt: "2025-11-14T10:30:00Z"
+        '400':
+          description: Invalid cron expression or validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Cron expression must have 5 fields: minute hour day month weekday"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't own the podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "You don't have permission to manage this podcast"
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Podcast 123 not found"
+
+    get:
+      summary: List podcast schedules
+      operationId: listPodcastSchedules
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+      responses:
+        '200':
+          description: List of podcast schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PodcastScheduleResponse'
+              example:
+                - scheduleId: 1
+                  podcastId: 123
+                  taskType: "episode_generation"
+                  cronExpression: "0 9 * * *"
+                  description: "Daily episode at 9 AM"
+                  isActive: true
+                  nextRun: "2025-11-15T09:00:00Z"
+                  lastRun: "2025-11-14T09:00:00Z"
+                  runCount: 5
+                  createdAt: "2025-11-01T10:30:00Z"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't own the podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/podcasts/{podcastId}/schedules/{scheduleId}:
+    get:
+      summary: Get podcast schedule details
+      operationId: getPodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Schedule doesn't belong to podcast or user doesn't own podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Schedule 1 does not belong to podcast 123"
+        '404':
+          description: Schedule or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update podcast schedule
+      operationId: updatePodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PodcastScheduleUpdateRequest'
+            example:
+              cronExpression: "0 10 * * *"
+              description: "Daily episode at 10 AM (updated)"
+      responses:
+        '200':
+          description: Schedule updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastScheduleResponse'
+        '400':
+          description: Invalid cron expression
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Schedule doesn't belong to podcast or user doesn't own podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete podcast schedule
+      operationId: deletePodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '204':
+          description: Schedule deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Schedule doesn't belong to podcast or user doesn't own podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/podcasts/{podcastId}/schedules/{scheduleId}/activate:
+    post:
+      summary: Activate podcast schedule
+      operationId: activatePodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Schedule doesn't belong to podcast or user doesn't own podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/podcasts/{podcastId}/schedules/{scheduleId}/deactivate:
+    post:
+      summary: Deactivate podcast schedule
+      operationId: deactivatePodcastSchedule
+      tags:
+        - podcast-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: podcastId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Podcast ID
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule deactivated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PodcastScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Schedule doesn't belong to podcast or user doesn't own podcast
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule or podcast not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/schedules:
+    post:
+      summary: Create system schedule (Admin)
+      operationId: createAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminScheduleCreateRequest'
+            examples:
+              rss_fetch:
+                summary: RSS fetch schedule
+                value:
+                  taskType: "rss_fetch_single"
+                  payloadTemplate:
+                    sourceId: 1
+                  cronExpression: "0 */6 * * *"
+                  description: "Fetch RSS source every 6 hours"
+                  isActive: true
+              episode_generation:
+                summary: Episode generation schedule
+                value:
+                  taskType: "episode_generation"
+                  payloadTemplate:
+                    podcastId: 123
+                    date: "{date}"
+                  cronExpression: "0 0 * * *"
+                  description: "Daily episode generation"
+                  isActive: true
+      responses:
+        '201':
+          description: Schedule created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScheduleResponse'
+        '400':
+          description: Invalid task type or cron expression
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Invalid task type. Must be one of: episode_generation, rss_fetch_single, rss_fetch_all, classify_articles"
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      summary: List all system schedules (Admin)
+      operationId: listAdminSchedules
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: taskType
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - episode_generation
+              - rss_fetch_single
+              - rss_fetch_all
+              - classify_articles
+          description: Filter by task type
+        - name: activeOnly
+          in: query
+          required: false
+          schema:
+            type: boolean
+            default: false
+          description: Show only active schedules
+      responses:
+        '200':
+          description: List of system schedules
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AdminScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/schedules/{scheduleId}:
+    get:
+      summary: Get system schedule details (Admin)
+      operationId: getAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    patch:
+      summary: Update system schedule (Admin)
+      operationId: updateAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminScheduleUpdateRequest'
+            example:
+              cronExpression: "0 */12 * * *"
+              description: "Updated to run every 12 hours"
+              payloadTemplate:
+                sourceId: 2
+      responses:
+        '200':
+          description: Schedule updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScheduleResponse'
+        '400':
+          description: Invalid cron expression
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      summary: Delete system schedule (Admin)
+      operationId: deleteAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '204':
+          description: Schedule deleted successfully
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/schedules/{scheduleId}/activate:
+    post:
+      summary: Activate system schedule (Admin)
+      operationId: activateAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule activated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/v1/admin/schedules/{scheduleId}/deactivate:
+    post:
+      summary: Deactivate system schedule (Admin)
+      operationId: deactivateAdminSchedule
+      tags:
+        - admin-schedules
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: scheduleId
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Schedule ID
+      responses:
+        '200':
+          description: Schedule deactivated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminScheduleResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: User doesn't have admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Schedule not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    PodcastScheduleCreateRequest:
+      type: object
+      required:
+        - cronExpression
+      properties:
+        cronExpression:
+          type: string
+          pattern: '^[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+$'
+          description: Cron expression (5 fields - minute hour day month weekday)
+          example: "0 9 * * *"
+        description:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: Human-readable schedule description
+          example: "Daily episode at 9 AM"
+        isActive:
+          type: boolean
+          default: true
+          description: Whether schedule is active
+
+    PodcastScheduleUpdateRequest:
+      type: object
+      properties:
+        cronExpression:
+          type: string
+          pattern: '^[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+$'
+          nullable: true
+          description: New cron expression
+          example: "0 10 * * *"
+        description:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: New description
+
+    PodcastScheduleResponse:
+      type: object
+      required:
+        - scheduleId
+        - podcastId
+        - taskType
+        - cronExpression
+        - isActive
+        - runCount
+        - createdAt
+      properties:
+        scheduleId:
+          type: integer
+          description: Schedule ID
+          example: 1
+        podcastId:
+          type: integer
+          description: Podcast ID
+          example: 123
+        taskType:
+          type: string
+          enum:
+            - episode_generation
+          description: Task type (always episode_generation for user schedules)
+          example: "episode_generation"
+        cronExpression:
+          type: string
+          description: Cron expression
+          example: "0 9 * * *"
+        description:
+          type: string
+          nullable: true
+          description: Schedule description
+          example: "Daily episode at 9 AM"
+        isActive:
+          type: boolean
+          description: Whether schedule is active
+          example: true
+        nextRun:
+          type: string
+          format: date-time
+          nullable: true
+          description: Next scheduled run time
+          example: "2025-11-15T09:00:00Z"
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last run time
+          example: "2025-11-14T09:00:00Z"
+        runCount:
+          type: integer
+          description: Number of times schedule has run
+          example: 5
+        createdAt:
+          type: string
+          format: date-time
+          description: Schedule creation timestamp
+          example: "2025-11-01T10:30:00Z"
+
+    AdminScheduleCreateRequest:
+      type: object
+      required:
+        - taskType
+        - payloadTemplate
+        - cronExpression
+      properties:
+        taskType:
+          type: string
+          enum:
+            - episode_generation
+            - rss_fetch_single
+            - rss_fetch_all
+            - classify_articles
+          description: Task type to schedule
+          example: "rss_fetch_single"
+        payloadTemplate:
+          type: object
+          description: Payload template (supports {date}, {timestamp} placeholders)
+          example:
+            sourceId: 1
+        cronExpression:
+          type: string
+          pattern: '^[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+$'
+          description: Cron expression
+          example: "0 */6 * * *"
+        description:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: Human-readable description
+          example: "Fetch RSS source every 6 hours"
+        isActive:
+          type: boolean
+          default: true
+          description: Whether schedule is active
+
+    AdminScheduleUpdateRequest:
+      type: object
+      properties:
+        cronExpression:
+          type: string
+          pattern: '^[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+\s+[^\s]+$'
+          nullable: true
+          description: New cron expression
+        description:
+          type: string
+          maxLength: 200
+          nullable: true
+          description: New description
+        payloadTemplate:
+          type: object
+          nullable: true
+          description: New payload template
+
+    AdminScheduleResponse:
+      type: object
+      required:
+        - scheduleId
+        - taskType
+        - payloadTemplate
+        - cronExpression
+        - isActive
+        - runCount
+        - createdAt
+      properties:
+        scheduleId:
+          type: integer
+          description: Schedule ID
+          example: 1
+        taskType:
+          type: string
+          enum:
+            - episode_generation
+            - rss_fetch_single
+            - rss_fetch_all
+            - classify_articles
+          description: Task type
+          example: "rss_fetch_single"
+        payloadTemplate:
+          type: object
+          description: Payload template
+          example:
+            sourceId: 1
+        cronExpression:
+          type: string
+          description: Cron expression
+          example: "0 */6 * * *"
+        description:
+          type: string
+          nullable: true
+          description: Schedule description
+          example: "Fetch RSS source every 6 hours"
+        isActive:
+          type: boolean
+          description: Whether schedule is active
+          example: true
+        nextRun:
+          type: string
+          format: date-time
+          nullable: true
+          description: Next scheduled run time
+          example: "2025-11-15T09:00:00Z"
+        lastRun:
+          type: string
+          format: date-time
+          nullable: true
+          description: Last run time
+          example: "2025-11-14T09:00:00Z"
+        runCount:
+          type: integer
+          description: Number of times schedule has run
+          example: 5
+        lastTaskId:
+          type: integer
+          nullable: true
+          description: ID of last executed task
+          example: 42
+        createdAt:
+          type: string
+          format: date-time
+          description: Schedule creation timestamp
+          example: "2025-11-01T10:30:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Error message
+          example: "Schedule 1 not found"
+
+  responses:
+    Unauthorized:
+      description: Missing or invalid authentication token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          example:
+            detail: "Not authenticated"
+
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from authentication endpoint

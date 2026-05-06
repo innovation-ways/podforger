@@ -1,0 +1,1519 @@
+/* ============================================
+   PODFORGER - SONIC NOIR DESIGN SYSTEM
+   Spotify-inspired dark premium audio aesthetic
+   ============================================ */
+
+/* Typography: Clash Display + Satoshi
+   NOTE: Fonts are loaded via <link> tags in app/layout.tsx
+   to avoid @import conflicts with MUI/emotion in React-Admin */
+
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ============================================
+   DESIGN TOKENS
+   ============================================ */
+@theme inline {
+  /* Base theme mappings */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-satoshi);
+  --font-display: var(--font-clash);
+  --font-mono: var(--font-geist-mono);
+
+  /* Sidebar tokens */
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+
+  /* Chart colors */
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+
+  /* UI tokens */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  /* Radius */
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* Sonic Noir Brand Colors */
+  --color-spotify-green: #1DB954;
+  --color-spotify-green-light: #1ed760;
+  --color-spotify-green-dark: #1aa34a;
+  --color-sonic-emerald: #10B981;
+  --color-sonic-lime: #84cc16;
+}
+
+/* ============================================
+   LIGHT MODE (Clean & Minimal)
+   ============================================ */
+:root {
+  --radius: 0.75rem;
+
+  /* Light mode - clean whites with subtle depth */
+  --background: oklch(0.99 0 0);
+  --foreground: oklch(0.15 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.15 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.15 0 0);
+
+  /* Primary: Spotify Green */
+  --primary: oklch(0.65 0.2 155);
+  --primary-foreground: oklch(1 0 0);
+
+  /* Secondary */
+  --secondary: oklch(0.96 0 0);
+  --secondary-foreground: oklch(0.15 0 0);
+
+  /* Muted */
+  --muted: oklch(0.96 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+
+  /* Accent */
+  --accent: oklch(0.96 0.02 155);
+  --accent-foreground: oklch(0.15 0 0);
+
+  /* Destructive */
+  --destructive: oklch(0.55 0.25 27);
+
+  /* Borders */
+  --border: oklch(0.92 0 0);
+  --input: oklch(0.92 0 0);
+  --ring: oklch(0.65 0.2 155);
+
+  /* Charts */
+  --chart-1: oklch(0.65 0.2 155);
+  --chart-2: oklch(0.6 0.15 180);
+  --chart-3: oklch(0.55 0.15 200);
+  --chart-4: oklch(0.7 0.15 130);
+  --chart-5: oklch(0.75 0.18 100);
+
+  /* Sidebar */
+  --sidebar: oklch(0.98 0 0);
+  --sidebar-foreground: oklch(0.15 0 0);
+  --sidebar-primary: oklch(0.65 0.2 155);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.96 0.02 155);
+  --sidebar-accent-foreground: oklch(0.15 0 0);
+  --sidebar-border: oklch(0.92 0 0);
+  --sidebar-ring: oklch(0.65 0.2 155);
+
+  /* Typography */
+  --font-clash: 'Clash Display', system-ui, sans-serif;
+  --font-satoshi: 'Satoshi', system-ui, sans-serif;
+}
+
+/* ============================================
+   DARK MODE (Sonic Noir - Premium Dark)
+   Unified color scheme with consistent backgrounds
+   ============================================ */
+.dark {
+  /* Deep dark backgrounds - UNIFIED base color */
+  --background: oklch(0.12 0.005 270);
+  --foreground: oklch(0.98 0 0);
+
+  /* Cards - same as background for seamless look, use border for separation */
+  --card: oklch(0.12 0.005 270);
+  --card-foreground: oklch(0.98 0 0);
+
+  /* Popovers - slightly elevated for visibility */
+  --popover: oklch(0.15 0.005 270);
+  --popover-foreground: oklch(0.98 0 0);
+
+  /* Primary: Vibrant Spotify Green */
+  --primary: oklch(0.72 0.22 155);
+  --primary-foreground: oklch(0.1 0 0);
+
+  /* Secondary - subtle elevation from background */
+  --secondary: oklch(0.16 0.005 270);
+  --secondary-foreground: oklch(0.98 0 0);
+
+  /* Muted - for disabled/subtle elements */
+  --muted: oklch(0.18 0.005 270);
+  --muted-foreground: oklch(0.6 0 0);
+
+  /* Accent */
+  --accent: oklch(0.18 0.02 155);
+  --accent-foreground: oklch(0.98 0 0);
+
+  /* Destructive */
+  --destructive: oklch(0.65 0.22 25);
+
+  /* Borders - visible but subtle */
+  --border: oklch(0.22 0.008 270);
+  --input: oklch(0.16 0.005 270);
+  --ring: oklch(0.72 0.22 155);
+
+  /* Charts - vibrant on dark */
+  --chart-1: oklch(0.72 0.22 155);
+  --chart-2: oklch(0.65 0.18 180);
+  --chart-3: oklch(0.7 0.2 130);
+  --chart-4: oklch(0.6 0.2 280);
+  --chart-5: oklch(0.65 0.22 25);
+
+  /* Sidebar - same base as background for unity */
+  --sidebar: oklch(0.10 0.005 270);
+  --sidebar-foreground: oklch(0.98 0 0);
+  --sidebar-primary: oklch(0.72 0.22 155);
+  --sidebar-primary-foreground: oklch(0.1 0 0);
+  --sidebar-accent: oklch(0.16 0.02 155);
+  --sidebar-accent-foreground: oklch(0.98 0 0);
+  --sidebar-border: oklch(0.20 0.005 270);
+  --sidebar-ring: oklch(0.72 0.22 155);
+}
+
+/* ============================================
+   BASE STYLES
+   ============================================ */
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-satoshi);
+  }
+
+  /* Improved selection color */
+  ::selection {
+    @apply bg-primary/30 text-foreground;
+  }
+
+  /* Custom scrollbar for dark mode */
+  .dark ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  .dark ::-webkit-scrollbar-track {
+    background: oklch(0.10 0.005 270);
+  }
+
+  .dark ::-webkit-scrollbar-thumb {
+    background: oklch(0.25 0.005 270);
+    border-radius: 4px;
+  }
+
+  .dark ::-webkit-scrollbar-thumb:hover {
+    background: oklch(0.35 0.005 270);
+  }
+
+  /* ============================================
+     ACCESSIBILITY
+     ============================================ */
+  *:focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
+
+  .focus\:not-sr-only:focus {
+    position: static;
+    width: auto;
+    height: auto;
+    padding: inherit;
+    margin: inherit;
+    overflow: visible;
+    clip: auto;
+    white-space: normal;
+  }
+
+  main[id="main-content"]:focus {
+    outline: none;
+  }
+
+  @media (max-width: 768px) {
+    button,
+    a,
+    input[type="button"],
+    input[type="submit"],
+    input[type="reset"],
+    [role="button"],
+    [role="link"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+  }
+}
+
+/* ============================================
+   TYPOGRAPHY SYSTEM
+   ============================================ */
+@layer base {
+  /* Display headings - Clash Display */
+  .text-display-xl {
+    font-family: var(--font-clash);
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.03em;
+  }
+
+  .text-display-lg {
+    font-family: var(--font-clash);
+    font-size: clamp(2.5rem, 6vw, 4.5rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+  }
+
+  .text-display-md {
+    font-family: var(--font-clash);
+    font-size: clamp(2rem, 4vw, 3rem);
+    font-weight: 600;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  .text-display-sm {
+    font-family: var(--font-clash);
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.01em;
+  }
+
+  /* Body text - Satoshi */
+  .text-body-xl {
+    font-family: var(--font-satoshi);
+    font-size: clamp(1.25rem, 2vw, 1.5rem);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .text-body-lg {
+    font-family: var(--font-satoshi);
+    font-size: clamp(1.125rem, 1.5vw, 1.25rem);
+    font-weight: 400;
+    line-height: 1.6;
+  }
+
+  .text-body-md {
+    font-family: var(--font-satoshi);
+    font-size: 1rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  .text-body-sm {
+    font-family: var(--font-satoshi);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.5;
+  }
+
+  /* Labels */
+  .text-label {
+    font-family: var(--font-satoshi);
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  /* Gradient text */
+  .text-gradient {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, #1DB954 0%, #1ed760 50%, #84cc16 100%);
+  }
+
+  .text-gradient-subtle {
+    @apply bg-clip-text text-transparent;
+    background-image: linear-gradient(135deg, oklch(0.98 0 0) 0%, oklch(0.7 0 0) 100%);
+  }
+}
+
+/* ============================================
+   ANIMATION KEYFRAMES
+   ============================================ */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeInScale {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideInLeft {
+  from {
+    opacity: 0;
+    transform: translateX(-30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(30px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 20px rgba(29, 185, 84, 0.3);
+  }
+  50% {
+    box-shadow: 0 0 40px rgba(29, 185, 84, 0.5);
+  }
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes soundWave {
+  0%, 100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(1.5);
+  }
+}
+
+@keyframes gradientShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes rotateSlow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes bounceSoft {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ============================================
+   ANIMATION UTILITIES
+   ============================================ */
+@layer utilities {
+  /* Entrance animations */
+  .animate-fade-in-up {
+    animation: fadeInUp 0.6s ease-out forwards;
+  }
+
+  .animate-fade-in-scale {
+    animation: fadeInScale 0.5s ease-out forwards;
+  }
+
+  .animate-slide-in-left {
+    animation: slideInLeft 0.6s ease-out forwards;
+  }
+
+  .animate-slide-in-right {
+    animation: slideInRight 0.6s ease-out forwards;
+  }
+
+  /* Continuous animations */
+  .animate-pulse-glow {
+    animation: pulseGlow 2s ease-in-out infinite;
+  }
+
+  .animate-float {
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .animate-sound-wave {
+    animation: soundWave 0.5s ease-in-out infinite;
+  }
+
+  .animate-gradient {
+    background-size: 200% 200%;
+    animation: gradientShift 8s ease infinite;
+  }
+
+  .animate-rotate-slow {
+    animation: rotateSlow 20s linear infinite;
+  }
+
+  .animate-shimmer {
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+
+  .animate-bounce-soft {
+    animation: bounceSoft 2s ease-in-out infinite;
+  }
+
+  /* Stagger delays for sequential animations */
+  .delay-0 { animation-delay: 0ms; }
+  .delay-100 { animation-delay: 100ms; }
+  .delay-200 { animation-delay: 200ms; }
+  .delay-300 { animation-delay: 300ms; }
+  .delay-400 { animation-delay: 400ms; }
+  .delay-500 { animation-delay: 500ms; }
+  .delay-600 { animation-delay: 600ms; }
+  .delay-700 { animation-delay: 700ms; }
+  .delay-800 { animation-delay: 800ms; }
+
+  /* Initial state for animations */
+  .animate-initial {
+    opacity: 0;
+  }
+}
+
+/* ============================================
+   F099: SCHEDULE CALENDAR ANIMATIONS
+   ============================================ */
+@keyframes slideInRightPanel {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    transform: scale(0.95);
+    opacity: 0;
+  }
+  to {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes slideUpMobile {
+  from {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  /* F099 Schedule Calendar Animations */
+  .animate-slide-in-right {
+    animation: slideInRightPanel 0.3s ease-out forwards;
+  }
+
+  .animate-scale-in {
+    animation: scaleIn 0.2s ease-out forwards;
+  }
+
+  .animate-slide-up-mobile {
+    animation: slideUpMobile 0.3s ease-out forwards;
+  }
+
+  /* Schedule calendar custom scrollbar */
+  .schedule-calendar-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
+
+  .schedule-calendar-scroll::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  .schedule-calendar-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .schedule-calendar-scroll::-webkit-scrollbar-thumb {
+    background-color: var(--muted);
+    border-radius: 3px;
+  }
+
+  .schedule-calendar-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--muted-foreground);
+  }
+}
+
+/* ============================================
+   GLASS EFFECTS
+   ============================================ */
+@layer utilities {
+  /* Glass card - primary */
+  .glass {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .dark .glass {
+    background: rgba(25, 25, 35, 0.7);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  /* Glass card - elevated */
+  .glass-elevated {
+    backdrop-filter: blur(24px);
+    -webkit-backdrop-filter: blur(24px);
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  }
+
+  .dark .glass-elevated {
+    background: rgba(28, 28, 40, 0.8);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  }
+
+  /* Glass header */
+  .glass-header {
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    background: rgba(255, 255, 255, 0.8);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  }
+
+  .dark .glass-header {
+    background: rgba(10, 10, 15, 0.85);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  }
+}
+
+/* ============================================
+   GLOW EFFECTS
+   ============================================ */
+@layer utilities {
+  /* Green glow - primary accent */
+  .glow-green {
+    box-shadow: 0 0 20px rgba(29, 185, 84, 0.3),
+                0 0 40px rgba(29, 185, 84, 0.1);
+  }
+
+  .glow-green-intense {
+    box-shadow: 0 0 30px rgba(29, 185, 84, 0.5),
+                0 0 60px rgba(29, 185, 84, 0.2);
+  }
+
+  /* Hover glow */
+  .hover\:glow-green:hover {
+    box-shadow: 0 0 25px rgba(29, 185, 84, 0.4),
+                0 0 50px rgba(29, 185, 84, 0.15);
+  }
+
+  /* Text glow */
+  .text-glow-green {
+    text-shadow: 0 0 20px rgba(29, 185, 84, 0.5);
+  }
+
+  /* Border glow */
+  .border-glow-green {
+    box-shadow: inset 0 0 20px rgba(29, 185, 84, 0.1),
+                0 0 20px rgba(29, 185, 84, 0.2);
+  }
+}
+
+/* ============================================
+   GRADIENT BACKGROUNDS
+   ============================================ */
+@layer utilities {
+  /* Hero gradient */
+  .bg-hero-gradient {
+    background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(29, 185, 84, 0.15), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(132, 204, 22, 0.1), transparent);
+  }
+
+  .dark .bg-hero-gradient {
+    background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(29, 185, 84, 0.2), transparent),
+                radial-gradient(ellipse 60% 40% at 80% 100%, rgba(132, 204, 22, 0.15), transparent);
+  }
+
+  /* Mesh gradient */
+  .bg-mesh-gradient {
+    background:
+      radial-gradient(at 40% 20%, rgba(29, 185, 84, 0.15) 0px, transparent 50%),
+      radial-gradient(at 80% 0%, rgba(132, 204, 22, 0.1) 0px, transparent 50%),
+      radial-gradient(at 0% 50%, rgba(29, 185, 84, 0.1) 0px, transparent 50%),
+      radial-gradient(at 80% 50%, rgba(16, 185, 129, 0.1) 0px, transparent 50%),
+      radial-gradient(at 0% 100%, rgba(29, 185, 84, 0.1) 0px, transparent 50%);
+  }
+
+  /* Noise texture overlay */
+  .bg-noise {
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)'/%3E%3C/svg%3E");
+    opacity: 0.03;
+  }
+}
+
+/* ============================================
+   RESPONSIVE UTILITIES
+   ============================================ */
+@layer utilities {
+  /* Container with max-width */
+  .container-sonic {
+    width: 100%;
+    max-width: 80rem;
+    margin-left: auto;
+    margin-right: auto;
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .container-sonic {
+      padding-left: 1.5rem;
+      padding-right: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .container-sonic {
+      padding-left: 2rem;
+      padding-right: 2rem;
+    }
+  }
+
+  /* Section spacing */
+  .section-padding {
+    padding-top: 4rem;
+    padding-bottom: 4rem;
+  }
+
+  @media (min-width: 768px) {
+    .section-padding {
+      padding-top: 6rem;
+      padding-bottom: 6rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .section-padding {
+      padding-top: 8rem;
+      padding-bottom: 8rem;
+    }
+  }
+
+  /* Hide on mobile */
+  .hide-mobile {
+    display: none;
+  }
+
+  @media (min-width: 768px) {
+    .hide-mobile {
+      display: block;
+    }
+  }
+
+  /* Hide on desktop */
+  .hide-desktop {
+    display: block;
+  }
+
+  @media (min-width: 768px) {
+    .hide-desktop {
+      display: none;
+    }
+  }
+}
+
+/* ============================================
+   CARD STYLES (Plain CSS - no @apply with custom classes)
+   ============================================ */
+
+/* Dashboard card with green border - for elevated cards */
+.dashboard-card-elevated {
+  border: 2px solid rgba(29, 185, 84, 0.5) !important;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3), 0 0 20px rgba(29, 185, 84, 0.15);
+}
+
+.dashboard-card-elevated:hover {
+  border-color: rgba(29, 185, 84, 0.7) !important;
+  transform: translateY(-4px);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5), 0 0 60px rgba(29, 185, 84, 0.3);
+}
+
+/* ============================================
+   INPUT STYLES - Green Borders for Dark Mode
+   ============================================ */
+
+/* Input fields with green border */
+.dark input[data-slot="input"],
+.dark [data-slot="select-trigger"] {
+  border-color: rgba(29, 185, 84, 0.3) !important;
+}
+
+.dark input[data-slot="input"]:focus,
+.dark [data-slot="select-trigger"]:focus {
+  border-color: rgba(29, 185, 84, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(29, 185, 84, 0.2);
+}
+
+/* Sonic card - primary card style */
+.sonic-card {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.dark .sonic-card {
+  background: rgba(25, 25, 35, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sonic-card:hover {
+  border-color: rgba(29, 185, 84, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.dark .sonic-card:hover {
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4),
+              0 0 40px rgba(29, 185, 84, 0.1);
+}
+
+/* ============================================
+   UNIFIED INTERACTIVE ELEMENTS
+   Consistent hover effects across all interactive cards/items
+   ============================================ */
+
+/* Interactive list item - for episode rows, notification items, etc. */
+.list-item-interactive {
+  position: relative;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  transition: all 0.2s ease;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.list-item-interactive:hover {
+  background: rgba(29, 185, 84, 0.05);
+  border-color: rgba(29, 185, 84, 0.2);
+}
+
+.dark .list-item-interactive:hover {
+  background: rgba(29, 185, 84, 0.08);
+  box-shadow: 0 0 20px rgba(29, 185, 84, 0.05);
+}
+
+/* Interactive section - for settings sections, etc. */
+.section-interactive {
+  position: relative;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  transition: all 0.3s ease;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.section-interactive:hover {
+  border-color: rgba(29, 185, 84, 0.3);
+}
+
+.dark .section-interactive:hover {
+  box-shadow: 0 0 30px rgba(29, 185, 84, 0.08);
+}
+
+/* Stat card - for schedule stats, dashboard stats */
+.stat-card {
+  position: relative;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  transition: all 0.2s ease;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.stat-card:hover,
+.stat-card.active {
+  border-color: rgba(29, 185, 84, 0.5);
+}
+
+.stat-card.active {
+  border-style: dashed;
+  border-width: 2px;
+  background: rgba(29, 185, 84, 0.05);
+}
+
+.dark .stat-card:hover,
+.dark .stat-card.active {
+  box-shadow: 0 0 25px rgba(29, 185, 84, 0.1);
+}
+
+/* Notification item styling */
+.notification-item {
+  position: relative;
+  border-radius: 0.75rem;
+  padding: 1rem;
+  transition: all 0.2s ease;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+
+.notification-item:hover {
+  border-color: rgba(29, 185, 84, 0.3);
+  background: rgba(29, 185, 84, 0.03);
+}
+
+.notification-item.unread {
+  border-left: 3px solid #1DB954;
+  background: rgba(29, 185, 84, 0.05);
+}
+
+.dark .notification-item:hover {
+  box-shadow: 0 0 20px rgba(29, 185, 84, 0.08);
+}
+
+/* Tab panel card - for consistent tab content styling */
+.tab-panel-card {
+  position: relative;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  background: var(--card);
+  border: 1px solid var(--border);
+  transition: all 0.3s ease;
+}
+
+.tab-panel-card:hover {
+  border-color: rgba(29, 185, 84, 0.2);
+}
+
+.dark .tab-panel-card:hover {
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2),
+              0 0 20px rgba(29, 185, 84, 0.05);
+}
+
+/* Feature card with icon */
+.feature-card {
+  position: relative;
+  border-radius: 1rem;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 2rem;
+}
+
+.dark .feature-card {
+  background: rgba(25, 25, 35, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.feature-card:hover {
+  border-color: rgba(29, 185, 84, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.dark .feature-card:hover {
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4),
+              0 0 40px rgba(29, 185, 84, 0.1);
+}
+
+.feature-card .icon-wrapper {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.75rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.5rem;
+  background: linear-gradient(135deg, rgba(29, 185, 84, 0.15) 0%, rgba(132, 204, 22, 0.1) 100%);
+}
+
+.feature-card:hover .icon-wrapper {
+  box-shadow: 0 0 20px rgba(29, 185, 84, 0.3), 0 0 40px rgba(29, 185, 84, 0.1);
+  background: linear-gradient(135deg, rgba(29, 185, 84, 0.25) 0%, rgba(132, 204, 22, 0.15) 100%);
+}
+
+/* Pricing card */
+.pricing-card {
+  position: relative;
+  border-radius: 1rem;
+  overflow: visible;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 2rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.dark .pricing-card {
+  background: rgba(25, 25, 35, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.pricing-card:hover {
+  border-color: rgba(29, 185, 84, 0.3);
+  transform: translateY(-2px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+}
+
+.dark .pricing-card:hover {
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4),
+              0 0 40px rgba(29, 185, 84, 0.1);
+}
+
+.pricing-card.featured {
+  border: 2px solid rgba(29, 185, 84, 0.5);
+  box-shadow: 0 0 20px rgba(29, 185, 84, 0.3), 0 0 40px rgba(29, 185, 84, 0.1);
+}
+
+.pricing-card.featured::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(29, 185, 84, 0.1) 0%, transparent 30%);
+  pointer-events: none;
+}
+
+/* ============================================
+   BUTTON STYLES (Plain CSS)
+   ============================================ */
+
+/* Primary CTA button - Spotify style */
+.btn-primary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 2rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  background: #1DB954;
+  color: #000;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  background: #1ed760;
+  transform: scale(1.02);
+  box-shadow: 0 0 20px rgba(29, 185, 84, 0.3), 0 0 40px rgba(29, 185, 84, 0.1);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
+/* Secondary button - outline */
+.btn-secondary {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 2rem;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 1rem;
+  transition: all 0.3s ease;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.btn-secondary:hover {
+  border-color: rgba(29, 185, 84, 0.5);
+  background: rgba(29, 185, 84, 0.1);
+}
+
+/* Ghost button */
+.btn-ghost {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.5rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  font-size: 0.875rem;
+  transition: all 0.3s ease;
+  background: transparent;
+  color: var(--muted-foreground);
+  border: none;
+  cursor: pointer;
+}
+
+.btn-ghost:hover {
+  color: var(--foreground);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* ============================================
+   NAVIGATION STYLES (Plain CSS)
+   ============================================ */
+
+/* Nav link */
+.nav-link {
+  position: relative;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: all 0.2s ease;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--foreground);
+}
+
+.nav-link:focus-visible {
+  outline: none;
+  color: var(--foreground);
+  box-shadow: 0 0 0 2px var(--primary);
+  border-radius: 0.375rem;
+}
+
+.nav-link::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  width: 0;
+  height: 2px;
+  background: #1DB954;
+  transition: all 0.3s ease;
+  transform: translateX(-50%);
+}
+
+.nav-link:hover::after,
+.nav-link.active::after {
+  width: 100%;
+}
+
+.nav-link.active {
+  color: #1DB954;
+}
+
+/* Sidebar nav item */
+.sidebar-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  transition: all 0.2s ease;
+  color: var(--muted-foreground);
+  text-decoration: none;
+}
+
+.sidebar-item:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--foreground);
+}
+
+.sidebar-item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--primary);
+  color: var(--foreground);
+}
+
+.sidebar-item.active {
+  background: rgba(29, 185, 84, 0.1);
+  color: #1DB954;
+}
+
+.sidebar-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 24px;
+  background: #1DB954;
+  border-radius: 0 2px 2px 0;
+}
+
+/* ============================================
+   SOUND WAVE DECORATION (Plain CSS)
+   ============================================ */
+
+/* Sound wave bars */
+.sound-wave {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.25rem;
+  height: 2rem;
+}
+
+.sound-wave .bar {
+  width: 0.25rem;
+  border-radius: 9999px;
+  background: #1DB954;
+  animation: soundWave 0.5s ease-in-out infinite;
+}
+
+.sound-wave .bar:nth-child(1) { height: 40%; animation-delay: 0ms; }
+.sound-wave .bar:nth-child(2) { height: 70%; animation-delay: 100ms; }
+.sound-wave .bar:nth-child(3) { height: 100%; animation-delay: 200ms; }
+.sound-wave .bar:nth-child(4) { height: 60%; animation-delay: 300ms; }
+.sound-wave .bar:nth-child(5) { height: 80%; animation-delay: 400ms; }
+
+/* Sound wave - static */
+.sound-wave-static .bar {
+  animation: none;
+}
+
+/* ============================================
+   EPISODE/PODCAST CARDS (Legacy support)
+   ============================================ */
+
+.episode-card {
+  animation: cardEnter 0.5s ease-out both;
+}
+
+.episode-card:nth-child(1) { animation-delay: 0ms; }
+.episode-card:nth-child(2) { animation-delay: 100ms; }
+.episode-card:nth-child(3) { animation-delay: 200ms; }
+.episode-card:nth-child(4) { animation-delay: 300ms; }
+.episode-card:nth-child(5) { animation-delay: 400ms; }
+.episode-card:nth-child(6) { animation-delay: 500ms; }
+
+.episode-card.featured {
+  animation-delay: 0ms !important;
+  animation-duration: 0.7s;
+}
+
+/* ============================================
+   FORM INPUTS (Plain CSS)
+   ============================================ */
+
+.input-sonic {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  transition: all 0.2s ease;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid #d1d5db;
+  color: var(--foreground);
+}
+
+.input-sonic::placeholder {
+  color: var(--muted-foreground);
+}
+
+.input-sonic:focus {
+  outline: none;
+  border-color: rgba(29, 185, 84, 0.5);
+  box-shadow: 0 0 0 3px rgba(29, 185, 84, 0.1);
+}
+
+.dark .input-sonic {
+  background: rgba(20, 20, 30, 0.6);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+/* ============================================
+   MOBILE MENU (Plain CSS)
+   ============================================ */
+
+.mobile-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(10, 10, 15, 0.98);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+.mobile-menu-enter {
+  animation: fadeInScale 0.3s ease-out forwards;
+}
+
+.mobile-menu-exit {
+  animation: fadeInScale 0.3s ease-out reverse forwards;
+}
+
+/* ============================================
+   LOADING STATES (Plain CSS)
+   ============================================ */
+
+.skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.skeleton::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
+  animation: shimmer 2s infinite;
+}
+
+.dark .skeleton {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+/* ============================================
+   LEGACY SUPPORT (F026 classes)
+   ============================================ */
+
+.heading-display {
+  font-family: var(--font-clash);
+  font-size: clamp(2.5rem, 6vw, 4.5rem);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+}
+
+.heading-hero {
+  font-family: var(--font-clash);
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.heading-section {
+  font-family: var(--font-clash);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.heading-card {
+  font-family: var(--font-clash);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.body-large {
+  font-family: var(--font-satoshi);
+  font-size: clamp(1.125rem, 1.5vw, 1.25rem);
+  font-weight: 400;
+  line-height: 1.6;
+}
+
+.body-base {
+  font-family: var(--font-satoshi);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.body-small {
+  font-family: var(--font-satoshi);
+  font-size: 0.875rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.label {
+  font-family: var(--font-satoshi);
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.content-filter {
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  background: rgba(25, 25, 35, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  border-radius: 1rem;
+  padding: 1.5rem;
+}
+
+.library-header {
+  animation: fadeInUp 0.8s ease-out;
+}
+
+.library-grid {
+  animation: fadeInUp 0.8s ease-out 0.4s both;
+}
+
+/* ============================================
+   REACT DAY PICKER V9 - DARK THEME OVERRIDES
+   ============================================ */
+.rdp-root {
+  --rdp-accent-color: hsl(var(--primary));
+  --rdp-accent-background-color: hsl(var(--primary) / 0.2);
+  --rdp-day-height: 36px;
+  --rdp-day-width: 36px;
+  --rdp-day_button-height: 34px;
+  --rdp-day_button-width: 34px;
+  --rdp-day_button-border-radius: 6px;
+  --rdp-selected-border: 2px solid hsl(var(--primary));
+  --rdp-today-color: hsl(var(--primary));
+  --rdp-outside-opacity: 0.4;
+  --rdp-disabled-opacity: 0.3;
+  --rdp-weekday-opacity: 0.6;
+  --rdp-months-gap: 1.5rem;
+  --rdp-range_middle-background-color: hsl(var(--primary) / 0.15);
+  --rdp-range_middle-color: hsl(var(--foreground));
+  --rdp-range_start-color: hsl(var(--primary-foreground));
+  --rdp-range_start-date-background-color: hsl(var(--primary));
+  --rdp-range_end-color: hsl(var(--primary-foreground));
+  --rdp-range_end-date-background-color: hsl(var(--primary));
+
+  color: hsl(var(--foreground));
+  font-family: var(--font-satoshi), system-ui, sans-serif;
+}
+
+.rdp-month_caption {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+  padding-bottom: 0.5rem;
+}
+
+.rdp-weekday {
+  color: hsl(var(--muted-foreground));
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.rdp-day_button {
+  color: hsl(var(--foreground));
+  font-size: 0.875rem;
+  transition: all 0.15s ease;
+}
+
+.rdp-day_button:hover:not(:disabled) {
+  background-color: hsl(var(--accent));
+}
+
+.rdp-today .rdp-day_button {
+  font-weight: 600;
+}
+
+.rdp-outside .rdp-day_button {
+  color: hsl(var(--muted-foreground));
+}
+
+.rdp-disabled .rdp-day_button {
+  color: hsl(var(--muted-foreground));
+  cursor: not-allowed;
+}
+
+.rdp-chevron {
+  fill: hsl(var(--muted-foreground));
+}
+
+.rdp-button_previous:hover .rdp-chevron,
+.rdp-button_next:hover .rdp-chevron {
+  fill: hsl(var(--foreground));
+}
+
+.rdp-range_start .rdp-day_button,
+.rdp-range_end .rdp-day_button {
+  font-weight: 600;
+}
+
+.rdp-range_middle .rdp-day_button {
+  border-radius: 0;
+}

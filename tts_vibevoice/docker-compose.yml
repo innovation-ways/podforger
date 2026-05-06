@@ -1,0 +1,73 @@
+version: "3.8"
+
+services:
+  vibevoice:
+    build:
+      context: ..
+      dockerfile: tts_vibevoice/Dockerfile
+    runtime: nvidia
+    container_name: podforger-vibevoice
+    restart: unless-stopped
+
+    environment:
+      # Database
+      DATABASE_URL: ${DATABASE_URL}
+
+      # Model Configuration
+      MODELS_DIR: /models
+      VOICES_DIR: /voices
+      OUTPUT_DIR: /output
+
+      # GPU
+      GPU_DEVICE: ${GPU_DEVICE:-cuda}
+      INFERENCE_STEPS: ${INFERENCE_STEPS:-8}
+
+      # Worker
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-5}
+      HEARTBEAT_INTERVAL_SECONDS: ${HEARTBEAT_INTERVAL_SECONDS:-30}
+
+      # Audio
+      TARGET_LOUDNESS_LUFS: ${TARGET_LOUDNESS_LUFS:--16.0}
+      MP3_BITRATE: ${MP3_BITRATE:-192k}
+
+      # API
+      HOST: 0.0.0.0
+      PORT: 8000
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+
+    volumes:
+      # Mount model directory (read-only)
+      - ${HOST_MODELS_DIR:-./models}:/models:ro
+      # Mount voices directory (read-only)
+      - ${HOST_VOICES_DIR:-./voices}:/voices:ro
+      # Mount output directory (read-write)
+      - ${HOST_OUTPUT_DIR:-./output}:/output
+
+    ports:
+      - "${VIBEVOICE_PORT:-8001}:8000"
+
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/ready"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 120s  # Model loading takes time
+
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  default:
+    name: podforger-network
+    external: true
