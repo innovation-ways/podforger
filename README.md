@@ -333,3 +333,9 @@ See [FEATURES_ROADMAP.md](docs/FEATURES_ROADMAP.md) for detailed task breakdown.
 - [Vitest](https://vitest.dev/) — frontend unit testing
 - [Testcontainers](https://testcontainers.com/) — integration testing with real databases
 
+
+## Trademark
+
+"Innovation Ways" and associated logos are trademarks of Innovation Ways - Unipessoal LDA.
+The Apache-2.0 license grants rights to the code; it does not grant rights to use the trademarks.
+See [TRADEMARK.md](TRADEMARK.md) for permitted and prohibited uses.
