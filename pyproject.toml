@@ -24,3 +24,6 @@ omit_comments = true
 
 # Maximum enum members to display (0 = don't show enum values)
 max_enum_members = 0
+
+[dependency-groups]
+dev = []
