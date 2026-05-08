@@ -96,7 +96,7 @@
     "baseline-browser-mapping": "^2.8.32",
     "eslint": "^9",
     "eslint-config-next": "16.2.3",
-    "jsdom": "^27.1.0",
+    "jsdom": "^29.1.1",
     "msw": "^2.11.6",
     "pg": "^8.16.3",
     "postcss-import": "^16.1.1",
