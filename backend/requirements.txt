@@ -44,7 +44,7 @@ aiosmtplib==3.0.0
 # NOTE: feedparser 6.0+ works with Python 3.11+
 feedparser==6.0.11
 playwright==1.55.0
-readability-lxml==0.8.1
+readability-lxml==0.8.4.1
 lxml-html-clean==0.4.1
 validators==0.22.0
 
