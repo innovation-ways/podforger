@@ -12,8 +12,9 @@ PodForger is an AI-powered podcast generation platform built with FastAPI, Next.
 4. [Testing Requirements](#4-testing-requirements)
 5. [Database Changes](#5-database-changes)
 6. [Submitting Issues](#6-submitting-issues)
-7. [Submitting Pull Requests](#7-submitting-pull-requests)
-8. [Rules That Will Get Your PR Rejected](#8-rules-that-will-get-your-pr-rejected)
+7. [Developer Certificate of Origin (DCO)](#7-developer-certificate-of-origin-dco)
+8. [Submitting Pull Requests](#8-submitting-pull-requests)
+9. [Rules That Will Get Your PR Rejected](#9-rules-that-will-get-your-pr-rejected)
 
 ---
 
@@ -310,11 +311,41 @@ Use GitHub Issues for bug reports and feature requests.
 
 Do not open issues for questions. Use the project's discussion forum or community channel instead.
 
-**Important**: If you find a TODO comment in the code that needs tracking, open a GitHub issue for it rather than leaving the comment in place. TODO comments in code are not permitted (see [section 8](#8-rules-that-will-get-your-pr-rejected)).
+**Important**: If you find a TODO comment in the code that needs tracking, open a GitHub issue for it rather than leaving the comment in place. TODO comments in code are not permitted (see [section 9](#9-rules-that-will-get-your-pr-rejected)).
 
 ---
 
-## 7. Submitting Pull Requests
+## 7. Developer Certificate of Origin (DCO)
+
+**All commits must be signed off** per the [Developer Certificate of Origin](https://developercertificate.org/).
+
+Add a `Signed-off-by` trailer to each commit automatically by using `-s` on `git commit`:
+
+```bash
+git commit -s -m "feat: add new capability"
+```
+
+This produces:
+
+```
+feat: add new capability
+
+Signed-off-by: Your Name <your.email@example.com>
+```
+
+By signing off, you certify that you wrote the code (or have the right to submit it) under this project's [Apache-2.0](LICENSE) license. See the [DCO text](https://developercertificate.org/) for the full certification.
+
+If you forget to sign off a commit, you can amend:
+
+```bash
+git commit --amend -s --no-edit
+```
+
+PRs with unsigned commits will fail the DCO status check and cannot be merged.
+
+---
+
+## 8. Submitting Pull Requests
 
 ### Before opening a PR
 
@@ -363,7 +394,7 @@ Everything must pass before the PR is opened.
 
 ---
 
-## 8. Rules That Will Get Your PR Rejected
+## 9. Rules That Will Get Your PR Rejected
 
 These are hard rejections. Address them before requesting re-review.
 

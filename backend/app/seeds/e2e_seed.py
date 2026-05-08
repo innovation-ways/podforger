@@ -258,7 +258,7 @@ async def seed_demo_user(db: AsyncSession) -> None:
 
     Creates two demo users:
     1. demo@podforger.dev / password123 - Used by dev-login.ts helper
-    2. e2e-test@podforger.local / password123 - Used by DatabaseFixture
+    2. e2e-test@podforger.example.com / password123 - Used by DatabaseFixture
 
     Both use the verified bcrypt hash for 'password123'.
     """
@@ -287,14 +287,14 @@ async def seed_demo_user(db: AsyncSession) -> None:
         {"password_hash": password123_hash},
     )  # Use verified hash for both
 
-    # E2E test user for DatabaseFixture (e2e-test@podforger.local / password123)
+    # E2E test user for DatabaseFixture (e2e-test@podforger.example.com / password123)
     await db.execute(
         text("""
         INSERT INTO users (
             email, hashed_password, first_name, last_name,
             is_verified, is_active, role, created_date, updated_date
         ) VALUES (
-            'e2e-test@podforger.local', :password_hash, 'E2E', 'Test User',
+            'e2e-test@podforger.example.com', :password_hash, 'E2E', 'Test User',
             true, true, 'user', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP
         )
         ON CONFLICT (email) DO UPDATE SET
@@ -309,7 +309,7 @@ async def seed_demo_user(db: AsyncSession) -> None:
     await db.commit()
     print("    -> Demo users seeded:")
     print("       - demo@podforger.dev / password123")
-    print("       - e2e-test@podforger.local / password123")
+    print("       - e2e-test@podforger.example.com / password123")
 
 
 async def seed_demo_podcasts(db: AsyncSession) -> None:

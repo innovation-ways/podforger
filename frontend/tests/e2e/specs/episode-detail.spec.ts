@@ -120,7 +120,7 @@ const mockCasters = {
 test.describe('Episode Detail Page - Completed Episode', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -292,7 +292,7 @@ test.describe('Episode Detail Page - Completed Episode', () => {
 test.describe('Episode Detail Page - In Progress Episode', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -360,7 +360,7 @@ test.describe('Episode Detail Page - In Progress Episode', () => {
 test.describe('Episode Detail Page - Failed Episode', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -419,7 +419,7 @@ test.describe('Episode Detail Page - Failed Episode', () => {
 test.describe('Episode Detail Page - Navigation', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -461,7 +461,7 @@ test.describe('Episode Detail Page - Navigation', () => {
 test.describe('Episode Detail Page - Responsive Design', () => {
   test('should display correctly on mobile viewport', async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -503,7 +503,7 @@ test.describe('Episode Detail Page - Responsive Design', () => {
 test.describe('Episode Detail Page - Accessibility', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `episode-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

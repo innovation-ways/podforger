@@ -3,7 +3,7 @@ import { test, expect } from '../fixtures';
 test.describe('Podcast detail page design', () => {
   test('podcast detail page has correct design', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `detail-design-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `detail-design-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     const user = await db.createVerifiedUser(email, password, { tier: 'pro' });

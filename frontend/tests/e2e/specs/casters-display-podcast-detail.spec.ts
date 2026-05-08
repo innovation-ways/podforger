@@ -21,7 +21,7 @@ test.describe('CastersDisplay on Podcast Detail Page', () => {
 
   test.beforeEach(async ({ db, login }) => {
     // Create test user and podcast with casters
-    testEmail = `caster-display-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    testEmail = `caster-display-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     testPassword = 'password123';
 
     const user = await db.createVerifiedUser(testEmail, testPassword, { tier: 'pro' });

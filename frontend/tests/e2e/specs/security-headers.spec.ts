@@ -264,7 +264,7 @@ test.describe("Security Headers - API Routes", () => {
 });
 
 // E2E test credentials (seeded in database)
-const E2E_TEST_EMAIL = "e2e-test@podforger.local";
+const E2E_TEST_EMAIL = "e2e-test@podforger.example.com";
 const E2E_TEST_PASSWORD = "password123";
 
 test.describe("Security - Protected Route Enforcement", () => {

@@ -80,13 +80,13 @@ class EmailAlertingService:
         self.smtp_password = smtp_password or os.getenv("SMTP_PASSWORD")
         self.from_email: str = (
             from_email
-            or os.getenv("ALERT_FROM_EMAIL", "alerts@podforger.local")
-            or "alerts@podforger.local"
+            or os.getenv("ALERT_FROM_EMAIL", "alerts@example.com")
+            or "alerts@example.com"
         )
         self.to_email: str = (
             to_email
-            or os.getenv("ALERT_TO_EMAIL", "admin@podforger.local")
-            or "admin@podforger.local"
+            or os.getenv("ALERT_TO_EMAIL", "admin@example.com")
+            or "admin@example.com"
         )
 
         logger.info(

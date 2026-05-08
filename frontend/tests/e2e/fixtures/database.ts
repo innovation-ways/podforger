@@ -858,7 +858,7 @@ export class DatabaseFixture {
   async resetToCleanState(): Promise<void> {
     // Delete all users except seed/demo users
     await this.execute(
-      `DELETE FROM users WHERE email NOT LIKE '%@podforger.local'`
+      `DELETE FROM users WHERE email NOT LIKE '%@podforger.example.com'`
     );
   }
 }

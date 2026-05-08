@@ -11,7 +11,7 @@ test.describe('Episode Notification Settings', () => {
   test.describe('Free User', () => {
     test.beforeEach(async ({ page, db, login }) => {
       // Create free tier user
-      const email = `free-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `free-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'free' });
@@ -91,7 +91,7 @@ test.describe('Episode Notification Settings', () => {
   test.describe('Pro User', () => {
     test.beforeEach(async ({ page, db, login }) => {
       // Create and login as pro user
-      const email = `pro-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `pro-user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
       await db.createVerifiedUser(email, password, { tier: 'pro' });
       await login(email, password);
@@ -141,7 +141,7 @@ test.describe('Episode Notification Settings', () => {
   test.describe('Visual Consistency', () => {
     test.beforeEach(async ({ page, db, login }) => {
       // Create free tier user
-      const email = `visual-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `visual-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'free' });
