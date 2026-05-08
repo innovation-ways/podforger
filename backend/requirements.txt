@@ -18,7 +18,7 @@ python-jose[cryptography]==3.5.0  # Security: CVE-2024-33663, CVE-2024-33664
 slowapi==0.1.9  # Rate limiting for FastAPI
 
 # Payment Processing (F047)
-stripe==11.1.1
+stripe==15.1.0
 
 # Task Queue & Scheduling
 celery[redis]==5.3.0
