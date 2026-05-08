@@ -1,0 +1,64 @@
+name: OSS Compliance Scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    name: Secret Detection
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets (HEAD)
+        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7 # v2.3.9
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITLEAKS_CONFIG: .gitleaks.toml
+
+  license:
+    name: License Compliance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+
+      - name: Install uv
+        run: pip install uv
+
+      - name: Check for copyleft dependencies
+        run: |
+          cd backend
+          uv export --no-hashes --format requirements-txt > /tmp/requirements.txt
+          pip install pip-licenses
+          pip-licenses --from=mixed --format=json \
+            --ignore-packages setuptools wheel pip \
+            --output-file /tmp/licenses.json
+          python3 -c "
+          import json, sys
+          DENIED = {'GPL', 'LGPL', 'AGPL', 'EUPL', 'CDDL', 'MPL', 'SSPL'}
+          with open('/tmp/licenses.json') as f:
+              pkgs = json.load(f)
+          bad = [p for p in pkgs if any(d in p['License'] for d in DENIED)]
+          if bad:
+              for b in bad:
+                  print(f'COPYLEFT: {b[\"Name\"]} {b[\"Version\"]} — {b[\"License\"]}')
+              sys.exit(1)
+          print(f'OK: {len(pkgs)} packages checked, no copyleft licenses found.')
+          "
