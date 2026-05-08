@@ -17,7 +17,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Page Structure', () => {
     test('should display podcasts page with sidebar', async ({ page, db, login }) => {
       // Create test user and podcast
-      const email = `podcasts-list-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-list-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -44,7 +44,7 @@ test.describe('Podcast List Page', () => {
 
     test('should display podcast in sidebar list', async ({ page, db, login }) => {
       // Create test user and podcast
-      const email = `podcasts-sidebar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-sidebar-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -71,7 +71,7 @@ test.describe('Podcast List Page', () => {
 
     test('should display create podcast button', async ({ page, db, login }) => {
       // Create test user
-      const email = `podcasts-create-btn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-create-btn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -93,7 +93,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Filtering', () => {
     test('should have filter tabs for All, Active, Archived', async ({ page, db, login }) => {
       // Create test user and podcasts
-      const email = `podcasts-filter-tabs-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-filter-tabs-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -126,7 +126,7 @@ test.describe('Podcast List Page', () => {
 
     test('should filter podcasts when clicking filter tabs', async ({ page, db, login }) => {
       // Create test user and podcast
-      const email = `podcasts-filter-click-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-filter-click-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -168,7 +168,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Navigation', () => {
     test('should navigate to podcast detail when clicking podcast', async ({ page, db, login }) => {
       // Create test user and podcast
-      const email = `podcasts-nav-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-nav-detail-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -199,7 +199,7 @@ test.describe('Podcast List Page', () => {
 
     test('should navigate to create wizard from create button', async ({ page, db, login }) => {
       // Create test user
-      const email = `podcasts-create-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-create-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -226,7 +226,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Empty State', () => {
     test('should show empty state when no podcasts', async ({ page, db, login }) => {
       // Create test user WITHOUT podcasts
-      const email = `podcasts-empty-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-empty-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -251,7 +251,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Multiple Podcasts', () => {
     test('should display multiple podcasts in sidebar', async ({ page, db, login }) => {
       // Create test user with multiple podcasts
-      const email = `podcasts-multi-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-multi-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -280,7 +280,7 @@ test.describe('Podcast List Page', () => {
   test.describe('Responsive Design', () => {
     test('should be accessible on mobile viewport', async ({ page, db, login }) => {
       // Create test user
-      const email = `podcasts-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+      const email = `podcasts-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
       const password = 'password123';
 
       await db.createVerifiedUser(email, password, { tier: 'pro' });

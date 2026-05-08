@@ -7,10 +7,11 @@ This script verifies that:
 """
 
 from playwright.sync_api import sync_playwright
+import os
 import sys
 
-TEST_EMAIL = 'sergio.gaspar@innovation-ways.com'
-TEST_PASSWORD = 'TestPass123!'
+TEST_EMAIL = os.environ['TEST_EMAIL']
+TEST_PASSWORD = os.environ['TEST_PASSWORD']
 PODCAST_ID = 13
 TEST_TEXT = 'E2E Test: Emphasize tech trends, avoid politics. Professional tone.'
 

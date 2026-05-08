@@ -82,7 +82,7 @@ test.describe('Episode Generation Progress - F107', () => {
     login,
   }) => {
     // Create a user with a podcast
-    const email = `f107-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

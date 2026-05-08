@@ -10,7 +10,7 @@ import { test, expect } from '../fixtures';
 test.describe('Content Segment Validation', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user
-    const email = `content-segment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `content-segment-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

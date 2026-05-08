@@ -113,7 +113,7 @@ class FeedbackService:
         email = user_email if user_email else data.email
         if not email:
             # This shouldn't happen if validation is correct, but provide fallback
-            email = "anonymous@unknown.local"
+            email = "anonymous@example.com"
 
         # Create submission
         submission = FeedbackSubmission(

@@ -2,6 +2,7 @@
 Verify feedback admin page displays all fields correctly after the fix.
 """
 from playwright.sync_api import sync_playwright
+import os
 import time
 
 
@@ -17,8 +18,8 @@ def main():
 
         # Fill login form - use #id selectors
         print("2. Logging in...")
-        page.fill('#email', 'sergio.gaspar@innovation-ways.com')
-        page.fill('#password', 'TestPass123!')
+        page.fill('#email', os.environ['TEST_EMAIL'])
+        page.fill('#password', os.environ['TEST_PASSWORD'])
         page.click('button[type="submit"]')
 
         # Wait for redirect to dashboard

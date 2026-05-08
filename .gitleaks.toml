@@ -81,7 +81,7 @@ regexes = [
   '''wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY''',
   # Example domains
   '''(?i)example\.(com|org|net|invalid)''',
-  '''(?i)@podforger\.local\b''',        # e2e-test@podforger.local seed email
+  '''(?i)@podforger\.example\.com\b''',  # e2e-test@podforger.example.com seed email
   # Localhost and private addresses
   '''(?i)localhost''',
   '''(?i)127\.0\.0\.1''',

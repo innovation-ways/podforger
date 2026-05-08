@@ -5,7 +5,7 @@ import { test, expect } from '../fixtures';
 
 test('podcast logos are visible on podcasts page', async ({ page, db, login }) => {
   // Create test user and podcast
-  const email = `podcast-logo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+  const email = `podcast-logo-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
   const password = 'password123';
 
   const user = await db.createVerifiedUser(email, password, { tier: 'pro' });

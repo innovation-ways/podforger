@@ -93,8 +93,8 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL:-alerts@podforger.local}
-      ALERT_TO_EMAIL: ${ALERT_TO_EMAIL:-admin@podforger.local}
+      ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL:-alerts@example.com}
+      ALERT_TO_EMAIL: ${ALERT_TO_EMAIL:-admin@example.com}
       DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://localhost:3000}
 
       # Brevo Email Service
@@ -175,8 +175,8 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
-      ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL:-alerts@podforger.local}
-      ALERT_TO_EMAIL: ${ALERT_TO_EMAIL:-admin@podforger.local}
+      ALERT_FROM_EMAIL: ${ALERT_FROM_EMAIL:-alerts@example.com}
+      ALERT_TO_EMAIL: ${ALERT_TO_EMAIL:-admin@example.com}
       DASHBOARD_BASE_URL: ${DASHBOARD_BASE_URL:-http://localhost:3000}
     volumes:
       - ./app:/app/app

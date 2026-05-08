@@ -48,7 +48,7 @@ test.describe('Authentication Journeys', () => {
       const loginPage = new LoginPage(page);
       await loginPage.goto();
       const errorMessage = await loginPage.loginExpectingError(
-        'nonexistent@test.podforger.local',
+        'nonexistent@test.podforger.example.com',
         'Password123!'
       );
 

@@ -7,6 +7,9 @@ to identify design inconsistencies across the PodForger frontend.
 from playwright.sync_api import sync_playwright
 import os
 
+TEST_EMAIL = os.environ['TEST_EMAIL']
+TEST_PASSWORD = os.environ['TEST_PASSWORD']
+
 # Create output directory for screenshots
 OUTPUT_DIR = "/tmp/podforger_design_audit"
 os.makedirs(OUTPUT_DIR, exist_ok=True)
@@ -41,8 +44,8 @@ def main():
 
         # 2. Perform login
         print("\n2. Logging in...")
-        page.fill("input[name='email'], input[type='email']", "sergio.gaspar@innovation-ways.com")
-        page.fill("input[name='password'], input[type='password']", "TestPass123!")
+        page.fill("input[name='email'], input[type='email']", TEST_EMAIL)
+        page.fill("input[name='password'], input[type='password']", TEST_PASSWORD)
         page.click("button[type='submit']")
         page.wait_for_load_state("networkidle")
         page.wait_for_timeout(2000)  # Wait for redirect

@@ -18,7 +18,7 @@ test.describe('Podcast Caster Edit Fix', () => {
 
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user and podcast with casters
-    const email = `caster-edit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `caster-edit-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     const user = await db.createVerifiedUser(email, password, { tier: 'pro' });

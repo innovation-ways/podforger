@@ -15,7 +15,7 @@ import { test, expect } from '../fixtures';
 test.describe('F058: Podcast Edit Flow', () => {
   test('should navigate to podcast detail and display hero', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-edit-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-edit-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -37,7 +37,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 
   test('should display edit button on podcast detail page', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-edit-btn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-edit-btn-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -66,7 +66,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 
   test('should display podcast title on edit page', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-edit-title-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-edit-title-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -92,7 +92,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 
   test('should allow editing podcast title and description', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-edit-fields-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-edit-fields-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -131,7 +131,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 
   test('should handle save changes button', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-save-changes-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-save-changes-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -157,7 +157,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 
   test('should handle cancel button', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-cancel-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-cancel-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -192,7 +192,7 @@ test.describe('F058: Podcast Edit Flow', () => {
 test.describe('F058: Responsive Behavior', () => {
   test('should display sidebar on desktop', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-desktop-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-desktop-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -218,7 +218,7 @@ test.describe('F058: Responsive Behavior', () => {
 
   test('should handle mobile viewport', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-mobile-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -244,7 +244,7 @@ test.describe('F058: Responsive Behavior', () => {
 
   test('should handle tablet viewport', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-tablet-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-tablet-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -272,7 +272,7 @@ test.describe('F058: Responsive Behavior', () => {
 test.describe('F058: Accessibility', () => {
   test('should have visible content on podcast detail page', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-a11y-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-a11y-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -307,7 +307,7 @@ test.describe('F058: Accessibility', () => {
 
   test('should be keyboard navigable on edit page', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-keyboard-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-keyboard-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -340,7 +340,7 @@ test.describe('F058: Accessibility', () => {
 
   test('dialogs should have proper ARIA roles', async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f058-dialog-a11y-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f058-dialog-a11y-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

@@ -18,7 +18,7 @@ test.describe('Podcast Advanced Settings (F095)', () => {
 
   test.beforeEach(async ({ page, db, login }) => {
     // Create test user and podcast
-    const email = `f095-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f095-test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     const user = await db.createVerifiedUser(email, password, { tier: 'pro' });
