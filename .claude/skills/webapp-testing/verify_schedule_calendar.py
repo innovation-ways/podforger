@@ -5,6 +5,7 @@ Verifies the new calendar-based schedule view is working correctly.
 """
 
 from playwright.sync_api import sync_playwright
+import os
 import time
 
 def main():
@@ -30,11 +31,11 @@ def main():
 
         # Find and fill email field
         email_input = page.locator('input[type="email"]').or_(page.locator('input[name="email"]')).or_(page.get_by_test_id('email-input'))
-        email_input.fill('sergio.gaspar@innovation-ways.com')
+        email_input.fill(os.environ['TEST_EMAIL'])
 
         # Find and fill password field
         password_input = page.locator('input[type="password"]').or_(page.locator('input[name="password"]')).or_(page.get_by_test_id('password-input'))
-        password_input.fill('Jobe.4ever.123')
+        password_input.fill(os.environ['TEST_PASSWORD'])
 
         # Click login button
         login_btn = page.locator('button[type="submit"]').or_(page.get_by_role('button', name='Sign in')).or_(page.get_by_test_id('login-button'))

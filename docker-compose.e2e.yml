@@ -56,7 +56,7 @@ services:
 
       TAVILY_API_KEY: tvly_e2e_mock_key_not_real
       BREVO_API_KEY: brevo_e2e_mock_key_not_real
-      BREVO_FROM_EMAIL: e2e-test@podforger.local
+      BREVO_FROM_EMAIL: e2e-test@podforger.example.com
       BREVO_FROM_NAME: PodForger E2E
 
       # TTS disabled - mocked at Playwright level

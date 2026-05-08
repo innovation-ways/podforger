@@ -103,7 +103,7 @@ test.describe('Landing Page Mobile', () => {
 
 test.describe('Dashboard Mobile Navigation', () => {
   test.beforeEach(async ({ page, db, login }) => {
-    const email = `mobile-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `mobile-nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'free' });
 
@@ -188,7 +188,7 @@ test.describe('Forms on Mobile', () => {
 
 test.describe('Audio Player on Mobile', () => {
   test.beforeEach(async ({ page, db, login }) => {
-    const email = `mobile-audio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `mobile-audio-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'free' });
     await db.createPodcast(email, {
@@ -273,7 +273,7 @@ test.describe('Public Library on Mobile', () => {
 
 test.describe('Settings on Mobile', () => {
   test.beforeEach(async ({ page, db, login }) => {
-    const email = `mobile-settings-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `mobile-settings-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'free' });
 
@@ -340,7 +340,7 @@ test.describe('Tablet Viewport Tests', () => {
   });
 
   test('should display dashboard correctly on tablet', async ({ page, db, login }) => {
-    const email = `tablet-dash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `tablet-dash-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
     await db.createVerifiedUser(email, password, { tier: 'free' });
 

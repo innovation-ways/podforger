@@ -24,7 +24,7 @@ import AxeBuilder from '@axe-core/playwright';
 async function loginAsTestUser(page: any) {
   await page.goto('/auth/signin');
   await page.waitForSelector('#email', { state: 'visible', timeout: 10000 });
-  await page.locator('#email').fill('e2e-test@podforger.local');
+  await page.locator('#email').fill('e2e-test@podforger.example.com');
   await page.locator('#password').fill('password123');
   await page.getByRole('button', { name: /sign in/i }).click();
   await page.waitForURL(/dashboard/, { timeout: 15000 });

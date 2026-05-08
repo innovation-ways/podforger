@@ -16,9 +16,17 @@ DOMAIN = "internal_refs"
 # Directories to exclude by default (documentation, tests, fixtures, skill itself)
 EXCLUDES = [
     "docs/**",
-    "tests/**",
+    "**/tests/**",
+    "**/test/**",
     "examples/**",
-    "fixtures/**",
+    "**/fixtures/**",
+    "**/conftest.py",
+    "**/*.spec.ts",
+    "**/*.spec.js",
+    "**/*.test.ts",
+    "**/*.test.js",
+    "**/*.spec.tsx",
+    "**/*.test.tsx",
     ".iw/**",
     ".claude/**",
     "skills/iw-oss-publish/**",
@@ -214,7 +222,7 @@ def _result_to_finding(
         summary=f"{result['count']} hit(s) for {label.lower()}",
         detail=detail_body,
         remediation=remediation_hit
-        + " Review and decide per hit; excluded paths: `docs/`, `tests/`, `examples/`.",
+        + " Review and decide per hit; excluded paths: `docs/`, `**/tests/`, `**/fixtures/`, `**/*.spec.*`, `**/*.test.*`.",
         evidence=build_results_evidence(records, total=result["count"]),
         auto_apply_safe=False,
     )

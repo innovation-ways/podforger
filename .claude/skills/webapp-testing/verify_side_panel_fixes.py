@@ -5,6 +5,7 @@ Verify F099 Side Panel Fixes:
 """
 
 from playwright.sync_api import sync_playwright
+import os
 import time
 
 def main():
@@ -22,8 +23,8 @@ def main():
         page.goto('http://localhost:3000/login')
         page.wait_for_load_state('networkidle')
 
-        page.locator('input[type="email"]').fill('sergio.gaspar@innovation-ways.com')
-        page.locator('input[type="password"]').fill('Jobe.4ever.123')
+        page.locator('input[type="email"]').fill(os.environ['TEST_EMAIL'])
+        page.locator('input[type="password"]').fill(os.environ['TEST_PASSWORD'])
         page.locator('button[type="submit"]').click()
         page.wait_for_url('**/dashboard**', timeout=15000)
         print("  ✓ Login successful")

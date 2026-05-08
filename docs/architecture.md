@@ -1717,9 +1717,9 @@ Docker Compose (dev):
     - ./frontend:/app (mounted for hot reload)
 
 External (home server):
-  - TTS API (http://192.168.1.100:5055)
-  - Ollama (http://192.168.1.100:11434)
-  - Trafilatura (http://192.168.1.100:8080)
+  - TTS API (http://<HOME_SERVER_IP>:5055)
+  - Ollama (http://<HOME_SERVER_IP>:11434)
+  - Trafilatura (http://<HOME_SERVER_IP>:8080)
 ```
 
 ### Testing Architecture

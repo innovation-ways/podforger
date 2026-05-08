@@ -50,7 +50,7 @@ const mockCasters = {
 test.describe('F025: Pro User Workflow', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create pro tier user
-    const email = `f025-pro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f025-pro-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -282,7 +282,7 @@ test.describe('F025: Pro User Workflow', () => {
 test.describe('F025: Free User Workflow', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create free tier user
-    const email = `f025-free-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f025-free-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'free' });
@@ -421,7 +421,7 @@ test.describe('F025: Free User Workflow', () => {
 test.describe('F025: UI Validation', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create pro tier user
-    const email = `f025-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f025-ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -499,7 +499,7 @@ test.describe('F025: UI Validation', () => {
 test.describe('F025: Error Handling', () => {
   test.beforeEach(async ({ page, db, login }) => {
     // Create pro tier user
-    const email = `f025-error-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f025-error-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

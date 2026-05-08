@@ -8,7 +8,7 @@ Usage:
     python -m scripts.create_admin_user
 
 Environment Variables:
-    ADMIN_EMAIL: Admin email (default: admin@podforger.local)
+    ADMIN_EMAIL: Admin email (default: admin@example.com)
     ADMIN_PASSWORD: Admin password (default: admin123)
     ADMIN_FIRST_NAME: Admin first name (default: Admin)
     ADMIN_LAST_NAME: Admin last name (default: User)
@@ -33,7 +33,7 @@ from app.core.config import settings
 async def create_admin_user():
     """Create admin user if it doesn't exist."""
     # Get admin details from environment or use defaults
-    admin_email = os.getenv("ADMIN_EMAIL", "admin@podforger.local")
+    admin_email = os.getenv("ADMIN_EMAIL", "admin@example.com")
     admin_password = os.getenv("ADMIN_PASSWORD", "admin123")
     admin_first_name = os.getenv("ADMIN_FIRST_NAME", "Admin")
     admin_last_name = os.getenv("ADMIN_LAST_NAME", "User")

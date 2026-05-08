@@ -22,7 +22,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     login,
   }) => {
     // Create a user with an active schedule
-    const email = `f107-dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-dashboard-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -58,7 +58,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     db,
     login,
   }) => {
-    const email = `f107-loading-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-loading-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -95,7 +95,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     db,
     login,
   }) => {
-    const email = `f107-progress-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-progress-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -168,7 +168,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     login,
   }) => {
     // Create a user without any schedules
-    const email = `f107-empty-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-empty-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });
@@ -191,7 +191,7 @@ test.describe('Generate Now Dashboard Button - F107', () => {
     db,
     login,
   }) => {
-    const email = `f107-multi-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.local`;
+    const email = `f107-multi-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.example.com`;
     const password = 'password123';
 
     await db.createVerifiedUser(email, password, { tier: 'pro' });

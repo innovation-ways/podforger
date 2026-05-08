@@ -24,11 +24,11 @@ function timestamp(): number {
 
 /**
  * Generate a unique test email
- * Format: e2e-test-{workerId}-{timestamp}-{counter}@test.podforger.local
+ * Format: e2e-test-{workerId}-{timestamp}-{counter}@test.podforger.example.com
  * The workerId ensures uniqueness across parallel workers
  */
 export function uniqueEmail(prefix: string = 'e2e-test'): string {
-  return `${prefix}-${workerId}-${timestamp()}-${nextId()}@test.podforger.local`;
+  return `${prefix}-${workerId}-${timestamp()}-${nextId()}@test.podforger.example.com`;
 }
 
 /**
