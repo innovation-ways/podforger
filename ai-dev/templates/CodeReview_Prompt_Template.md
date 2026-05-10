@@ -86,6 +86,16 @@ You are reviewing the implementation work done in step S{NN} by {Agent} for **{W
 
 Read the design document to understand what was intended. Read the implementation report to understand what was done. Then review all changed files.
 
+## Read the Design Document FIRST
+
+Read the design document **before** running the lint/format gate and **before** opening any changed files. Specifically:
+
+- Read the `## Acceptance Criteria` section in full — every criterion is a mandatory check, not a suggestion.
+- Read the `## TDD Approach` section in full — note every test file the design names by path.
+- Write down every test file the design doc mentions; carry these expectations into the `## Review Checklist` below as a first-class anchor.
+- Cross-check every named test file against the implementation report's `files_changed`. If the design doc explicitly names a test file that should have changed and it does not appear in `files_changed`, that is a **CRITICAL** finding.
+- **Distrust "no production code change needed" when the work introduces a new data shape.** If the design claims an existing render/code path is correct and untouched, *but* this item adds a fixture, seed, or migration that produces values that path has never seen before (a non-NULL timestamp where prod rows are NULL, a fix-cycle row, an enum value, an empty collection, …), independently re-trace the **whole** path that new shape flows through — not just the lines the feature touches. Latent crashes hide in the parts the design didn't think to mention (I-00075: a `"{}m{}s"|format(...)` line in a shared template that only 500-ed once a fixture seeded steps with real durations — the design said the render path was "correct"). If you find such a defect, flag it even though the design says "no change needed"; note whether the file is inside this item's `scope.allowed_paths` (if not, it needs a follow-up item, not a fix cycle).
+
 ## Pre-Review Lint & Format Gate (NON-NEGOTIABLE)
 
 Before reading any code, run these two commands on the files listed in the
@@ -143,6 +153,7 @@ Do NOT skip this step or mark it as optional.
 - Do tests cover edge cases and error paths?
 - Are tests isolated and deterministic?
 - Do test names clearly describe what they verify?
+- Do test files cover the assertions the design doc's TDD section calls out by name? If a TDD-section test file is missing from `files_changed`, raise a CRITICAL finding.
 
 ## Test Verification (NON-NEGOTIABLE)
 
