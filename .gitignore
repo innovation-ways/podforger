@@ -1,3 +1,6 @@
+# Playwright MCP scratch output (screenshots, traces) — never commit
+.playwright-mcp/
+
 # Python
 __pycache__/
 *.py[cod]
