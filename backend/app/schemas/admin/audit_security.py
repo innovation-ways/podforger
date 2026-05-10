@@ -140,7 +140,7 @@ class AuditLogResponse(BaseModel):
                         "description": {"old": "Old desc", "new": "New desc"},
                     }
                 },
-                "ipAddress": "192.168.1.100",
+                "ipAddress": "203.0.113.100",
                 "userAgent": "Mozilla/5.0...",
                 "createdAt": "2025-11-07T10:30:00Z",
             }
@@ -287,7 +287,7 @@ class SecurityEventResponse(BaseModel):
                 "eventType": "failed_login",
                 "severity": "medium",
                 "user": {"id": 42, "email": "admin@podforger.com"},
-                "ipAddress": "192.168.1.100",
+                "ipAddress": "203.0.113.100",
                 "userAgent": "Mozilla/5.0...",
                 "details": {"attempts": 5, "reason": "invalid_password"},
                 "resolved": False,
