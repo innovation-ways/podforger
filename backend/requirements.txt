@@ -45,7 +45,7 @@ aiosmtplib==3.0.0
 feedparser==6.0.11
 playwright==1.55.0
 readability-lxml==0.8.1
-lxml-html-clean==0.4.1
+lxml-html-clean==0.4.4
 validators==0.22.0
 
 # Audio Processing
