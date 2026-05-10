@@ -41,7 +41,7 @@ class EmailVerificationEvent(Base):
         ...     email_address="user@example.com",
         ...     event_type="verification_email_sent",
         ...     event_status="success",
-        ...     source_ip="192.168.1.1"
+        ...     source_ip="203.0.113.1"
         ... )
     """
 
