@@ -11,7 +11,7 @@ numpy>=1.24.0
 
 # Machine Learning (VibeVoice TTS) - Versions from working POC
 torch>=2.3.0
-transformers==4.51.3
+transformers==5.0.0rc3
 accelerate==1.6.0
 datasets==3.5.0
 diffusers
