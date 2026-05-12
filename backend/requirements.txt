@@ -13,7 +13,7 @@ alembic==1.14.0
 psycopg2-binary==2.9.9
 
 # Security & Authentication
-fastapi-users[sqlalchemy]==15.0.3  # Security: CVE-2025-68481 (OAuth CSRF)
+fastapi-users[sqlalchemy]==15.0.5  # Security: CVE-2025-68481 (OAuth CSRF)
 python-jose[cryptography]==3.5.0  # Security: CVE-2024-33663, CVE-2024-33664
 slowapi==0.1.9  # Rate limiting for FastAPI
 
