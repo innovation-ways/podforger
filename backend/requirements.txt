@@ -10,7 +10,7 @@ starlette>=0.48.0  # Security: CVE-2024-47874, CVE-2025-54121 (DoS)
 sqlalchemy[asyncio]==2.0.35
 asyncpg==0.29.0
 alembic==1.14.0
-psycopg2-binary==2.9.9
+psycopg2-binary==2.9.12
 
 # Security & Authentication
 fastapi-users[sqlalchemy]==15.0.3  # Security: CVE-2025-68481 (OAuth CSRF)
