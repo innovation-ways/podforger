@@ -3,7 +3,7 @@ fastapi>=0.116.0  # Updated to support starlette>=0.48.0
 uvicorn[standard]==0.30.0
 pydantic==2.9.0
 pydantic-settings==2.5.0
-python-multipart==0.0.21  # Security: CVE-2024-53981 (DoS) - Updated for fastapi-users compatibility
+python-multipart==0.0.31  # Security: CVE-2024-53981 (DoS) - Updated for fastapi-users compatibility
 starlette>=0.48.0  # Security: CVE-2024-47874, CVE-2025-54121 (DoS)
 
 # Database
