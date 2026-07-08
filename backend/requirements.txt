@@ -38,7 +38,7 @@ prometheus-client==0.19.0
 
 # Logging & Observability
 structlog==24.4.0
-aiosmtplib==3.0.0
+aiosmtplib==5.1.1
 
 # RSS & Content Extraction
 # NOTE: feedparser 6.0+ works with Python 3.11+
