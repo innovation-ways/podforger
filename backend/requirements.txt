@@ -54,7 +54,7 @@ ffmpeg-python==0.2.0
 mutagen==1.47.0  # For MP3 metadata/duration extraction
 
 # Image Processing
-Pillow==11.0.0  # Security: CVE-2023-50447 (RCE), CVE-2024-28219 (Buffer overflow)
+Pillow==12.3.0  # Security: CVE-2023-50447 (RCE), CVE-2024-28219 (Buffer overflow)
 
 # HTTP Client (transitive dependency - pinned for security)
 urllib3>=2.6.0  # Security: CVE-2025-66418, CVE-2025-66471 (DoS)
